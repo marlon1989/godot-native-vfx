@@ -1,0 +1,9 @@
+{
+  "id": "teste",
+  "duration": 48,
+  "seed": 1337,
+  "layers": [
+    {"type": "flipbook", "start": 0, "sheet": "fx_teste", "frames": 8, "fps": 10, "scale": 3, "blend": "alpha"},
+    {"type": "flash", "start": 0, "color": "#ffffff", "intensity": 1, "frames": 12}
+  ]
+}

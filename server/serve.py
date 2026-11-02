@@ -1,10 +1,46 @@
-"""Servidor local: serve a página e o wasm de build/web."""
+"""Servidor local: serve a página e o wasm de build/web, a pasta vfx/ e avisa por SSE quando um JSON muda."""
 import argparse
 import functools
 import http.server
+import queue
+import threading
+import time
 from pathlib import Path
 
-WEB_DIR = Path(__file__).resolve().parent.parent / "build" / "web"
+ROOT = Path(__file__).resolve().parent.parent
+WEB_DIR = ROOT / "build" / "web"
+VFX_DIR = ROOT / "vfx"
+
+
+class Watcher:
+    """Polling de mtime dos *.json de uma pasta; entrega o nome de cada arquivo alterado aos ouvintes."""
+
+    def __init__(self, directory):
+        self.directory = Path(directory)
+        self.listeners = []
+        self.seen = self._scan()
+
+    def _scan(self):
+        found = {}
+        for p in self.directory.glob("*.json"):
+            try:
+                found[p.name] = p.stat().st_mtime_ns
+            except FileNotFoundError:  # apagado entre o glob e o stat
+                pass
+        return found
+
+    def poll(self):
+        now = self._scan()
+        changed = [name for name, mtime in now.items() if self.seen.get(name) != mtime]
+        self.seen = now
+        return changed
+
+    def run(self, interval=0.25):
+        while True:
+            time.sleep(interval)
+            for name in self.poll():
+                for q in list(self.listeners):
+                    q.put(name)
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -14,18 +50,64 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ".data": "application/octet-stream",
     }
 
+    def __init__(self, *args, vfx_dir, watcher, **kwargs):
+        self.vfx_dir = vfx_dir
+        self.watcher = watcher
+        super().__init__(*args, **kwargs)
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
+
+    def translate_path(self, path):
+        if not path.startswith("/vfx/"):
+            return super().translate_path(path)
+        local = super().translate_path(path[len("/vfx"):])  # saneado contra ../, sob self.directory
+        return str(Path(self.vfx_dir) / Path(local).relative_to(self.directory))
+
+    def do_GET(self):
+        if self.path == "/events":
+            self.stream_events()
+        else:
+            super().do_GET()
+
+    def stream_events(self):
+        q = queue.Queue()
+        self.watcher.listeners.append(q)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        try:
+            self.wfile.write(b": ok\n\n")
+            self.wfile.flush()
+            while True:
+                try:
+                    msg = b"data: " + q.get(timeout=15).encode() + b"\n\n"
+                except queue.Empty:
+                    msg = b": ping\n\n"  # detecta cliente que saiu
+                self.wfile.write(msg)
+                self.wfile.flush()
+        except OSError:
+            pass
+        finally:
+            self.watcher.listeners.remove(q)
+
+
+def make_server(port, web_dir, vfx_dir):
+    watcher = Watcher(vfx_dir)
+    handler = functools.partial(Handler, directory=str(web_dir), vfx_dir=vfx_dir, watcher=watcher)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server.daemon_threads = True
+    return server, watcher
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    handler = functools.partial(Handler, directory=str(WEB_DIR))
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler)
-    print(f"Servindo {WEB_DIR} em http://127.0.0.1:{args.port}/", flush=True)
+    server, watcher = make_server(args.port, WEB_DIR, VFX_DIR)
+    threading.Thread(target=watcher.run, daemon=True).start()
+    print(f"Servindo {WEB_DIR} e {VFX_DIR} em http://127.0.0.1:{args.port}/", flush=True)
     server.serve_forever()
 
 

@@ -6,11 +6,42 @@
   <style>
     body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center; background: #111; }
     canvas { image-rendering: pixelated; }
+    #erro { position: fixed; top: 0; left: 0; right: 0; padding: 6px 10px; background: #b00020; color: #fff;
+            font: 14px monospace; display: none; }
   </style>
 </head>
 <body>
+  <div id="erro"></div>
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
-  <script>var Module = { canvas: document.getElementById("canvas") };</script>
+  <script>
+    var ARQUIVO = "teste.json";
+    var erro = document.getElementById("erro");
+
+    function mostrar(msg) {
+      erro.textContent = msg;
+      erro.style.display = msg ? "block" : "none";
+    }
+
+    // Busca o JSON e entrega ao runtime; JSON inválido mantém o efeito anterior e mostra o erro.
+    async function carregar() {
+      try {
+        var resp = await fetch("/vfx/" + ARQUIVO, { cache: "no-store" });
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        var rc = Module.ccall("vfx_load_json", "number", ["string"], [await resp.text()]);
+        mostrar(rc ? Module.ccall("vfx_last_error", "string", [], []) : "");
+      } catch (e) {
+        mostrar("vfx/" + ARQUIVO + ": " + e.message);
+      }
+    }
+
+    var Module = {
+      canvas: document.getElementById("canvas"),
+      onRuntimeInitialized: function () {
+        carregar();
+        new EventSource("/events").onmessage = function (e) { if (e.data === ARQUIVO) carregar(); };
+      }
+    };
+  </script>
   {{{ SCRIPT }}}
 </body>
 </html>

@@ -1,6 +1,8 @@
 #ifndef VFX_H
 #define VFX_H
 
+#include "raylib.h"
+
 /* Dados de um efeito (PLANO_VFX.md, "Formato de um efeito").
  * Cada função da API é implementada na fase que a usa. */
 
@@ -8,6 +10,7 @@
 #define VFX_MAX_LAYERS 16
 #define VFX_MAX_UNIFORMS 8
 #define VFX_NAME_LEN 64
+#define VFX_ERR_LEN 256
 
 typedef struct { unsigned char r, g, b, a; } VfxColor;
 
@@ -102,12 +105,19 @@ typedef struct {
     int layer_count;
 } VfxEffect;
 
+/* Texto -> efeito; 0 = ok, senão err recebe "linha N: campo ...". */
+int  vfx_parse(const char *json, VfxEffect *out, char *err, int errsz);
+
 /* API chamada pela página via Emscripten. */
-int  vfx_load_json(const char *json);           /* 0 = ok; erro com linha e campo */
+int  vfx_load_json(const char *json);           /* 0 = ok; JSON inválido mantém o efeito anterior */
+const char *vfx_last_error(void);               /* "" depois de um carregamento ok */
 void vfx_set_param(int layer, const char *path, float value);
 void vfx_set_uniform(int layer, const char *name, const float *v, int n);
 void vfx_play(int loop);
 void vfx_seek(int frame);
+void vfx_tick(void);                            /* avança 1 frame (60 fps fixos) */
+int  vfx_frame(void);
+void vfx_draw(Texture2D target, int width, int height); /* por cima de stage_draw */
 int  vfx_capture_strip(int every_n_frames);     /* PNG com os frames lado a lado */
 const char *vfx_schema_json(void);              /* campos e faixas de cada camada */
 
