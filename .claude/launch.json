@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "vfx-web",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["server/serve.py", "--port", "8765"],
+      "port": 8765
+    }
+  ]
+}
