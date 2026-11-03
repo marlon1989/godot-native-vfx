@@ -8,7 +8,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const Paradas = require("../web/paradas.js");
 const { serializar, canonico, novoEfeito, camadaPadrao } = require("../web/efeito.js");
-const { fimDaCamada, inicioDaCamada, totalDaTimeline } = require("../web/timeline.js");
+const { fimDaCamada, inicioDaCamada, totalDaTimeline, TIPOS_DE_CAMADA } = require("../web/timeline.js");
 
 test("serializar: ordem de chaves fixa, 2 espaços, listas sem objetos numa linha", () => {
   const embaralhado = {
@@ -74,6 +74,21 @@ test("novoEfeito e camadaPadrao têm os valores combinados", () => {
   assert.equal(camadaPadrao("flipbook", "fx_teste", "onda").sheet, "fx_teste");
   assert.equal(camadaPadrao("shader", "fx_teste", "onda").shader, "onda");
   assert.equal(camadaPadrao("particles", "fx_teste", "onda").type, "particles");
+  assert.equal(camadaPadrao("trail", "fx_teste", "onda").type, "trail");
+});
+
+test("serializar: camada trail na ordem fixa (tipo, início, largura, duração, velocidade, gravidade, textura, gradiente)", () => {
+  const texto = serializar({ id: "r", duration: 60, seed: 1, layers: [{
+    gradient: [[0, "#ffffff"], [1, "#ffffff00"]], texture: "fx_teste", gravity: 240, velocity: { y: -120, x: 180 },
+    duration: 40, width: 8, start: 0, type: "trail",
+  }] });
+  assert.equal(texto, [
+    "{", '  "id": "r",', '  "duration": 60,', '  "seed": 1,', '  "layers": [', "    {",
+    '      "type": "trail",', '      "start": 0,', '      "width": 8,', '      "duration": 40,',
+    '      "velocity": {', '        "x": 180,', '        "y": -120', "      },",
+    '      "gravity": 240,', '      "texture": "fx_teste",', '      "gradient": [[0,"#ffffff"],[1,"#ffffff00"]]',
+    "    }", "  ]", "}",
+  ].join("\n"));
 });
 
 test("fimDaCamada: calculado à mão para cada tipo", () => {
@@ -83,6 +98,13 @@ test("fimDaCamada: calculado à mão para cada tipo", () => {
   assert.equal(fimDaCamada({ type: "particles", start: 2, burst: 30, life: { min: 20, max: 40 } }, 48), 42);
   assert.equal(fimDaCamada({ type: "particles", start: 2, rate: 5, life: { min: 20, max: 40 } }, 48), 88); // 48 + 40
   assert.equal(fimDaCamada({ type: "shader", start: 10, shader: "s" }, 48), 48);
+});
+
+test("trail: a fita segue até o fim do efeito, e o tipo está na lista de camadas da timeline", () => {
+  const rastro = { type: "trail", start: 10, width: 8, duration: 40, velocity: { x: 180, y: -120 }, gravity: 240 };
+  assert.equal(fimDaCamada(rastro, 48), 48, "com início 10, ainda vai até o fim do efeito");
+  assert.equal(fimDaCamada({ type: "trail", width: 8, duration: 40 }, 48), 48, "sem start");
+  assert.ok(TIPOS_DE_CAMADA.includes("trail"), "trail no seletor de tipos");
 });
 
 test("start ausente vale 0 (padrão do parser), sem NaN", () => {
@@ -121,12 +143,13 @@ test("parser C: recusa o que está errado (o juiz não aceita tudo)", () => {
 test("parser C: aceita o efeito Novo e uma camada nova de cada tipo", () => {
   const r = parseNoC(serializar(novoEfeito("meu_efeito")));
   assert.equal(r.status, 0, r.stdout);
-  for (const tipo of ["flipbook", "flash", "particles", "shader"]) {
+  const tipos = ["flipbook", "flash", "particles", "shader", "trail"];
+  for (const tipo of tipos) {
     const camada = camadaPadrao(tipo, "fx_teste", "onda_choque");
     const saida = parseNoC(serializar(efeitoCom([camada])));
     assert.equal(saida.status, 0, tipo + ": " + saida.stdout);
   }
-  const todas = ["flipbook", "flash", "particles", "shader"].map((t) => camadaPadrao(t, "fx_teste", "onda_choque"));
+  const todas = tipos.map((t) => camadaPadrao(t, "fx_teste", "onda_choque"));
   assert.equal(parseNoC(serializar(efeitoCom(todas))).status, 0);
 });
 

@@ -86,6 +86,12 @@ static int get_str(const Where *w, const char *key, int required, char *dst)
     return 0;
 }
 
+/* Nome de sprite sem barras nem "..": fica dentro de sprites/. */
+static int nome_seguro(const char *s)
+{
+    return !strpbrk(s, "/\\") && !strstr(s, "..");
+}
+
 /* "#rrggbb" ou "#rrggbbaa"; 0 = ok. */
 static int hex_color(const char *s, VfxColor *out)
 {
@@ -116,7 +122,7 @@ static int parse_flipbook(const Where *w, VfxFlipbook *f)
         return fail(w->c, w->line, "%s \"%s\" inválido", path(w, "blend", buf), blend);
     if (fps <= 0 || fps > 1000) return bad_field(w, "fps");
     if (scale <= 0) return bad_field(w, "scale");
-    if (strpbrk(f->sheet, "/\\") || strstr(f->sheet, "..")) return bad_field(w, "sheet");
+    if (!nome_seguro(f->sheet)) return bad_field(w, "sheet");
     f->fps = (float)fps;
     f->scale = (float)scale;
     f->rotation = (float)rotation;
@@ -246,13 +252,12 @@ static int parse_param(const Where *w, const char *key, double lo, VfxParam *p)
     return cv ? parse_curve(w, key, cv, p) : 0;
 }
 
-static int parse_gradient(const Where *w, VfxGradient *g)
+/* Paradas de cor `arr` ([t, "#rrggbb[aa]"]) viram VFX_CURVE_SAMPLES amostras em g; `key` nomeia o campo no erro. */
+static int gradient_from(const Where *w, const char *key, const cJSON *arr, VfxGradient *g)
 {
-    const cJSON *c = cJSON_GetObjectItemCaseSensitive(w->obj, "color");
     Stop st[VFX_MAX_STOPS];
-    if (!c) return 0;
-    int n = parse_stops(cJSON_GetObjectItemCaseSensitive(c, "gradient"), 1, st);
-    if (!n) return bad_field(w, "color");
+    int n = parse_stops(arr, 1, st);
+    if (!n) return bad_field(w, key);
     for (int i = 0; i < VFX_CURVE_SAMPLES; i++) {
         double t = i / (VFX_CURVE_SAMPLES - 1.0);
         g->samples[i].r = (unsigned char)(stops_at(st, n, 0, t) + 0.5);
@@ -262,6 +267,14 @@ static int parse_gradient(const Where *w, VfxGradient *g)
     }
     g->has_gradient = 1;
     return 0;
+}
+
+/* "color": {"gradient": [...]} das partículas; ausente = sem gradiente (branco). */
+static int parse_gradient(const Where *w, VfxGradient *g)
+{
+    const cJSON *c = cJSON_GetObjectItemCaseSensitive(w->obj, "color");
+    if (!c) return 0;
+    return gradient_from(w, "color", cJSON_GetObjectItemCaseSensitive(c, "gradient"), g);
 }
 
 /* Inteiro opcional em [lo, hi]; *v traz o padrão. */
@@ -296,6 +309,57 @@ static int parse_particles(const Where *w, VfxParticles *p)
     return parse_gradient(w, &p->color);
 }
 
+/* Eixo opcional de "velocity" (padrão 0): número com |valor| <= VFX_LIMIT. */
+static int get_axis(const Where *w, const cJSON *obj, const char *key, float *dst)
+{
+    const cJSON *it = cJSON_GetObjectItemCaseSensitive(obj, key);
+    if (!it) return 0;
+    if (!cJSON_IsNumber(it) || fabs(it->valuedouble) > VFX_LIMIT)
+        return fail(w->c, w->line, "campo \"layers[%d].velocity.%s\" ausente ou inválido", w->layer, key);
+    *dst = (float)it->valuedouble;
+    return 0;
+}
+
+/* "velocity": {"x": n, "y": n} em px/s; ausente = (0, 0). */
+static int parse_velocity(const Where *w, VfxTrail *t)
+{
+    const cJSON *v = cJSON_GetObjectItemCaseSensitive(w->obj, "velocity");
+    if (!v) return 0;
+    if (!cJSON_IsObject(v)) return bad_field(w, "velocity");
+    return get_axis(w, v, "x", &t->vx) || get_axis(w, v, "y", &t->vy);
+}
+
+/* Obrigatórios do rastro: width em (0, 1000] e duration inteiro em [1, 600]. */
+static int parse_trail_size(const Where *w, VfxTrail *t)
+{
+    double width = 0, duration = 0;
+    if (get_num(w, "width", 1, &width) || get_num(w, "duration", 1, &duration)) return 1;
+    if (!(width > 0 && width <= 1000)) return bad_field(w, "width");
+    if (duration < 1 || duration > 600 || duration != (int)duration) return bad_field(w, "duration");
+    t->width = (float)width;
+    t->duration = (int)duration;
+    return 0;
+}
+
+/* Opcionais do rastro: velocity e gravity (padrão 0), texture (sprite) e gradient (padrão branco). */
+static int parse_trail_look(const Where *w, VfxTrail *t)
+{
+    double gravity = 0;
+    const cJSON *grad = cJSON_GetObjectItemCaseSensitive(w->obj, "gradient");
+    if (parse_velocity(w, t) || get_num(w, "gravity", 0, &gravity)) return 1;
+    if (fabs(gravity) > VFX_LIMIT) return bad_field(w, "gravity");
+    if (get_str(w, "texture", 0, t->texture)) return 1;
+    if (t->texture[0] && !nome_seguro(t->texture)) return bad_field(w, "texture");
+    if (grad && gradient_from(w, "gradient", grad, &t->gradient)) return 1;
+    t->gravity = (float)gravity;
+    return 0;
+}
+
+static int parse_trail(const Where *w, VfxTrail *t)
+{
+    return parse_trail_size(w, t) || parse_trail_look(w, t);
+}
+
 static int parse_layer(Ctx *c, const cJSON *o, int idx, VfxLayer *l)
 {
     Where w = {c, o, layer_line(c, idx), idx};
@@ -319,6 +383,10 @@ static int parse_layer(Ctx *c, const cJSON *o, int idx, VfxLayer *l)
     if (strcmp(type, "shader") == 0) {
         l->type = VFX_LAYER_SHADER;
         return parse_shader(&w, &l->as.shader);
+    }
+    if (strcmp(type, "trail") == 0) {
+        l->type = VFX_LAYER_TRAIL;
+        return parse_trail(&w, &l->as.trail);
     }
     return fail(c, w.line, "layers[%d].type \"%s\" ainda não suportado", idx, type);
 }

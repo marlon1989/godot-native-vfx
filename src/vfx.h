@@ -63,9 +63,11 @@ typedef struct {
     VfxBlend blend;
 } VfxFlipbook;
 
+/* Rastro: fita pelas posições dos últimos `duration` quadros; gradiente 0 = cabeça, 1 = cauda. */
 typedef struct {
     float width;
     int duration;
+    float vx, vy, gravity;
     VfxGradient gradient;
     char texture[VFX_NAME_LEN];
 } VfxTrail;

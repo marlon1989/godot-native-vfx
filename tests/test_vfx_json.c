@@ -134,6 +134,58 @@ static void test_particles_errors(void)
     check_particles(LIFE "\"color\":\"#ffffff\"", "linha 2: campo \"layers[0].color\" ausente ou inválido");
 }
 
+static void test_trail_valid(void)
+{
+    const char *json =
+        "{\"id\":\"t\",\"duration\":24,\"seed\":1,\"layers\":["
+        "{\"type\":\"trail\",\"start\":3,\"width\":6.5,\"duration\":40,\"velocity\":{\"x\":180,\"y\":-120},"
+        "\"gravity\":240,\"texture\":\"fx_teste\",\"gradient\":[[0,\"#ff0000\"],[1,\"#0000ff80\"]]},"
+        "{\"type\":\"trail\",\"width\":2,\"duration\":1}]}";
+    VfxEffect e;
+    char err[VFX_ERR_LEN];
+    check(vfx_parse(json, &e, err, sizeof err) == 0, "parse trail válido");
+    const VfxTrail *t = &e.layers[0].as.trail;
+    check(e.layers[0].type == VFX_LAYER_TRAIL && e.layers[0].start == 3, "tipo/start trail");
+    check(t->width == 6.5f && t->duration == 40, "width/duration");
+    check(t->vx == 180.0f && t->vy == -120.0f && t->gravity == 240.0f, "velocity/gravity");
+    check(strcmp(t->texture, "fx_teste") == 0, "texture");
+    check(t->gradient.has_gradient && t->gradient.samples[0].r == 255 && t->gradient.samples[0].b == 0, "gradient início");
+    check(t->gradient.samples[63].b == 255 && t->gradient.samples[63].a == 0x80, "gradient fim (alfa de 8 dígitos)");
+    t = &e.layers[1].as.trail;
+    check(t->vx == 0 && t->vy == 0 && t->gravity == 0, "padrões velocity/gravity");
+    check(t->texture[0] == '\0' && !t->gradient.has_gradient && e.layers[1].start == 0, "padrões texture/gradient/start");
+}
+
+/* Camada trail na linha 2; `fields` completa ou quebra a camada. */
+static void check_trail(const char *fields, const char *want)
+{
+    char json[600];
+    snprintf(json, sizeof json, "{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[\n"
+             "{\"type\":\"trail\",%s}]}", fields);
+    check_error(json, want);
+}
+
+static void test_trail_errors(void)
+{
+    const char *width = "linha 2: campo \"layers[0].width\" ausente ou inválido";
+    const char *duration = "linha 2: campo \"layers[0].duration\" ausente ou inválido";
+    const char *velocity = "linha 2: campo \"layers[0].velocity\" ausente ou inválido";
+    check_trail("\"duration\":5", width);
+    check_trail("\"width\":0,\"duration\":5", width);
+    check_trail("\"width\":1001,\"duration\":5", width);
+    check_trail("\"width\":4", duration);
+    check_trail("\"width\":4,\"duration\":0", duration);
+    check_trail("\"width\":4,\"duration\":601", duration);
+    check_trail("\"width\":4,\"duration\":2.5", duration);
+    check_trail("\"width\":4,\"duration\":5,\"velocity\":5", velocity);
+    check_trail("\"width\":4,\"duration\":5,\"velocity\":{\"x\":\"a\"}", "linha 2: campo \"layers[0].velocity.x\" ausente ou inválido");
+    check_trail("\"width\":4,\"duration\":5,\"velocity\":{\"y\":2000000}", "linha 2: campo \"layers[0].velocity.y\" ausente ou inválido");
+    check_trail("\"width\":4,\"duration\":5,\"gravity\":2000000", "linha 2: campo \"layers[0].gravity\" ausente ou inválido");
+    check_trail("\"width\":4,\"duration\":5,\"texture\":\"../x\"", "linha 2: campo \"layers[0].texture\" ausente ou inválido");
+    check_trail("\"width\":4,\"duration\":5,\"texture\":5", "linha 2: campo \"layers[0].texture\" ausente ou inválido");
+    check_trail("\"width\":4,\"duration\":5,\"gradient\":[[0,\"vermelho\"]]", "linha 2: campo \"layers[0].gradient\" ausente ou inválido");
+}
+
 /* Camada shader na linha 2. */
 static void check_shader(const char *fields, const char *want)
 {
@@ -197,12 +249,14 @@ int main(void)
     test_shader_errors();
     test_particles_valid();
     test_particles_errors();
+    test_trail_valid();
+    test_trail_errors();
     check_error("{\n  \"id\": \"a\"\n  \"duration\": 5\n}", "linha 3: JSON inválido");
     check_error("{\"id\":\"a\",\"duration\":5,\"layers\":[]}", "linha 1: campo \"seed\" ausente ou inválido");
     check_error("{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[\n"
                 "{\"type\":\"flash\",\"color\":\"#ffffff\",\"frames\":2},\n"
                 "{\"type\":\"trail\"}]}",
-                "linha 3: layers[1].type \"trail\" ainda não suportado");
+                "linha 3: campo \"layers[1].width\" ausente ou inválido");
     check_error("{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[\n"
                 "{\"type\":\"flash\",\"color\":\"vermelho\",\"frames\":2}]}",
                 "linha 2: layers[0].color \"vermelho\" inválida");

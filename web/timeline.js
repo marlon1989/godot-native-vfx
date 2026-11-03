@@ -1,7 +1,7 @@
 // Timeline: uma barra por camada (de start até o fim), régua numerada com o fim do efeito, cabeça de reprodução
 // em todas as faixas e controles de tempo. Arrastar a barra muda o start; clicar nela seleciona a camada.
 var TIMELINE_FPS = 60;
-var TIPOS_DE_CAMADA = ["flipbook", "particles", "flash", "shader"];
+var TIPOS_DE_CAMADA = ["flipbook", "particles", "flash", "shader", "trail"];
 var PASSOS_DA_REGUA = [6, 12, 24, 60, 120];
 var DICA_DA_ORDEM = "ordem de desenho: a de baixo fica por cima";
 
@@ -9,7 +9,7 @@ var DICA_DA_ORDEM = "ordem de desenho: a de baixo fica por cima";
 function inicioDaCamada(camada) { return camada.start || 0; }
 
 // Frame (60 fps) em que a camada deixa de mostrar algo. Partículas: última emissão + vida máxima, e a
-// emissão contínua (rate) dura até o fim do efeito; shader: até o fim do efeito.
+// emissão contínua (rate) dura até o fim do efeito; shader e rastro: até o fim do efeito.
 function fimDaCamada(camada, duracao) {
   var inicio = inicioDaCamada(camada);
   if (camada.type === "flipbook") return inicio + camada.frames * TIMELINE_FPS / camada.fps;
@@ -194,5 +194,6 @@ if (typeof module !== "undefined") {
     fimDaCamada: fimDaCamada, inicioDaCamada: inicioDaCamada, totalDaTimeline: totalDaTimeline,
     quadroEm: quadroEm, inicioArrastado: inicioArrastado, passoDaRegua: passoDaRegua,
     selecaoAposRemover: selecaoAposRemover, selecaoAposDeslocar: selecaoAposDeslocar, selecaoValida: selecaoValida,
+    TIPOS_DE_CAMADA: TIPOS_DE_CAMADA,
   };
 }

@@ -9,7 +9,7 @@ var DICAS = {
   life: "vida em frames", speed: "velocidade em px/s", angle: "ângulo em graus", gravity: "gravidade em px/s²",
   scale: "escala (1 = original)", rate: "partículas por segundo", burst: "partículas no disparo inicial",
   max_particles: "limite de partículas vivas", fps: "quadros por segundo", rotation: "rotação em graus",
-  intensity: "intensidade (1 = normal)",
+  intensity: "intensidade (1 = normal)", width: "largura em px (na cabeça)", velocity: "velocidade em px/s",
 };
 
 // Refaz o painel mantendo a rolagem: uma edição estrutural não deve jogar o usuário para o topo.
@@ -25,6 +25,7 @@ function montarPainel() {
     controlesDoEsquema(i, camada, esquema[camada.type] || []).forEach(function (no) { sec.append(no); });
     if (camada.type === "shader") controlesShader(i, camada, sec);
     if (camada.type === "particles") curvaEGradiente(camada, sec);
+    if (camada.type === "trail") sec.append(blocoGradiente(camada));
     campos.append(sec);
   });
   painel.scrollTop = rolagem;
@@ -131,6 +132,12 @@ function camposEstruturais(camada, campos) {
     campos.append(seletor("shader", shaders, camada.shader, function (v) {
       editar(function () { camada.shader = v; delete camada.uniforms; }); // os uniforms são do shader antigo
     }));
+  }
+  if (camada.type === "trail") {
+    campos.append(entradaNumerica("duration", camada.duration, trocar(camada, "duration"), "frames"),
+                  seletor("texture", [""].concat(folhas), camada.texture || "", function (v) {
+                    editar(function () { if (v) camada.texture = v; else delete camada.texture; }); // "" = sem textura
+                  }));
   }
 }
 
@@ -242,16 +249,29 @@ function blocoCurva(camada, chave) {
   return bloco;
 }
 
+// Gradiente da camada: `color.gradient` nas partículas, `gradient` no rastro (0 = cabeça, 1 = cauda).
+function lerGradiente(camada) {
+  return camada.type === "trail" ? camada.gradient : camada.color && camada.color.gradient;
+}
+
+function gravarGradiente(camada, g) {
+  if (camada.type === "trail") camada.gradient = g;
+  else camada.color = { gradient: g };
+}
+
+function removerGradiente(camada) {
+  if (camada.type === "trail") delete camada.gradient;
+  else delete camada.color;
+}
+
 function blocoGradiente(camada) {
-  var bloco = document.createElement("div"), g = camada.color && camada.color.gradient;
-  bloco.append("color.gradient");
+  var bloco = document.createElement("div"), g = lerGradiente(camada);
+  bloco.append(camada.type === "trail" ? "gradient (0 = cabeça, 1 = cauda)" : "color.gradient");
   if (g) {
-    bloco.append(montarGradiente(g, function (nova) { editarLeve(function () { camada.color.gradient = nova; }); }),
-                 botaoDo("remover gradiente", function () { delete camada.color; }));
+    bloco.append(montarGradiente(g, function (nova) { editarLeve(function () { gravarGradiente(camada, nova); }); }),
+                 botaoDo("remover gradiente", function () { removerGradiente(camada); }));
   } else {
-    bloco.append(botaoDo("adicionar gradiente", function () {
-      camada.color = { gradient: [[0, "#ffffff"], [1, "#ffffff"]] };
-    }));
+    bloco.append(botaoDo("adicionar gradiente", function () { gravarGradiente(camada, [[0, "#ffffff"], [1, "#ffffff"]]); }));
   }
   return bloco;
 }

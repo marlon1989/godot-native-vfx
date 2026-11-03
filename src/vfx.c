@@ -4,6 +4,7 @@
 #include <string.h>
 #include "vfx_particles.h"
 #include "vfx_shader.h"
+#include "vfx_trail.h"
 
 #define STRIP_MAX_BYTES (64LL << 20) /* pixels RGBA da tira */
 #define PARTICLE_PX 8 /* lado base de uma partícula com scale 1 */
@@ -217,6 +218,15 @@ static void draw_particles(const VfxParticles *p, const VfxSim *s, Vector2 cente
     }
 }
 
+/* Sem textura, a fita é só cor; com textura que não carregou, não desenha (como o flipbook). */
+static void draw_trail(const VfxTrail *t, int elapsed, Vector2 center)
+{
+    Texture2D tex = {0};
+    if (t->texture[0]) tex = sheet_texture(t->texture);
+    if (t->texture[0] && tex.id == 0) return;
+    vfx_trail_draw(t, elapsed, center, tex);
+}
+
 static void draw_layers(Texture2D target, Vector2 center)
 {
     for (int i = 0; has_effect && i < effect.layer_count; i++) {
@@ -226,6 +236,7 @@ static void draw_layers(Texture2D target, Vector2 center)
         if (l->type == VFX_LAYER_FLIPBOOK) draw_flipbook(&l->as.flipbook, elapsed, center);
         if (l->type == VFX_LAYER_FLASH) draw_flash(&l->as.flash, elapsed, target, center);
         if (l->type == VFX_LAYER_PARTICLES) draw_particles(&l->as.particles, &sims[i], center);
+        if (l->type == VFX_LAYER_TRAIL) draw_trail(&l->as.trail, elapsed, center);
         if (l->type == VFX_LAYER_SHADER)
             vfx_shader_draw(&l->as.shader, elapsed, target, (Vector2){center.x * 2, center.y * 2});
     }

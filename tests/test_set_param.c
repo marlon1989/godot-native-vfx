@@ -90,20 +90,47 @@ static void check_schema_type(const cJSON *fields)
     }
 }
 
+/* Rastro: largura, velocidade e gravidade são vivas; duração e textura não (ficam fora do set_param). */
+static void test_trail_params(void)
+{
+    const char *json = "{\"id\":\"r\",\"duration\":40,\"seed\":5,\"layers\":["
+                       "{\"type\":\"trail\",\"width\":4,\"duration\":20}]}";
+    check(vfx_load_json(json) == 0, "carregar rastro");
+    vfx_seek(10);
+    vfx_set_param(0, "width", 9);
+    check(vfx_last_error()[0] == '\0', "width vivo aceito");
+    vfx_set_param(0, "velocity.x", 120);
+    check(vfx_last_error()[0] == '\0', "velocity.x vivo aceito");
+    vfx_set_param(0, "velocity.y", -60);
+    check(vfx_last_error()[0] == '\0', "velocity.y vivo aceito");
+    vfx_set_param(0, "gravity", 200);
+    check(vfx_last_error()[0] == '\0', "gravity viva aceita");
+    check(vfx_frame() == 10, "set_param não zera o frame");
+    vfx_set_param(0, "width", 0);
+    check(vfx_last_error()[0] != '\0', "width 0 recusado");
+    vfx_set_param(0, "velocity.x", 2e6f);
+    check(vfx_last_error()[0] != '\0', "velocity.x fora da faixa recusado");
+    vfx_set_param(0, "duration", 5);
+    check(vfx_last_error()[0] != '\0', "duration é estrutural, não vai pelo set_param");
+    check(vfx_frame() == 10, "frame intacto após erro");
+}
+
 static const char *EFFECTS[] = {
     "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"particles\",\"life\":{\"min\":5,\"max\":10},"
     "\"speed\":{\"min\":100,\"max\":200},\"angle\":{\"min\":0,\"max\":360},\"scale\":{\"min\":1,\"max\":1}}]}",
     "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"flipbook\",\"sheet\":\"x\",\"frames\":2,\"fps\":30}]}",
     "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"flash\",\"color\":\"#ffffff\",\"frames\":3}]}",
+    "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"trail\",\"width\":4,\"duration\":10}]}",
 };
-static const char *TYPES[] = {"particles", "flipbook", "flash"};
+static const char *TYPES[] = {"particles", "flipbook", "flash", "trail"};
+#define TYPE_COUNT ((int)(sizeof TYPES / sizeof TYPES[0]))
 
 static void test_schema(void)
 {
     cJSON *schema = cJSON_Parse(vfx_schema_json());
     check(schema != NULL, "esquema é JSON válido");
     if (!schema) return;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < TYPE_COUNT; i++) {
         const cJSON *fields = cJSON_GetObjectItem(schema, TYPES[i]);
         check(cJSON_IsArray(fields) && cJSON_GetArraySize(fields) > 0, TYPES[i]);
         check(vfx_load_json(EFFECTS[i]) == 0, "carregar efeito do esquema");
@@ -116,6 +143,7 @@ int main(void)
 {
     test_equivalence();
     test_rejects();
+    test_trail_params();
     test_schema();
     return ok ? 0 : 1;
 }
