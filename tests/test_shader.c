@@ -144,12 +144,38 @@ static int test_silent_log(void)
     return ok && same_rgb(c, (Color){51, 102, 153, 255}, "shader anterior continua sem log");
 }
 
+/* Pós de shaders/aberracao.fs no quadro 0 (força cheia, u_intensity 0,15) sobre fundo vazio com um retângulo branco
+ * opaco em x >= 480. Em (470, 180) o deslocamento é ~+22,6 px: o R vem do branco (x ~493), o G e o B do vazio; o pixel
+ * tem de ser vermelho opaco, não sumir com o alfa do vazio. Em (100, 180) nenhuma amostra pega o branco: continua vazio. */
+static int test_aberration_alpha(void)
+{
+    char *text = LoadFileText("shaders/aberracao.fs");
+    int ok = ck(text && vfx_load_shader("aberracao", text) == 0, "carregar aberracao");
+    UnloadFileText(text);
+    ok = ok && ck(vfx_load_json("{\"id\":\"a\",\"duration\":30,\"seed\":1,\"layers\":[{\"type\":\"screen\",\"amplitude\":0,"
+                                "\"shader\":\"aberracao\",\"uniforms\":{\"u_intensity\":0.15}}]}") == 0, "efeito");
+    vfx_seek(0); /* o quadro do teste anterior sobrevive ao load */
+    RenderTexture2D scene = LoadRenderTexture(WIDTH, HEIGHT), out = LoadRenderTexture(WIDTH, HEIGHT);
+    BeginTextureMode(scene);
+    ClearBackground(BLANK);
+    DrawRectangle(480, 0, WIDTH - 480, HEIGHT, WHITE);
+    EndTextureMode();
+    vfx_post_draw(scene, out);
+    Image img = LoadImageFromTexture(out.texture);
+    Color red = GetImageColor(img, 470, HEIGHT - 1 - 180), empty = GetImageColor(img, 100, HEIGHT - 1 - 180);    UnloadImage(img);
+    UnloadRenderTexture(scene);
+    UnloadRenderTexture(out);
+    ok = ok && same_rgb(red, (Color){255, 0, 0, 255}, "franja vermelha") && ck(red.a == 255, "franja vermelha opaca");
+    return ok && ck(empty.a == 0, "longe do branco continua transparente");
+}
+
 int main(void)
 {
     if (!gpu_open("test_shader")) return SKIP_CODE;
     sprite = LoadTexture("sprites/teste.png");
     int ok = sprite.id != 0 && test_repo_shaders() && test_uniforms() && test_broken_keeps_previous();
     ok = ok && test_missing_uniform() && test_clock() && test_start() && test_unused_error() && test_silent_log();
+    ok = ok && test_aberration_alpha();
     UnloadTexture(sprite);
     CloseWindow();
     return ok ? 0 : 1;

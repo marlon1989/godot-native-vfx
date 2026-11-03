@@ -13,8 +13,9 @@ void main()
 {
     float fade = max(1.0 - u_time / 0.4, 0.0);
     vec2 off = (fragTexCoord - 0.5) * u_intensity * fade;
-    float r = texture(texture0, fragTexCoord + off).r;
+    vec4 r = texture(texture0, fragTexCoord + off);
     vec4 c = texture(texture0, fragTexCoord);
-    float b = texture(texture0, fragTexCoord - off).b;
-    finalColor = vec4(r, c.g, b, c.a);
+    vec4 b = texture(texture0, fragTexCoord - off);
+    // Alfa da amostra mais opaca: em fundo transparente a franja R/B também aparece, não só a cópia verde.
+    finalColor = vec4(r.r, c.g, b.b, max(c.a, max(r.a, b.a)));
 }
