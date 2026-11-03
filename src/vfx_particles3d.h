@@ -9,7 +9,7 @@ typedef struct {
     float pos[3], vel[3];
     float age, life;
     float base;                 /* escala sorteada, antes da curva */
-    float size[2];              /* base × curva de x e de y, na idade */
+    float size[3];              /* base × curva de x, de y e de z, na idade (z só serve à malha) */
     float rgba[4];              /* cor HDR (sem limite) e alfa, na idade */
     float angle;                /* graus */
     float radial, damp;         /* aceleração radial e damping sorteados */

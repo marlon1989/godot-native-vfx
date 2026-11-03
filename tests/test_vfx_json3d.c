@@ -272,6 +272,90 @@ static void test_6c_erros(void)
                 "linha 1: campo \"floor\" ausente ou inválido");
 }
 
+/* Fase 6D: material com shader (shader, cull e uniforms de número, lista, textura e gradiente). */
+static void test_6d_shader(void)
+{
+    const char *campos =
+        "\"material\":{\"shader\":\"godot_scroll\",\"cull\":\"front\",\"uniforms\":{\"Speed\":[0,-2],\"Amount\":0.5,"
+        "\"MainTex\":\"demo/Textures/Texture04.png\",\"Mask\":{\"gradient\":[[0,\"#000000ff\"],[1,\"#ffffffff\"]],"
+        "\"from\":[1,0],\"to\":[1,1],\"repeat\":1}}}";
+    VfxEffect e;
+    char json[600], err[VFX_ERR_LEN];
+    snprintf(json, sizeof json, "{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[{\"type\":\"particles3d\",\"life\":10,%s}]}",
+             campos);
+    check(vfx_parse(json, &e, err, sizeof err) == 0, "parse de material com shader");
+    const VfxParticles3d *p = &e.layers[0].as.particles3d;
+    check(strcmp(p->shader.shader, "godot_scroll") == 0 && p->cull == VFX_CULL_FRONT, "shader e cull front");
+    check(p->shader.uniform_count == 2, "dois uniforms numéricos (Speed e Amount)");
+    check(strcmp(p->shader.uniforms[0].name, "Speed") == 0 && p->shader.uniforms[0].count == 2 &&
+          near(p->shader.uniforms[0].value[1], -2), "Speed é vec2 (0, -2)");
+    check(strcmp(p->shader.uniforms[1].name, "Amount") == 0 && p->shader.uniforms[1].count == 1 &&
+          near(p->shader.uniforms[1].value[0], 0.5f), "Amount é float 0,5");
+    check(p->sampler_count == 2, "dois samplers (MainTex e Mask)");
+    check(strcmp(p->samplers[0].name, "MainTex") == 0 && strcmp(p->samplers[0].path, "demo/Textures/Texture04.png") == 0,
+          "MainTex é o caminho");
+    const VfxSampler *g = &p->samplers[1];
+    check(strcmp(g->name, "Mask") == 0 && g->path[0] == '\0' && g->gradient.has_gradient, "Mask é gradiente");
+    check(g->gradient.samples[0].r == 0 && g->gradient.samples[63].r == 255, "gradiente de preto a branco");
+    check(near(g->from[0], 1) && near(g->from[1], 0) && near(g->to[0], 1) && near(g->to[1], 1) && g->repeat == 1,
+          "gradiente from (1,0), to (1,1), repeat 1");
+}
+
+/* Sem shader: cull padrão back (o do Godot), nada de shader nem samplers, e draw.mesh .obj vai para mesh. */
+static void test_6d_padroes(void)
+{
+    VfxEffect e;
+    char err[VFX_ERR_LEN];
+    const char *json =
+        "{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[{\"type\":\"particles3d\",\"life\":10,"
+        "\"draw\":{\"mesh\":\"demo/Models/Cylinder.obj\"}}]}";
+    check(vfx_parse(json, &e, err, sizeof err) == 0, "parse de malha .obj");
+    const VfxParticles3d *p = &e.layers[0].as.particles3d;
+    check(strcmp(p->mesh, "demo/Models/Cylinder.obj") == 0, "malha .obj no caminho");
+    check(p->shader.shader[0] == '\0' && p->shader.uniform_count == 0 && p->sampler_count == 0, "sem shader");
+    check(p->cull == VFX_CULL_BACK && p->size[0] == 1 && p->size[1] == 1, "cull back e size padrão");
+}
+
+/* curve_xyz: a terceira curva é a profundidade (scale_z); sem ela, scale_z não tem curva. */
+static void test_6d_scale_z(void)
+{
+    VfxEffect e;
+    char err[VFX_ERR_LEN];
+    const char *json =
+        "{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[{\"type\":\"particles3d\",\"life\":10,"
+        "\"scale\":{\"min\":1,\"max\":1,\"curve_xyz\":[[[0,1],[1,1]],[[0,2],[1,2]],[[0,3],[1,0]]]}}]}";
+    check(vfx_parse(json, &e, err, sizeof err) == 0, "parse de curve_xyz");
+    const VfxParticles3d *p = &e.layers[0].as.particles3d;
+    check(p->scale.has_curve && near(p->scale.curve[0], 1), "curve_xyz x em scale");
+    check(p->scale_y.has_curve && near(p->scale_y.curve[0], 2), "curve_xyz y em scale_y");
+    check(p->scale_z.has_curve && near(p->scale_z.curve[0], 3) && near(p->scale_z.curve[63], 0), "curve_xyz z em scale_z");
+}
+
+/* Erros da 6D: linha 2 e o campo. */
+static void test_6d_erros(void)
+{
+    check_layer("\"material\":{\"shader\":\"godot_scroll\",\"uniforms\":{\"MainTex\":\"demo/../x.png\"}}",
+                "linha 2: campo \"layers[0].material.uniforms.MainTex\" ausente ou inválido");
+    check_layer("\"material\":{\"shader\":\"godot_scroll\",\"uniforms\":{\"Mask\":{\"from\":[0,0]}}}",
+                "linha 2: campo \"layers[0].material.uniforms.Mask\" ausente ou inválido");
+    check_layer("\"material\":{\"shader\":\"godot_scroll\",\"uniforms\":{\"Speed\":[1,2,3,4,5]}}",
+                "linha 2: campo \"layers[0].material.uniforms.Speed\" ausente ou inválido");
+    check_layer("\"material\":{\"shader\":\"godot_scroll\",\"uniforms\":{\"Speed\":[1]}}",
+                "linha 2: campo \"layers[0].material.uniforms.Speed\" ausente ou inválido");
+    check_layer("\"material\":{\"shader\":\"godot_scroll\",\"uniforms\":{\"Mask\":{\"gradient\":[[0,\"#000000ff\"]],\"repeat\":3}}}",
+                "linha 2: campo \"layers[0].material.uniforms.Mask\" ausente ou inválido");
+    check_layer("\"material\":{\"uniforms\":{\"Speed\":[1,2]}}",
+                "linha 2: campo \"layers[0].material.uniforms\" ausente ou inválido");
+    check_layer("\"material\":{\"shader\":\"godot_scroll\",\"uniforms\":{\"A\":1,\"B\":1,\"C\":1,\"D\":1,\"E\":1,\"F\":1,\"G\":1,\"H\":1,\"I\":1}}",
+                "linha 2: campo \"layers[0].material.uniforms\" ausente ou inválido");
+    check_layer("\"material\":{\"shader\":\"a/b\"}", "linha 2: campo \"layers[0].material.shader\" ausente ou inválido");
+    check_layer("\"material\":{\"shader\":\"godot_scroll\",\"cull\":\"left\"}",
+                "linha 2: campo \"layers[0].material.cull\" ausente ou inválido");
+    check_layer("\"draw\":{\"mesh\":\"demo/Models/Cylinder.blend\"}",
+                "linha 2: campo \"layers[0].draw.mesh\" ausente ou inválido");
+    check_layer("\"draw\":{\"mesh\":\"../Cylinder.obj\"}", "linha 2: campo \"layers[0].draw.mesh\" ausente ou inválido");
+}
+
 int main(void)
 {
     test_defaults();
@@ -283,5 +367,9 @@ int main(void)
     test_6c_campos_resto();
     test_6c_defaults();
     test_6c_erros();
+    test_6d_shader();
+    test_6d_padroes();
+    test_6d_scale_z();
+    test_6d_erros();
     return ok ? 0 : 1;
 }

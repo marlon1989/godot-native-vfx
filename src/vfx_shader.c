@@ -153,12 +153,19 @@ const char *vfx_shader_source(const char *name)
     return s ? s->src : NULL;
 }
 
+/* Nome do shader de uma camada (shader, screen ou particles3d); "" quando a camada não tem shader. */
+static const char *shader_name(const VfxLayer *l)
+{
+    if (l->type == VFX_LAYER_SHADER) return l->as.shader.shader;
+    if (l->type == VFX_LAYER_SCREEN) return l->as.screen.post.shader;
+    if (l->type == VFX_LAYER_PARTICLES3D) return l->as.particles3d.shader.shader;
+    return "";
+}
+
 const char *vfx_shader_error(const VfxEffect *e)
 {
     for (int i = 0; e && i < e->layer_count; i++) {
-        const VfxLayer *l = &e->layers[i];
-        const char *name = l->type == VFX_LAYER_SHADER ? l->as.shader.shader : l->type == VFX_LAYER_SCREEN ? l->as.screen.post.shader : "";
-        const Slot *s = find_slot(name);
+        const Slot *s = find_slot(shader_name(&e->layers[i]));
         if (s && s->cerr[0]) return s->cerr;
     }
     return uerr;
@@ -253,6 +260,13 @@ void vfx_shader_draw(const VfxShader *l, int elapsed, Texture2D quad, Vector2 si
 {
     const Slot *s = ready(l, elapsed);
     if (s) draw_quad(s, quad, (Rectangle){0, 0, (float)quad.width, (float)quad.height}, (Rectangle){0, 0, size.x, size.y});
+}
+
+/* Shader compilado de `l` com os uniforms e u_time = elapsed/60, para o desenho 3D; NULL se não está pronto. */
+const Shader *vfx_shader_use(const VfxShader *l, int elapsed)
+{
+    const Slot *s = ready(l, elapsed);
+    return s ? &s->sh : NULL;
 }
 
 /* A cena é uma render texture (de cabeça para baixo): o retângulo da fonte tem altura negativa para voltar ao normal. */

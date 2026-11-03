@@ -4,6 +4,7 @@
 #include <string.h>
 #include "stage.h"
 #include "vfx_3d.h"
+#include "vfx_material3d.h"
 #include "vfx_particles.h"
 #include "vfx_particles3d.h"
 #include "vfx_screen.h"
@@ -85,6 +86,7 @@ int vfx_load_json(const char *json)
     last_error[0] = '\0';
     free_sheets();
     vfx_3d_free_textures();
+    vfx_mat3d_free();
     effect = pending;
     has_effect = 1;
     if (frame >= effect.duration) frame = 0;
@@ -273,7 +275,7 @@ static void draw_layers(Texture2D target, Vector2 center)
 static void draw_scene(Texture2D target, int width, int height)
 {
     draw_layers(target, (Vector2){width / 2.0f, height / 2.0f});
-    vfx_3d_draw(has_effect ? &effect : NULL, sims3d);
+    vfx_3d_draw(has_effect ? &effect : NULL, sims3d, frame);
 }
 
 void vfx_draw(Texture2D target, int width, int height)

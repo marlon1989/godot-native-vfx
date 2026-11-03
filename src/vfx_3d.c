@@ -1,17 +1,20 @@
-/* Desenho 3D (Fase 6C): uma quad por partícula viva, com a câmera do efeito, em ordem de material.priority. Sem
- * billboard, a quad fica no plano da base do transform; com billboard, gira para a câmera. Sem escrita de profundidade. */
+/* Desenho 3D (Fase 6C/6D): uma quad ou malha por partícula viva, com a câmera do efeito, em ordem de material.priority.
+ * Sem billboard, a quad fica no plano da base do transform; com billboard, gira para a câmera. Sem escrita de
+ * profundidade. Shader, samplers e culling ficam em vfx_material3d.c. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "vfx_3d.h"
+#include "vfx_material3d.h"
 #include "rlgl.h" /* depois do raylib.h, que define Matrix; rlgl.h só reaproveita o tipo */
 
+#define TEX3D_MAX 32 /* texturas 3D em cache até vfx_3d_free_textures (quads e uniforms de textura) */
 #define TEX3D_MAX_SIDE 512 /* lado maior das texturas 3D, em px */
 #define TEX3D_PATH 128
 #define DEG (3.14159265f / 180.0f)
 
-/* Cache de texturas 3D por nome, como as folhas 2D de vfx.c: no máximo uma por camada. */
-static struct { char name[VFX_NAME_LEN]; Texture2D tex; } tex3d[VFX_MAX_LAYERS];
+/* Cache de texturas 3D por nome. */
+static struct { char name[VFX_NAME_LEN]; Texture2D tex; } tex3d[TEX3D_MAX];
 static int tex3d_count;
 
 /* Lado maior em no máximo TEX3D_MAX_SIDE, com a proporção mantida. */
@@ -39,6 +42,7 @@ static Texture2D load_3d(const char *name)
     fit_side(img.width, img.height, &w, &h);
     if (w != img.width || h != img.height) ImageResize(&img, w, h);
     Texture2D tex = LoadTextureFromImage(img);
+    SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR); /* o Godot filtra em linear */
     UnloadImage(img);
     return tex;
 }
@@ -47,7 +51,7 @@ Texture2D vfx_3d_texture(const char *name)
 {
     for (int i = 0; i < tex3d_count; i++)
         if (strcmp(tex3d[i].name, name) == 0) return tex3d[i].tex;
-    if (tex3d_count == VFX_MAX_LAYERS) return (Texture2D){0};
+    if (tex3d_count == TEX3D_MAX) return (Texture2D){0};
     strcpy(tex3d[tex3d_count].name, name);
     tex3d[tex3d_count].tex = load_3d(name);
     return tex3d[tex3d_count++].tex;
@@ -60,19 +64,14 @@ void vfx_3d_free_textures(void)
     tex3d_count = 0;
 }
 
-/* Textura e retângulo de uma camada: a textura inteira, ou o quadro branco do shapes (sem textura). */
+/* Textura e retângulo de uma camada: a textura inteira; sem textura, o branco 1x1 (UV de 0 a 1 no quad, como o Godot). */
 typedef struct { Texture2D tex; Rectangle src; } Sprite3d;
 
 static Sprite3d sprite_of(const VfxParticles3d *c)
 {
     Sprite3d s;
-    if (c->texture[0]) {
-        s.tex = vfx_3d_texture(c->texture);
-        s.src = (Rectangle){0, 0, (float)s.tex.width, (float)s.tex.height};
-    } else {
-        s.tex = GetShapesTexture();
-        s.src = GetShapesTextureRectangle();
-    }
+    s.tex = c->texture[0] ? vfx_3d_texture(c->texture) : vfx_mat3d_white();
+    s.src = (Rectangle){0, 0, (float)s.tex.width, (float)s.tex.height};
     return s;
 }
 
@@ -175,14 +174,76 @@ static void draw_particle(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam
     else draw_facing(c, q, cam, s);
 }
 
-/* Partículas vivas de uma camada, com o blend da camada. Textura que não carregou: não desenha (como o flipbook). */
-static void draw_layer(const VfxParticles3d *c, const VfxSim3d *s, Camera3D cam)
+/* Vetores de câmera para o billboard de malha: x à direita, y para cima, z para a câmera; `angle` gira x e y. */
+static void camera_axes(Camera3D cam, float angle, float cols[3][3])
+{
+    float f[3] = {cam.target.x - cam.position.x, cam.target.y - cam.position.y, cam.target.z - cam.position.z};
+    float up[3] = {0, 1, 0}, r[3], u[3], a = angle * DEG, ca = cosf(a), sa = sinf(a);
+    unit3(f);
+    cross3(f, up, r);
+    unit3(r);
+    cross3(r, f, u);
+    for (int i = 0; i < 3; i++) {
+        cols[0][i] = ca * r[i] + sa * u[i];
+        cols[1][i] = -sa * r[i] + ca * u[i];
+        cols[2][i] = -f[i];
+    }
+}
+
+/* Matriz do modelo de uma partícula: colunas x, y e z (× a escala da partícula em cada eixo) e a posição.
+ * Sem billboard, as colunas são as do transform (já com a escala dele). Com billboard, são as da câmera, com o
+ * comprimento de cada coluna do transform como escala. */
+static Matrix mesh_matrix(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam)
+{
+    float cols[3][3];
+    const float *m = c->transform;
+    Matrix mt = {0};
+    if (c->billboard == VFX_BB_NONE) {
+        for (int k = 0; k < 3; k++)
+            for (int i = 0; i < 3; i++) cols[k][i] = m[3 * i + k] * q->size[k];
+    } else {
+        camera_axes(cam, q->angle, cols);
+        for (int k = 0; k < 3; k++)
+            for (int i = 0; i < 3; i++) cols[k][i] *= axis_len(m, k) * q->size[k];
+    }
+    mt.m0 = cols[0][0]; mt.m1 = cols[0][1]; mt.m2 = cols[0][2];
+    mt.m4 = cols[1][0]; mt.m5 = cols[1][1]; mt.m6 = cols[1][2];
+    mt.m8 = cols[2][0]; mt.m9 = cols[2][1]; mt.m10 = cols[2][2];
+    mt.m12 = q->pos[0]; mt.m13 = q->pos[1]; mt.m14 = q->pos[2]; mt.m15 = 1;
+    return mt;
+}
+
+/* Uma malha por partícula viva, com o material da camada e a cor da partícula (colDiffuse). */
+static void draw_meshes(const VfxParticles3d *c, const VfxSim3d *s, Camera3D cam, Material *mat)
+{
+    const Model *m = vfx_mat3d_model(c->mesh);
+    if (!m) return;
+    for (int i = 0; i < s->count; i++) {
+        Matrix mt = mesh_matrix(c, &s->p[i], cam);
+        mat->maps[MATERIAL_MAP_DIFFUSE].color = tint_of(s->p[i].rgba);
+        for (int k = 0; k < m->meshCount; k++) DrawMesh(m->meshes[k], *mat, mt);
+    }
+}
+
+/* Contexto do desenho de uma camada: a câmera, o índice da camada e o quadro dela (desde o start). */
+typedef struct { Camera3D cam; int layer, elapsed; } DrawCtx;
+
+/* Partículas vivas de uma camada, com o blend e o material da camada. Textura que não carregou: não desenha (como o
+ * flipbook). */
+static void draw_layer(const VfxParticles3d *c, const VfxSim3d *s, const DrawCtx *ctx)
 {
     Sprite3d sp = sprite_of(c);
-    if (sp.tex.id == 0) return;
+    Material mat;
+    if (sp.tex.id == 0 || !vfx_mat3d_begin(c, ctx->layer, ctx->elapsed, &mat)) return;
+    mat.maps[MATERIAL_MAP_DIFFUSE].texture = sp.tex;
     BeginBlendMode(c->blend == VFX_BLEND_ADD ? BLEND_ADDITIVE : BLEND_ALPHA);
-    for (int i = 0; i < s->count; i++) draw_particle(c, &s->p[i], cam, sp);
+    if (c->mesh[0]) {
+        draw_meshes(c, s, ctx->cam, &mat);
+    } else {
+        for (int i = 0; i < s->count; i++) draw_particle(c, &s->p[i], ctx->cam, sp);
+    }
     EndBlendMode();
+    vfx_mat3d_end(c);
 }
 
 static int prio(const VfxEffect *e, int i) { return e->layers[i].as.particles3d.priority; }
@@ -214,20 +275,25 @@ static Camera3D camera_of(const VfxCamera *c)
 }
 
 /* Camadas particles3d, na ordem de prioridade, com a câmera do efeito. Sem escrita de profundidade: as partículas
- * somam e não se tapam. trail3d ainda não desenha (a 6E troca isso). */
-void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims)
+ * somam e não se tapam. trail3d ainda não desenha (a 6E troca isso). `frame` é o quadro atual do efeito. */
+void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, int frame)
 {
     int ord[VFX_MAX_LAYERS], n;
-    Camera3D cam;
+    DrawCtx ctx;
     if (!e) return;
     n = order_of(e, ord);
     if (n == 0) return;
-    cam = camera_of(&e->camera);
-    BeginMode3D(cam);
+    ctx.cam = camera_of(&e->camera);
+    BeginMode3D(ctx.cam);
     rlDrawRenderBatchActive();
     rlDisableDepthMask();
-    rlDisableBackfaceCulling(); /* material do Godot é cull disabled: a face de trás também aparece */
-    for (int k = 0; k < n; k++) draw_layer(&e->layers[ord[k]].as.particles3d, &sims[ord[k]], cam);
+    for (int k = 0; k < n; k++) {
+        int i = ord[k];
+        ctx.layer = i;
+        ctx.elapsed = frame - e->layers[i].start;
+        if (ctx.elapsed < 0) continue;
+        draw_layer(&e->layers[i].as.particles3d, &sims[i], &ctx);
+    }
     rlDrawRenderBatchActive();
     rlEnableBackfaceCulling();
     rlEnableDepthMask();

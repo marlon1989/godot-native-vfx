@@ -5,14 +5,22 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { importarTscn } = require("../web/godot_import.js");
+const { importarTscn, classificarShader } = require("../web/godot_import.js");
 const { serializar } = require("../web/efeito.js");
 const { spawnSync } = require("node:child_process");
 const os = require("node:os");
 
 const DEMO = path.join(__dirname, "..", "sprites", "demo");
 const ler = (rel) => fs.readFileSync(path.join(DEMO, rel), "utf8");
-const efeito = (rel, id) => importarTscn(ler(rel), id || "teste");
+// Leitor de res://, como a página passa ao importador: o caminho relativo a sprites/demo.
+const lerRes = (res) => ler(res.replace("res://", ""));
+const efeito = (rel, id) => importarTscn(ler(rel), id || "teste", lerRes);
+const PREFABS = [
+  "Prefabs/AoE01.tscn", "Prefabs/AoE02.tscn", "Prefabs/vfx_Projectile01.tscn",
+  "Prefabs/vfx_Projectile01_Impact.tscn", "Prefabs/vfx_Projectile01_Muzzle.tscn",
+  "Prefabs/vfx_Projectile02.tscn", "Prefabs/vfx_Projectile02_Impact.tscn",
+  "Prefabs/vfx_Projectile02_Muzzle.tscn", "Scenes/VFX_Sparks.tscn",
+];
 const camada = (e, nome) => {
   const c = e.layers.find((l) => l.name === nome);
   assert.ok(c, "camada " + nome + " existe");
@@ -141,21 +149,151 @@ test("draw: QuadMesh com tamanho padrão [1,1]; ArrayMesh vira o caminho do .obj
   assert.deepEqual(camada(e, "B").draw, { mesh: "demo/Models/Ring.obj" });
 });
 
-test("shader: nome do arquivo sem extensão; GradientTexture2D sem campos usa os padrões do Godot", () => {
+test("shader externo (.tres) é lido por ler e classificado; GradientTexture2D sem campos usa os padrões do Godot", () => {
   const e = importarTscn(CENA(
-    EXT("Shader", "s", "res://Shaders/S_Test.tres"),
+    EXT("Shader", "s", "res://Shaders/S_Shader01.tres"),
     SUB("GradientTexture2D", "G2", []),
     SUB("ShaderMaterial", "SM", ['shader = ExtResource("s")', 'shader_parameter/Mask = SubResource("G2")',
       "shader_parameter/Speed = Vector2(0, -2)"]),
     RAIZ,
-    NO("P", "GPUParticles3D", ".", ['material_override = SubResource("SM")'])), "d");
+    NO("P", "GPUParticles3D", ".", ['material_override = SubResource("SM")'])), "d", lerRes);
+  // Sem MainTex na instância: o uniform de textura fica de fora (o runtime usa branco).
   assert.deepEqual(camada(e, "P").material, {
-    shader: "S_Test",
+    shader: "godot_scroll",
+    blend: "add",
+    cull: "disabled",
+    billboard: "none",
+    priority: 0,
     uniforms: {
       Mask: { gradient: [[0, "#000000ff"], [1, "#ffffffff"]], from: [0, 0], to: [1, 0], repeat: 0 },
       Speed: [0, -2],
     },
   });
+});
+
+test("6D: uniform padrão do código preenche o que a instância não define (DissolveTiling [1,1]); a instância vence", () => {
+  const e = importarTscn(CENA(
+    EXT("Shader", "s", "res://Shaders/S_Fire.tres"),
+    EXT("Texture2D", "1_a", "res://Textures/Beam01.png"),
+    SUB("ShaderMaterial", "SM", ['shader = ExtResource("s")', 'shader_parameter/MainTex = ExtResource("1_a")',
+      "shader_parameter/DissolveAmount = 0.5"]),
+    RAIZ,
+    NO("P", "GPUParticles3D", ".", ['material_override = SubResource("SM")'])), "d", lerRes);
+  assert.deepEqual(camada(e, "P").material, {
+    shader: "godot_dissolve",
+    blend: "add",
+    cull: "back",
+    billboard: "particles",
+    priority: 0,
+    uniforms: {
+      MainTex: "demo/Textures/Beam01.png",
+      DissolveTiling: [1, 1],
+      DissolveSpeed: [0, 0],
+      DissolveAmount: 0.5,
+    },
+  });
+});
+
+test("6D: uniforms que não são de nenhum shader portado são erro com o nome do shader", () => {
+  const codigo = 'code = "shader_type spatial;\\nrender_mode blend_add;\\nuniform vec2 Speed;\\nuniform sampler2D MainTex;"';
+  assert.throws(() => importarTscn(CENA(
+    SUB("VisualShader", "VS", [codigo]),
+    SUB("ShaderMaterial", "SM", ['shader = SubResource("VS")']),
+    RAIZ,
+    NO("P", "GPUParticles3D", ".", ['material_override = SubResource("SM")'])), "d"), /shader VS/);
+});
+
+test("6D: shader externo sem ler é erro com o nome do arquivo", () => {
+  assert.throws(() => importarTscn(CENA(
+    EXT("Shader", "s", "res://Shaders/S_Test.tres"),
+    SUB("ShaderMaterial", "SM", ['shader = ExtResource("s")']),
+    RAIZ,
+    NO("P", "GPUParticles3D", ".", ['material_override = SubResource("SM")'])), "d"), /S_Test/);
+});
+
+test("6D: classificação das 13 VisualShaders da demo (shader, blend, cull, billboard)", () => {
+  const INLINE = /\[sub_resource type="VisualShader" id="([^"]+)"\]\ncode = "([\s\S]*?)"\n/g;
+  const achados = {};
+  for (const rel of PREFABS) {
+    for (const m of ler(rel).matchAll(INLINE)) {
+      achados[path.basename(rel) + " " + m[1]] = classificarShader(m[2], m[1]);
+    }
+  }
+  for (const rel of ["Shaders/S_Shader01.tres", "Shaders/S_Shader01ALT.tres", "Shaders/S_Fire.tres"]) {
+    achados[rel] = classificarShader(/^\[resource\]\ncode = "([\s\S]*?)"\n/m.exec(ler(rel))[1], rel);
+  }
+  const resumo = {};
+  for (const k of Object.keys(achados)) {
+    const v = achados[k];
+    resumo[k] = [v.shader, v.blend, v.cull, v.billboard];
+  }
+  assert.deepEqual(resumo, {
+    "AoE02.tscn VisualShader_6khyn": ["godot_scroll", "add", "disabled", "none"],
+    "AoE02.tscn VisualShader_6i4xr": ["godot_dissolve", "mix", "back", "particles"],
+    "vfx_Projectile01.tscn VisualShader_25dc1": ["godot_scroll", "mix", "disabled", "none"],
+    "vfx_Projectile01.tscn VisualShader_t4idc": ["godot_scroll", "add", "disabled", "none"],
+    "vfx_Projectile01.tscn VisualShader_6i4xr": ["godot_dissolve", "mix", "back", "particles"],
+    "vfx_Projectile01_Impact.tscn VisualShader_b0ixi": ["godot_dissolve", "add", "back", "particles"],
+    "vfx_Projectile02.tscn VisualShader_1hcqy": ["godot_scroll", "add", "disabled", "none"],
+    "vfx_Projectile02.tscn VisualShader_7mmxw": ["godot_scroll", "mix", "disabled", "none"],
+    "vfx_Projectile02.tscn VisualShader_t4idc": ["godot_scroll", "add", "disabled", "none"],
+    "vfx_Projectile02.tscn VisualShader_6i4xr": ["godot_dissolve", "mix", "back", "particles"],
+    "Shaders/S_Shader01.tres": ["godot_scroll", "add", "disabled", "none"],
+    "Shaders/S_Shader01ALT.tres": ["godot_scroll", "add", "disabled", "particles"],
+    "Shaders/S_Fire.tres": ["godot_dissolve", "add", "back", "particles"],
+  });
+});
+
+test("6D: materiais de shader dos prefabs (HalfSphere de AoE02, Fire, ShockwaveRings, CapsuleDark)", () => {
+  const halfSphere = camada(efeito("Prefabs/AoE02.tscn"), "HalfSphere").material;
+  assert.equal(halfSphere.shader, "godot_scroll");
+  assert.deepEqual([halfSphere.blend, halfSphere.cull, halfSphere.billboard], ["add", "disabled", "none"]);
+  assert.deepEqual(halfSphere.uniforms.Speed, [0.5, 0.8]);
+  const fogo = camada(efeito("Prefabs/AoE02.tscn"), "Fire").material;
+  assert.equal(fogo.shader, "godot_dissolve");
+  assert.deepEqual([fogo.blend, fogo.cull, fogo.billboard], ["add", "back", "particles"]);
+  assert.equal(fogo.uniforms.DissolveAmount, 0.9);
+  assert.deepEqual(fogo.uniforms.DissolveSpeed, [0, 0.7]);
+  assert.deepEqual(fogo.uniforms.DissolveTiling, [1, 1]);
+  assert.equal(fogo.uniforms.DissolveTex, "demo/Textures/Texture02.png");
+  const anel = camada(efeito("Prefabs/AoE01.tscn"), "ShockwaveRings").material;
+  assert.deepEqual([anel.shader, anel.blend, anel.cull, anel.billboard], ["godot_scroll", "add", "disabled", "particles"]);
+  assert.deepEqual(anel.uniforms.Speed, [0, 1.5]);
+  const capsula = camada(efeito("Prefabs/vfx_Projectile01.tscn"), "CapsuleDark").material;
+  assert.deepEqual([capsula.shader, capsula.blend, capsula.cull], ["godot_scroll", "mix", "disabled"]);
+  assert.deepEqual(capsula.uniforms.Speed, [0, -1.5]);
+});
+
+test("6D: todo material de shader da demo traz as texturas do seu shader (nenhum uniform de textura cai fora)", () => {
+  const SAMPLERS = { godot_scroll: ["MainTex", "Mask"], godot_dissolve: ["MainTex", "DissolveTex"] };
+  let usados = 0;
+  for (const rel of PREFABS) {
+    for (const c of efeito(rel).layers) {
+      const m = c.material;
+      if (!m || !m.shader) continue;
+      usados++;
+      for (const nome of SAMPLERS[m.shader]) assert.ok(m.uniforms[nome], rel + " " + c.name + ": " + nome);
+    }
+  }
+  assert.equal(usados, 17, "17 GPUParticles3D com ShaderMaterial nos prefabs (3 + 5 + 4 + 1 + 4)");
+});
+
+test("6D: render_priority do ShaderMaterial vira material.priority (CapsuleBright 2, CapsuleDark 1, CapsuleSmall 3, Smoke -1; AoE02 Smoke -1)", () => {
+  const proj = efeito("Prefabs/vfx_Projectile01.tscn");
+  assert.equal(camada(proj, "CapsuleBright").material.priority, 2);
+  assert.equal(camada(proj, "CapsuleDark").material.priority, 1);
+  assert.equal(camada(proj, "CapsuleSmall").material.priority, 3);
+  assert.equal(camada(proj, "Smoke").material.priority, -1);
+  assert.equal(camada(efeito("Prefabs/AoE02.tscn"), "Smoke").material.priority, -1);
+});
+
+test("6D: os shaders que os prefabs referenciam são os portados e existem em shaders/", () => {
+  const nomes = new Set();
+  for (const rel of PREFABS) {
+    for (const c of efeito(rel).layers) if (c.material && c.material.shader) nomes.add(c.material.shader);
+  }
+  assert.deepEqual([...nomes].sort(), ["godot_dissolve", "godot_scroll"]);
+  for (const n of nomes) assert.ok(fs.existsSync(path.join(__dirname, "..", "shaders", n + ".fs")), "shaders/" + n + ".fs");
 });
 
 test("trail3d: nó com script GPUTrail3D.gd; defaults length 100 e length_seconds = 100/60 arredondado", () => {
@@ -212,10 +350,11 @@ test("AoE01 ImpactParticles: quantidade, vida, explosão, aleatoriedade, velocid
   assert.equal(p.material.texture, "demo/Textures/Beam01.png");
 });
 
-test("AoE01 Cylinder: mesh .obj, shader S_Shader01 com Speed e Mask (gradiente padrão, from, to, repeat)", () => {
+test("AoE01 Cylinder: mesh .obj, shader godot_scroll (S_Shader01) com Speed, MainTex e Mask (gradiente, from, to, repeat)", () => {
   const c = camada(efeito("Prefabs/AoE01.tscn"), "Cylinder");
   assert.deepEqual(c.draw, { mesh: "demo/Models/Cylinder.obj" });
-  assert.equal(c.material.shader, "S_Shader01");
+  assert.equal(c.material.shader, "godot_scroll");
+  assert.equal(c.material.uniforms.MainTex, "demo/Textures/Texture04.png");
   assert.deepEqual(c.material.uniforms.Speed, [0, -2]);
   assert.deepEqual(c.material.uniforms.Mask, {
     gradient: [[0, "#000000ff"], [1, "#ffffffff"]], from: [1, 0], to: [1, 1], repeat: 1,

@@ -1,5 +1,5 @@
-/* Fase 6C: camadas particles3d (todos os campos da simulação) e trail3d, a câmera e o chão da raiz. O resto do
- * JSON (shaders de material, por exemplo) é ignorado. */
+/* Fase 6C/6D: camadas particles3d (todos os campos da simulação, o material e a malha) e trail3d, a câmera e o chão
+ * da raiz. O material com shader fica em vfx_json_mat.c. */
 #include <math.h>
 #include <string.h>
 #include "vfx_json_int.h"
@@ -14,8 +14,7 @@ static const Faixa SPREAD = {0, 180, 0};
 /* Objeto de onde se lêem os campos: a própria camada (grupo NULL) ou um sub-objeto, como "emission". */
 typedef struct { const Where *w; const cJSON *o; const char *grupo; } Campo;
 
-/* Lista de n números finitos com |v| <= VFX_LIMIT em out; 0 = ok, 1 = não é essa lista. */
-static int read_nums(const cJSON *arr, int n, float *out)
+int read_nums(const cJSON *arr, int n, float *out)
 {
     if (!cJSON_IsArray(arr) || cJSON_GetArraySize(arr) != n) return 1;
     for (int i = 0; i < n; i++) {
@@ -26,15 +25,8 @@ static int read_nums(const cJSON *arr, int n, float *out)
     return 0;
 }
 
-/* Caminho em sprites/: sem barra inicial, sem "\" nem "..", e terminado em ".png". */
-static int textura_ok(const char *s)
-{
-    size_t n = strlen(s);
-    return s[0] != '/' && !strchr(s, '\\') && !strstr(s, "..") && n > 4 && strcmp(s + n - 4, ".png") == 0;
-}
-
 /* Campo de um objeto dentro da camada: "campo layers[i].sub.key ausente ou inválido". */
-static int bad_nested(const Where *w, const char *sub, const char *key)
+int bad_nested(const Where *w, const char *sub, const char *key)
 {
     return fail(w->c, w->line, "campo \"layers[%d].%s.%s\" ausente ou inválido", w->layer, sub, key);
 }
@@ -154,7 +146,7 @@ static int parse_material(const Where *w, VfxParticles3d *p)
     tex = cJSON_GetObjectItemCaseSensitive(m, "texture");
     blend = cJSON_GetObjectItemCaseSensitive(m, "blend");
     if (tex && !cJSON_IsNull(tex)) {
-        if (!cJSON_IsString(tex) || strlen(tex->valuestring) >= VFX_NAME_LEN || !textura_ok(tex->valuestring))
+        if (!cJSON_IsString(tex) || strlen(tex->valuestring) >= VFX_NAME_LEN || !caminho_ok(tex->valuestring, ".png"))
             return bad_nested(w, "material", "texture");
         strcpy(p->texture, tex->valuestring);
     }
@@ -180,19 +172,20 @@ static int parse_material3d(const Where *w, VfxParticles3d *p)
     return int_in(&km, "priority", -128, 127, &p->priority);
 }
 
-/* "draw": o size [w, h] só vale com a malha "quad" (ou sem malha); outra malha, draw null ou ausente = [1,1]. */
-static int parse_draw(const Where *w, float *size)
+/* "draw": a malha "quad" com size [w, h] (padrão [1,1]) ou um .obj em sprites/ (parse_mesh, que ignora o size);
+ * draw null ou ausente = quad [1,1]. */
+static int parse_draw(const Where *w, VfxParticles3d *p)
 {
     const cJSON *d = cJSON_GetObjectItemCaseSensitive(w->obj, "draw");
     const cJSON *mesh, *sz;
-    size[0] = size[1] = 1;
+    p->size[0] = p->size[1] = 1;
     if (!d || cJSON_IsNull(d)) return 0;
     if (!cJSON_IsObject(d)) return bad_field(w, "draw");
     mesh = cJSON_GetObjectItemCaseSensitive(d, "mesh");
-    if (mesh && !(cJSON_IsString(mesh) && strcmp(mesh->valuestring, "quad") == 0)) return 0;
+    if (mesh && !(cJSON_IsString(mesh) && strcmp(mesh->valuestring, "quad") == 0)) return parse_mesh(w, mesh, p);
     sz = cJSON_GetObjectItemCaseSensitive(d, "size");
     if (!sz) return 0;
-    return read_nums(sz, 2, size) ? bad_nested(w, "draw", "size") : 0;
+    return read_nums(sz, 2, p->size) ? bad_nested(w, "draw", "size") : 0;
 }
 
 /* Padrões do Godot 4.4 para os campos que faltam (o importador já escreve todos). Zera o resto. */
@@ -257,11 +250,11 @@ static int parse_motion3d(const Where *w, VfxParticles3d *p)
            parse_param(w, "damping", 0, &p->damping) || parse_param(w, "angle", -VFX_LIMIT, &p->angle);
 }
 
-/* "scale": {min,max,curve} ou {min,max,curve_xyz:[cx,cy,cz]}: cx na largura, cy na altura; cz não entra no billboard. */
+/* "scale": {min,max,curve} ou {min,max,curve_xyz:[cx,cy,cz]}: cx na largura, cy na altura e cz na profundidade (só a
+ * malha usa; o billboard de quad não). */
 static int parse_scale3d(const Where *w, VfxParticles3d *p)
 {
     const cJSON *o, *xyz;
-    VfxParam z;
     if (parse_param(w, "scale", 0, &p->scale)) return 1;
     o = cJSON_GetObjectItemCaseSensitive(w->obj, "scale");
     xyz = o ? cJSON_GetObjectItemCaseSensitive(o, "curve_xyz") : NULL;
@@ -269,7 +262,7 @@ static int parse_scale3d(const Where *w, VfxParticles3d *p)
     if (!cJSON_IsArray(xyz) || cJSON_GetArraySize(xyz) != 3) return bad_nested(w, "scale", "curve_xyz");
     return parse_curve(w, "scale.curve_xyz", cJSON_GetArrayItem(xyz, 0), &p->scale) ||
            parse_curve(w, "scale.curve_xyz", cJSON_GetArrayItem(xyz, 1), &p->scale_y) ||
-           parse_curve(w, "scale.curve_xyz", cJSON_GetArrayItem(xyz, 2), &z);
+           parse_curve(w, "scale.curve_xyz", cJSON_GetArrayItem(xyz, 2), &p->scale_z);
 }
 
 /* "color" [r,g,b,a] HDR; "color_ramp" (gradiente [[t,"#hex"]]) e "alpha_curve" (curva), se houver. */
@@ -326,8 +319,8 @@ static int parse_particles3d(const Where *w, VfxParticles3d *p)
     if (parse_transform(w, p->transform) || parse_life3d(w, p)) return 1;
     if (parse_emitter(w, p) || parse_emission(w, p) || parse_motion3d(w, p)) return 1;
     if (parse_scale3d(w, p) || parse_color3d(w, p) || parse_turbulence(w, p) || parse_collision(w, p)) return 1;
-    if (parse_material(w, p) || parse_material3d(w, p)) return 1;
-    return parse_draw(w, p->size);
+    if (parse_material(w, p) || parse_material3d(w, p) || parse_shader3d(w, p)) return 1;
+    return parse_draw(w, p);
 }
 
 static int parse_trail3d(const Where *w, VfxTrail3d *t)

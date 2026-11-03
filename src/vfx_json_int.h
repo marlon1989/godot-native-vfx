@@ -16,8 +16,19 @@ int bad_field(const Where *w, const char *key);
 /* Número em `key`; required = 0 e ausente devolve 0 e não mexe em *v. */
 int get_num(const Where *w, const char *key, int required, double *v);
 
+/* Lista de n números finitos com |v| <= VFX_LIMIT em out (vfx_json3d.c); 0 = ok, 1 = não é essa lista. */
+int read_nums(const cJSON *arr, int n, float *out);
+/* Caminho em sprites/ terminado em `ext` (".png", ".obj"): sem barra inicial, sem "\" nem ".."; 1 = válido. */
+int caminho_ok(const char *s, const char *ext);
+/* "campo layers[i].sub.key ausente ou inválido" (vfx_json3d.c); sempre 1. */
+int bad_nested(const Where *w, const char *sub, const char *key);
+
 /* Camadas 3D (vfx_json3d.c): tipo "particles3d" ou "trail3d"; 0 = ok. */
 int parse_3d_layer(const Where *w, const char *type, VfxLayer *l);
+/* Material com shader (shader, cull, uniforms) de uma camada particles3d (vfx_json_mat.c); 0 = ok. */
+int parse_shader3d(const Where *w, VfxParticles3d *p);
+/* draw.mesh com um caminho .obj em sprites/ (vfx_json_mat.c); 0 = ok. */
+int parse_mesh(const Where *w, const cJSON *mesh, VfxParticles3d *p);
 /* "camera" e "floor" da raiz; ausentes = padrão. 0 = ok. */
 int parse_camera(const Where *w, VfxCamera *c);
 int parse_floor(const Where *w, VfxEffect *e);

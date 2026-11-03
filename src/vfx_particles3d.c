@@ -105,11 +105,12 @@ static void spawn_pose(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q)
     for (int i = 0; i < 3; i++) q->pos[i] += c->transform[9 + i];
 }
 
-/* Aparência na idade k: escala × curvas (x, y), cor HDR × rampa e alfa × curva. */
+/* Aparência na idade k: escala × curvas (x, y, z), cor HDR × rampa e alfa × curva. */
 static void look(VfxP3d *q, const VfxParticles3d *c)
 {
     int k = vfx_curve_index(q->age / q->life);
     float cx = curve_at(&c->scale, k), cy = c->scale_y.has_curve ? curve_at(&c->scale_y, k) : cx;
+    float cz = c->scale_z.has_curve ? curve_at(&c->scale_z, k) : cx;
     float mul[4] = {1, 1, 1, 1};
     if (c->color_ramp.has_gradient) {
         const VfxColor *g = &c->color_ramp.samples[k];
@@ -120,6 +121,7 @@ static void look(VfxP3d *q, const VfxParticles3d *c)
     }
     q->size[0] = q->base * cx;
     q->size[1] = q->base * cy;
+    q->size[2] = q->base * cz;
     for (int i = 0; i < 3; i++) q->rgba[i] = c->color[i] * mul[i];
     q->rgba[3] = c->color[3] * mul[3] * curve_at(&c->alpha, k);
 }

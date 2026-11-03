@@ -1,212 +1,19 @@
-// Fase 6A: importa o texto de um .tscn do Godot 4.4 e devolve o objeto do efeito (JSON do VFX).
-// Funções puras: sem DOM e sem fs. Regras e defaults: PLANO_VFX.md, "Fase 6: formato 3D".
+// Fase 6A/6D: importa o texto de um .tscn do Godot 4.4 e devolve o objeto do efeito (JSON do VFX).
+// Funções puras: sem DOM e sem fs (o leitor de res:// vem de fora). O parser de texto está em godot_tscn.js.
+// Regras e defaults: PLANO_VFX.md, "Fase 6: formato 3D".
 var GodotImport = (function () {
+  var tscn = typeof module !== "undefined" ? require("./godot_tscn.js") : GodotTscn;
   var FPS = 60;
   var BLEND = ["mix", "add", "sub", "mul"];
   var BILLBOARD = ["none", "enabled", "fixed_y", "particles"];
   var CULL = ["back", "front", "disabled"];
   var COR_PADRAO = [0, 0, 0, 1, 1, 1, 1, 1]; // gradiente padrão do Godot: preto opaco -> branco opaco
   var IDENTIDADE = { b: [1, 0, 0, 0, 1, 0, 0, 0, 1], o: [0, 0, 0] };
-  var ESCAPES = { n: "\n", t: "\t" };
-
-  // ---------- Parser do texto de cena ----------
-
-  // Saldo de ( [ { fora de strings; uma string aberta conta como nível (code = "..." tem quebras de linha).
-  function saldo(s) {
-    var d = 0, str = false;
-    for (var i = 0; i < s.length; i++) {
-      var c = s[i];
-      if (str) { if (c === "\\") i++; else if (c === '"') str = false; }
-      else if (c === '"') str = true;
-      else if (c === "(" || c === "[" || c === "{") d++;
-      else if (c === ")" || c === "]" || c === "}") d--;
-    }
-    return str ? d + 1 : d;
-  }
-
-  // Seções: {cab: texto entre colchetes, linhas: ["chave = valor", ...]}. Valores multilinha são juntados.
-  function secoes(texto) {
-    var out = [], atual = null, pend = null;
-    texto.split("\n").forEach(function (bruta) {
-      var t = bruta.trim();
-      if (pend !== null) {
-        pend += "\n" + bruta; // linha crua: dentro de code = "..." a indentação é conteúdo
-        if (saldo(pend) <= 0) { atual.linhas.push(pend); pend = null; }
-      } else if (t === "") {
-        return;
-      } else if (t[0] === "[" && saldo(t) === 0) {
-        atual = { cab: t.slice(1, -1), linhas: [] };
-        out.push(atual);
-      } else if (saldo(t) > 0) {
-        pend = t;
-      } else {
-        atual.linhas.push(t);
-      }
-    });
-    return out;
-  }
-
-  // Atributos do cabeçalho: name="X", type="Y", parent=".", id=ID, node_paths=PackedStringArray("a").
-  function atributos(cab) {
-    var out = {}, re = /(\w+)=("(?:[^"\\]|\\.)*"|[^\s"(]+(?:\([^)]*\))?)/g, m;
-    while ((m = re.exec(cab))) {
-      out[m[1]] = m[2][0] === '"' ? m[2].slice(1, -1) : m[2];
-    }
-    return out;
-  }
-
-  function lerValor(s) { return valorEm({ s: s, i: 0 }); }
-
-  function pular(p) { while (p.i < p.s.length && /\s/.test(p.s[p.i])) p.i++; }
-
-  function valorEm(p) {
-    pular(p);
-    var c = p.s[p.i];
-    if (c === '"') return texto(p);
-    if (c === "&") { p.i++; return texto(p); } // StringName
-    if (c === "[") return itens(p, "]");
-    if (c === "{") return dicionario(p);
-    if (c !== undefined && /[-+.\d]/.test(c)) return numero(p);
-    return identificador(p);
-  }
-
-  function texto(p) {
-    if (p.s[p.i] !== '"') throw new Error("string esperada na posição " + p.i);
-    var out = "";
-    for (p.i++; p.i < p.s.length && p.s[p.i] !== '"'; p.i++) {
-      if (p.s[p.i] === "\\") { p.i++; out += ESCAPES[p.s[p.i]] || p.s[p.i]; }
-      else out += p.s[p.i];
-    }
-    if (p.i >= p.s.length) throw new Error("string sem fechamento");
-    p.i++;
-    return out;
-  }
-
-  function numero(p) {
-    var m = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/.exec(p.s.slice(p.i));
-    if (!m) throw new Error("número inválido na posição " + p.i);
-    p.i += m[0].length;
-    return Number(m[0]);
-  }
-
-  // true, false, null ou Nome(args): SubResource("id"), ExtResource("id"), Vector2(...), Transform3D(...)...
-  function identificador(p) {
-    var m = /^[A-Za-z_]\w*/.exec(p.s.slice(p.i));
-    if (!m) throw new Error("valor inesperado na posição " + p.i + ": " + p.s.slice(p.i, p.i + 20));
-    p.i += m[0].length;
-    var nome = m[0];
-    if (nome === "true") return true;
-    if (nome === "false") return false;
-    if (nome === "null") return null;
-    if (p.s[p.i] !== "(") throw new Error("identificador inesperado: " + nome);
-    return construir(nome, itens(p, ")"));
-  }
-
-  function construir(nome, args) {
-    if (nome === "SubResource") return { ref: "sub", id: args[0] };
-    if (nome === "ExtResource") return { ref: "ext", id: args[0] };
-    if (nome === "NodePath") return args[0];
-    return args;
-  }
-
-  // Itens até o fechamento; "chave: valor" vira {chave, valor} (dicionários e Object(...)).
-  function itens(p, fim) {
-    var out = [];
-    p.i++;
-    for (;;) {
-      pular(p);
-      var c = p.s[p.i];
-      if (c === undefined) throw new Error("fechamento " + fim + " ausente");
-      if (c === fim) { p.i++; return out; }
-      if (c === ",") { p.i++; continue; }
-      var v = valorEm(p);
-      pular(p);
-      if (p.s[p.i] === ":") { p.i++; out.push({ chave: v, valor: valorEm(p) }); }
-      else out.push(v);
-    }
-  }
-
-  function dicionario(p) {
-    var o = {};
-    itens(p, "}").forEach(function (it) { o[it.chave] = it.valor; });
-    return o;
-  }
-
-  function propriedades(sec) {
-    var o = {};
-    sec.linhas.forEach(function (st) {
-      var k = st.indexOf("=");
-      o[st.slice(0, k).trim()] = lerValor(st.slice(k + 1));
-    });
-    return o;
-  }
-
-  // Caminho do nó na cena: "." para a raiz; "Pai/Filho" para os demais (como o atributo parent).
-  function caminhoDoNo(no) {
-    if (no.pai === undefined) return ".";
-    return no.pai === "." ? no.nome : no.pai + "/" + no.nome;
-  }
-
-  function indexar(texto) {
-    var r = { nos: [], subs: {}, exts: {}, porCaminho: {} };
-    secoes(texto).forEach(function (sec) {
-      var tipo = sec.cab.split(" ")[0], at = atributos(sec.cab);
-      if (tipo === "node") {
-        var no = { nome: at.name, tipo: at.type, pai: at.parent, props: propriedades(sec) };
-        r.nos.push(no);
-        r.porCaminho[caminhoDoNo(no)] = no;
-      } else if (tipo === "sub_resource") {
-        r.subs[at.id] = { tipo: at.type, props: propriedades(sec) };
-      } else if (tipo === "ext_resource") {
-        r.exts[at.id] = { tipo: at.type, path: at.path };
-      }
-    });
-    return r;
-  }
-
-  // ---------- Matemática do transform (base por linhas + origem) ----------
-
-  function matriz(v) {
-    if (!v) return IDENTIDADE;
-    return { b: v.slice(0, 9), o: v.slice(9, 12) };
-  }
-
-  function multiplicar(A, B) {
-    var out = [];
-    for (var i = 0; i < 3; i++) {
-      for (var j = 0; j < 3; j++) {
-        out.push(A[3 * i] * B[j] + A[3 * i + 1] * B[3 + j] + A[3 * i + 2] * B[6 + j]);
-      }
-    }
-    return out;
-  }
-
-  // P composto com C: o filho em coordenadas do pai.
-  function compor(P, C) {
-    var o = [0, 1, 2].map(function (i) {
-      return P.b[3 * i] * C.o[0] + P.b[3 * i + 1] * C.o[1] + P.b[3 * i + 2] * C.o[2] + P.o[i];
-    });
-    return { b: multiplicar(P.b, C.b), o: o };
-  }
-
-  // Transform no mundo: compõe com os pais; o nó raiz não entra.
-  function mundo(no, r) {
-    if (no.pai === undefined) return IDENTIDADE;
-    var local = matriz(no.props.transform);
-    if (no.pai === ".") return local;
-    var pai = r.porCaminho[no.pai];
-    return pai ? compor(mundo(pai, r), local) : local;
-  }
-
-  // Limpa o ruído de ponto flutuante da composição (sem mudar valores já escritos com até 12 dígitos).
-  function limpar(x) { return Number(x.toPrecision(12)); }
-
-  function transformacao(no, r) {
-    var w = mundo(no, r);
-    return w.b.concat(w.o).map(limpar);
-  }
-
-  // ---------- Recursos, caminhos e curvas ----------
+  // Shaders portados (shaders/godot_*.fs) e os uniforms declarados no código de cada VisualShader que eles cobrem.
+  var PORTADOS = {
+    godot_scroll: ["MainTex", "Mask", "Speed"],
+    godot_dissolve: ["DissolveAmount", "DissolveSpeed", "DissolveTex", "DissolveTiling", "MainTex"],
+  };
 
   function opt(v, padrao) { return v === undefined ? padrao : v; }
   function quadros(segundos) { return Math.round(segundos * FPS); }
@@ -324,13 +131,79 @@ var GodotImport = (function () {
     return out;
   }
 
-  function shaderDe(ref, r) {
+  function nomeDoShader(ref, r) {
     return ref.ref === "ext" ? nomeDoArquivo(r.exts[ref.id].path) : ref.id;
+  }
+
+  // Código GLSL do shader de um ShaderMaterial: VisualShader inline, ou o .tres lido por ler (res://).
+  function codigoDoShader(ref, r) {
+    if (ref.ref === "sub") return r.subs[ref.id].props.code;
+    var res = r.exts[ref.id].path;
+    if (!r.ler) throw new Error("shader " + nomeDoArquivo(res) + ": sem leitor de recursos (ler)");
+    return tscn.indexar(r.ler(res)).recurso.code;
+  }
+
+  // ---------- Shaders: VisualShader do Godot -> shader portado (shaders/godot_*.fs) ----------
+
+  // Valor de um padrão GLSL: vec2(1.0, 2.0) -> [1, 2]; 0.0 -> 0.
+  function valorGlsl(s) {
+    var v = /^vec[234]\((.*)\)$/.exec(s.trim());
+    return v ? v[1].split(",").map(Number) : Number(s);
+  }
+
+  // Declarações `uniform tipo nome [: hint] [= padrão];` do código: nomes e padrões (só os que têm `= valor`).
+  function uniformesDoCodigo(codigo) {
+    var re = /uniform\s+\w+\s+(\w+)\s*(?::[^=;]*)?(?:=\s*([^;]+))?;/g, m, nomes = [], padroes = {};
+    while ((m = re.exec(codigo))) {
+      nomes.push(m[1]);
+      if (m[2] !== undefined) padroes[m[1]] = valorGlsl(m[2]);
+    }
+    return { nomes: nomes, padroes: padroes };
+  }
+
+  // render_mode: blend (padrão mix) e cull (padrão back, como o Godot).
+  function modoDoRender(codigo) {
+    var m = /render_mode\s+([^;]*);/.exec(codigo);
+    var modos = m ? m[1].split(",").map(function (s) { return s.trim(); }) : [];
+    var tem = function (nome) { return modos.indexOf(nome) >= 0; };
+    return {
+      blend: tem("blend_add") ? "add" : tem("blend_sub") ? "sub" : tem("blend_mul") ? "mul" : "mix",
+      cull: tem("cull_disabled") ? "disabled" : tem("cull_front") ? "front" : "back",
+    };
+  }
+
+  // Só o vertex conta: a matriz de billboard vem de INV_VIEW_MATRIX.
+  function billboardDoCodigo(codigo) {
+    var v = codigo.indexOf("void vertex"), f = codigo.indexOf("void fragment");
+    var vertice = v < 0 ? "" : codigo.slice(v, f > v ? f : undefined);
+    return vertice.indexOf("INV_VIEW_MATRIX") >= 0 ? "particles" : "none";
+  }
+
+  // Classifica o código de um VisualShader pelo conjunto exato de uniforms declarados. Outro conjunto é erro.
+  function classificarShader(codigo, nome) {
+    var u = uniformesDoCodigo(codigo), chave = u.nomes.slice().sort().join(","), shader = null;
+    Object.keys(PORTADOS).forEach(function (s) { if (PORTADOS[s].join(",") === chave) shader = s; });
+    if (!shader) throw new Error("shader " + nome + ": uniforms [" + u.nomes.join(", ") + "] não são de nenhum shader portado");
+    var modo = modoDoRender(codigo);
+    return { shader: shader, blend: modo.blend, cull: modo.cull, billboard: billboardDoCodigo(codigo), defaults: u.padroes };
+  }
+
+  // ShaderMaterial: o shader portado, com os padrões do código e os valores da instância por cima.
+  function materialDeShader(p, r) {
+    var c = classificarShader(codigoDoShader(p.shader, r), nomeDoShader(p.shader, r));
+    return {
+      shader: c.shader,
+      uniforms: Object.assign({}, c.defaults, uniformes(p, r)),
+      blend: c.blend,
+      cull: c.cull,
+      billboard: c.billboard,
+      priority: opt(p.render_priority, 0),
+    };
   }
 
   function material(ref, r) {
     var s = subDe(ref, r) || { tipo: "StandardMaterial3D", props: {} }, p = s.props;
-    if (s.tipo === "ShaderMaterial") return { shader: shaderDe(p.shader, r), uniforms: uniformes(p, r) };
+    if (s.tipo === "ShaderMaterial") return materialDeShader(p, r);
     var m = {
       blend: BLEND[opt(p.blend_mode, 0)],
       billboard: BILLBOARD[opt(p.billboard_mode, 0)],
@@ -462,6 +335,48 @@ var GodotImport = (function () {
     return c;
   }
 
+  // ---------- Transform e chão (matemática do Transform3D: base por linhas + origem) ----------
+
+  function matriz(v) {
+    if (!v) return IDENTIDADE;
+    return { b: v.slice(0, 9), o: v.slice(9, 12) };
+  }
+
+  function multiplicar(A, B) {
+    var out = [];
+    for (var i = 0; i < 3; i++) {
+      for (var j = 0; j < 3; j++) {
+        out.push(A[3 * i] * B[j] + A[3 * i + 1] * B[3 + j] + A[3 * i + 2] * B[6 + j]);
+      }
+    }
+    return out;
+  }
+
+  // P composto com C: o filho em coordenadas do pai.
+  function compor(P, C) {
+    var o = [0, 1, 2].map(function (i) {
+      return P.b[3 * i] * C.o[0] + P.b[3 * i + 1] * C.o[1] + P.b[3 * i + 2] * C.o[2] + P.o[i];
+    });
+    return { b: multiplicar(P.b, C.b), o: o };
+  }
+
+  // Transform no mundo: compõe com os pais; o nó raiz não entra.
+  function mundo(no, r) {
+    if (no.pai === undefined) return IDENTIDADE;
+    var local = matriz(no.props.transform);
+    if (no.pai === ".") return local;
+    var pai = r.porCaminho[no.pai];
+    return pai ? compor(mundo(pai, r), local) : local;
+  }
+
+  // Limpa o ruído de ponto flutuante da composição (sem mudar valores já escritos com até 12 dígitos).
+  function limpar(x) { return Number(x.toPrecision(12)); }
+
+  function transformacao(no, r) {
+    var w = mundo(no, r);
+    return w.b.concat(w.o).map(limpar);
+  }
+
   // Topo da caixa no mundo: origem.y + meia altura (size.y / 2) pela escala y da base composta.
   function chao(caixa, r) {
     var w = mundo(caixa, r), tam = opt(caixa.props.size, [2, 2, 2]);
@@ -469,8 +384,10 @@ var GodotImport = (function () {
   }
 
   // Objeto do efeito a partir do texto de um .tscn. Só o GPUParticles3D e o trail viram camada.
-  function importarTscn(texto, id) {
-    var r = indexar(texto);
+  // ler(res://...) devolve o texto de um arquivo do projeto (os .tres de shader); sem ele, shader externo é erro.
+  function importarTscn(texto, id, ler) {
+    var r = tscn.indexar(texto);
+    r.ler = ler;
     var raiz = r.nos.find(function (n) { return n.pai === undefined; });
     var atrasos = (raiz && raiz.props.delays) || {};
     var camadas = [];
@@ -487,7 +404,7 @@ var GodotImport = (function () {
     return e;
   }
 
-  return { importarTscn: importarTscn };
+  return { importarTscn: importarTscn, classificarShader: classificarShader };
 })();
 
 if (typeof module !== "undefined") module.exports = GodotImport;

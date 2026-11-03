@@ -37,6 +37,26 @@ typedef struct {
     int count;
 } VfxUniform;
 
+/* Shader de uma camada: nome (sem extensão) e uniforms numéricos. No 2D, o fonte vem por vfx_load_shader. */
+typedef struct {
+    char shader[VFX_NAME_LEN];
+    VfxUniform uniforms[VFX_MAX_UNIFORMS];
+    int uniform_count;
+} VfxShader;
+
+/* Uniform de textura de um shader 3D (Fase 6D): caminho em sprites/ (path) ou GradientTexture2D (gradient, from, to,
+ * repeat), gerado no runtime. repeat: 0 = clamp, 1 = repeat, 2 = mirror. */
+typedef struct {
+    char name[VFX_NAME_LEN];
+    char path[VFX_NAME_LEN];
+    VfxGradient gradient;
+    float from[2], to[2];
+    int repeat;
+} VfxSampler;
+
+/* Culling do material de shader (Fase 6D): back é o padrão do Godot. */
+typedef enum { VFX_CULL_BACK, VFX_CULL_FRONT, VFX_CULL_DISABLED } VfxCull;
+
 typedef enum { VFX_BLEND_ALPHA, VFX_BLEND_ADD } VfxBlend;
 
 typedef enum {
@@ -112,8 +132,9 @@ typedef struct {
     float direction[3], spread;  /* spread: meio-ângulo do cone, em graus */
     float gravity[3];
     /* speed, radial_accel, damping, angle e scale sorteados entre min e max; a curva multiplica na idade.
-     * scale_y é a curva da altura quando há curve_xyz (sem ela, a altura segue scale). alpha é só a curva. */
-    VfxParam speed, radial, damping, angle, scale, scale_y, alpha;
+     * scale_y e scale_z são as curvas da altura e da profundidade quando há curve_xyz (sem elas, seguem scale).
+     * alpha é só a curva. */
+    VfxParam speed, radial, damping, angle, scale, scale_y, scale_z, alpha;
     float color[4];              /* HDR: sem limite até o desenho */
     VfxGradient color_ramp;      /* multiplica a cor; sem rampa, branco */
     VfxTurbulence turbulence;
@@ -123,6 +144,11 @@ typedef struct {
     char texture[VFX_NAME_LEN];  /* caminho em sprites/ ("demo/Textures/X.png"); "" = quad branco */
     float size[2];               /* draw.size, padrão [1,1] */
     VfxBlend blend;
+    VfxShader shader;            /* material.shader e uniforms numéricos; shader "" = material padrão (Fase 6D) */
+    VfxSampler samplers[VFX_MAX_UNIFORMS]; /* uniforms de textura; shader.uniform_count + sampler_count <= VFX_MAX_UNIFORMS */
+    int sampler_count;
+    VfxCull cull;                /* material.cull: só vale com shader; sem shader a 6C desenha os dois lados */
+    char mesh[VFX_NAME_LEN];     /* draw.mesh: .obj em sprites/ ("demo/Models/X.obj"); "" = quad */
 } VfxParticles3d;
 
 /* Camada trail3d (Fase 6B): só transform e life; o rastro 3D é desenhado na 6E. */
@@ -130,12 +156,6 @@ typedef struct {
     float transform[12];
     int life;
 } VfxTrail3d;
-
-typedef struct {
-    char shader[VFX_NAME_LEN];
-    VfxUniform uniforms[VFX_MAX_UNIFORMS];
-    int uniform_count;
-} VfxShader;
 
 /* Tela: shake do palco (amplitude em px, decay = fração perdida por quadro) e shaders de pós-processamento
  * (`post.shader` vazio = só shake). */

@@ -33,16 +33,23 @@ function doisQuadros() {
   return new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); });
 }
 
+// Nome do shader de uma camada: shader e screen (com shader), ou o material.shader de uma particles3d. Senão, null.
+function shaderDaCamada(camada) {
+  if (camada.type === "shader" || (camada.type === "screen" && camada.shader)) return camada.shader;
+  if (camada.type === "particles3d" && camada.material && camada.material.shader) return camada.material.shader;
+  return null;
+}
+
 // Busca o fonte de cada shader usado pelas camadas e entrega ao runtime (compila no próximo desenho).
 async function carregarShaders() {
   var vistos = {};
   for (var camada of efeito.layers) {
-    var usaShader = camada.type === "shader" || (camada.type === "screen" && camada.shader);
-    if (!usaShader || vistos[camada.shader]) continue;
-    vistos[camada.shader] = true;
-    var resp = await fetch("/shaders/" + encodeURIComponent(camada.shader) + ".fs", { cache: "no-store" });
-    if (!resp.ok) throw new Error("shaders/" + camada.shader + ".fs: HTTP " + resp.status);
-    Module.ccall("vfx_load_shader", "number", ["string", "string"], [camada.shader, await resp.text()]);
+    var nome = shaderDaCamada(camada);
+    if (!nome || vistos[nome]) continue;
+    vistos[nome] = true;
+    var resp = await fetch("/shaders/" + encodeURIComponent(nome) + ".fs", { cache: "no-store" });
+    if (!resp.ok) throw new Error("shaders/" + nome + ".fs: HTTP " + resp.status);
+    Module.ccall("vfx_load_shader", "number", ["string", "string"], [nome, await resp.text()]);
   }
 }
 
@@ -234,12 +241,17 @@ function montarImportar() {
   };
 }
 
+// Leitor de res:// para o importador (os .tres de shader): o caminho relativo a sprites/demo, no FS do wasm.
+function lerRecurso(res) {
+  return Module.FS.readFile("/sprites/demo/" + res.replace("res://", ""), { encoding: "utf8" });
+}
+
 // Um .tscn importado vira efeito novo, como Novo: só vai para o disco no Salvar, e não sobrescreve um arquivo existente.
 async function importarGodot(caminho) {
   if (naoSalvo() && !confirm("Descartar as alterações não salvas?")) return;
   var id = caminho.split("/").pop().replace(/\.tscn$/, "").toLowerCase(), objeto;
   try {
-    objeto = GodotImport.importarTscn(Module.FS.readFile(caminho, { encoding: "utf8" }), id);
+    objeto = GodotImport.importarTscn(Module.FS.readFile(caminho, { encoding: "utf8" }), id, lerRecurso);
   } catch (e) {
     return mostrar(caminho + ": " + e.message);
   }
