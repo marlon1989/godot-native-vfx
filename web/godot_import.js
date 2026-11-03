@@ -419,6 +419,19 @@ var GodotImport = (function () {
     if (caixa) e.floor = chao(caixa, r);
     var vel = velocidadeDaRaiz(raiz, r);
     if (vel) e.motion = { velocity: vel };
+    var we = r.nos.find(function (n) { return n.tipo === "WorldEnvironment"; });
+    if (we && we.props.environment && we.props.environment.ref === "sub") {
+      var env = r.subs[we.props.environment.id];
+      if (env && env.props.glow_enabled === true) {
+        e.glow = {
+          threshold: opt(env.props["glow_hdr_threshold"], 0.5),
+          scale: opt(env.props["glow_hdr_scale"], 1.5),
+          intensity: opt(env.props.glow_intensity, 0.1),
+          levels: [opt(env.props["glow_levels/6"], 0.13), opt(env.props["glow_levels/7"], 0.25)],
+          blend: opt(env.props.glow_blend_mode, 0)
+        };
+      }
+    }
     return e;
   }
 

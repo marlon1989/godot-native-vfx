@@ -1,5 +1,6 @@
 /* Camada screen: shake do palco inteiro (deslocamento sem estado) e cadeia de shaders de pós-processamento. */
 #include <math.h>
+#include <string.h>
 #include "vfx_particles.h"
 #include "vfx_screen.h"
 #include "vfx_shader.h"
@@ -79,18 +80,17 @@ static int post_pass(RenderTexture2D src, RenderTexture2D dst, const VfxShader *
     return drawn;
 }
 
-/* Passa a cena pelos shaders das camadas screen ativas, na ordem; devolve a render texture com o resultado. */
-static RenderTexture2D chain(const VfxEffect *e, int frame, RenderTexture2D scene)
+/* Passa src pelos shaders das camadas screen ativas, na ordem; devolve a render texture com o resultado.
+ * k aponta para o proximo alvo livre de pp, para encadear com um passe anterior (ex.: glow). */
+static RenderTexture2D chain(const VfxEffect *e, int frame, RenderTexture2D src, int *k)
 {
-    RenderTexture2D src = scene;
-    int k = 0;
     for (int i = 0; e && i < e->layer_count; i++) {
         const VfxLayer *l = &e->layers[i];
         int elapsed = frame - l->start;
         if (l->type != VFX_LAYER_SCREEN || elapsed < 0 || !l->as.screen.post.shader[0]) continue;
-        if (post_pass(src, pp[k], &l->as.screen.post, elapsed)) {
-            src = pp[k];
-            k ^= 1;
+        if (post_pass(src, pp[*k], &l->as.screen.post, elapsed)) {
+            src = pp[*k];
+            *k ^= 1;
         }
     }
     return src;
@@ -119,10 +119,76 @@ static void compose(RenderTexture2D src, RenderTexture2D out, Vector2 off)
     EndTextureMode();
 }
 
+static const char *GLOW_SRC =
+"precision highp float;\n"
+"in vec2 fragTexCoord;\n"
+"in vec4 fragColor;\n"
+"out vec4 finalColor;\n"
+"uniform sampler2D texture0;\n"
+"uniform float u_time;\n"
+"uniform float u_threshold; // @range 0 10\n"
+"uniform float u_scale; // @range 0 10\n"
+"uniform float u_intensity; // @range 0 1\n"
+"void main() {\n"
+"  vec2 uv = fragTexCoord;\n"
+"  vec2 t = 1.0 / vec2(textureSize(texture0, 0));\n"
+"  vec4 smp = texture(texture0, uv);\n"
+"  vec3 scene = smp.rgb;\n"
+"  float a = smp.a;\n"
+"  vec3 glow = vec3(0.0);\n"
+"  float ws = 0.0;\n"
+"  for (int x = -2; x <= 2; x++) {\n"
+"    for (int y = -2; y <= 2; y++) {\n"
+"      vec3 c = texture(texture0, uv + vec2(float(x), float(y)) * t).rgb;\n"
+"      float l = max(max(c.r, c.g), c.b);\n"
+"      float diff = l - u_threshold;\n"
+"      float contrib = (diff > 0.0) ? diff * u_scale : 0.0;\n"
+"      float w = 1.0 / (1.0 + float(x*x + y*y));\n"
+"      glow += c * contrib * w;\n"
+"      ws += w;\n"
+"    }\n"
+"  }\n"
+"  glow = (ws > 1e-4) ? (glow / ws) * u_intensity : vec3(0.0);\n"
+"  vec3 outc = clamp(scene + glow, 0.0, 1.0);\n"
+"  finalColor = vec4(outc, a);\n"
+"}\n";
+
+static void ensure_glow_shader(void)
+{
+    static int done;
+    if (done) return;
+    done = 1;
+    char err[VFX_ERR_LEN];
+    if (vfx_shader_store("glow", GLOW_SRC, err, sizeof err)) TraceLog(LOG_WARNING, "%s", err);
+}
+
 void vfx_screen_draw(const VfxEffect *e, int frame, RenderTexture2D scene, RenderTexture2D out)
 {
     ensure_pingpong(scene.texture.width, scene.texture.height);
-    compose(chain(e, frame, scene), out, total_shake(e, frame));
+    int k = 0;
+    RenderTexture2D src = scene;
+    if (e && e->has_glow) {
+        ensure_glow_shader();
+        VfxShader gs;
+        memset(&gs, 0, sizeof gs);
+        strcpy(gs.shader, "glow");
+        gs.uniform_count = 3;
+        strcpy(gs.uniforms[0].name, "u_threshold");
+        gs.uniforms[0].value[0] = e->glow.threshold;
+        gs.uniforms[0].count = 1;
+        strcpy(gs.uniforms[1].name, "u_scale");
+        gs.uniforms[1].value[0] = e->glow.scale;
+        gs.uniforms[1].count = 1;
+        strcpy(gs.uniforms[2].name, "u_intensity");
+        gs.uniforms[2].value[0] = e->glow.intensity;
+        gs.uniforms[2].count = 1;
+        if (post_pass(src, pp[k], &gs, 0)) {
+            src = pp[k];
+            k ^= 1;
+        }
+    }
+    src = chain(e, frame, src, &k);
+    compose(src, out, total_shake(e, frame));
 }
 
 void vfx_present(RenderTexture2D fx)

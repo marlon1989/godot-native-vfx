@@ -101,7 +101,7 @@ static Sprite3d sprite_of(const VfxParticles3d *c)
     return s;
 }
 
-/* Cor HDR limitada a 0..1 só no desenho (o glow é da 6F). */
+/* Cor HDR limitada a 0..1 só no desenho (clamp final). */
 static unsigned char byte_of(float x)
 {
     float v = x < 0 ? 0 : (x > 1 ? 1 : x);

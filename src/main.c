@@ -83,7 +83,8 @@ int main(void)
 {
     InitWindow(WIDTH, HEIGHT, "godot-vfx");
     sprite = LoadTexture("sprites/teste.png");
-    scene = LoadRenderTexture(WIDTH, HEIGHT);
+    scene = LoadRenderTextureEx(WIDTH, HEIGHT, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16);
+if (scene.id == 0) TraceLog(LOG_ERROR, "cena: RT half-float nao criado");
     shown = LoadRenderTexture(WIDTH, HEIGHT);
     vfx_play(1); /* na web a página carrega o JSON por vfx_load_json */
 #if defined(__EMSCRIPTEN__)

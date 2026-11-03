@@ -33,6 +33,7 @@ int parse_mesh(const Where *w, const cJSON *mesh, VfxParticles3d *p);
 int parse_camera(const Where *w, VfxCamera *c);
 int parse_floor(const Where *w, VfxEffect *e);
 int parse_motion_root(const Where *w, VfxEffect *e);
+int parse_glow_root(const Where *w, VfxEffect *e);
 
 /* Curvas, gradientes e faixas de vfx_json.c, reaproveitados pelas camadas 3D. key nomeia o campo no erro. */
 int parse_param(const Where *w, const char *key, double lo, VfxParam *p);

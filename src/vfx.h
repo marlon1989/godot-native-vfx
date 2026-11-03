@@ -186,6 +186,9 @@ typedef struct {
     } as;
 } VfxLayer;
 
+/* Glow (Fase 6F): passe de bloom aditivo no pós-processamento, alimentado por cores HDR. */
+typedef struct { float threshold, scale, intensity, levels[2]; int blend; } VfxGlow;
+
 typedef struct {
     char id[VFX_NAME_LEN];
     int duration;
@@ -194,6 +197,8 @@ typedef struct {
     int has_floor;               /* "floor" da raiz (Fase 6C): chão das camadas com collision */
     float floor_y;
     float velocity[3];           /* "motion.velocity" da raiz (Fase 6E): o emissor anda assim, em unidades por segundo */
+    int has_glow;                /* "glow" da raiz (Fase 6F): bloom aditivo no pos */
+    VfxGlow glow;
     VfxLayer layers[VFX_MAX_LAYERS];
     int layer_count;
 } VfxEffect;

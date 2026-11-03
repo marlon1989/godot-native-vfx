@@ -336,8 +336,8 @@ int vfx_capture_strip(int every_n_frames, int on_stage)
     if (!has_effect || every_n_frames < 1 || last_w == 0) return 0;
     long long count = ((long long)effect.duration + every_n_frames - 1) / every_n_frames;
     int saved = frame, size = 0;
-    if (count * last_w * last_h * 4 > STRIP_MAX_BYTES) return 0; /* evita overflow de int e OOM */
-    RenderTexture2D rts[2] = {LoadRenderTexture(last_w, last_h), LoadRenderTexture(last_w, last_h)};
+    if (count * last_w * last_h * 8 > STRIP_MAX_BYTES) return 0; /* evita overflow de int e OOM (cena em half float) */
+    RenderTexture2D rts[2] = {LoadRenderTextureEx(last_w, last_h, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16), LoadRenderTexture(last_w, last_h)};
     Image strip = GenImageColor((int)count * last_w, last_h, BLANK);
     for (int i = 0; i < (int)count; i++) draw_strip_frame(&strip, rts, i * every_n_frames, i, on_stage);
     if (strip_png) MemFree(strip_png);
