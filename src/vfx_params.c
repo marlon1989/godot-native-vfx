@@ -36,6 +36,11 @@ static const Slot trail_slots[] = {
     SLOT(VfxTrail, "gravity", gravity, -VFX_LIMIT, VFX_LIMIT, 0),
 };
 
+static const Slot screen_slots[] = {
+    SLOT(VfxScreen, "amplitude", amplitude, 0, 1000, 0),
+    SLOT(VfxScreen, "decay", decay, 0, 1, 0),
+};
+
 #define COUNT(a) ((int)(sizeof a / sizeof a[0]))
 
 static const Slot *find_slot(const VfxLayer *l, const char *path)
@@ -46,6 +51,7 @@ static const Slot *find_slot(const VfxLayer *l, const char *path)
     if (l->type == VFX_LAYER_FLIPBOOK) { t = flipbook_slots; n = COUNT(flipbook_slots); }
     if (l->type == VFX_LAYER_FLASH) { t = flash_slots; n = COUNT(flash_slots); }
     if (l->type == VFX_LAYER_TRAIL) { t = trail_slots; n = COUNT(trail_slots); }
+    if (l->type == VFX_LAYER_SCREEN) { t = screen_slots; n = COUNT(screen_slots); }
     for (int i = 0; i < n; i++)
         if (strcmp(t[i].path, path) == 0) return &t[i];
     return NULL;
@@ -73,9 +79,8 @@ const char *vfx_param_apply(VfxLayer *l, const char *path, float v)
 }
 
 /* Faixas dos sliders (dentro do que vfx_param_apply aceita); def = valor se o JSON omitir o campo. */
-const char *vfx_schema_json(void)
-{
-    return "{"
+static const char SCHEMA[] =
+    "{"
     "\"particles\":["
     "{\"path\":\"life.min\",\"min\":1,\"max\":240,\"step\":1,\"def\":1},"
     "{\"path\":\"life.max\",\"min\":1,\"max\":240,\"step\":1,\"def\":1},"
@@ -94,12 +99,15 @@ const char *vfx_schema_json(void)
     "{\"path\":\"fps\",\"min\":1,\"max\":60,\"step\":1,\"def\":30},"
     "{\"path\":\"scale\",\"min\":0.1,\"max\":8,\"step\":0.1,\"def\":1},"
     "{\"path\":\"rotation\",\"min\":0,\"max\":360,\"step\":1,\"def\":0}],"
-    "\"flash\":["
-    "{\"path\":\"intensity\",\"min\":0,\"max\":10,\"step\":0.1,\"def\":1}],"
+    "\"flash\":[{\"path\":\"intensity\",\"min\":0,\"max\":10,\"step\":0.1,\"def\":1}],"
     "\"trail\":["
     "{\"path\":\"width\",\"min\":0.5,\"max\":64,\"step\":0.5,\"def\":8},"
     "{\"path\":\"velocity.x\",\"min\":-600,\"max\":600,\"step\":1,\"def\":0},"
     "{\"path\":\"velocity.y\",\"min\":-600,\"max\":600,\"step\":1,\"def\":0},"
-    "{\"path\":\"gravity\",\"min\":-1000,\"max\":1000,\"step\":10,\"def\":0}]"
+    "{\"path\":\"gravity\",\"min\":-1000,\"max\":1000,\"step\":10,\"def\":0}],"
+    "\"screen\":["
+    "{\"path\":\"amplitude\",\"min\":0,\"max\":200,\"step\":1,\"def\":12},"
+    "{\"path\":\"decay\",\"min\":0,\"max\":1,\"step\":0.01,\"def\":0.3}]"
     "}";
-}
+
+const char *vfx_schema_json(void) { return SCHEMA; }

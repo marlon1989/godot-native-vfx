@@ -37,7 +37,8 @@ function doisQuadros() {
 async function carregarShaders() {
   var vistos = {};
   for (var camada of efeito.layers) {
-    if (camada.type !== "shader" || vistos[camada.shader]) continue;
+    var usaShader = camada.type === "shader" || (camada.type === "screen" && camada.shader);
+    if (!usaShader || vistos[camada.shader]) continue;
     vistos[camada.shader] = true;
     var resp = await fetch("/shaders/" + encodeURIComponent(camada.shader) + ".fs", { cache: "no-store" });
     if (!resp.ok) throw new Error("shaders/" + camada.shader + ".fs: HTTP " + resp.status);

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "vfx_particles.h"
+#include "vfx_screen.h"
 #include "vfx_shader.h"
 #include "vfx_trail.h"
 
@@ -84,36 +85,47 @@ int vfx_load_shader(const char *name, const char *source)
     return vfx_shader_store(name, source, last_error, sizeof last_error);
 }
 
+/* Shader de uma camada shader ou screen (o de pós-processamento); NULL para as outras. */
+static VfxShader *shader_of(VfxLayer *l)
+{
+    if (l->type == VFX_LAYER_SHADER) return &l->as.shader;
+    return l->type == VFX_LAYER_SCREEN ? &l->as.screen.post : NULL;
+}
+
+static VfxShader *layer_shader(int layer)
+{
+    if (!has_effect || layer < 0 || layer >= effect.layer_count) return NULL;
+    return shader_of(&effect.layers[layer]);
+}
+
 const char *vfx_shader_uniforms_json(int layer)
 {
     static char json[VFX_META_LEN];
-    const char *src = NULL;
-    if (has_effect && layer >= 0 && layer < effect.layer_count && effect.layers[layer].type == VFX_LAYER_SHADER)
-        src = vfx_shader_source(effect.layers[layer].as.shader.shader);
+    const VfxShader *s = layer_shader(layer);
+    const char *src = s ? vfx_shader_source(s->shader) : NULL;
     if (!src || vfx_shader_meta_json(src, json, sizeof json)) return "[]";
     return json;
 }
 
-static const char *uniform_error(const VfxLayer *l, const char *name, const float *v, int n)
+static const char *uniform_error(const VfxShader *s, const char *name, const float *v, int n)
 {
-    if (!l || l->type != VFX_LAYER_SHADER) return "camada não é shader";
+    if (!s || !s->shader[0]) return "camada não é shader";
     if (!vfx_is_ident(name)) return "nome de uniform inválido";
-    if (vfx_shader_lacks_uniform(l->as.shader.shader, name)) return "uniform não existe no shader";
+    if (vfx_shader_lacks_uniform(s->shader, name)) return "uniform não existe no shader";
     if (n < 1 || n > 4) return "n deve estar em 1..4";
     for (int k = 0; k < n; k++)
         if (!(fabsf(v[k]) <= VFX_LIMIT)) return "valor fora de faixa";
     return NULL;
 }
 
-/* Valor do uniform `name` da camada shader; cria o uniform se ainda não estiver na lista. */
+/* Valor do uniform `name` do shader da camada (shader ou screen); cria o uniform se ainda não estiver na lista. */
 void vfx_set_uniform(int layer, const char *name, const float *v, int n)
 {
-    VfxLayer *l = has_effect && layer >= 0 && layer < effect.layer_count ? &effect.layers[layer] : NULL;
-    const char *why = uniform_error(l, name, v, n);
-    VfxShader *s = why ? NULL : &l->as.shader;
+    VfxShader *s = layer_shader(layer);
+    const char *why = uniform_error(s, name, v, n);
     int i = 0;
-    while (s && i < s->uniform_count && strcmp(s->uniforms[i].name, name) != 0) i++;
-    if (s && i == VFX_MAX_UNIFORMS) why = "uniforms demais";
+    while (!why && i < s->uniform_count && strcmp(s->uniforms[i].name, name) != 0) i++;
+    if (!why && i == VFX_MAX_UNIFORMS) why = "uniforms demais";
     if (why) {
         snprintf(last_error, sizeof last_error, "set_uniform(%d, \"%.60s\"): %s", layer, name, why);
         return;
@@ -251,18 +263,34 @@ void vfx_draw(Texture2D target, int width, int height)
     draw_layers(target, (Vector2){width / 2.0f, height / 2.0f});
 }
 
-/* Desenha o frame f só com as camadas (fundo transparente) e cola no quadro i da tira. */
-static void draw_strip_frame(Image *strip, RenderTexture2D rt, int f, int i)
+/* Compõe a cena com as camadas (de cabeça para baixo) em out: pós-processamento e shake, como na tela. */
+void vfx_post_draw(RenderTexture2D scene, RenderTexture2D out)
+{
+    vfx_screen_draw(has_effect ? &effect : NULL, frame, scene, out);
+}
+
+/* Cola img na tira a partir de x0 pixel a pixel: cópia, sem a mistura de alfa de ImageDrawImage. */
+static void paste(Image *strip, const Image *img, int x0)
+{
+    Color *dst = strip->data, *src = img->data;
+    for (int y = 0; y < img->height; y++)
+        memcpy(dst + y * strip->width + x0, src + y * img->width, (size_t)img->width * sizeof(Color));
+}
+
+/* Desenha o frame f só com as camadas (fundo transparente), passa pelo pós-processamento e cola no quadro i da tira.
+ * rts[0] é a cena e rts[1] a saída do pós. */
+static void draw_strip_frame(Image *strip, const RenderTexture2D rts[2], int f, int i)
 {
     frame = f;
     resim();
-    BeginTextureMode(rt);
+    BeginTextureMode(rts[0]);
     ClearBackground(BLANK);
     draw_layers(last_target, (Vector2){last_w / 2.0f, last_h / 2.0f});
     EndTextureMode();
-    Image img = LoadImageFromTexture(rt.texture);
+    vfx_post_draw(rts[0], rts[1]);
+    Image img = LoadImageFromTexture(rts[1].texture);
     ImageFlipVertical(&img); /* a imagem de uma render texture vem de cabeça para baixo */
-    ImageDrawImage(strip, img, i * last_w, 0, WHITE);
+    paste(strip, &img, i * last_w);
     UnloadImage(img);
 }
 
@@ -274,13 +302,14 @@ int vfx_capture_strip(int every_n_frames)
     long long count = ((long long)effect.duration + every_n_frames - 1) / every_n_frames;
     int saved = frame, size = 0;
     if (count * last_w * last_h * 4 > STRIP_MAX_BYTES) return 0; /* evita overflow de int e OOM */
-    RenderTexture2D rt = LoadRenderTexture(last_w, last_h);
+    RenderTexture2D rts[2] = {LoadRenderTexture(last_w, last_h), LoadRenderTexture(last_w, last_h)};
     Image strip = GenImageColor((int)count * last_w, last_h, BLANK);
-    for (int i = 0; i < (int)count; i++) draw_strip_frame(&strip, rt, i * every_n_frames, i);
+    for (int i = 0; i < (int)count; i++) draw_strip_frame(&strip, rts, i * every_n_frames, i);
     if (strip_png) MemFree(strip_png);
     strip_png = ExportImageToMemory(strip, ".png", &size);
     UnloadImage(strip);
-    UnloadRenderTexture(rt);
+    UnloadRenderTexture(rts[0]);
+    UnloadRenderTexture(rts[1]);
     frame = saved;
     resim();
     return strip_png ? size : 0;

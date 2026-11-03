@@ -360,6 +360,50 @@ static int parse_trail(const Where *w, VfxTrail *t)
     return parse_trail_size(w, t) || parse_trail_look(w, t);
 }
 
+/* "screen": amplitude obrigatória em [0, 1000] px; decay em [0, 1] (padrão 0,3); shader opcional, e uniforms só com ele. */
+static int parse_screen(const Where *w, VfxScreen *s)
+{
+    double amp = 0, decay = 0.3;
+    if (get_num(w, "amplitude", 1, &amp) || get_num(w, "decay", 0, &decay)) return 1;
+    if (!(amp >= 0 && amp <= 1000)) return bad_field(w, "amplitude");
+    if (!(decay >= 0 && decay <= 1)) return bad_field(w, "decay");
+    s->amplitude = (float)amp;
+    s->decay = (float)decay;
+    if (!cJSON_GetObjectItemCaseSensitive(w->obj, "shader"))
+        return cJSON_GetObjectItemCaseSensitive(w->obj, "uniforms") ? bad_field(w, "uniforms") : 0;
+    return parse_shader(w, &s->post);
+}
+
+/* Campos próprios de cada tipo de camada; tipo desconhecido é erro. */
+static int parse_by_type(const Where *w, const char *type, VfxLayer *l)
+{
+    if (strcmp(type, "flipbook") == 0) {
+        l->type = VFX_LAYER_FLIPBOOK;
+        return parse_flipbook(w, &l->as.flipbook);
+    }
+    if (strcmp(type, "particles") == 0) {
+        l->type = VFX_LAYER_PARTICLES;
+        return parse_particles(w, &l->as.particles);
+    }
+    if (strcmp(type, "flash") == 0) {
+        l->type = VFX_LAYER_FLASH;
+        return parse_flash(w, &l->as.flash);
+    }
+    if (strcmp(type, "shader") == 0) {
+        l->type = VFX_LAYER_SHADER;
+        return parse_shader(w, &l->as.shader);
+    }
+    if (strcmp(type, "trail") == 0) {
+        l->type = VFX_LAYER_TRAIL;
+        return parse_trail(w, &l->as.trail);
+    }
+    if (strcmp(type, "screen") == 0) {
+        l->type = VFX_LAYER_SCREEN;
+        return parse_screen(w, &l->as.screen);
+    }
+    return fail(w->c, w->line, "layers[%d].type \"%s\" ainda não suportado", w->layer, type);
+}
+
 static int parse_layer(Ctx *c, const cJSON *o, int idx, VfxLayer *l)
 {
     Where w = {c, o, layer_line(c, idx), idx};
@@ -368,27 +412,7 @@ static int parse_layer(Ctx *c, const cJSON *o, int idx, VfxLayer *l)
     if (get_str(&w, "type", 1, type) || get_num(&w, "start", 0, &start)) return 1;
     if (start < 0 || start > 1e6) return bad_field(&w, "start");
     l->start = (int)start;
-    if (strcmp(type, "flipbook") == 0) {
-        l->type = VFX_LAYER_FLIPBOOK;
-        return parse_flipbook(&w, &l->as.flipbook);
-    }
-    if (strcmp(type, "particles") == 0) {
-        l->type = VFX_LAYER_PARTICLES;
-        return parse_particles(&w, &l->as.particles);
-    }
-    if (strcmp(type, "flash") == 0) {
-        l->type = VFX_LAYER_FLASH;
-        return parse_flash(&w, &l->as.flash);
-    }
-    if (strcmp(type, "shader") == 0) {
-        l->type = VFX_LAYER_SHADER;
-        return parse_shader(&w, &l->as.shader);
-    }
-    if (strcmp(type, "trail") == 0) {
-        l->type = VFX_LAYER_TRAIL;
-        return parse_trail(&w, &l->as.trail);
-    }
-    return fail(c, w.line, "layers[%d].type \"%s\" ainda não suportado", idx, type);
+    return parse_by_type(&w, type, l);
 }
 
 static int parse_root(Ctx *c, const cJSON *root, VfxEffect *e)

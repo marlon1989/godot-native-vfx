@@ -143,7 +143,7 @@ test("parser C: recusa o que está errado (o juiz não aceita tudo)", () => {
 test("parser C: aceita o efeito Novo e uma camada nova de cada tipo", () => {
   const r = parseNoC(serializar(novoEfeito("meu_efeito")));
   assert.equal(r.status, 0, r.stdout);
-  const tipos = ["flipbook", "flash", "particles", "shader", "trail"];
+  const tipos = ["flipbook", "flash", "particles", "shader", "trail", "screen"];
   for (const tipo of tipos) {
     const camada = camadaPadrao(tipo, "fx_teste", "onda_choque");
     const saida = parseNoC(serializar(efeitoCom([camada])));
@@ -185,6 +185,32 @@ test("parser C: edições de pontos continuam aceitas", () => {
   curva = Paradas.remover(curva, 2);
   const r = parseNoC(serializar(particulasCom(curva, [[0, "#ffffff"], [1, "#ffffff00"]])));
   assert.equal(r.status, 0, r.stdout);
+});
+
+// Fase 5 (etapa C): camada screen na página. Padrão, ordem das chaves, fim na timeline e o parser C.
+test("screen: camada padrão de shake curto, sem shader até escolher um", () => {
+  assert.deepEqual(camadaPadrao("screen"), { type: "screen", start: 0, amplitude: 12, decay: 0.3 });
+});
+
+test("screen: chaves na ordem fixa (tipo, início, amplitude, decay, shader, uniforms)", () => {
+  const tela = { uniforms: { u_intensity: 0.02 }, shader: "aberracao", decay: 0.25, amplitude: 8, start: 10, type: "screen" };
+  const linhas = serializar(efeitoCom([tela])).split("\n").map((l) => l.trim());
+  assert.deepEqual(linhas.filter((l) => /^"(type|start|amplitude|decay|shader|uniforms)"/.test(l)), [
+    '"type": "screen",', '"start": 10,', '"amplitude": 8,', '"decay": 0.25,', '"shader": "aberracao",', '"uniforms": {',
+  ]);
+});
+
+test("screen: a tela vai até o fim do efeito, e o tipo está na lista de camadas da timeline", () => {
+  assert.equal(fimDaCamada({ type: "screen", start: 10, amplitude: 8, decay: 0.25 }, 48), 48, "com início 10, até o fim");
+  assert.ok(TIPOS_DE_CAMADA.includes("screen"), "screen no seletor de tipos");
+});
+
+test("parser C: tela com shader e uniforms aceita; faixas de amplitude e decay do parser valem", () => {
+  const com = Object.assign(camadaPadrao("screen"), { shader: "aberracao", uniforms: { u_intensity: 0.02 } });
+  assert.equal(parseNoC(serializar(efeitoCom([com]))).status, 0, "tela com shader");
+  assert.equal(parseNoC(serializar(efeitoCom([camadaPadrao("screen")]))).status, 0, "tela só com shake");
+  assert.notEqual(parseNoC(serializar(efeitoCom([{ ...com, decay: 1.5 }]))).status, 0, "decay acima de 1");
+  assert.notEqual(parseNoC(serializar(efeitoCom([{ ...com, amplitude: 1001 }]))).status, 0, "amplitude acima de 1000");
 });
 
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));

@@ -10,6 +10,7 @@ var DICAS = {
   scale: "escala (1 = original)", rate: "partículas por segundo", burst: "partículas no disparo inicial",
   max_particles: "limite de partículas vivas", fps: "quadros por segundo", rotation: "rotação em graus",
   intensity: "intensidade (1 = normal)", width: "largura em px (na cabeça)", velocity: "velocidade em px/s",
+  amplitude: "deslocamento inicial em px", decay: "fração perdida por quadro",
 };
 
 // Refaz o painel mantendo a rolagem: uma edição estrutural não deve jogar o usuário para o topo.
@@ -23,7 +24,7 @@ function montarPainel() {
     var sec = secaoDaCamada(camada, i);
     camposEstruturais(camada, sec);
     controlesDoEsquema(i, camada, esquema[camada.type] || []).forEach(function (no) { sec.append(no); });
-    if (camada.type === "shader") controlesShader(i, camada, sec);
+    if (camada.type === "shader" || (camada.type === "screen" && camada.shader)) controlesShader(i, camada, sec);
     if (camada.type === "particles") curvaEGradiente(camada, sec);
     if (camada.type === "trail") sec.append(blocoGradiente(camada));
     campos.append(sec);
@@ -128,9 +129,10 @@ function camposEstruturais(camada, campos) {
   if (camada.type === "flash") {
     campos.append(entradaNumerica("frames", camada.frames, trocar(camada, "frames")), corDoFlash(camada));
   }
-  if (camada.type === "shader") {
-    campos.append(seletor("shader", shaders, camada.shader, function (v) {
-      editar(function () { camada.shader = v; delete camada.uniforms; }); // os uniforms são do shader antigo
+  if (camada.type === "shader" || camada.type === "screen") {
+    var semShader = camada.type === "screen" ? [""] : []; // a tela pode não ter shader (só shake); "" = nenhum
+    campos.append(seletor("shader", semShader.concat(shaders), camada.shader || "", function (v) {
+      editar(function () { if (v) camada.shader = v; else delete camada.shader; delete camada.uniforms; }); // uniforms são do shader antigo
     }));
   }
   if (camada.type === "trail") {

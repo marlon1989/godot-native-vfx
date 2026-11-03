@@ -79,17 +79,17 @@ typedef struct {
 } VfxFlash;
 
 typedef struct {
-    float amplitude, decay;
-    char shader[VFX_NAME_LEN];
-    VfxUniform uniforms[VFX_MAX_UNIFORMS];
-    int uniform_count;
-} VfxScreen;
-
-typedef struct {
     char shader[VFX_NAME_LEN];
     VfxUniform uniforms[VFX_MAX_UNIFORMS];
     int uniform_count;
 } VfxShader;
+
+/* Tela: shake do palco (amplitude em px, decay = fração perdida por quadro) e shaders de pós-processamento
+ * (`post.shader` vazio = só shake). */
+typedef struct {
+    float amplitude, decay;
+    VfxShader post;
+} VfxScreen;
 
 typedef struct {
     VfxLayerType type;
@@ -130,7 +130,13 @@ void vfx_pause(void);                           /* congela o frame; vfx_tick nã
 void vfx_seek(int frame);
 void vfx_tick(void);                            /* avança 1 frame (60 fps fixos) */
 int  vfx_frame(void);
-void vfx_draw(Texture2D target, int width, int height); /* por cima de stage_draw */
+/* Camadas (menos screen) no alvo atual, por cima do que já está lá (o palco, numa render texture). */
+void vfx_draw(Texture2D target, int width, int height);
+/* Compõe a cena (render texture com o palco e as camadas, sem alvo ativo) em `out`: passa pelos shaders de
+ * pós-processamento das camadas screen, na ordem, e aplica o shake somado. `out` fica de cabeça para baixo. */
+void vfx_post_draw(RenderTexture2D scene, RenderTexture2D out);
+/* Copia `fx` (de cabeça para baixo) para o alvo atual, sem mistura de alfa: o blit da tela. */
+void vfx_present(RenderTexture2D fx);
 int  vfx_capture_strip(int every_n_frames);     /* PNG com os frames lado a lado */
 const char *vfx_schema_json(void);              /* campos e faixas de cada camada */
 const unsigned char *vfx_strip_png(void);       /* PNG da última captura; válido até a próxima */

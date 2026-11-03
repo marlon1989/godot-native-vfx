@@ -20,5 +20,8 @@ int vfx_shader_lacks_uniform(const char *shader, const char *uniform); /* 1 = co
 void vfx_shader_frame_begin(void);               /* esquece o erro de uniform do quadro anterior */
 /* Quad de tela cheia com o shader; quad dá a textura0 e as coordenadas 0..1. */
 void vfx_shader_draw(const VfxShader *l, int elapsed, Texture2D quad, Vector2 size);
+/* Pós-processamento: `scene` (render texture, de cabeça para baixo) vira textura0 do quad do tamanho dela.
+ * 1 = desenhou; 0 = shader não compilado ou uniform faltando (o erro fica em vfx_shader_error). */
+int vfx_shader_post(const VfxShader *l, int elapsed, Texture2D scene);
 
 #endif

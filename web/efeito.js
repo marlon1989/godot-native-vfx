@@ -1,7 +1,7 @@
 // O efeito como objeto JS: texto canônico para o git (ordem de chaves fixa, 2 espaços), efeito novo e camadas padrão.
 // type e start ficam antes de duration, que é o do efeito (raiz) e o do rastro (camada), depois de width.
 var ORDEM_DAS_CHAVES = ["id", "type", "start", "width", "duration", "velocity", "x", "y", "seed", "layers", "sheet",
-  "shader", "frames", "fps", "blend", "rotation", "intensity", "burst", "rate", "max_particles", "life", "speed",
+  "amplitude", "decay", "shader", "frames", "fps", "blend", "rotation", "intensity", "burst", "rate", "max_particles", "life", "speed",
   "angle", "gravity", "scale", "min", "max", "curve", "texture", "gradient", "color", "uniforms"];
 
 function porOrdemDasChaves(a, b) {
@@ -42,6 +42,7 @@ function camadaPadrao(tipo, folha, shader) {
     shader: { type: "shader", start: 0, shader: shader },
     trail: { type: "trail", start: 0, width: 8, duration: 40, velocity: { x: 180, y: -120 }, gravity: 240,
       gradient: [[0, "#ffffff"], [1, "#ffffff00"]] },
+    screen: { type: "screen", start: 0, amplitude: 12, decay: 0.3 }, /* shake curto; sem shader até escolher um */
   };
   return padroes[tipo];
 }

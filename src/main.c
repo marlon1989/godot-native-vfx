@@ -11,6 +11,7 @@
 #define EFFECT_PATH "vfx/teste.json"
 
 static Texture2D sprite;
+static RenderTexture2D scene, shown; /* cena (palco e camadas) e saída do pós-processamento (shake e shaders) */
 
 #if !defined(__EMSCRIPTEN__)
 /* shortcut: GetFileModTime tem resolução de 1 s; duas edições no mesmo segundo viram uma. */
@@ -62,9 +63,15 @@ static void frame(void)
     reload_if_changed();
     reload_shaders_if_changed();
 #endif
+    int w = scene.texture.width, h = scene.texture.height;
+    BeginTextureMode(scene);
+    stage_draw(sprite, w, h);
+    vfx_draw(sprite, w, h);
+    EndTextureMode();
+    vfx_post_draw(scene, shown);
     BeginDrawing();
-    stage_draw(sprite, GetScreenWidth(), GetScreenHeight());
-    vfx_draw(sprite, GetScreenWidth(), GetScreenHeight());
+    ClearBackground(BLACK); /* o shake deixa uma faixa sem cena */
+    vfx_present(shown);
 #if !defined(__EMSCRIPTEN__)
     draw_error();
 #endif
@@ -76,6 +83,8 @@ int main(void)
 {
     InitWindow(WIDTH, HEIGHT, "godot-vfx");
     sprite = LoadTexture("sprites/teste.png");
+    scene = LoadRenderTexture(WIDTH, HEIGHT);
+    shown = LoadRenderTexture(WIDTH, HEIGHT);
     vfx_play(1); /* na web a página carrega o JSON por vfx_load_json */
 #if defined(__EMSCRIPTEN__)
     emscripten_set_main_loop(frame, 60, 1);
@@ -84,6 +93,8 @@ int main(void)
     while (!WindowShouldClose()) frame();
 #endif
     UnloadTexture(sprite);
+    UnloadRenderTexture(scene);
+    UnloadRenderTexture(shown);
     CloseWindow();
     return 0;
 }

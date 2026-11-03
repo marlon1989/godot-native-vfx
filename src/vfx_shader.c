@@ -156,7 +156,9 @@ const char *vfx_shader_source(const char *name)
 const char *vfx_shader_error(const VfxEffect *e)
 {
     for (int i = 0; e && i < e->layer_count; i++) {
-        const Slot *s = e->layers[i].type == VFX_LAYER_SHADER ? find_slot(e->layers[i].as.shader.shader) : NULL;
+        const VfxLayer *l = &e->layers[i];
+        const char *name = l->type == VFX_LAYER_SHADER ? l->as.shader.shader : l->type == VFX_LAYER_SCREEN ? l->as.screen.post.shader : "";
+        const Slot *s = find_slot(name);
         if (s && s->cerr[0]) return s->cerr;
     }
     return uerr;
@@ -228,17 +230,37 @@ static int set_uniforms(const Slot *s, const VfxShader *l, int elapsed)
     return 1;
 }
 
-void vfx_shader_draw(const VfxShader *l, int elapsed, Texture2D quad, Vector2 size)
+/* Slot pronto para desenhar: compila se preciso e põe os uniforms; NULL se não há shader compilado ou falta um uniform. */
+static const Slot *ready(const VfxShader *l, int elapsed)
 {
     Slot *s = find_slot(l->shader);
     if (!s) {
         snprintf(uerr, sizeof uerr, "shader \"%.60s\" não carregado", l->shader);
-        return;
+        return NULL;
     }
     if (s->dirty) compile(s);
-    if (!s->loaded || !set_uniforms(s, l, elapsed)) return;
+    return s->loaded && set_uniforms(s, l, elapsed) ? s : NULL;
+}
+
+static void draw_quad(const Slot *s, Texture2D tex, Rectangle src, Rectangle dst)
+{
     BeginShaderMode(s->sh);
-    DrawTexturePro(quad, (Rectangle){0, 0, (float)quad.width, (float)quad.height},
-                   (Rectangle){0, 0, size.x, size.y}, (Vector2){0, 0}, 0, WHITE);
+    DrawTexturePro(tex, src, dst, (Vector2){0, 0}, 0, WHITE);
     EndShaderMode();
+}
+
+void vfx_shader_draw(const VfxShader *l, int elapsed, Texture2D quad, Vector2 size)
+{
+    const Slot *s = ready(l, elapsed);
+    if (s) draw_quad(s, quad, (Rectangle){0, 0, (float)quad.width, (float)quad.height}, (Rectangle){0, 0, size.x, size.y});
+}
+
+/* A cena é uma render texture (de cabeça para baixo): o retângulo da fonte tem altura negativa para voltar ao normal. */
+int vfx_shader_post(const VfxShader *l, int elapsed, Texture2D scene)
+{
+    const Slot *s = ready(l, elapsed);
+    if (!s) return 0;
+    draw_quad(s, scene, (Rectangle){0, 0, (float)scene.width, -(float)scene.height},
+              (Rectangle){0, 0, (float)scene.width, (float)scene.height});
+    return 1;
 }
