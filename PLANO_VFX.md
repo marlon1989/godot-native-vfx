@@ -4,7 +4,7 @@
 
 ## Resumo
 
-O escopo é uma ferramenta no navegador para criar efeitos visuais e shaders 2D; a engine de combate fica fora deste plano. A decisão central: o runtime de VFX é um módulo em C sobre raylib compilado para WebAssembly, e os painéis de edição são HTML em volta dele. O mesmo módulo depois roda dentro do jogo, sem conversão.
+O escopo é uma ferramenta no navegador para criar efeitos visuais e shaders 2D, e, a partir da Fase 6, efeitos 3D importados do Godot; a engine de combate fica fora deste plano. A decisão central: o runtime de VFX é um módulo em C sobre raylib compilado para WebAssembly, e os painéis de edição são HTML em volta dele. O mesmo módulo depois roda dentro do jogo, sem conversão.
 
 Do Godot vale copiar o modelo de partículas em CPU (cada parâmetro com mínimo, máximo e curva), as curvas e gradientes como dados e os sliders gerados a partir dos uniforms do shader. A análise usou o commit `b251066` do Godot (2 nov 2026).
 
@@ -121,8 +121,38 @@ Cada fase só termina quando o critério de pronto passa no navegador.
 | 3 · Shaders | Cabeçalho por plataforma, sliders das anotações, erro de compilação na tela | O mesmo shader compila na web e no desktop |
 | 4 · Timeline e editores | Camadas arrastáveis, editores de curva e gradiente, salvar | Montar um impacto sem abrir o JSON |
 | 5 · Rastros e tela | A: editor mais amigável (timeline, painel, atalhos, desfazer); B: rastros; C: shake e pós-processamento na tira de PNG; D: efeitos de referência | Os três efeitos de referência prontos |
+| 6 · Importar o demo do Godot | A: importador `.tscn` → JSON; B: palco 3D (câmera, transform por camada, texturas reduzidas); C: partículas 3D com colisão no chão; D: billboard, meshes `.obj` e materiais (3 Visual Shaders portados); E: rastro 3D (GPUTrail); F: glow; G: prefabs compostos (projétil, muzzle, impacto) | Os 8 prefabs de `sprites/demo/Prefabs` e as faíscas de `VFX_Sparks` carregam no navegador sem erro, tocam e geram a tira; comparação lado a lado com capturas do Godot |
 
 Os editores de curva e de gradiente ficam para a Fase 4 de propósito: até lá o ajuste é pelo painel gerado e pelo JSON.
+
+### Fase 6: formato 3D
+
+`sprites/demo` é um projeto Godot 4.4 em 3D (curso GAP_VFX_BeginnerCourse + plugin GPUTrail). O importador (`web/godot_import.js`, funções puras) lê o texto do `.tscn` e devolve o objeto do efeito; o JSON gerado continua sendo a fonte da verdade. Fica fora: céu, neblina, profundidade de campo, luzes, CSG, física, mira e scripts de jogo.
+
+- **Unidades:** distâncias em metros do Godot; tempo em frames a 60 fps (`lifetime` 0,6 s → `life` 36); velocidades e acelerações por segundo, como no 2D.
+- **Atraso:** o `delays` do script `PlayParticleSystems.gd` vira o `start` de cada camada (0,5 s → 30).
+- **Transform:** `"transform"` com os 12 números do `Transform3D` do Godot, na mesma ordem (base por linhas, depois origem), já composto com os nós pais.
+- **Curvas:** a curva Bézier do Godot (pontos com tangentes e `_limits`) é amostrada em 16 pontos lineares, o limite do parser.
+- **Gradientes:** `offsets` e `colors` viram `[[t, "#rrggbbaa"], ...]`; sem `offsets`, vale o padrão do Godot (preto → branco).
+- **Recursos:** texturas, meshes e shaders por caminho relativo a `sprites/` (`demo/Textures/Beam01.png`, `demo/Models/Ring.obj`); shaders do Godot pelo nome do arquivo (`S_Shader01`), portados à mão na etapa D.
+
+Camada `particles3d` (um `GPUParticles3D`):
+
+```json
+{"type": "particles3d", "name": "ImpactParticles", "start": 30,
+ "transform": [1,0,0, 0,1,0, 0,0,1, 0,-0.8,0],
+ "amount": 60, "life": 36, "life_random": 0, "one_shot": true, "explosiveness": 1, "randomness": 1, "local_coords": false,
+ "emission": {"shape": "point"}, "direction": [1,0,0], "spread": 180,
+ "speed": {"min": 5, "max": 25}, "gravity": [0,0,0],
+ "radial_accel": {"min": 0, "max": 0}, "damping": {"min": 0.3, "max": 0.7}, "angle": {"min": 0, "max": 0},
+ "scale": {"min": 0.1, "max": 0.3, "curve_xyz": [[[0,1],[1,0]], [[0,5],[1,0]], [[0,1],[1,1]]]},
+ "color": [1.5,3,4,1], "color_ramp": [[0,"#ffffffff"],[1,"#000000ff"]], "alpha_curve": [[0,1],[1,0]],
+ "turbulence": null, "align_y": true, "collision": null,
+ "draw": {"mesh": "quad", "size": [0.8,1.3]},
+ "material": {"texture": "demo/Textures/Beam01.png", "blend": "add", "billboard": "none", "cull": "disabled", "priority": 0}}
+```
+
+`emission.shape` é `point`, `sphere`, `sphere_surface` ou `box` (com `radius` ou `extents`); `scale.curve` ou `scale.curve_xyz`; `turbulence` é `{"strength","scale","speed","speed_random","influence":{"min","max"}}`; `collision` é `{"bounce","friction"}` e o efeito ganha `"floor": y` quando a cena tem `GPUParticlesCollisionBox3D`. Material de shader: `"shader": "S_Shader01"` e `"uniforms"` (vec2 como lista; textura como caminho; `GradientTexture2D` como `{"gradient","from","to","repeat"}`). Camada `trail3d` (nó com o script `GPUTrail3D.gd`): `transform`, `life`, `length`, `length_seconds`, `texture`, `scroll`, `color_ramp`, `curve`, `use_red_as_alpha`, `billboard`.
 
 ## Quem faz o quê
 

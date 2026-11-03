@@ -2,3 +2,4 @@ build/
 .rtk/
 .tokensave/
 graphify-out/
+sprites/demo/.godot/
