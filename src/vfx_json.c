@@ -5,13 +5,10 @@
 #include <string.h>
 #include "cJSON.h"
 #include "vfx.h"
+#include "vfx_json_int.h"
 #include "vfx_shader.h"
 
 #define VFX_MAX_STOPS 16
-
-typedef struct { const char *text; char *err; int errsz; } Ctx;
-/* Objeto em análise: a raiz (layer = -1) ou layers[layer]. */
-typedef struct { Ctx *c; const cJSON *obj; int line; int layer; } Where;
 
 static int line_at(const char *text, const char *pos)
 {
@@ -21,7 +18,7 @@ static int line_at(const char *text, const char *pos)
     return line;
 }
 
-static int fail(Ctx *c, int line, const char *fmt, ...)
+int fail(Ctx *c, int line, const char *fmt, ...)
 {
     int n = snprintf(c->err, c->errsz, "linha %d: ", line);
     va_list ap;
@@ -51,13 +48,13 @@ static const char *path(const Where *w, const char *key, char *buf)
     return buf;
 }
 
-static int bad_field(const Where *w, const char *key)
+int bad_field(const Where *w, const char *key)
 {
     char buf[80];
     return fail(w->c, w->line, "campo \"%s\" ausente ou inválido", path(w, key, buf));
 }
 
-static int get_num(const Where *w, const char *key, int required, double *v)
+int get_num(const Where *w, const char *key, int required, double *v)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(w->obj, key);
     if (!it && !required) return 0;
@@ -401,6 +398,7 @@ static int parse_by_type(const Where *w, const char *type, VfxLayer *l)
         l->type = VFX_LAYER_SCREEN;
         return parse_screen(w, &l->as.screen);
     }
+    if (strcmp(type, "particles3d") == 0 || strcmp(type, "trail3d") == 0) return parse_3d_layer(w, type, l);
     return fail(w->c, w->line, "layers[%d].type \"%s\" ainda não suportado", w->layer, type);
 }
 
@@ -425,6 +423,7 @@ static int parse_root(Ctx *c, const cJSON *root, VfxEffect *e)
     if (get_num(&w, "seed", 1, &seed)) return 1;
     if (seed < 0 || seed > 4294967295.0) return bad_field(&w, "seed");
     e->seed = (unsigned int)seed;
+    if (parse_camera(&w, &e->camera)) return 1;
     if (!cJSON_IsArray(layers)) return bad_field(&w, "layers");
     if (cJSON_GetArraySize(layers) > VFX_MAX_LAYERS)
         return fail(c, 1, "layers tem mais de %d camadas", VFX_MAX_LAYERS);

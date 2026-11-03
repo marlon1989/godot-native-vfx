@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "stage.h"
+#include "vfx_3d.h"
 #include "vfx_particles.h"
 #include "vfx_screen.h"
 #include "vfx_shader.h"
@@ -71,6 +72,7 @@ int vfx_load_json(const char *json)
     if (vfx_parse(json, &pending, last_error, sizeof last_error)) return 1;
     last_error[0] = '\0';
     free_sheets();
+    vfx_3d_free_textures();
     effect = pending;
     has_effect = 1;
     if (frame >= effect.duration) frame = 0;
@@ -255,13 +257,20 @@ static void draw_layers(Texture2D target, Vector2 center)
     }
 }
 
+/* Camadas 2D e depois as 3D, por cima, no alvo atual: vfx_draw e a tira usam esta mesma sequência. */
+static void draw_scene(Texture2D target, int width, int height)
+{
+    draw_layers(target, (Vector2){width / 2.0f, height / 2.0f});
+    vfx_3d_draw(has_effect ? &effect : NULL, frame);
+}
+
 void vfx_draw(Texture2D target, int width, int height)
 {
     vfx_shader_frame_begin();
     last_target = target;
     last_w = width;
     last_h = height;
-    draw_layers(target, (Vector2){width / 2.0f, height / 2.0f});
+    draw_scene(target, width, height);
 }
 
 /* Compõe a cena com as camadas (de cabeça para baixo) em out: pós-processamento e shake, como na tela. */
@@ -287,7 +296,7 @@ static void draw_strip_frame(Image *strip, const RenderTexture2D rts[2], int f, 
     BeginTextureMode(rts[0]);
     ClearBackground(BLANK);
     if (on_stage) stage_draw(last_target, last_w, last_h); /* o pós (aberração etc.) precisa de fundo opaco */
-    draw_layers(last_target, (Vector2){last_w / 2.0f, last_h / 2.0f});
+    draw_scene(last_target, last_w, last_h);
     EndTextureMode();
     vfx_post_draw(rts[0], rts[1]);
     Image img = LoadImageFromTexture(rts[1].texture);

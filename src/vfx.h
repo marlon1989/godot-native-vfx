@@ -45,7 +45,9 @@ typedef enum {
     VFX_LAYER_TRAIL,
     VFX_LAYER_FLASH,
     VFX_LAYER_SCREEN,
-    VFX_LAYER_SHADER
+    VFX_LAYER_SHADER,
+    VFX_LAYER_PARTICLES3D,
+    VFX_LAYER_TRAIL3D
 } VfxLayerType;
 
 typedef struct {
@@ -78,6 +80,26 @@ typedef struct {
     int frames;
 } VfxFlash;
 
+/* Câmera 3D da raiz (Fase 6B): perspectiva; fov em graus, em (0, 180). */
+typedef struct {
+    float position[3], target[3], fov;
+} VfxCamera;
+
+/* Camada particles3d (Fase 6B): só a posição e o billboard; a simulação 3D vem na 6C. */
+typedef struct {
+    float transform[12];         /* base por linhas e origem, como Transform3D do Godot; padrão identidade */
+    int life;                    /* frames; 0 = duração do efeito */
+    char texture[VFX_NAME_LEN];  /* caminho em sprites/ ("demo/Textures/X.png"); "" = quad branco */
+    float size[2];               /* draw.size, padrão [1,1] */
+    VfxBlend blend;
+} VfxParticles3d;
+
+/* Camada trail3d (Fase 6B): só transform e life; o rastro 3D é desenhado na 6E. */
+typedef struct {
+    float transform[12];
+    int life;
+} VfxTrail3d;
+
 typedef struct {
     char shader[VFX_NAME_LEN];
     VfxUniform uniforms[VFX_MAX_UNIFORMS];
@@ -101,6 +123,8 @@ typedef struct {
         VfxFlash flash;
         VfxScreen screen;
         VfxShader shader;
+        VfxParticles3d particles3d;
+        VfxTrail3d trail3d;
     } as;
 } VfxLayer;
 
@@ -108,6 +132,7 @@ typedef struct {
     char id[VFX_NAME_LEN];
     int duration;
     unsigned int seed;
+    VfxCamera camera;
     VfxLayer layers[VFX_MAX_LAYERS];
     int layer_count;
 } VfxEffect;

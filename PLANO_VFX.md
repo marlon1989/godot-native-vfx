@@ -131,6 +131,7 @@ Os editores de curva e de gradiente ficam para a Fase 4 de propósito: até lá 
 
 - **Unidades:** distâncias em metros do Godot; tempo em frames a 60 fps (`lifetime` 0,6 s → `life` 36); velocidades e acelerações por segundo, como no 2D.
 - **Atraso:** o `delays` do script `PlayParticleSystems.gd` vira o `start` de cada camada (0,5 s → 30).
+- **Câmera:** `"camera": {"position": [x,y,z], "target": [x,y,z], "fov": graus}` na raiz, opcional; sem ela, o padrão é `position [0,2,6]`, `target [0,-0.5,0]`, `fov 50`. Efeito com camada 3D é desenhado com essa câmera em perspectiva, por cima do palco 2D.
 - **Transform:** `"transform"` com os 12 números do `Transform3D` do Godot, na mesma ordem (base por linhas, depois origem), já composto com os nós pais.
 - **Curvas:** a curva Bézier do Godot (pontos com tangentes e `_limits`) é amostrada em 16 pontos lineares, o limite do parser.
 - **Gradientes:** `offsets` e `colors` viram `[[t, "#rrggbbaa"], ...]`; sem `offsets`, vale o padrão do Godot (preto → branco).

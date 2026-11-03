@@ -6,6 +6,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { importarTscn } = require("../web/godot_import.js");
+const { serializar } = require("../web/efeito.js");
+const { spawnSync } = require("node:child_process");
+const os = require("node:os");
 
 const DEMO = path.join(__dirname, "..", "sprites", "demo");
 const ler = (rel) => fs.readFileSync(path.join(DEMO, rel), "utf8");
@@ -281,6 +284,31 @@ test("VFX_Sparks: transforms compostos com o pai, colisão e chão em -0.9 (caix
   // Ground em y=-1; caixa de escala y 0.1 e tamanho 2: topo = -1 + 0.1 * 2 / 2.
   assert.equal(e.floor, -0.9);
   assert.equal(e.duration, 60);
+});
+
+// A saída do importador, no texto que a página salva, passa no parser C real (VFX_PARSE_CHECK, como test_web.js).
+test("saída do importador passa no parser C real: 8 prefabs e VFX_Sparks", () => {
+  const bin = process.env.VFX_PARSE_CHECK;
+  assert.ok(bin, "defina VFX_PARSE_CHECK com o executável parse_check (o ctest faz isso)");
+  const arquivos = [
+    "Prefabs/AoE01.tscn", "Prefabs/AoE02.tscn", "Prefabs/vfx_Projectile01.tscn",
+    "Prefabs/vfx_Projectile01_Impact.tscn", "Prefabs/vfx_Projectile01_Muzzle.tscn",
+    "Prefabs/vfx_Projectile02.tscn", "Prefabs/vfx_Projectile02_Impact.tscn",
+    "Prefabs/vfx_Projectile02_Muzzle.tscn", "Scenes/VFX_Sparks.tscn",
+  ];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vfx-godot-"));
+  try {
+    for (const rel of arquivos) {
+      const id = path.basename(rel, ".tscn").toLowerCase();
+      const arquivo = path.join(dir, id + ".json");
+      fs.writeFileSync(arquivo, serializar(efeito(rel, id)) + "\n");
+      const r = spawnSync(bin, [arquivo], { encoding: "utf8" });
+      assert.equal(r.error, undefined, rel);
+      assert.equal(r.status, 0, rel + ": " + r.stdout);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("Projectile01 e demais prefabs: importam sem exceção; curvas e gradientes com até 16 paradas e t crescente em [0,1]", () => {

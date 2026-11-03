@@ -219,6 +219,41 @@ async function novo() {
   await listarEfeitos();
 }
 
+// Seletor "Importar Godot": os .tscn de sprites/demo (os prefabs e a cena do VFX_Sparks).
+function montarImportar() {
+  var seletor = document.getElementById("importar");
+  var caminhos = Module.FS.readdir("/sprites/demo/Prefabs").filter(terminaCom(".tscn"))
+    .map(function (a) { return "/sprites/demo/Prefabs/" + a; });
+  caminhos.push("/sprites/demo/Scenes/VFX_Sparks.tscn");
+  seletor.append(new Option("Importar Godot", ""));
+  caminhos.forEach(function (c) { seletor.append(new Option(c.split("/").pop(), c)); });
+  seletor.onchange = function (e) {
+    var c = e.target.value;
+    e.target.value = "";
+    if (c) importarGodot(c);
+  };
+}
+
+// Um .tscn importado vira efeito novo, como Novo: só vai para o disco no Salvar, e não sobrescreve um arquivo existente.
+async function importarGodot(caminho) {
+  if (naoSalvo() && !confirm("Descartar as alterações não salvas?")) return;
+  var id = caminho.split("/").pop().replace(/\.tscn$/, "").toLowerCase(), objeto;
+  try {
+    objeto = GodotImport.importarTscn(Module.FS.readFile(caminho, { encoding: "utf8" }), id);
+  } catch (e) {
+    return mostrar(caminho + ": " + e.message);
+  }
+  if (!NOME_VALIDO.test(id)) return mostrar("nome inválido: " + id);
+  var nomes = await listarEfeitos();
+  if (nomes.indexOf(id + ".json") >= 0) return mostrar("já existe vfx/" + id + ".json");
+  if (!(await irPara(serializar(objeto)))) return; // o runtime recusou: irPara volta ao efeito de antes e mostra o motivo
+  ARQUIVO = id + ".json";
+  salvo = "";
+  selecionada = -1;
+  limparHistorico();
+  await listarEfeitos();
+}
+
 // SSE: o servidor avisa cada arquivo que mudou em disco.
 async function aoMudarEmDisco(nome) {
   if (nome.indexOf("shaders/") === 0) {
@@ -335,6 +370,7 @@ async function iniciar() {
   folhas = Module.FS.readdir("/sprites").filter(terminaCom(".png")).map(function (a) { return a.slice(0, -4); }).sort();
   shaders = (await buscarJson("/shaders/")).map(function (a) { return a.slice(0, -3); });
   ligarControles();
+  montarImportar();
   acompanharQuadro();
   var nomes = await listarEfeitos();
   if (nomes.length) await abrir(nomes.indexOf("teste.json") < 0 ? nomes[0] : "teste.json");
