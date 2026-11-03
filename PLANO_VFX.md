@@ -120,7 +120,7 @@ Cada fase só termina quando o critério de pronto passa no navegador.
 | 2 · Partículas | Mínimo, máximo e curva por parâmetro, seed fixa, painel gerado por esquema | A mesma seed gera a mesma tira de PNG |
 | 3 · Shaders | Cabeçalho por plataforma, sliders das anotações, erro de compilação na tela | O mesmo shader compila na web e no desktop |
 | 4 · Timeline e editores | Camadas arrastáveis, editores de curva e gradiente, salvar | Montar um impacto sem abrir o JSON |
-| 5 · Rastros e tela | Rastros, shake, pós-processamento e captura da tira de PNG | Os três efeitos de referência prontos |
+| 5 · Rastros e tela | A: editor mais amigável (timeline, painel, atalhos, desfazer); B: rastros; C: shake e pós-processamento na tira de PNG; D: efeitos de referência | Os três efeitos de referência prontos |
 
 Os editores de curva e de gradiente ficam para a Fase 4 de propósito: até lá o ajuste é pelo painel gerado e pelo JSON.
 

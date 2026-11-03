@@ -76,6 +76,11 @@ add_executable(parse_check tests/parse_check.c)
 target_link_libraries(parse_check PRIVATE vfxcore)
 target_compile_options(parse_check PRIVATE ${VFX_WARNINGS})
 
+# Efeitos de referência: o parser C real precisa aceitar cada JSON (parse_check sai com 0 só se aceitar).
+foreach(e impacto aura projetil)
+    add_test(NAME efeito_${e} COMMAND parse_check ${CMAKE_SOURCE_DIR}/vfx/${e}.json)
+endforeach()
+
 find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE)
     add_test(NAME web_js COMMAND ${NODE_EXECUTABLE} --test tests/test_editores.js tests/test_web.js tests/test_editor.js
