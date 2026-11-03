@@ -43,10 +43,12 @@ if(EMSCRIPTEN)
     target_link_options(vfx PRIVATE
         --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html
         --preload-file ${CMAKE_SOURCE_DIR}/sprites@/sprites
-        "-sEXPORTED_FUNCTIONS=_main,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_seek,_vfx_set_param,_vfx_set_uniform,_vfx_load_shader,_vfx_shader_uniforms_json,_vfx_schema_json,_vfx_capture_strip,_vfx_strip_png"
-        "-sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString,HEAPU8"
+        "-sEXPORTED_FUNCTIONS=_main,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_pause,_vfx_seek,_vfx_frame,_vfx_set_param,_vfx_set_uniform,_vfx_load_shader,_vfx_shader_uniforms_json,_vfx_schema_json,_vfx_capture_strip,_vfx_strip_png"
+        "-sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString,HEAPU8,FS"
         -sALLOW_MEMORY_GROWTH=1)
-    configure_file(web/painel.js ${CMAKE_BINARY_DIR}/painel.js COPYONLY)
+    foreach(js efeito paradas curva gradiente timeline app painel)
+        configure_file(web/${js}.js ${CMAKE_BINARY_DIR}/${js}.js COPYONLY)
+    endforeach()
     set_property(TARGET vfx APPEND PROPERTY LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
     return()
 endif()
@@ -58,7 +60,7 @@ target_compile_options(test_sprite PRIVATE ${VFX_WARNINGS})
 add_test(NAME sprite_desenhado COMMAND test_sprite WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(sprite_desenhado PROPERTIES SKIP_RETURN_CODE 77)
 
-foreach(t vfx_json flipbook flash loop rng curve particles set_param strip particle_draw shader_meta shader_header shader)
+foreach(t vfx_json flipbook flash loop rng curve particles set_param strip particle_draw shader_meta shader_header shader pause)
     add_executable(test_${t} tests/test_${t}.c)
     target_link_libraries(test_${t} PRIVATE stage vfxcore)
     target_compile_options(test_${t} PRIVATE ${VFX_WARNINGS})
@@ -68,3 +70,17 @@ endforeach()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME serve_watcher COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_serve.py)
+
+# Auxiliar dos testes JS: o parser C real valida o que a página gera.
+add_executable(parse_check tests/parse_check.c)
+target_link_libraries(parse_check PRIVATE vfxcore)
+target_compile_options(parse_check PRIVATE ${VFX_WARNINGS})
+
+find_program(NODE_EXECUTABLE node)
+if(NODE_EXECUTABLE)
+    add_test(NAME web_js COMMAND ${NODE_EXECUTABLE} --test tests/test_editores.js tests/test_web.js
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(web_js PROPERTIES ENVIRONMENT "VFX_PARSE_CHECK=$<TARGET_FILE:parse_check>")
+else()
+    message(WARNING "node não encontrado: os testes JS (web_js) não foram registrados")
+endif()

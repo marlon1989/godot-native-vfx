@@ -4,72 +4,57 @@
   <meta charset="utf-8">
   <title>godot-vfx</title>
   <style>
-    body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center; background: #111; }
+    body { margin: 0; height: 100vh; padding-bottom: 230px; box-sizing: border-box; display: flex; align-items: center;
+           justify-content: center; background: #111; }
     canvas { image-rendering: pixelated; }
     #painel { position: fixed; top: 0; right: 0; bottom: 0; width: 280px; padding: 8px; overflow: auto;
               background: #222; color: #ddd; font: 12px monospace; box-sizing: border-box; }
     #painel h3 { margin: 10px 0 4px; }
     #painel label { display: grid; grid-template-columns: 90px 1fr 40px; gap: 4px; align-items: center; }
+    #painel select, #painel input[type=number] { min-width: 0; }
+    #naosalvo { color: #fc6; }
     #tira { max-width: 100%; margin-top: 8px; background: #000; }
     #erro { position: fixed; top: 0; left: 0; right: 0; padding: 6px 10px; background: #b00020; color: #fff;
-            font: 14px monospace; display: none; }
+            font: 14px monospace; display: none; z-index: 1; }
+    #timeline { position: fixed; left: 0; right: 280px; bottom: 0; height: 230px; padding: 6px 10px; overflow: auto;
+                background: #1a1a1a; color: #ddd; font: 12px monospace; box-sizing: border-box; }
+    #timeline .controles { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+    #timeline .linha { display: grid; grid-template-columns: 110px 1fr 90px; gap: 6px; align-items: center; margin: 2px 0; }
+    #timeline .trilha { position: relative; height: 20px; background: #2a2a2a; overflow: hidden; }
+    #timeline .regua { cursor: pointer; background: #333; }
+    #timeline .cabeca { position: absolute; top: 0; bottom: 0; width: 2px; background: #f55; pointer-events: none; }
+    #timeline .barra { position: absolute; top: 2px; bottom: 2px; min-width: 6px; box-sizing: border-box; padding: 0 4px;
+                       border-radius: 3px; color: #000; cursor: ew-resize; touch-action: none; overflow: hidden; }
+    #timeline .flipbook { background: #6cf; } #timeline .particles { background: #fc6; }
+    #timeline .flash { background: #eee; } #timeline .shader { background: #c9f; }
   </style>
 </head>
 <body>
   <div id="erro"></div>
   <div id="painel">
+    <div>
+      <select id="efeitos"></select>
+      <button id="novo">Novo</button>
+      <button id="salvar">Salvar</button>
+      <span id="naosalvo" hidden>● não salvo</span>
+    </div>
     <button id="capturar">Capturar tira</button>
     <img id="tira" alt="">
     <div id="campos"></div>
   </div>
+  <div id="timeline"></div>
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+  <script src="efeito.js"></script>
+  <script src="paradas.js"></script>
+  <script src="curva.js"></script>
+  <script src="gradiente.js"></script>
+  <script src="timeline.js"></script>
+  <script src="app.js"></script>
   <script src="painel.js"></script>
   <script>
-    var ARQUIVO = "teste.json";
-    var erro = document.getElementById("erro");
-
-    function mostrar(msg) {
-      erro.textContent = msg;
-      erro.style.display = msg ? "block" : "none";
-    }
-
-    // Busca o fonte de cada shader usado pelas camadas e entrega ao runtime (compila no próximo desenho).
-    async function carregarShaders(texto) {
-      var vistos = {};
-      for (var camada of JSON.parse(texto).layers) {
-        if (camada.type !== "shader" || vistos[camada.shader]) continue;
-        vistos[camada.shader] = true;
-        var resp = await fetch("/shaders/" + encodeURIComponent(camada.shader) + ".fs", { cache: "no-store" });
-        if (!resp.ok) throw new Error("shaders/" + camada.shader + ".fs: HTTP " + resp.status);
-        Module.ccall("vfx_load_shader", "number", ["string", "string"], [camada.shader, await resp.text()]);
-      }
-    }
-
-    // Busca o JSON e os shaders e entrega ao runtime; JSON inválido mantém o efeito anterior e mostra o erro.
-    async function carregar() {
-      try {
-        var resp = await fetch("/vfx/" + ARQUIVO, { cache: "no-store" });
-        if (!resp.ok) throw new Error("HTTP " + resp.status);
-        var texto = await resp.text();
-        var rc = Module.ccall("vfx_load_json", "number", ["string"], [texto]);
-        mostrar(rc ? Module.ccall("vfx_last_error", "string", [], []) : "");
-        if (rc) return;
-        await carregarShaders(texto);
-        montarPainel(texto);
-        // shortcut: o shader compila no próximo desenho e dois quadros bastam (heurística; aba oculta só mostra o erro ao voltar). Melhorar com um sinal do runtime.
-        await new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); });
-        mostrar(Module.ccall("vfx_last_error", "string", [], []));
-      } catch (e) {
-        mostrar("vfx/" + ARQUIVO + ": " + e.message);
-      }
-    }
-
     var Module = {
       canvas: document.getElementById("canvas"),
-      onRuntimeInitialized: function () {
-        carregar();
-        new EventSource("/events").onmessage = function (e) { if (e.data === ARQUIVO || e.data.indexOf("shaders/") === 0) carregar(); };
-      }
+      onRuntimeInitialized: iniciar
     };
   </script>
   {{{ SCRIPT }}}

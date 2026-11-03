@@ -1,8 +1,13 @@
-"""Servidor local: serve a página e o wasm de build/web, as pastas vfx/ e shaders/ e avisa por SSE quando um JSON muda."""
+"""Servidor local: serve a página e o wasm de build/web, as pastas vfx/ e shaders/, lista essas pastas,
+grava vfx/<nome>.json (PUT) e avisa por SSE quando um JSON muda."""
 import argparse
 import functools
 import http.server
+import json
+import os
 import queue
+import re
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -11,6 +16,12 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "build" / "web"
 VFX_DIR = ROOT / "vfx"
 SHADERS_DIR = ROOT / "shaders"
+MAX_BODY = 1 << 20  # maior efeito gravável: 1 MiB
+MAX_DISCARD = 8 << 20  # corpo recusado até este tamanho é lido e descartado antes do 413
+# Minúsculas (o NTFS ignora a caixa: "Teste" sobrescreveria teste.json) e o caminho cru precisa casar: %2e%2e não casa.
+SAVE_PATH = re.compile(r"/vfx/([a-z_][a-z0-9_]{0,62})\.json")
+RESERVED = re.compile(r"(con|nul|aux|prn|com[1-9]|lpt[1-9])")  # nomes de dispositivo do Windows
+LISTINGS = {"/vfx/": "*.json", "/shaders/": "*.fs"}
 
 
 class Watcher:
@@ -74,8 +85,51 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/events":
             self.stream_events()
+        elif self.path in LISTINGS:
+            self.send_listing(self.path)
         else:
             super().do_GET()
+
+    def send_listing(self, prefix):
+        names = sorted(p.name for p in Path(self.folders[prefix]).glob(LISTINGS[prefix]) if p.is_file())
+        body = json.dumps(names).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_PUT(self):
+        m = SAVE_PATH.fullmatch(self.path)
+        length = self.headers.get("Content-Length", "")
+        if not (length.isascii() and length.isdigit()):
+            self.close_connection = True
+            return self.send_error(411, "Content-Length obrigatório")
+        if not m or RESERVED.fullmatch(m.group(1)):
+            self.discard_body(int(length))
+            return self.send_error(400, "nome de efeito inválido")
+        if int(length) > MAX_BODY:
+            self.discard_body(int(length))
+            return self.send_error(413, "efeito grande demais")
+        body = self.rfile.read(int(length))
+        try:
+            json.loads(body, parse_constant=refuse_constant)
+        except ValueError:
+            return self.send_error(400, "JSON inválido")
+        save_atomically(Path(self.folders["/vfx/"]) / (m.group(1) + ".json"), body)
+        self.send_response(204)
+        self.end_headers()
+
+    def discard_body(self, length):
+        """Lê e descarta o corpo recusado: fechar com bytes sem ler vira RST no Windows e o cliente não recebe o 413.
+        Acima de MAX_DISCARD só responde e fecha."""
+        self.close_connection = True
+        left = length if length <= MAX_DISCARD else 0
+        while left > 0:
+            chunk = self.rfile.read(min(left, 1 << 16))
+            if not chunk:
+                break
+            left -= len(chunk)
 
     def stream_events(self):
         q = queue.Queue()
@@ -97,6 +151,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             pass
         finally:
             self.watcher.listeners.remove(q)
+
+
+def refuse_constant(name):
+    raise ValueError(name)  # NaN e Infinity não são JSON
+
+
+def save_atomically(target, body):
+    """Grava num temporário da mesma pasta e troca: quem lê vê o arquivo antigo ou o novo, nunca pela metade."""
+    fd, tmp = tempfile.mkstemp(dir=target.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(body)
+        os.replace(tmp, target)
+    except OSError:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def make_server(port, web_dir, vfx_dir, shaders_dir):

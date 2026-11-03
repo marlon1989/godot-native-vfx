@@ -1,6 +1,8 @@
-"""Fase 1: o servidor serve vfx/ e avisa por SSE quando um arquivo muda."""
+"""Fases 1 e 4: o servidor serve vfx/, avisa por SSE quando um arquivo muda, lista pastas e salva efeitos."""
 import http.client
+import json
 import os
+import socket
 import sys
 import tempfile
 import threading
@@ -90,6 +92,85 @@ class ServerTest(unittest.TestCase):
         resp.fp.readline()
         bump_mtime(self.shaders / "onda.fs")
         self.assertEqual(resp.fp.readline(), b"data: shaders/onda.fs\n")
+
+    def request(self, method, path, body=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.request(method, path, body=body)
+        resp = conn.getresponse()
+        return resp.status, resp.read()
+
+    def test_put_saves_body_atomically(self):
+        replaced = []
+        real = os.replace
+
+        def spy(src, dst):
+            replaced.append((Path(src), Path(dst)))
+            real(src, dst)
+
+        serve.os.replace = spy
+        try:
+            status, _ = self.request("PUT", "/vfx/novo.json", b'{"id": "novo"}')
+            status2, _ = self.request("PUT", "/vfx/teste.json", b'{"id": "b"}')
+        finally:
+            serve.os.replace = real
+        self.assertEqual((status, status2), (204, 204))
+        self.assertEqual((self.vfx / "novo.json").read_bytes(), b'{"id": "novo"}')
+        self.assertEqual((self.vfx / "teste.json").read_bytes(), b'{"id": "b"}')
+        self.assertEqual(sorted(p.name for p in self.vfx.iterdir()), ["novo.json", "teste.json"])
+        self.assertEqual(len(replaced), 2)
+        for src, dst in replaced:  # temporário na mesma pasta, senão o replace não é atômico
+            self.assertEqual(src.parent, dst.parent)
+            self.assertNotEqual(src, dst)
+
+    def test_put_refuses_bad_names(self):
+        before = sorted(os.listdir(self.tmp.name))
+        for name in ("../segredo", "%2e%2e/segredo", "%2e%2e%2fsegredo", "a-b", "1abc", "", "sub/x", "a%20b", "Teste", "TESTE", "con", "nul", "aux", "prn", "com1", "lpt9"):
+            status, _ = self.request("PUT", "/vfx/" + name + ".json", b"{}")
+            self.assertEqual(status, 400, name)
+        status, _ = self.request("PUT", "/vfx/x.txt", b"{}")
+        self.assertEqual(status, 400)
+        self.assertEqual(sorted(os.listdir(self.tmp.name)), before)
+        self.assertEqual(sorted(p.name for p in self.vfx.iterdir()), ["teste.json"])
+        self.assertEqual((self.vfx / "teste.json").read_text(), '{"id": "a"}')
+
+    def test_put_refuses_non_json(self):
+        for body in (b"isto nao e json", b"", b'{"a":', b"NaN", bytes([0xFF, 0xFE, 0x00])):
+            status, _ = self.request("PUT", "/vfx/ruim.json", body)
+            self.assertEqual(status, 400, body)
+        self.assertFalse((self.vfx / "ruim.json").exists())
+
+    def test_put_limits_body_size(self):
+        limit = 1 << 20
+        ok = b'"' + b"a" * (limit - 2) + b'"'
+        status, _ = self.request("PUT", "/vfx/cabe.json", ok)
+        self.assertEqual((status, len(ok)), (204, limit))
+        status, _ = self.request("PUT", "/vfx/grande.json", ok + b" ")
+        self.assertEqual(status, 413)
+        self.assertFalse((self.vfx / "grande.json").exists())
+        for _ in range(3):  # corpo bem acima do limite: o 413 tem de chegar sem a conexão ser derrubada
+            status, _ = self.request("PUT", "/vfx/grande.json", b'"' + b"a" * (6 << 20) + b'"')
+            self.assertEqual(status, 413)
+            status, _ = self.request("PUT", "/vfx/Grande.json", b'"' + b"a" * (6 << 20) + b'"')  # nome ruim, corpo grande
+            self.assertEqual(status, 400)
+
+    def test_put_refuses_bad_content_length(self):
+        for value in (bytes([0xB2]), b"abc", b"-1"):  # 0xB2 é "²" em latin-1: isdigit() mente
+            sock = socket.create_connection(("127.0.0.1", self.port), timeout=5)
+            sock.sendall(b"PUT /vfx/x.json HTTP/1.1\r\nHost: a\r\nContent-Length: " + value + b"\r\n\r\n{}")
+            status = sock.recv(64).split(b" ")[1]
+            sock.close()
+            self.assertIn(status, (b"400", b"411"), value)
+        self.assertFalse((self.vfx / "x.json").exists())
+
+    def test_get_folder_lists_only_matching_files(self):
+        (self.vfx / "outro.json").write_text("{}")
+        (self.vfx / "nota.txt").write_text("x")
+        (self.vfx / "pasta.json").mkdir()
+        status, data = self.request("GET", "/vfx/")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data), ["outro.json", "teste.json"])
+        status, data = self.request("GET", "/shaders/")
+        self.assertEqual(json.loads(data), ["onda.fs"])
 
 
 if __name__ == "__main__":

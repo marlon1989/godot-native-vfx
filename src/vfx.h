@@ -123,7 +123,8 @@ void vfx_set_param(int layer, const char *path, float value);
 void vfx_set_uniform(int layer, const char *name, const float *v, int n); /* n em 1..4; erro em vfx_last_error */
 int  vfx_load_shader(const char *name, const char *source); /* 0 = ok; guarda o fonte e compila no próximo desenho */
 const char *vfx_shader_uniforms_json(int layer);            /* anotações do shader da camada: [{name,type,min,max}] */
-void vfx_play(int loop);
+void vfx_play(int loop);                        /* recomeça do frame 0; depois de vfx_pause, continua do frame atual */
+void vfx_pause(void);                           /* congela o frame; vfx_tick não avança */
 void vfx_seek(int frame);
 void vfx_tick(void);                            /* avança 1 frame (60 fps fixos) */
 int  vfx_frame(void);

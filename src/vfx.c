@@ -9,7 +9,7 @@
 #define PARTICLE_PX 8 /* lado base de uma partícula com scale 1 */
 
 static VfxEffect effect, pending;
-static int has_effect, frame, playing, looping;
+static int has_effect, frame, playing, looping, paused;
 static char last_error[VFX_ERR_LEN];
 static VfxSim sims[VFX_MAX_LAYERS];
 /* Alvo e tamanho do último vfx_draw: a tira usa os mesmos. */
@@ -141,8 +141,17 @@ void vfx_play(int loop)
 {
     playing = 1;
     looping = loop;
-    frame = 0;
-    resim();
+    if (!paused) {
+        frame = 0;
+        resim();
+    }
+    paused = 0;
+}
+
+void vfx_pause(void)
+{
+    playing = 0;
+    paused = 1;
 }
 
 void vfx_seek(int f)
