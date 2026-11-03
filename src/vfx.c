@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "stage.h"
 #include "vfx_particles.h"
 #include "vfx_screen.h"
 #include "vfx_shader.h"
@@ -277,14 +278,15 @@ static void paste(Image *strip, const Image *img, int x0)
         memcpy(dst + y * strip->width + x0, src + y * img->width, (size_t)img->width * sizeof(Color));
 }
 
-/* Desenha o frame f só com as camadas (fundo transparente), passa pelo pós-processamento e cola no quadro i da tira.
- * rts[0] é a cena e rts[1] a saída do pós. */
-static void draw_strip_frame(Image *strip, const RenderTexture2D rts[2], int f, int i)
+/* Desenha o frame f (sobre o palco, ou com fundo transparente), passa pelo pós-processamento e cola no quadro i da
+ * tira. rts[0] é a cena e rts[1] a saída do pós. */
+static void draw_strip_frame(Image *strip, const RenderTexture2D rts[2], int f, int i, int on_stage)
 {
     frame = f;
     resim();
     BeginTextureMode(rts[0]);
     ClearBackground(BLANK);
+    if (on_stage) stage_draw(last_target, last_w, last_h); /* o pós (aberração etc.) precisa de fundo opaco */
     draw_layers(last_target, (Vector2){last_w / 2.0f, last_h / 2.0f});
     EndTextureMode();
     vfx_post_draw(rts[0], rts[1]);
@@ -296,7 +298,7 @@ static void draw_strip_frame(Image *strip, const RenderTexture2D rts[2], int f, 
 
 /* shortcut: o flash usa o último alvo de vfx_draw (sem alvo, retorna 0); cada quadro re-simula
  * do zero, custo quadrático na duração. Melhorar com efeitos longos (centenas de frames). */
-int vfx_capture_strip(int every_n_frames)
+int vfx_capture_strip(int every_n_frames, int on_stage)
 {
     if (!has_effect || every_n_frames < 1 || last_w == 0) return 0;
     long long count = ((long long)effect.duration + every_n_frames - 1) / every_n_frames;
@@ -304,7 +306,7 @@ int vfx_capture_strip(int every_n_frames)
     if (count * last_w * last_h * 4 > STRIP_MAX_BYTES) return 0; /* evita overflow de int e OOM */
     RenderTexture2D rts[2] = {LoadRenderTexture(last_w, last_h), LoadRenderTexture(last_w, last_h)};
     Image strip = GenImageColor((int)count * last_w, last_h, BLANK);
-    for (int i = 0; i < (int)count; i++) draw_strip_frame(&strip, rts, i * every_n_frames, i);
+    for (int i = 0; i < (int)count; i++) draw_strip_frame(&strip, rts, i * every_n_frames, i, on_stage);
     if (strip_png) MemFree(strip_png);
     strip_png = ExportImageToMemory(strip, ".png", &size);
     UnloadImage(strip);

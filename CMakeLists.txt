@@ -25,7 +25,7 @@ target_include_directories(cjson PUBLIC third_party/cJSON)
 
 add_library(vfxcore STATIC src/vfx.c src/vfx_json.c src/vfx_particles.c src/vfx_params.c src/vfx_screen.c src/vfx_shader.c src/vfx_trail.c)
 target_include_directories(vfxcore PUBLIC src)
-target_link_libraries(vfxcore PUBLIC raylib cjson)
+target_link_libraries(vfxcore PUBLIC raylib cjson stage)
 target_compile_options(vfxcore PRIVATE ${VFX_WARNINGS})
 
 add_executable(vfx src/main.c)

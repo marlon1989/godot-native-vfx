@@ -60,7 +60,7 @@ int  vfx_load_json(const char *json);           /* 0 = ok; erro com linha e camp
 void vfx_set_param(int layer, const char *path, float value);
 void vfx_set_uniform(int layer, const char *name, const float *v, int n);
 void vfx_play(int loop); void vfx_seek(int frame);
-int  vfx_capture_strip(int every_n_frames);     /* PNG com os frames lado a lado */
+int  vfx_capture_strip(int every_n_frames, int on_stage); /* PNG com os frames lado a lado */
 const char *vfx_schema_json(void);              /* campos e faixas de cada camada */
 ```
 

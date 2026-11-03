@@ -358,7 +358,7 @@ function camadaDe(el) {
 }
 
 document.getElementById("capturar").onclick = function () {
-  var n = Module.ccall("vfx_capture_strip", "number", ["number"], [12]);
+  var n = Module.ccall("vfx_capture_strip", "number", ["number", "number"], [12, 1]);
   if (!n) return mostrar("captura falhou");
   var ptr = Module.ccall("vfx_strip_png", "number", [], []);
   var img = document.getElementById("tira");

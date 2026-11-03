@@ -22,7 +22,7 @@ static int load_seed(int seed)
 /* Captura e guarda uma cópia dos bytes; devolve o tamanho. */
 static int capture(void)
 {
-    int n = vfx_capture_strip(EVERY);
+    int n = vfx_capture_strip(EVERY, 0);
     if (n > 0 && n <= (int)sizeof copy) memcpy(copy, vfx_strip_png(), (size_t)n);
     return n;
 }
@@ -52,7 +52,7 @@ static const char *DOWN =
 static int strip_not_flipped(void)
 {
     if (vfx_load_json(DOWN) != 0) return 0;
-    int n = vfx_capture_strip(24);
+    int n = vfx_capture_strip(24, 0);
     if (n <= 0) return 0;
     Image img = LoadImageFromMemory(".png", vfx_strip_png(), n);
     int below = GetImageColor(img, WIDTH + WIDTH / 2, HEIGHT / 2 + 40).a > 0;
@@ -105,15 +105,36 @@ static int test_limits(void)
 {
     int ok = ck(strip_not_flipped(), "tira de cabeça para baixo ou vazia");
     ok &= ck(vfx_load_json(HUGE_EFFECT) == 0, "carregar efeito enorme");
-    ok &= ck(vfx_capture_strip(1) == 0, "tira gigante deve ser recusada");
+    ok &= ck(vfx_capture_strip(1, 0) == 0, "tira gigante deve ser recusada");
     return ok;
+}
+
+/* Pixel (x, y) da tira capturada de 24 em 24 frames, sobre o palco ou não. */
+static Color strip_pixel(int on_stage, int x, int y)
+{
+    int n = vfx_capture_strip(24, on_stage);
+    if (n <= 0) return (Color){0, 0, 0, 0};
+    Image img = LoadImageFromMemory(".png", vfx_strip_png(), n);
+    Color c = GetImageColor(img, x, y);
+    UnloadImage(img);
+    return c;
+}
+
+/* Sobre o palco (escuro, com o sprite laranja no centro) a tira é o que o editor mostra; sem ele, o canto é vazio. */
+static int test_on_stage(void)
+{
+    int ok = ck(vfx_load_json(DOWN) == 0, "carregar efeito");
+    Color corner = strip_pixel(1, 5, 5), center = strip_pixel(1, WIDTH + WIDTH / 2, HEIGHT / 2);
+    ok &= same_rgb(corner, (Color){24, 24, 32, 255}, "canto: palco escuro") && ck(corner.a == 255, "palco opaco");
+    ok &= same_rgb(center, (Color){255, 140, 0, 255}, "quadro 1, centro: sprite do palco (as partículas já desceram 40 px)");
+    return ok && ck(strip_pixel(0, 5, 5).a == 0, "sem palco o canto continua vazio");
 }
 
 int main(void)
 {
     if (!gpu_open("test_strip")) return SKIP_CODE;
     Texture2D sprite = LoadTexture("sprites/teste.png");
-    int ok = sprite.id != 0 && test_determinism(sprite) && test_limits();
+    int ok = sprite.id != 0 && test_determinism(sprite) && test_limits() && test_on_stage();
     UnloadTexture(sprite);
     CloseWindow();
     return ok ? 0 : 1;

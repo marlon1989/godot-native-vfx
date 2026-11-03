@@ -253,7 +253,7 @@ static int capture_into(const char *json, unsigned char *dst)
 {
     int ok = vfx_load_json(json) == 0;
     out_pixel(sprite, 0, 0); /* um vfx_draw: informa o tamanho do alvo */
-    int n = vfx_capture_strip(12);
+    int n = vfx_capture_strip(12, 0);
     if (n > 0 && n <= STRIP_CAP) memcpy(dst, vfx_strip_png(), (size_t)n);
     return ok ? n : 0;
 }

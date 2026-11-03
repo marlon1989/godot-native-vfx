@@ -192,7 +192,7 @@ static unsigned char copy[1 << 20];
 /* Captura e guarda uma cópia dos bytes; devolve o tamanho. */
 static int capture(void)
 {
-    int n = vfx_capture_strip(12);
+    int n = vfx_capture_strip(12, 0);
     if (n > 0 && n <= (int)sizeof copy) memcpy(copy, vfx_strip_png(), (size_t)n);
     return n;
 }
