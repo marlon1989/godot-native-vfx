@@ -134,9 +134,67 @@ static void test_particles_errors(void)
     check_particles(LIFE "\"color\":\"#ffffff\"", "linha 2: campo \"layers[0].color\" ausente ou inválido");
 }
 
+/* Camada shader na linha 2. */
+static void check_shader(const char *fields, const char *want)
+{
+    char json[600];
+    snprintf(json, sizeof json, "{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[\n"
+             "{\"type\":\"shader\",%s}]}", fields);
+    check_error(json, want);
+}
+
+static void test_shader_valid(void)
+{
+    const char *json =
+        "{\"id\":\"s\",\"duration\":24,\"seed\":1,\"layers\":["
+        "{\"type\":\"shader\",\"start\":3,\"shader\":\"onda_choque\","
+        "\"uniforms\":{\"u_intensity\":2.5,\"u_tint\":[1,0.5,0]}},"
+        "{\"type\":\"shader\",\"shader\":\"outro\"}]}";
+    VfxEffect e;
+    char err[VFX_ERR_LEN];
+    check(vfx_parse(json, &e, err, sizeof err) == 0, "parse shader válido");
+    const VfxShader *s = &e.layers[0].as.shader;
+    check(e.layers[0].type == VFX_LAYER_SHADER && e.layers[0].start == 3, "tipo/start shader");
+    check(strcmp(s->shader, "onda_choque") == 0 && s->uniform_count == 2, "nome e contagem de uniforms");
+    check(strcmp(s->uniforms[0].name, "u_intensity") == 0 && s->uniforms[0].count == 1 &&
+          s->uniforms[0].value[0] == 2.5f, "uniform escalar");
+    check(strcmp(s->uniforms[1].name, "u_tint") == 0 && s->uniforms[1].count == 3 &&
+          s->uniforms[1].value[0] == 1.0f && s->uniforms[1].value[1] == 0.5f && s->uniforms[1].value[2] == 0.0f,
+          "uniform vec3");
+    check(e.layers[1].as.shader.uniform_count == 0, "uniforms ausente = nenhum");
+}
+
+static void test_shader_errors(void)
+{
+    const char *name = "linha 2: campo \"layers[0].shader\" ausente ou inválido";
+    const char *uniforms = "linha 2: campo \"layers[0].uniforms\" ausente ou inválido";
+    check_shader("\"start\":0", name);
+    check_shader("\"shader\":\"a/b\"", name);
+    check_shader("\"shader\":\"a\\\\b\"", name); /* JSON "a\\b" = a, barra invertida, b */
+    check_shader("\"shader\":\"a..b\"", name);
+    check_shader("\"shader\":\"a-b\"", name);
+    check_shader("\"shader\":\"1a\"", name);
+    check_shader("\"shader\":\"\"", name);
+    check_shader("\"shader\":\"a\",\"uniforms\":5", uniforms);
+    check_shader("\"shader\":\"a\",\"uniforms\":{\"u1\":1,\"u2\":1,\"u3\":1,\"u4\":1,\"u5\":1,"
+                 "\"u6\":1,\"u7\":1,\"u8\":1,\"u9\":1}", uniforms);
+    const char *one = "linha 2: campo \"layers[0].uniforms.u_x\" ausente ou inválido";
+    check_shader("\"shader\":\"a\",\"uniforms\":{\"u_x\":\"a\"}", one);
+    check_shader("\"shader\":\"a\",\"uniforms\":{\"u_x\":[]}", one);
+    check_shader("\"shader\":\"a\",\"uniforms\":{\"u_x\":[1,2,3,4,5]}", one);
+    check_shader("\"shader\":\"a\",\"uniforms\":{\"u_x\":[1,\"a\"]}", one);
+    check_shader("\"shader\":\"a\",\"uniforms\":{\"u_x\":1e12}", one);
+    check_shader("\"shader\":\"a\",\"uniforms\":{\"1x\":1}",
+                 "linha 2: campo \"layers[0].uniforms.1x\" ausente ou inválido");
+    check_shader("\"shader\":\"a\",\"uniforms\":{\"a-b\":1}",
+                 "linha 2: campo \"layers[0].uniforms.a-b\" ausente ou inválido");
+}
+
 int main(void)
 {
     test_valid();
+    test_shader_valid();
+    test_shader_errors();
     test_particles_valid();
     test_particles_errors();
     check_error("{\n  \"id\": \"a\"\n  \"duration\": 5\n}", "linha 3: JSON inválido");

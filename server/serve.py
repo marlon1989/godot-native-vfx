@@ -1,4 +1,4 @@
-"""Servidor local: serve a página e o wasm de build/web, a pasta vfx/ e avisa por SSE quando um JSON muda."""
+"""Servidor local: serve a página e o wasm de build/web, as pastas vfx/ e shaders/ e avisa por SSE quando um JSON muda."""
 import argparse
 import functools
 import http.server
@@ -10,21 +10,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "build" / "web"
 VFX_DIR = ROOT / "vfx"
+SHADERS_DIR = ROOT / "shaders"
 
 
 class Watcher:
-    """Polling de mtime dos *.json de uma pasta; entrega o nome de cada arquivo alterado aos ouvintes."""
+    """Polling de mtime dos vfx/*.json e shaders/*.fs; entrega o nome de cada arquivo alterado aos ouvintes
+    ("teste.json", "shaders/onda_choque.fs")."""
 
-    def __init__(self, directory):
-        self.directory = Path(directory)
+    def __init__(self, vfx_dir, shaders_dir):
+        self.vfx_dir = Path(vfx_dir)
+        self.shaders_dir = Path(shaders_dir)
         self.listeners = []
         self.seen = self._scan()
 
     def _scan(self):
         found = {}
-        for p in self.directory.glob("*.json"):
+        files = [(p, p.name) for p in self.vfx_dir.glob("*.json")]
+        files += [(p, "shaders/" + p.name) for p in self.shaders_dir.glob("*.fs")]
+        for p, name in files:
             try:
-                found[p.name] = p.stat().st_mtime_ns
+                found[name] = p.stat().st_mtime_ns
             except FileNotFoundError:  # apagado entre o glob e o stat
                 pass
         return found
@@ -50,8 +55,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ".data": "application/octet-stream",
     }
 
-    def __init__(self, *args, vfx_dir, watcher, **kwargs):
-        self.vfx_dir = vfx_dir
+    def __init__(self, *args, vfx_dir, shaders_dir, watcher, **kwargs):
+        self.folders = {"/vfx/": vfx_dir, "/shaders/": shaders_dir}
         self.watcher = watcher
         super().__init__(*args, **kwargs)
 
@@ -60,10 +65,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def translate_path(self, path):
-        if not path.startswith("/vfx/"):
-            return super().translate_path(path)
-        local = super().translate_path(path[len("/vfx"):])  # saneado contra ../, sob self.directory
-        return str(Path(self.vfx_dir) / Path(local).relative_to(self.directory))
+        for prefix, folder in self.folders.items():
+            if path.startswith(prefix):
+                local = super().translate_path(path[len(prefix) - 1:])  # saneado contra ../, sob self.directory
+                return str(Path(folder) / Path(local).relative_to(self.directory))
+        return super().translate_path(path)
 
     def do_GET(self):
         if self.path == "/events":
@@ -93,9 +99,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.watcher.listeners.remove(q)
 
 
-def make_server(port, web_dir, vfx_dir):
-    watcher = Watcher(vfx_dir)
-    handler = functools.partial(Handler, directory=str(web_dir), vfx_dir=vfx_dir, watcher=watcher)
+def make_server(port, web_dir, vfx_dir, shaders_dir):
+    watcher = Watcher(vfx_dir, shaders_dir)
+    handler = functools.partial(Handler, directory=str(web_dir), vfx_dir=vfx_dir,
+                                shaders_dir=shaders_dir, watcher=watcher)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
     server.daemon_threads = True
     return server, watcher
@@ -105,9 +112,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    server, watcher = make_server(args.port, WEB_DIR, VFX_DIR)
+    server, watcher = make_server(args.port, WEB_DIR, VFX_DIR, SHADERS_DIR)
     threading.Thread(target=watcher.run, daemon=True).start()
-    print(f"Servindo {WEB_DIR} e {VFX_DIR} em http://127.0.0.1:{args.port}/", flush=True)
+    print(f"Servindo {WEB_DIR}, {VFX_DIR} e {SHADERS_DIR} em http://127.0.0.1:{args.port}/", flush=True)
     server.serve_forever()
 
 

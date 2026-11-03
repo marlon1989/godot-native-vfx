@@ -8,13 +8,14 @@
 #include "vfx.h"
 
 #define SKIP_CODE 77
+#define TEST_LOG_LEVEL LOG_WARNING /* nível de log dos testes de GPU */
 #define WIDTH 640
 #define HEIGHT 360
 
 /* 1 = janela pronta; 0 = sem GPU (o teste deve retornar SKIP_CODE). */
 static int gpu_open(const char *title)
 {
-    SetTraceLogLevel(LOG_WARNING);
+    SetTraceLogLevel(TEST_LOG_LEVEL);
     SetConfigFlags(FLAG_WINDOW_HIDDEN);
     InitWindow(WIDTH, HEIGHT, title);
     if (IsWindowReady()) return 1;
@@ -30,7 +31,7 @@ static inline Color pixel_at(Texture2D sprite, int x, int y)
     vfx_draw(sprite, WIDTH, HEIGHT);
     EndTextureMode();
     Image img = LoadImageFromTexture(target.texture);
-    Color c = GetImageColor(img, x, y);
+    Color c = GetImageColor(img, x, HEIGHT - 1 - y); /* a imagem de uma render texture vem de cabeça para baixo */
     UnloadImage(img);
     UnloadRenderTexture(target);
     return c;

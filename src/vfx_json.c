@@ -5,6 +5,7 @@
 #include <string.h>
 #include "cJSON.h"
 #include "vfx.h"
+#include "vfx_shader.h"
 
 #define VFX_MAX_STOPS 16
 
@@ -131,6 +132,44 @@ static int parse_flash(const Where *w, VfxFlash *f)
     if (intensity < 0 || intensity > 10) return bad_field(w, "intensity");
     f->intensity = (float)intensity;
     return 0;
+}
+
+/* Número ou lista de 1 a 4 números, em v[0..count-1]. */
+static int parse_uniform_value(const cJSON *it, VfxUniform *u)
+{
+    int n = cJSON_IsArray(it) ? cJSON_GetArraySize(it) : 1;
+    if (n < 1 || n > 4) return 1;
+    for (int i = 0; i < n; i++) {
+        const cJSON *c = cJSON_IsArray(it) ? cJSON_GetArrayItem(it, i) : it;
+        if (!cJSON_IsNumber(c) || fabs(c->valuedouble) > VFX_LIMIT) return 1;
+        u->value[i] = (float)c->valuedouble;
+    }
+    u->count = n;
+    return 0;
+}
+
+/* "uniforms": {nome: número | [números]}, no máximo VFX_MAX_UNIFORMS; ausente = nenhum. */
+static int parse_uniforms(const Where *w, VfxShader *s)
+{
+    char key[VFX_NAME_LEN + 16];
+    const cJSON *o = cJSON_GetObjectItemCaseSensitive(w->obj, "uniforms"), *it;
+    if (!o) return 0;
+    if (!cJSON_IsObject(o) || cJSON_GetArraySize(o) > VFX_MAX_UNIFORMS) return bad_field(w, "uniforms");
+    cJSON_ArrayForEach(it, o) {
+        VfxUniform *u = &s->uniforms[s->uniform_count];
+        snprintf(key, sizeof key, "uniforms.%.63s", it->string);
+        if (!vfx_is_ident(it->string) || parse_uniform_value(it, u)) return bad_field(w, key);
+        strcpy(u->name, it->string);
+        s->uniform_count++;
+    }
+    return 0;
+}
+
+static int parse_shader(const Where *w, VfxShader *s)
+{
+    if (get_str(w, "shader", 1, s->shader)) return 1;
+    if (!vfx_is_ident(s->shader)) return bad_field(w, "shader");
+    return parse_uniforms(w, s);
 }
 
 /* Ponto de curva (v[0]) ou de gradiente (v[0..3] = rgba) em t. */
@@ -276,6 +315,10 @@ static int parse_layer(Ctx *c, const cJSON *o, int idx, VfxLayer *l)
     if (strcmp(type, "flash") == 0) {
         l->type = VFX_LAYER_FLASH;
         return parse_flash(&w, &l->as.flash);
+    }
+    if (strcmp(type, "shader") == 0) {
+        l->type = VFX_LAYER_SHADER;
+        return parse_shader(&w, &l->as.shader);
     }
     return fail(c, w.line, "layers[%d].type \"%s\" ainda não suportado", idx, type);
 }

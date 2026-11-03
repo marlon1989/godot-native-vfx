@@ -33,7 +33,19 @@
       erro.style.display = msg ? "block" : "none";
     }
 
-    // Busca o JSON e entrega ao runtime; JSON inválido mantém o efeito anterior e mostra o erro.
+    // Busca o fonte de cada shader usado pelas camadas e entrega ao runtime (compila no próximo desenho).
+    async function carregarShaders(texto) {
+      var vistos = {};
+      for (var camada of JSON.parse(texto).layers) {
+        if (camada.type !== "shader" || vistos[camada.shader]) continue;
+        vistos[camada.shader] = true;
+        var resp = await fetch("/shaders/" + encodeURIComponent(camada.shader) + ".fs", { cache: "no-store" });
+        if (!resp.ok) throw new Error("shaders/" + camada.shader + ".fs: HTTP " + resp.status);
+        Module.ccall("vfx_load_shader", "number", ["string", "string"], [camada.shader, await resp.text()]);
+      }
+    }
+
+    // Busca o JSON e os shaders e entrega ao runtime; JSON inválido mantém o efeito anterior e mostra o erro.
     async function carregar() {
       try {
         var resp = await fetch("/vfx/" + ARQUIVO, { cache: "no-store" });
@@ -41,7 +53,12 @@
         var texto = await resp.text();
         var rc = Module.ccall("vfx_load_json", "number", ["string"], [texto]);
         mostrar(rc ? Module.ccall("vfx_last_error", "string", [], []) : "");
-        if (!rc) montarPainel(texto);
+        if (rc) return;
+        await carregarShaders(texto);
+        montarPainel(texto);
+        // shortcut: o shader compila no próximo desenho e dois quadros bastam (heurística; aba oculta só mostra o erro ao voltar). Melhorar com um sinal do runtime.
+        await new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); });
+        mostrar(Module.ccall("vfx_last_error", "string", [], []));
       } catch (e) {
         mostrar("vfx/" + ARQUIVO + ": " + e.message);
       }
@@ -51,7 +68,7 @@
       canvas: document.getElementById("canvas"),
       onRuntimeInitialized: function () {
         carregar();
-        new EventSource("/events").onmessage = function (e) { if (e.data === ARQUIVO) carregar(); };
+        new EventSource("/events").onmessage = function (e) { if (e.data === ARQUIVO || e.data.indexOf("shaders/") === 0) carregar(); };
       }
     };
   </script>

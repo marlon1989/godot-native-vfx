@@ -10,6 +10,8 @@
      "speed": {"min": 60, "max": 180},
      "gravity": {"min": 100, "max": 100},
      "scale": {"min": 0.8, "max": 1.2, "curve": [[0, 1.0], [1, 0.0]]},
-     "color": {"gradient": [[0, "#fff6c0"], [1, "#ff6a0000"]]}}
+     "color": {"gradient": [[0, "#fff6c0"], [1, "#ff6a0000"]]}},
+    {"type": "shader", "start": 0, "shader": "onda_choque",
+     "uniforms": {"u_intensity": 2.5, "u_radius": 0.5, "u_tint": [1, 0.5, 0]}}
   ]
 }

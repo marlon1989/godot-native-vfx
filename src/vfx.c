@@ -1,9 +1,10 @@
 /* Efeito ativo, frame atual e desenho das camadas. Mesma lógica na web e no desktop. */
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "vfx_particles.h"
+#include "vfx_shader.h"
 
-#define VFX_FPS 60
 #define STRIP_MAX_BYTES (64LL << 20) /* pixels RGBA da tira */
 #define PARTICLE_PX 8 /* lado base de uma partícula com scale 1 */
 
@@ -74,7 +75,54 @@ int vfx_load_json(const char *json)
     return 0;
 }
 
-const char *vfx_last_error(void) { return last_error; }
+/* Erro de carga ou de parâmetro; na falta dele, o do shader (compilação ou uniform). */
+const char *vfx_last_error(void) { return last_error[0] ? last_error : vfx_shader_error(has_effect ? &effect : NULL); }
+
+int vfx_load_shader(const char *name, const char *source)
+{
+    return vfx_shader_store(name, source, last_error, sizeof last_error);
+}
+
+const char *vfx_shader_uniforms_json(int layer)
+{
+    static char json[VFX_META_LEN];
+    const char *src = NULL;
+    if (has_effect && layer >= 0 && layer < effect.layer_count && effect.layers[layer].type == VFX_LAYER_SHADER)
+        src = vfx_shader_source(effect.layers[layer].as.shader.shader);
+    if (!src || vfx_shader_meta_json(src, json, sizeof json)) return "[]";
+    return json;
+}
+
+static const char *uniform_error(const VfxLayer *l, const char *name, const float *v, int n)
+{
+    if (!l || l->type != VFX_LAYER_SHADER) return "camada não é shader";
+    if (!vfx_is_ident(name)) return "nome de uniform inválido";
+    if (vfx_shader_lacks_uniform(l->as.shader.shader, name)) return "uniform não existe no shader";
+    if (n < 1 || n > 4) return "n deve estar em 1..4";
+    for (int k = 0; k < n; k++)
+        if (!(fabsf(v[k]) <= VFX_LIMIT)) return "valor fora de faixa";
+    return NULL;
+}
+
+/* Valor do uniform `name` da camada shader; cria o uniform se ainda não estiver na lista. */
+void vfx_set_uniform(int layer, const char *name, const float *v, int n)
+{
+    VfxLayer *l = has_effect && layer >= 0 && layer < effect.layer_count ? &effect.layers[layer] : NULL;
+    const char *why = uniform_error(l, name, v, n);
+    VfxShader *s = why ? NULL : &l->as.shader;
+    int i = 0;
+    while (s && i < s->uniform_count && strcmp(s->uniforms[i].name, name) != 0) i++;
+    if (s && i == VFX_MAX_UNIFORMS) why = "uniforms demais";
+    if (why) {
+        snprintf(last_error, sizeof last_error, "set_uniform(%d, \"%.60s\"): %s", layer, name, why);
+        return;
+    }
+    if (i == s->uniform_count) s->uniform_count++;
+    strcpy(s->uniforms[i].name, name);
+    memcpy(s->uniforms[i].value, v, (size_t)n * sizeof(float));
+    s->uniforms[i].count = n;
+    last_error[0] = '\0';
+}
 
 void vfx_set_param(int layer, const char *path, float value)
 {
@@ -169,11 +217,14 @@ static void draw_layers(Texture2D target, Vector2 center)
         if (l->type == VFX_LAYER_FLIPBOOK) draw_flipbook(&l->as.flipbook, elapsed, center);
         if (l->type == VFX_LAYER_FLASH) draw_flash(&l->as.flash, elapsed, target, center);
         if (l->type == VFX_LAYER_PARTICLES) draw_particles(&l->as.particles, &sims[i], center);
+        if (l->type == VFX_LAYER_SHADER)
+            vfx_shader_draw(&l->as.shader, elapsed, target, (Vector2){center.x * 2, center.y * 2});
     }
 }
 
 void vfx_draw(Texture2D target, int width, int height)
 {
+    vfx_shader_frame_begin();
     last_target = target;
     last_w = width;
     last_h = height;

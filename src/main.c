@@ -16,7 +16,7 @@ static Texture2D sprite;
 /* shortcut: GetFileModTime tem resolução de 1 s; duas edições no mesmo segundo viram uma. */
 static void reload_if_changed(void)
 {
-    static long seen;
+    static long long seen;
     long mtime = GetFileModTime(EFFECT_PATH);
     if (mtime == seen) return;
     seen = mtime;
@@ -25,16 +25,49 @@ static void reload_if_changed(void)
     if (vfx_load_json(text)) TraceLog(LOG_WARNING, "%s", vfx_last_error());
     UnloadFileText(text);
 }
+
+static void load_shaders(FilePathList files)
+{
+    for (unsigned i = 0; i < files.count; i++) {
+        char *text = LoadFileText(files.paths[i]);
+        if (text && vfx_load_shader(GetFileNameWithoutExt(files.paths[i]), text)) TraceLog(LOG_WARNING, "%s", vfx_last_error());
+        UnloadFileText(text);
+    }
+}
+
+/* shortcut: muda se a soma dos mtimes dos .fs de shaders/ mudar (mesma resolução de 1 s; lista a pasta a cada frame). */
+static void reload_shaders_if_changed(void)
+{
+    static long long seen;
+    FilePathList files = LoadDirectoryFilesEx("shaders", ".fs", false);
+    long long sum = 0;
+    for (unsigned i = 0; i < files.count; i++) sum += GetFileModTime(files.paths[i]);
+    if (sum != seen) {
+        seen = sum;
+        load_shaders(files);
+    }
+    UnloadDirectoryFiles(files);
+}
+
+/* Erro de carga ou de compilação no canto da janela (na web a página mostra a barra vermelha). */
+static void draw_error(void)
+{
+    if (vfx_last_error()[0]) DrawText(vfx_last_error(), 8, 8, 10, RED);
+}
 #endif
 
 static void frame(void)
 {
 #if !defined(__EMSCRIPTEN__)
     reload_if_changed();
+    reload_shaders_if_changed();
 #endif
     BeginDrawing();
     stage_draw(sprite, GetScreenWidth(), GetScreenHeight());
     vfx_draw(sprite, GetScreenWidth(), GetScreenHeight());
+#if !defined(__EMSCRIPTEN__)
+    draw_error();
+#endif
     EndDrawing();
     vfx_tick();
 }

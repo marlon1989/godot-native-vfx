@@ -35,6 +35,22 @@ static int test_size(Texture2D sprite)
     return ok;
 }
 
+/* Partículas descendo (angle 90, y para baixo): no frame 24 ficam 40 px abaixo do centro. */
+static const char *DOWN =
+    "{\"id\":\"d\",\"duration\":48,\"seed\":1,\"layers\":["
+    "{\"type\":\"particles\",\"burst\":5,\"life\":{\"min\":100,\"max\":100},"
+    "\"speed\":{\"min\":100,\"max\":100},\"angle\":{\"min\":90,\"max\":90}}]}";
+
+/* pixel_at tem de usar o y da tela (não o da imagem de cabeça para baixo). */
+static int test_pixel_at_orientation(Texture2D sprite)
+{
+    int ok = vfx_load_json(DOWN) == 0;
+    vfx_seek(24);
+    ok &= same_rgb(pixel_at(sprite, WIDTH / 2, HEIGHT / 2 + 40), (Color){255, 255, 255, 255}, "partícula abaixo");
+    ok &= same_rgb(pixel_at(sprite, WIDTH / 2, HEIGHT / 2 - 40), (Color){24, 24, 32, 255}, "acima só palco");
+    return ok;
+}
+
 int main(void)
 {
     if (!gpu_open("test_particle_draw")) return SKIP_CODE;
@@ -42,6 +58,7 @@ int main(void)
     int ok = sprite.id != 0;
     ok &= test_gradient(sprite);
     ok &= test_size(sprite);
+    ok &= test_pixel_at_orientation(sprite);
     UnloadTexture(sprite);
     CloseWindow();
     return ok ? 0 : 1;
