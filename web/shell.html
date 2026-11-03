@@ -19,7 +19,10 @@
     #painel select, #painel input[type=number] { min-width: 0; }
     #painel input[type=number] { width: 64px; }
     #naosalvo { color: #fc6; }
-    #tira { max-width: 100%; margin-top: 8px; background: #000; }
+    /* A tira tem fundo transparente: xadrez para enxergar as bordas; altura fixa e rolagem lateral para não encolher. */
+    #rolotira { overflow-x: auto; margin-top: 8px; }
+    #tira { display: block; height: 160px; max-width: none; background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0 / 16px 16px; }
+    #tira:not([src]) { display: none; }
     #painel label { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px; align-items: center; margin: 3px 0; }
     #painel .nome { display: flex; flex-direction: column; }
     #painel .nome small { color: #888; font-size: 10px; }
@@ -82,7 +85,7 @@
       <label>fundo <select id="fundo"><option>escuro</option><option>claro</option><option>xadrez</option></select></label>
       <button id="capturar">Capturar tira</button>
     </div>
-    <img id="tira" alt="">
+    <div id="rolotira"><img id="tira" alt="tira de frames"></div>
     <div id="campos"></div>
   </div>
   <div id="timeline"></div>
