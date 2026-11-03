@@ -23,7 +23,7 @@ target_compile_options(stage PRIVATE ${VFX_WARNINGS})
 add_library(cjson STATIC third_party/cJSON/cJSON.c)
 target_include_directories(cjson PUBLIC third_party/cJSON)
 
-add_library(vfxcore STATIC src/vfx.c src/vfx_3d.c src/vfx_json.c src/vfx_json3d.c src/vfx_json_mat.c src/vfx_material3d.c src/vfx_particles.c src/vfx_particles3d.c src/vfx_params.c src/vfx_screen.c src/vfx_shader.c src/vfx_trail.c)
+add_library(vfxcore STATIC src/vfx.c src/vfx_3d.c src/vfx_json.c src/vfx_json3d.c src/vfx_json_mat.c src/vfx_material3d.c src/vfx_particles.c src/vfx_particles3d.c src/vfx_params.c src/vfx_screen.c src/vfx_shader.c src/vfx_trail.c src/vfx_trail3d.c)
 target_include_directories(vfxcore PUBLIC src)
 target_link_libraries(vfxcore PUBLIC raylib cjson stage)
 target_compile_options(vfxcore PRIVATE ${VFX_WARNINGS})
@@ -61,7 +61,7 @@ target_compile_options(test_sprite PRIVATE ${VFX_WARNINGS})
 add_test(NAME sprite_desenhado COMMAND test_sprite WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(sprite_desenhado PROPERTIES SKIP_RETURN_CODE 77)
 
-foreach(t vfx_json vfx_json3d gradient2d material3d flipbook flash loop rng curve particles particles3d set_param strip particle_draw shader_meta shader_header shader pause stage_bg trail trail_draw screen draw3d)
+foreach(t vfx_json vfx_json3d gradient2d material3d flipbook flash loop rng curve particles particles3d set_param strip particle_draw shader_meta shader_header shader pause stage_bg trail trail_draw screen draw3d motion3d trail3d draw_trail3d)
     add_executable(test_${t} tests/test_${t}.c)
     target_link_libraries(test_${t} PRIVATE stage vfxcore)
     target_compile_options(test_${t} PRIVATE ${VFX_WARNINGS})
@@ -84,7 +84,7 @@ endforeach()
 
 find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE)
-    add_test(NAME web_js COMMAND ${NODE_EXECUTABLE} --test tests/test_editores.js tests/test_web.js tests/test_editor.js tests/test_godot_import.js
+    add_test(NAME web_js COMMAND ${NODE_EXECUTABLE} --test tests/test_editores.js tests/test_web.js tests/test_editor.js tests/test_godot_import.js tests/test_godot_motion.js
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(web_js PROPERTIES ENVIRONMENT "VFX_PARSE_CHECK=$<TARGET_FILE:parse_check>")
 else()

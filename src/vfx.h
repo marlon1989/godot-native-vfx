@@ -151,10 +151,17 @@ typedef struct {
     char mesh[VFX_NAME_LEN];     /* draw.mesh: .obj em sprites/ ("demo/Models/X.obj"); "" = quad */
 } VfxParticles3d;
 
-/* Camada trail3d (Fase 6B): só transform e life; o rastro 3D é desenhado na 6E. */
+/* Camada trail3d (Fase 6B/6E): simulação e desenho em vfx_trail3d.c. Os segmentos do emissor são guardados até `length`. */
+#define VFX_TRAIL3D_MAX 600 /* 10 s a 60 fps: o maior length_seconds */
 typedef struct {
     float transform[12];
     int life;
+    int length;                  /* segmentos guardados, de 1 a VFX_TRAIL3D_MAX: round(length_seconds · 60) ou length */
+    char texture[VFX_NAME_LEN];  /* caminho em sprites/ ("" = branco) */
+    float scroll[2];             /* rolagem da textura, em voltas por segundo */
+    VfxGradient color_ramp;      /* cor ao longo da fita; u = 0 é a cabeça (o segmento mais novo) */
+    VfxParam curve;              /* largura ao longo da fita; sem curva, 1 */
+    int use_red_as_alpha, billboard;
 } VfxTrail3d;
 
 /* Tela: shake do palco (amplitude em px, decay = fração perdida por quadro) e shaders de pós-processamento
@@ -186,6 +193,7 @@ typedef struct {
     VfxCamera camera;
     int has_floor;               /* "floor" da raiz (Fase 6C): chão das camadas com collision */
     float floor_y;
+    float velocity[3];           /* "motion.velocity" da raiz (Fase 6E): o emissor anda assim, em unidades por segundo */
     VfxLayer layers[VFX_MAX_LAYERS];
     int layer_count;
 } VfxEffect;

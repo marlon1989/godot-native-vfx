@@ -10,6 +10,7 @@
 #include "vfx_screen.h"
 #include "vfx_shader.h"
 #include "vfx_trail.h"
+#include "vfx_trail3d.h"
 
 #define STRIP_MAX_BYTES (64LL << 20) /* pixels RGBA da tira */
 #define PARTICLE_PX 8 /* lado base de uma partícula com scale 1 */
@@ -19,6 +20,7 @@ static int has_effect, frame, playing, looping, paused;
 static char last_error[VFX_ERR_LEN];
 static VfxSim sims[VFX_MAX_LAYERS];
 static VfxSim3d sims3d[VFX_MAX_LAYERS];
+static VfxTrailSim3d trails3d[VFX_MAX_LAYERS];
 /* Alvo e tamanho do último vfx_draw: a tira usa os mesmos. */
 static Texture2D last_target;
 static int last_w, last_h;
@@ -54,7 +56,8 @@ static void sim_step_all(int f)
         const VfxLayer *l = &effect.layers[i];
         if (f < l->start) continue;
         if (l->type == VFX_LAYER_PARTICLES) vfx_sim_step(&sims[i], &l->as.particles, f - l->start);
-        if (l->type == VFX_LAYER_PARTICLES3D) vfx_p3d_step(&sims3d[i], &effect, &l->as.particles3d, f - l->start);
+        if (l->type == VFX_LAYER_PARTICLES3D) vfx_p3d_step(&sims3d[i], &effect, l, f);
+        if (l->type == VFX_LAYER_TRAIL3D) vfx_trail3d_step(&trails3d[i], &effect, l, f);
     }
 }
 
@@ -64,6 +67,7 @@ static void resim(void)
     for (int i = 0; i < effect.layer_count; i++) {
         vfx_sim_reset(&sims[i], effect.seed, i);
         vfx_p3d_reset(&sims3d[i], effect.seed, i);
+        vfx_trail3d_reset(&trails3d[i]);
     }
     for (int f = 0; f <= frame; f++) sim_step_all(f);
 }
@@ -78,6 +82,12 @@ const VfxSim3d *vfx_layer_sim3d(int layer)
 {
     if (!has_effect || layer < 0 || layer >= effect.layer_count) return NULL;
     return effect.layers[layer].type == VFX_LAYER_PARTICLES3D ? &sims3d[layer] : NULL;
+}
+
+const VfxTrailSim3d *vfx_layer_trail3d(int layer)
+{
+    if (!has_effect || layer < 0 || layer >= effect.layer_count) return NULL;
+    return effect.layers[layer].type == VFX_LAYER_TRAIL3D ? &trails3d[layer] : NULL;
 }
 
 int vfx_load_json(const char *json)
@@ -275,7 +285,7 @@ static void draw_layers(Texture2D target, Vector2 center)
 static void draw_scene(Texture2D target, int width, int height)
 {
     draw_layers(target, (Vector2){width / 2.0f, height / 2.0f});
-    vfx_3d_draw(has_effect ? &effect : NULL, sims3d, frame);
+    vfx_3d_draw(has_effect ? &effect : NULL, sims3d, trails3d, frame);
 }
 
 void vfx_draw(Texture2D target, int width, int height)

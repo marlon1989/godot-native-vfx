@@ -29,9 +29,10 @@ int parse_3d_layer(const Where *w, const char *type, VfxLayer *l);
 int parse_shader3d(const Where *w, VfxParticles3d *p);
 /* draw.mesh com um caminho .obj em sprites/ (vfx_json_mat.c); 0 = ok. */
 int parse_mesh(const Where *w, const cJSON *mesh, VfxParticles3d *p);
-/* "camera" e "floor" da raiz; ausentes = padrão. 0 = ok. */
+/* "camera", "floor" e "motion" da raiz; ausentes = padrão. 0 = ok. */
 int parse_camera(const Where *w, VfxCamera *c);
 int parse_floor(const Where *w, VfxEffect *e);
+int parse_motion_root(const Where *w, VfxEffect *e);
 
 /* Curvas, gradientes e faixas de vfx_json.c, reaproveitados pelas camadas 3D. key nomeia o campo no erro. */
 int parse_param(const Where *w, const char *key, double lo, VfxParam *p);

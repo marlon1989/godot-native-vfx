@@ -25,8 +25,10 @@ typedef struct {
 
 /* Zera a camada e põe o RNG da seed do efeito e do índice da camada (como as 2D). */
 void vfx_p3d_reset(VfxSim3d *s, unsigned int effect_seed, int layer);
-/* Um passo de 1/60 s; elapsed = frame - start da camada (nascimentos no passo 0). Usa o chão de `e`. */
-void vfx_p3d_step(VfxSim3d *s, const VfxEffect *e, const VfxParticles3d *c, int elapsed);
+/* Um passo de 1/60 s da camada `l` no quadro `frame` (nascimentos quando frame - start = 0). Usa o chão e a velocidade de `e`. */
+void vfx_p3d_step(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame);
+/* Origem do emissor no quadro `frame`: a origem do transform mais velocity · frame/60 (3 floats em `out`). */
+void vfx_p3d_origin(const VfxEffect *e, const float *transform, int frame, float *out);
 /* Estado da camada (NULL se não for particles3d); para testes e desenho. */
 const VfxSim3d *vfx_layer_sim3d(int layer);
 

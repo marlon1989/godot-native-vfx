@@ -8,13 +8,16 @@
 #include "vfx_material3d.h"
 #include "rlgl.h" /* depois do raylib.h, que define Matrix; rlgl.h só reaproveita o tipo */
 
-#define TEX3D_MAX 32 /* texturas 3D em cache até vfx_3d_free_textures (quads e uniforms de textura) */
+#define TEX3D_MAX 32 /* texturas 3D em cache até vfx_3d_free_textures (quads, uniforms de textura e rastros) */
 #define TEX3D_MAX_SIDE 512 /* lado maior das texturas 3D, em px */
 #define TEX3D_PATH 128
 #define DEG (3.14159265f / 180.0f)
 
-/* Cache de texturas 3D por nome. */
-static struct { char name[VFX_NAME_LEN]; Texture2D tex; } tex3d[TEX3D_MAX];
+/* Modo de carga: partícula (clamp), rastro (repete, para a rolagem) e rastro com use_red_as_alpha. */
+enum { TEX_PLAIN, TEX_TRAIL, TEX_TRAIL_RED };
+
+/* Cache de texturas 3D por chave: o nome, e nas variantes do rastro, o nome com o modo. */
+static struct { char name[VFX_NAME_LEN + 2]; Texture2D tex; } tex3d[TEX3D_MAX];
 static int tex3d_count;
 
 /* Lado maior em no máximo TEX3D_MAX_SIDE, com a proporção mantida. */
@@ -30,8 +33,15 @@ static void fit_side(int w, int h, int *ow, int *oh)
     if (*oh < 1) *oh = 1;
 }
 
-/* Carrega sprites/<name> reduzido. Arquivo ausente = id 0. */
-static Texture2D load_3d(const char *name)
+/* use_red_as_alpha do GPUTrail: rgb branco e alfa = vermelho. */
+static void red_as_alpha(Image *img)
+{
+    Color *px = img->data;
+    for (int i = 0; i < img->width * img->height; i++) px[i] = (Color){255, 255, 255, px[i].r};
+}
+
+/* Carrega sprites/<name> reduzido. Arquivo ausente = id 0. Rastro: repete (a rolagem sai de 0..1). */
+static Texture2D load_3d(const char *name, int mode)
 {
     char file[TEX3D_PATH];
     Image img;
@@ -41,20 +51,36 @@ static Texture2D load_3d(const char *name)
     if (!img.data) return (Texture2D){0};
     fit_side(img.width, img.height, &w, &h);
     if (w != img.width || h != img.height) ImageResize(&img, w, h);
+    if (mode == TEX_TRAIL_RED) {
+        ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+        red_as_alpha(&img);
+    }
     Texture2D tex = LoadTextureFromImage(img);
     SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR); /* o Godot filtra em linear */
+    if (mode != TEX_PLAIN) SetTextureWrap(tex, TEXTURE_WRAP_REPEAT);
     UnloadImage(img);
     return tex;
 }
 
-Texture2D vfx_3d_texture(const char *name)
+/* Textura do cache pela chave; ausente, carrega sprites/<name> no modo dado. */
+static Texture2D cached(const char *key, const char *name, int mode)
 {
     for (int i = 0; i < tex3d_count; i++)
-        if (strcmp(tex3d[i].name, name) == 0) return tex3d[i].tex;
+        if (strcmp(tex3d[i].name, key) == 0) return tex3d[i].tex;
     if (tex3d_count == TEX3D_MAX) return (Texture2D){0};
-    strcpy(tex3d[tex3d_count].name, name);
-    tex3d[tex3d_count].tex = load_3d(name);
+    strcpy(tex3d[tex3d_count].name, key);
+    tex3d[tex3d_count].tex = load_3d(name, mode);
     return tex3d[tex3d_count++].tex;
+}
+
+Texture2D vfx_3d_texture(const char *name) { return cached(name, name, TEX_PLAIN); }
+
+Texture2D vfx_3d_trail_texture(const char *name, int red_alpha)
+{
+    char key[VFX_NAME_LEN + 2];
+    int mode = red_alpha ? TEX_TRAIL_RED : TEX_TRAIL;
+    snprintf(key, sizeof key, "%s#%d", name, mode);
+    return cached(key, name, mode);
 }
 
 void vfx_3d_free_textures(void)
@@ -274,15 +300,32 @@ static Camera3D camera_of(const VfxCamera *c)
     return (Camera3D){pos, tgt, {0, 1, 0}, c->fov, CAMERA_PERSPECTIVE};
 }
 
-/* Camadas particles3d, na ordem de prioridade, com a câmera do efeito. Sem escrita de profundidade: as partículas
- * somam e não se tapam. trail3d ainda não desenha (a 6E troca isso). `frame` é o quadro atual do efeito. */
-void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, int frame)
+static int has_trail(const VfxEffect *e)
+{
+    for (int i = 0; i < e->layer_count; i++)
+        if (e->layers[i].type == VFX_LAYER_TRAIL3D) return 1;
+    return 0;
+}
+
+/* Rastros (Fase 6E), depois das partículas e na mesma câmera; cada um conta desde o próprio start. */
+static void draw_trails(const VfxEffect *e, const VfxTrailSim3d *trails, Camera3D cam, int frame)
+{
+    for (int i = 0; i < e->layer_count; i++) {
+        int elapsed = frame - e->layers[i].start;
+        if (e->layers[i].type != VFX_LAYER_TRAIL3D || elapsed < 0) continue;
+        vfx_trail3d_draw(&e->layers[i].as.trail3d, &trails[i], cam, elapsed);
+    }
+}
+
+/* Camadas particles3d, na ordem de prioridade, e depois os rastros, com a câmera do efeito. Sem escrita de
+ * profundidade: as partículas somam e não se tapam. `frame` é o quadro atual do efeito. */
+void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *trails, int frame)
 {
     int ord[VFX_MAX_LAYERS], n;
     DrawCtx ctx;
     if (!e) return;
     n = order_of(e, ord);
-    if (n == 0) return;
+    if (n == 0 && !has_trail(e)) return;
     ctx.cam = camera_of(&e->camera);
     BeginMode3D(ctx.cam);
     rlDrawRenderBatchActive();
@@ -294,6 +337,7 @@ void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, int frame)
         if (ctx.elapsed < 0) continue;
         draw_layer(&e->layers[i].as.particles3d, &sims[i], &ctx);
     }
+    draw_trails(e, trails, ctx.cam, frame);
     rlDrawRenderBatchActive();
     rlEnableBackfaceCulling();
     rlEnableDepthMask();

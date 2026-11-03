@@ -1,7 +1,7 @@
-/* Simulação das camadas particles3d (Fase 6C) em CPU: passo de 1/60 s, RNG da camada, pool estático.
+/* Simulação das camadas particles3d (Fase 6C/6E) em CPU: passo de 1/60 s, RNG da camada, pool estático.
  * Modelo simplificado do ParticleProcessMaterial do Godot 4.4; as simplificações estão em PLANO_VFX.md.
- * shortcut: randomness e local_coords são lidos e guardados, mas não mudam a simulação (a emissão não é embaralhada
- * e a camada não tem nó que se mova). */
+ * A origem do emissor anda com a velocidade da raiz (vfx_p3d_origin). shortcut: randomness é lido e guardado, mas não
+ * muda a emissão (ela não é embaralhada). */
 #include <math.h>
 #include "vfx_particles.h"
 #include "vfx_particles3d.h"
@@ -91,8 +91,9 @@ static void cone(VfxSim3d *s, const VfxParticles3d *c, float *out)
         out[i] = d[i] * cosf(th) + sinf(th) * (cosf(ph) * e1[i] + sinf(ph) * e2[i]);
 }
 
-/* Vida, posição e velocidade iniciais: emissão e direção levadas ao mundo pela base do transform. */
-static void spawn_pose(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q)
+/* Vida, posição e velocidade iniciais: emissão e direção levadas ao mundo pela base do transform; a posição soma a
+ * origem do emissor no quadro do nascimento (`org`). */
+static void spawn_pose(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q, const float *org)
 {
     float local[3], dir[3], v[3], sp;
     q->life = c->life * (1.0f - uni(s) * c->life_random);
@@ -102,7 +103,7 @@ static void spawn_pose(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q)
     mat3(c->transform, dir, v); /* dir já é unitária; a base escalada escala a velocidade, como no Godot */
     for (int i = 0; i < 3; i++) q->vel[i] = v[i] * sp;
     mat3(c->transform, local, q->pos);
-    for (int i = 0; i < 3; i++) q->pos[i] += c->transform[9 + i];
+    for (int i = 0; i < 3; i++) q->pos[i] += org[i];
 }
 
 /* Aparência na idade k: escala × curvas (x, y, z), cor HDR × rampa e alfa × curva. */
@@ -139,20 +140,20 @@ static void spawn_look(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q)
     look(q, c);
 }
 
-static void spawn(VfxSim3d *s, const VfxParticles3d *c)
+static void spawn(VfxSim3d *s, const VfxParticles3d *c, const float *org)
 {
     VfxP3d *q;
     if (s->count >= VFX_MAX_PARTICLES) return; /* pool cheio: a partícula extra não nasce */
     q = &s->p[s->count++];
-    spawn_pose(s, c, q);
+    spawn_pose(s, c, q, org);
     spawn_look(s, c, q);
 }
 
-/* v += (gravidade + radial) · dt. O radial aponta da origem da camada para a partícula. */
-static void accelerate(VfxP3d *q, const VfxParticles3d *c, int k)
+/* v += (gravidade + radial) · dt. O radial aponta da origem atual do emissor (`org`) para a partícula. */
+static void accelerate(VfxP3d *q, const VfxParticles3d *c, int k, const float *org)
 {
     float d[3], n, a = q->radial * curve_at(&c->radial, k), acc[3];
-    for (int i = 0; i < 3; i++) d[i] = q->pos[i] - c->transform[9 + i];
+    for (int i = 0; i < 3; i++) d[i] = q->pos[i] - org[i];
     n = sqrtf(dot3(d, d));
     for (int i = 0; i < 3; i++) acc[i] = c->gravity[i] + (n > 0 ? d[i] * a / n : 0.0f);
     for (int i = 0; i < 3; i++) q->vel[i] += acc[i] * DT;
@@ -205,39 +206,46 @@ static void collide(VfxP3d *q, const VfxEffect *e, const VfxParticles3d *c)
     q->vel[2] *= keep;
 }
 
+/* local_coords: a partícula anda com o emissor, v · dt por quadro; a soma dos passos é a origem que o emissor percorreu. */
+static void carry(VfxP3d *q, const VfxEffect *e)
+{
+    for (int i = 0; i < 3; i++) q->pos[i] += e->velocity[i] * DT;
+}
+
 /* Um passo de uma partícula viva (a idade já foi somada): forças, damping, posição, chão e aparência. */
-static void step_one(VfxP3d *q, const VfxEffect *e, const VfxParticles3d *c)
+static void step_one(VfxP3d *q, const VfxEffect *e, const VfxParticles3d *c, const float *org)
 {
     int k = vfx_curve_index(q->age / q->life);
-    accelerate(q, c, k);
+    accelerate(q, c, k, org);
     damp(q, c, k);
     move(q, c);
+    if (c->local_coords) carry(q, e);
     collide(q, e, c);
     look(q, c);
 }
 
 /* Envelhece e move as vivas; compacta pela ordem, então a ordem de nascimento se mantém. */
-static void advance(VfxSim3d *s, const VfxEffect *e, const VfxParticles3d *c)
+static void advance(VfxSim3d *s, const VfxEffect *e, const VfxParticles3d *c, const float *org)
 {
     int n = 0;
     for (int i = 0; i < s->count; i++) {
         VfxP3d q = s->p[i];
         q.age += 1.0f;
         if (q.age >= q.life) continue;
-        step_one(&q, e, c);
+        step_one(&q, e, c, org);
         s->p[n++] = q;
     }
     s->count = n;
 }
 
 /* Nascimentos do quadro `elapsed`: a partícula i de cada ciclo k nasce em birth(i) + k·life; one_shot só no ciclo 0. */
-static void emit(VfxSim3d *s, const VfxParticles3d *c, int elapsed)
+static void emit(VfxSim3d *s, const VfxParticles3d *c, int elapsed, const float *org)
 {
     for (int i = 0; i < c->amount; i++) {
         int b = birth(c, i);
         if (elapsed < b || (elapsed - b) % c->life != 0) continue;
         if (c->one_shot && elapsed != b) continue;
-        spawn(s, c);
+        spawn(s, c, org);
     }
 }
 
@@ -247,8 +255,17 @@ void vfx_p3d_reset(VfxSim3d *s, unsigned int effect_seed, int layer)
     s->rng = vfx_layer_seed(effect_seed, layer);
 }
 
-void vfx_p3d_step(VfxSim3d *s, const VfxEffect *e, const VfxParticles3d *c, int elapsed)
+void vfx_p3d_origin(const VfxEffect *e, const float *transform, int frame, float *out)
 {
-    if (elapsed > 0) advance(s, e, c);
-    emit(s, c, elapsed);
+    for (int i = 0; i < 3; i++) out[i] = transform[9 + i] + e->velocity[i] * (float)frame / VFX_FPS;
+}
+
+void vfx_p3d_step(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame)
+{
+    const VfxParticles3d *c = &l->as.particles3d;
+    int elapsed = frame - l->start;
+    float org[3];
+    vfx_p3d_origin(e, c->transform, frame, org);
+    if (elapsed > 0) advance(s, e, c, org);
+    emit(s, c, elapsed, org);
 }

@@ -423,7 +423,7 @@ static int parse_root(Ctx *c, const cJSON *root, VfxEffect *e)
     if (get_num(&w, "seed", 1, &seed)) return 1;
     if (seed < 0 || seed > 4294967295.0) return bad_field(&w, "seed");
     e->seed = (unsigned int)seed;
-    if (parse_camera(&w, &e->camera) || parse_floor(&w, e)) return 1;
+    if (parse_camera(&w, &e->camera) || parse_floor(&w, e) || parse_motion_root(&w, e)) return 1;
     if (!cJSON_IsArray(layers)) return bad_field(&w, "layers");
     if (cJSON_GetArraySize(layers) > VFX_MAX_LAYERS)
         return fail(c, 1, "layers tem mais de %d camadas", VFX_MAX_LAYERS);

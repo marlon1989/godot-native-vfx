@@ -383,6 +383,22 @@ var GodotImport = (function () {
     return limpar(w.o[1] + w.b[4] * tam[1] / 2);
   }
 
+  // Raiz com ProjectileMove.gd: anda para -Z (o FORWARD do Godot) a `speed` por segundo; outra raiz não anda.
+  function velocidadeDaRaiz(raiz, r) {
+    var sc = raiz && raiz.props.script;
+    if (!sc || sc.ref !== "ext" || !/ProjectileMove\.gd$/.test(r.exts[sc.id].path)) return null;
+    return [0, 0, 0 - opt(raiz.props.speed, 10)]; // 10 é o padrão de ProjectileMove.gd (speed = 10.0)
+  }
+
+  // ProjectileMove.gd: os rastros de `trails` ficam parados (speed_scale = 0) por delay_trails_start segundos e depois
+  // andam (speed_scale = 1). Na nossa simulação isso é começar mais tarde: o start do rastro soma o atraso em quadros.
+  function atrasoDosRastros(raiz, r, nome) {
+    var sc = raiz && raiz.props.script;
+    if (!sc || sc.ref !== "ext" || !/ProjectileMove\.gd$/.test(r.exts[sc.id].path)) return 0;
+    var lista = raiz.props.trails || [];
+    return lista.indexOf(nome) >= 0 ? quadros(opt(raiz.props.delay_trails_start, 0.1)) : 0;
+  }
+
   // Objeto do efeito a partir do texto de um .tscn. Só o GPUParticles3D e o trail viram camada.
   // ler(res://...) devolve o texto de um arquivo do projeto (os .tres de shader); sem ele, shader externo é erro.
   function importarTscn(texto, id, ler) {
@@ -394,13 +410,15 @@ var GodotImport = (function () {
     r.nos.forEach(function (no) {
       if (no.pai === undefined) return;
       var inicio = quadros(atrasos[no.nome] || 0);
-      if (ehTrilha(no, r)) camadas.push(camadaTrilha(no, r, inicio));
+      if (ehTrilha(no, r)) camadas.push(camadaTrilha(no, r, inicio + atrasoDosRastros(raiz, r, no.nome)));
       else if (no.tipo === "GPUParticles3D") camadas.push(camadaParticulas(no, r, inicio));
     });
     var fim = camadas.reduce(function (m, c) { return Math.max(m, c.start + c.life); }, 60);
     var e = { id: id, duration: fim, seed: 1, layers: camadas };
     var caixa = r.nos.find(function (n) { return n.tipo === "GPUParticlesCollisionBox3D"; });
     if (caixa) e.floor = chao(caixa, r);
+    var vel = velocidadeDaRaiz(raiz, r);
+    if (vel) e.motion = { velocity: vel };
     return e;
   }
 

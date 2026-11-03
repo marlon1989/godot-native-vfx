@@ -1,0 +1,141 @@
+/* Rastro 3D (Fase 6E): os segmentos do emissor em CPU (refeitos do frame 0, como as partículas) e a fita entre eles,
+ * desenhada com rlgl. A largura é o meio-eixo × curva(u); com billboard, o meio-eixo gira para a câmera.
+ * shortcut (simplificações em relação ao GPUTrail3D.gd): dewiggle não existe, então a textura não se corrige pela curva
+ * da largura; clip_overlaps não existe, e a fita pode cruzar a si mesma; snap_to_transform fica sempre ligado (cada
+ * segmento é o do emissor no quadro, sem atraso); vertical_texture não existe (u segue a fita, v a atravessa); fixed_fps
+ * é 60 fixos (VFX_FPS), não o refresh da tela (75 no caso citado); delay_trails_start fica no ProjectileMove.gd, não no
+ * GPUTrail: o importador soma round(delay · 60) ao start dos rastros listados em trails (a rolagem conta desde o start,
+ * e o GPUTrail a conta desde o ready, sem o atraso: a fase da rolagem difere do atraso vezes scroll);
+ * o billboard não desloca a origem meia largura ao longo do movimento, como _update_billboard_transform faz. */
+#include <math.h>
+#include <string.h>
+#include "vfx_3d.h"
+#include "vfx_material3d.h"
+#include "vfx_particles.h" /* vfx_curve_index */
+#include "vfx_particles3d.h" /* vfx_p3d_origin */
+#include "vfx_trail3d.h"
+#include "rlgl.h" /* depois do raylib.h, que define Matrix; rlgl.h só reaproveita o tipo */
+
+/* Vértices da fita para o desenho: static, a pilha do wasm é pequena. */
+static VfxTrailVtx strip_buf[6 * (VFX_TRAIL3D_MAX - 1)];
+
+static float len3(const float *a) { return sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
+
+static void cross3(const float *a, const float *b, float *out)
+{
+    out[0] = a[1] * b[2] - a[2] * b[1];
+    out[1] = a[2] * b[0] - a[0] * b[2];
+    out[2] = a[0] * b[1] - a[1] * b[0];
+}
+
+void vfx_trail3d_reset(VfxTrailSim3d *s) { s->count = 0; }
+
+/* Guarda o segmento do quadro `frame`: centro na origem do emissor e meio-eixo na coluna y da base (m[1], m[4], m[7]). */
+void vfx_trail3d_step(VfxTrailSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame)
+{
+    const VfxTrail3d *t = &l->as.trail3d;
+    VfxSeg *g;
+    int cap = t->length > 1 ? t->length - 1 : 1; /* o GPUTrail desenha N − 1 segmentos */
+    if (s->count == cap) {
+        memmove(s->seg, s->seg + 1, (size_t)(cap - 1) * sizeof s->seg[0]);
+        s->count--;
+    }
+    g = &s->seg[s->count++];
+    vfx_p3d_origin(e, t->transform, frame, g->c);
+    for (int i = 0; i < 3; i++) g->h[i] = t->transform[1 + 3 * i];
+}
+
+/* Meio-eixo do segmento i, com a curva w. Sem billboard é o da base. Com billboard, é perpendicular à tangente do
+ * movimento (diferença entre os vizinhos) e ao olhar (cross(posição − câmera, tangente)), com o mesmo comprimento.
+ * Sem movimento não há tangente, e fica o da base. */
+static void half_width(const VfxTrailView *v, int i, float w, float *out)
+{
+    const VfxSeg *g = v->s->seg;
+    int n = v->s->count, a = i > 0 ? i - 1 : 0, b = i < n - 1 ? i + 1 : n - 1;
+    float cam[3] = {v->cam.x, v->cam.y, v->cam.z}, tg[3], ray[3], d[3], dl, hl = len3(g[i].h);
+    for (int k = 0; k < 3; k++) out[k] = g[i].h[k] * w;
+    if (!v->t->billboard) return;
+    for (int k = 0; k < 3; k++) {
+        tg[k] = g[b].c[k] - g[a].c[k];
+        ray[k] = g[i].c[k] - cam[k];
+    }
+    cross3(ray, tg, d);
+    dl = len3(d);
+    if (dl <= 0) return;
+    for (int k = 0; k < 3; k++) out[k] = d[k] / dl * hl * w;
+}
+
+/* Os dois vértices do segmento i (0 = o mais velho): u = idade/(N-1), com 0 no mais novo. A borda esquerda tem v = 0 e a
+ * direita, v = 1. A textura usa uv − scroll · t (t em segundos desde o start); a cor é a rampa em u. */
+static void point(const VfxTrailView *v, int i, VfxTrailVtx out[2])
+{
+    const VfxTrail3d *t = v->t;
+    const VfxSeg *g = &v->s->seg[i];
+    int n = v->s->count, k;
+    float u = (float)(n - 1 - i) / (float)(t->length - 1), w = 1, half[3], secs = v->elapsed / (float)VFX_FPS;
+    VfxColor c = {255, 255, 255, 255};
+    k = vfx_curve_index(u);
+    if (t->curve.has_curve) w = t->curve.curve[k];
+    if (t->color_ramp.has_gradient) c = t->color_ramp.samples[k];
+    half_width(v, i, w, half);
+    for (int s = 0; s < 2; s++) {
+        float sg = s == 0 ? 1.0f : -1.0f;
+        out[s].p = (Vector3){g->c[0] + sg * half[0], g->c[1] + sg * half[1], g->c[2] + sg * half[2]};
+        out[s].uv[0] = u - t->scroll[0] * secs;
+        out[s].uv[1] = (float)s - t->scroll[1] * secs;
+        out[s].rgba[0] = c.r;
+        out[s].rgba[1] = c.g;
+        out[s].rgba[2] = c.b;
+        out[s].rgba[3] = c.a;
+    }
+}
+
+int vfx_trail3d_strip(const VfxTrailView *v, VfxTrailVtx *out)
+{
+    VfxTrailVtx prev[2], cur[2];
+    int n = v->s->count, m = 0;
+    if (n < 2) return 0;
+    point(v, 0, prev);
+    for (int i = 1; i < n; i++) {
+        point(v, i, cur);
+        out[m++] = prev[0];
+        out[m++] = prev[1];
+        out[m++] = cur[0];
+        out[m++] = prev[1];
+        out[m++] = cur[1];
+        out[m++] = cur[0];
+        prev[0] = cur[0];
+        prev[1] = cur[1];
+    }
+    return m;
+}
+
+static void emit(const VfxTrailVtx *q)
+{
+    rlTexCoord2f(q->uv[0], q->uv[1]);
+    rlColor4ub(q->rgba[0], q->rgba[1], q->rgba[2], q->rgba[3]);
+    rlVertex3f(q->p.x, q->p.y, q->p.z);
+}
+
+/* Sem culling (a fita aparece dos dois lados) e sem escrita de profundidade, que o chamador já desligou. A textura que
+ * não carregou não desenha, como o flipbook. */
+void vfx_trail3d_draw(const VfxTrail3d *t, const VfxTrailSim3d *s, Camera3D cam, int elapsed)
+{
+    VfxTrailView v = {t, s, cam.position, elapsed};
+    Texture2D tex;
+    int m = vfx_trail3d_strip(&v, strip_buf);
+    if (m == 0) return;
+    tex = t->texture[0] ? vfx_3d_trail_texture(t->texture, t->use_red_as_alpha) : vfx_mat3d_white();
+    if (tex.id == 0) return;
+    rlDrawRenderBatchActive();
+    BeginBlendMode(BLEND_ALPHA);
+    rlDisableBackfaceCulling();
+    rlSetTexture(tex.id);
+    rlBegin(RL_TRIANGLES);
+    for (int i = 0; i < m; i++) emit(&strip_buf[i]);
+    rlEnd();
+    rlDrawRenderBatchActive();
+    rlSetTexture(0);
+    rlEnableBackfaceCulling();
+    EndBlendMode();
+}

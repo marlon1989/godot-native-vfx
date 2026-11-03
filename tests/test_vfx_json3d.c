@@ -356,8 +356,90 @@ static void test_6d_erros(void)
     check_layer("\"draw\":{\"mesh\":\"../Cylinder.obj\"}", "linha 2: campo \"layers[0].draw.mesh\" ausente ou inválido");
 }
 
+/* Fase 6E: "motion" da raiz (velocity [x,y,z]); sem ele, o efeito está parado. */
+static void test_motion_raiz(void)
+{
+    VfxEffect e;
+    char err[VFX_ERR_LEN];
+    const char *com = "{\"id\":\"a\",\"duration\":5,\"seed\":1,\"motion\":{\"velocity\":[0,0,-14]},\"layers\":[]}";
+    const char *sem = "{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[]}";
+    check(vfx_parse(com, &e, err, sizeof err) == 0, "parse com motion");
+    check(e.velocity[0] == 0 && e.velocity[1] == 0 && e.velocity[2] == -14, "motion.velocity = [0,0,-14]");
+    check(vfx_parse(sem, &e, err, sizeof err) == 0, "parse sem motion");
+    check(e.velocity[0] == 0 && e.velocity[1] == 0 && e.velocity[2] == 0, "sem motion: velocity [0,0,0]");
+}
+
+/* motion com dois números, ou que não é objeto, é erro. */
+static void test_motion_erros(void)
+{
+    check_error("{\"id\":\"a\",\"duration\":5,\"seed\":1,\"motion\":{\"velocity\":[1,2]},\"layers\":[]}",
+                "linha 1: campo \"motion.velocity\" ausente ou inválido");
+    check_error("{\"id\":\"a\",\"duration\":5,\"seed\":1,\"motion\":[1,2,3],\"layers\":[]}",
+                "linha 1: campo \"motion\" ausente ou inválido");
+}
+
+/* trail3d com todos os campos fora do padrão. length_seconds 0,16 vence length 100: 10 segmentos. */
+static void test_trail_campos(void)
+{
+    const char *json =
+        "{\"id\":\"a\",\"duration\":30,\"seed\":1,\"layers\":[\n"
+        "{\"type\":\"trail3d\",\"start\":2,\"life\":12,\"length\":100,\"length_seconds\":0.16,"
+        "\"texture\":\"Beam01.png\",\"scroll\":[0.5,-0.25],"
+        "\"color_ramp\":[[0,\"#ff0000ff\"],[1,\"#0000ffff\"]],\"curve\":[[0,1],[1,0]],"
+        "\"use_red_as_alpha\":true,\"billboard\":true}]}";
+    VfxEffect e;
+    char err[VFX_ERR_LEN];
+    check(vfx_parse(json, &e, err, sizeof err) == 0, "parse de trail3d com todos os campos");
+    const VfxTrail3d *t = &e.layers[0].as.trail3d;
+    check(t->life == 12 && t->length == 10, "trail3d: length_seconds 0,16 vence length (10 segmentos)");
+    check(strcmp(t->texture, "Beam01.png") == 0, "trail3d: textura");
+    check(t->scroll[0] == 0.5f && t->scroll[1] == -0.25f, "trail3d: scroll [0.5,-0.25]");
+    check(t->color_ramp.has_gradient && t->color_ramp.samples[0].r == 255 && t->color_ramp.samples[63].b == 255,
+          "trail3d: rampa de vermelho a azul");
+    check(t->curve.has_curve && t->curve.curve[0] == 1.0f && t->curve.curve[63] == 0.0f, "trail3d: curva de 1 a 0");
+    check(t->use_red_as_alpha == 1 && t->billboard == 1, "trail3d: use_red_as_alpha e billboard");
+}
+
+/* trail3d sem os campos novos: 100 segmentos (padrão do GPUTrail), sem textura, rolagem 0, sem rampa nem curva. */
+static void test_trail_padroes(void)
+{
+    const char *json =
+        "{\"id\":\"a\",\"duration\":30,\"seed\":1,\"layers\":[{\"type\":\"trail3d\",\"life\":5,\"texture\":null}]}";
+    VfxEffect e;
+    char err[VFX_ERR_LEN];
+    check(vfx_parse(json, &e, err, sizeof err) == 0, "parse de trail3d com textura null");
+    const VfxTrail3d *t = &e.layers[0].as.trail3d;
+    check(t->length == 100, "padrão: 100 segmentos");
+    check(t->texture[0] == '\0', "padrão: sem textura");
+    check(t->scroll[0] == 0 && t->scroll[1] == 0, "padrão: scroll [0,0]");
+    check(!t->color_ramp.has_gradient && !t->curve.has_curve, "padrão: sem rampa e sem curva");
+    check(t->use_red_as_alpha == 0 && t->billboard == 0, "padrão: use_red_as_alpha e billboard falsos");
+}
+
+/* Campo de trail3d inválido: a linha 2 e o nome do campo. */
+static void check_trail(const char *campos, const char *want)
+{
+    char json[400];
+    snprintf(json, sizeof json, "{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[\n{\"type\":\"trail3d\",%s}]}", campos);
+    check_error(json, want);
+}
+
+static void test_trail_erros(void)
+{
+    check_trail("\"length_seconds\":-0.1", "linha 2: campo \"layers[0].length_seconds\" ausente ou inválido");
+    check_trail("\"length_seconds\":11", "linha 2: campo \"layers[0].length_seconds\" ausente ou inválido");
+    check_trail("\"length\":0", "linha 2: campo \"layers[0].length\" ausente ou inválido");
+    check_trail("\"texture\":\"../secreto.png\"", "linha 2: campo \"layers[0].texture\" ausente ou inválido");
+    check_trail("\"scroll\":[1]", "linha 2: campo \"layers[0].scroll\" ausente ou inválido");
+}
+
 int main(void)
 {
+    test_motion_raiz();
+    test_motion_erros();
+    test_trail_campos();
+    test_trail_padroes();
+    test_trail_erros();
     test_defaults();
     test_explicit();
     test_nulls_and_other_mesh();

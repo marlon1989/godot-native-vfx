@@ -1,5 +1,6 @@
-/* Fase 6C/6D: camadas particles3d (todos os campos da simulação, o material e a malha) e trail3d, a câmera e o chão
- * da raiz. O material com shader fica em vfx_json_mat.c. */
+/* Fase 6C/6D/6E: camadas particles3d (todos os campos da simulação, o material e a malha), trail3d (comprimento,
+ * textura, rolagem, rampa, curva e bandeiras), o movimento (motion) e a câmera e o chão da raiz. O material com shader
+ * fica em vfx_json_mat.c. */
 #include <math.h>
 #include <string.h>
 #include "vfx_json_int.h"
@@ -10,6 +11,7 @@ static const float IDENTIDADE[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
 typedef struct { double lo, hi; int inteiro; } Faixa;
 static const Faixa R01 = {0, 1, 0}, POSITIVO = {0, VFX_LIMIT, 0}, QUALQUER = {-VFX_LIMIT, VFX_LIMIT, 0};
 static const Faixa SPREAD = {0, 180, 0};
+static const Faixa SEGUNDOS = {0, 10, 0}; /* length_seconds do rastro */
 
 /* Objeto de onde se lêem os campos: a própria camada (grupo NULL) ou um sub-objeto, como "emission". */
 typedef struct { const Where *w; const cJSON *o; const char *grupo; } Campo;
@@ -323,9 +325,60 @@ static int parse_particles3d(const Where *w, VfxParticles3d *p)
     return parse_draw(w, p);
 }
 
+/* "length_seconds" (de 0 a 10 s: round(s · 60) segmentos, no mínimo 1) ou, sem ele, "length" (inteiro de 1 a 600).
+ * Sem nenhum dos dois, 100 segmentos, o padrão do GPUTrail. */
+static int parse_trail_length(const Campo *k, VfxTrail3d *t)
+{
+    float secs = 0;
+    t->length = 100;
+    if (!cJSON_GetObjectItemCaseSensitive(k->o, "length_seconds")) return int_in(k, "length", 1, VFX_TRAIL3D_MAX, &t->length);
+    if (num_in(k, "length_seconds", SEGUNDOS, &secs)) return 1;
+    t->length = (int)(secs * VFX_FPS + 0.5f);
+    if (t->length < 1) t->length = 1;
+    return 0;
+}
+
+/* "texture": caminho .png em sprites/; ausente ou null = sem textura. */
+static int parse_trail_texture(const Campo *k, VfxTrail3d *t)
+{
+    const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, "texture");
+    if (!it || cJSON_IsNull(it)) return 0;
+    if (!cJSON_IsString(it) || strlen(it->valuestring) >= VFX_NAME_LEN || !caminho_ok(it->valuestring, ".png"))
+        return erro_campo(k, "texture");
+    strcpy(t->texture, it->valuestring);
+    return 0;
+}
+
+/* "color_ramp" (gradiente), "curve" (largura; sem ela, 1) e as bandeiras use_red_as_alpha e billboard. */
+static int parse_trail_look(const Campo *k, VfxTrail3d *t)
+{
+    const cJSON *ramp = cJSON_GetObjectItemCaseSensitive(k->o, "color_ramp");
+    const cJSON *curva = cJSON_GetObjectItemCaseSensitive(k->o, "curve");
+    if (ramp && !cJSON_IsNull(ramp) && gradient_from(k->w, "color_ramp", ramp, &t->color_ramp)) return 1;
+    if (curva && !cJSON_IsNull(curva) && parse_curve(k->w, "curve", curva, &t->curve)) return 1;
+    return bool_in(k, "use_red_as_alpha", &t->use_red_as_alpha) || bool_in(k, "billboard", &t->billboard);
+}
+
+/* trail3d: transform, life, comprimento, textura, rolagem e aparência. */
 static int parse_trail3d(const Where *w, VfxTrail3d *t)
 {
-    return parse_transform(w, t->transform) || parse_life(w, &t->life);
+    const Campo k = {w, w->obj, NULL};
+    if (parse_transform(w, t->transform) || parse_life(w, &t->life)) return 1;
+    if (parse_trail_length(&k, t) || parse_trail_texture(&k, t)) return 1;
+    if (vec_in(&k, "scroll", 2, t->scroll)) return 1;
+    return parse_trail_look(&k, t);
+}
+
+/* "motion" da raiz (Fase 6E): velocity [x,y,z], em unidades por segundo; null ou ausente = parado. */
+int parse_motion_root(const Where *w, VfxEffect *e)
+{
+    const cJSON *m = cJSON_GetObjectItemCaseSensitive(w->obj, "motion"), *v;
+    if (!m || cJSON_IsNull(m)) return 0;
+    if (!cJSON_IsObject(m)) return bad_field(w, "motion");
+    v = cJSON_GetObjectItemCaseSensitive(m, "velocity");
+    if (!v) return 0;
+    if (read_nums(v, 3, e->velocity)) return fail(w->c, w->line, "campo \"motion.velocity\" ausente ou inválido");
+    return 0;
 }
 
 int parse_3d_layer(const Where *w, const char *type, VfxLayer *l)
