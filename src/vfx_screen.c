@@ -125,21 +125,22 @@ static const char *GLOW_SRC =
 "in vec4 fragColor;\n"
 "out vec4 finalColor;\n"
 "uniform sampler2D texture0;\n"
-"uniform float u_time;\n"
 "uniform float u_threshold; // @range 0 10\n"
 "uniform float u_scale; // @range 0 10\n"
 "uniform float u_intensity; // @range 0 1\n"
+"uniform float u_levels; // @range 0 10\n"
 "void main() {\n"
 "  vec2 uv = fragTexCoord;\n"
 "  vec2 t = 1.0 / vec2(textureSize(texture0, 0));\n"
 "  vec4 smp = texture(texture0, uv);\n"
-"  vec3 scene = smp.rgb;\n"
+"  vec3 scene = vec3(smp.r > 0.0 ? smp.r : 0.0, smp.g > 0.0 ? smp.g : 0.0, smp.b > 0.0 ? smp.b : 0.0);\n"
 "  float a = smp.a;\n"
 "  vec3 glow = vec3(0.0);\n"
 "  float ws = 0.0;\n"
 "  for (int x = -2; x <= 2; x++) {\n"
 "    for (int y = -2; y <= 2; y++) {\n"
 "      vec3 c = texture(texture0, uv + vec2(float(x), float(y)) * t).rgb;\n"
+"      c = vec3(c.r > 0.0 ? c.r : 0.0, c.g > 0.0 ? c.g : 0.0, c.b > 0.0 ? c.b : 0.0);\n"
 "      float l = max(max(c.r, c.g), c.b);\n"
 "      float diff = l - u_threshold;\n"
 "      float contrib = (diff > 0.0) ? diff * u_scale : 0.0;\n"
@@ -148,10 +149,12 @@ static const char *GLOW_SRC =
 "      ws += w;\n"
 "    }\n"
 "  }\n"
-"  glow = (ws > 1e-4) ? (glow / ws) * u_intensity : vec3(0.0);\n"
+"  glow = (ws > 1e-4) ? (glow / ws) * (u_intensity * u_levels) : vec3(0.0);\n"
 "  vec3 outc = clamp(scene + glow, 0.0, 1.0);\n"
 "  finalColor = vec4(outc, a);\n"
 "}\n";
+
+#define GLOW_SLOT "__vfx_glow" /* fora do espaço dos nomes dos shaders do usuário: um glow.fs dele não o substitui */
 
 static void ensure_glow_shader(void)
 {
@@ -159,7 +162,22 @@ static void ensure_glow_shader(void)
     if (done) return;
     done = 1;
     char err[VFX_ERR_LEN];
-    if (vfx_shader_store("glow", GLOW_SRC, err, sizeof err)) TraceLog(LOG_WARNING, "%s", err);
+    if (vfx_shader_store(GLOW_SLOT, GLOW_SRC, err, sizeof err)) TraceLog(LOG_WARNING, "%s", err);
+}
+
+/* Os parâmetros do glow como o VfxShader do passe; u_levels é a soma das forças dos dois níveis (levels 6 e 7). */
+static void glow_shader(const VfxGlow *g, VfxShader *gs)
+{
+    static const char *const names[4] = {"u_threshold", "u_scale", "u_intensity", "u_levels"};
+    const float value[4] = {g->threshold, g->scale, g->intensity, g->levels[0] + g->levels[1]};
+    memset(gs, 0, sizeof *gs);
+    strcpy(gs->shader, GLOW_SLOT);
+    gs->uniform_count = 4;
+    for (int i = 0; i < 4; i++) {
+        strcpy(gs->uniforms[i].name, names[i]);
+        gs->uniforms[i].value[0] = value[i];
+        gs->uniforms[i].count = 1;
+    }
 }
 
 void vfx_screen_draw(const VfxEffect *e, int frame, RenderTexture2D scene, RenderTexture2D out)
@@ -168,20 +186,9 @@ void vfx_screen_draw(const VfxEffect *e, int frame, RenderTexture2D scene, Rende
     int k = 0;
     RenderTexture2D src = scene;
     if (e && e->has_glow) {
-        ensure_glow_shader();
         VfxShader gs;
-        memset(&gs, 0, sizeof gs);
-        strcpy(gs.shader, "glow");
-        gs.uniform_count = 3;
-        strcpy(gs.uniforms[0].name, "u_threshold");
-        gs.uniforms[0].value[0] = e->glow.threshold;
-        gs.uniforms[0].count = 1;
-        strcpy(gs.uniforms[1].name, "u_scale");
-        gs.uniforms[1].value[0] = e->glow.scale;
-        gs.uniforms[1].count = 1;
-        strcpy(gs.uniforms[2].name, "u_intensity");
-        gs.uniforms[2].value[0] = e->glow.intensity;
-        gs.uniforms[2].count = 1;
+        ensure_glow_shader();
+        glow_shader(&e->glow, &gs);
         if (post_pass(src, pp[k], &gs, 0)) {
             src = pp[k];
             k ^= 1;

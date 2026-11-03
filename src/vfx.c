@@ -109,6 +109,10 @@ const char *vfx_last_error(void) { return last_error[0] ? last_error : vfx_shade
 
 int vfx_load_shader(const char *name, const char *source)
 {
+    if (name[0] == '_' && name[1] == '_') {
+        snprintf(last_error, sizeof last_error, "shader \"%.60s\": o prefixo __ é reservado aos shaders internos", name);
+        return 1;
+    }
     return vfx_shader_store(name, source, last_error, sizeof last_error);
 }
 
@@ -336,7 +340,7 @@ int vfx_capture_strip(int every_n_frames, int on_stage)
     if (!has_effect || every_n_frames < 1 || last_w == 0) return 0;
     long long count = ((long long)effect.duration + every_n_frames - 1) / every_n_frames;
     int saved = frame, size = 0;
-    if (count * last_w * last_h * 8 > STRIP_MAX_BYTES) return 0; /* evita overflow de int e OOM (cena em half float) */
+    if (count * last_w * last_h * 4 > STRIP_MAX_BYTES) return 0; /* evita overflow de int e OOM */
     RenderTexture2D rts[2] = {LoadRenderTextureEx(last_w, last_h, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16), LoadRenderTexture(last_w, last_h)};
     Image strip = GenImageColor((int)count * last_w, last_h, BLANK);
     for (int i = 0; i < (int)count; i++) draw_strip_frame(&strip, rts, i * every_n_frames, i, on_stage);

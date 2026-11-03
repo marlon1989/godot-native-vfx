@@ -12,7 +12,7 @@ Image vfx_gradient2d_image(const VfxSampler *s);
  * vfx_last_error). `layer` indexa o cache de gradientes. */
 int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int elapsed, Material *mat);
 /* Fecha o que vfx_mat3d_begin abriu. */
-void vfx_mat3d_end(const VfxParticles3d *c);
+void vfx_mat3d_end(void);
 /* Malha de sprites/<path> (.obj), carregada no primeiro uso; NULL se não carregou. */
 const Model *vfx_mat3d_model(const char *path);
 /* Textura branca 1x1: quads sem textura e malhas sem textura. */

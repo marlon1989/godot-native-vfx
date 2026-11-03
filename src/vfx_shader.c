@@ -85,7 +85,8 @@ int vfx_shader_meta_json(const char *src, char *out, int outsz)
     return 0;
 }
 
-/* shortcut: no máximo VFX_MAX_LAYERS shaders guardados, sem remoção. */
+#define VFX_INTERNAL_SLOTS 2 /* __vfx_glow e __vfx_hdr: não disputam a tabela com os shaders do usuário */
+/* shortcut: no máximo VFX_MAX_LAYERS shaders do usuário (mais os internos, de nome "__...") guardados, sem remoção. */
 typedef struct {
     char name[VFX_NAME_LEN];
     char *src;
@@ -94,8 +95,8 @@ typedef struct {
     char cerr[VFX_ERR_LEN]; /* erro da última carga (anotação) ou compilação */
 } Slot;
 
-static Slot slots[VFX_MAX_LAYERS];
-static int slot_count;
+static Slot slots[VFX_MAX_LAYERS + VFX_INTERNAL_SLOTS];
+static int slot_count, user_slots, internal_slots;
 static char uerr[VFX_ERR_LEN]; /* erro de uniform do quadro atual */
 static char captured[VFX_ERR_LEN];
 static int failed; /* o raylib avisou que a compilação falhou */
@@ -107,14 +108,16 @@ static Slot *find_slot(const char *name)
     return NULL;
 }
 
-/* Slot de name, criado se preciso; NULL se a tabela encheu. */
+/* Slot de name, criado se preciso; NULL se a tabela encheu (a dos internos, "__...", é separada da do usuário). */
 static Slot *slot_for(const char *name)
 {
     Slot *s = find_slot(name);
-    if (!s && slot_count < VFX_MAX_LAYERS) {
-        s = &slots[slot_count++];
-        strcpy(s->name, name);
-    }
+    int internal = name[0] == '_' && name[1] == '_';
+    int *used = internal ? &internal_slots : &user_slots;
+    if (s || *used >= (internal ? VFX_INTERNAL_SLOTS : VFX_MAX_LAYERS)) return s;
+    s = &slots[slot_count++];
+    strcpy(s->name, name);
+    (*used)++;
     return s;
 }
 

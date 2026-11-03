@@ -101,16 +101,18 @@ static Sprite3d sprite_of(const VfxParticles3d *c)
     return s;
 }
 
-/* Cor HDR limitada a 0..1 só no desenho (clamp final). */
+/* Cor limitada a 0..1 ao desenhar (8 bits por canal, como o vértice do raylib). */
 static unsigned char byte_of(float x)
 {
     float v = x < 0 ? 0 : (x > 1 ? 1 : x);
     return (unsigned char)(v * 255.0f + 0.5f);
 }
 
+/* Cor do vértice: o rgb vai dividido por VFX_HDR_SCALE (o shader multiplica de volta, em HDR); o alfa não se divide. */
 static Color tint_of(const float *rgba)
 {
-    return (Color){byte_of(rgba[0]), byte_of(rgba[1]), byte_of(rgba[2]), byte_of(rgba[3])};
+    return (Color){byte_of(rgba[0] / VFX_HDR_SCALE), byte_of(rgba[1] / VFX_HDR_SCALE), byte_of(rgba[2] / VFX_HDR_SCALE),
+                   byte_of(rgba[3])};
 }
 
 /* Comprimento da coluna `col` da base (0 = x, 1 = y): a escala da base no eixo, que multiplica o tamanho da quad
@@ -269,7 +271,7 @@ static void draw_layer(const VfxParticles3d *c, const VfxSim3d *s, const DrawCtx
         for (int i = 0; i < s->count; i++) draw_particle(c, &s->p[i], ctx->cam, sp);
     }
     EndBlendMode();
-    vfx_mat3d_end(c);
+    vfx_mat3d_end();
 }
 
 static int prio(const VfxEffect *e, int i) { return e->layers[i].as.particles3d.priority; }

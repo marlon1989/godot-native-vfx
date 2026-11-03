@@ -381,34 +381,6 @@ int parse_motion_root(const Where *w, VfxEffect *e)
     return 0;
 }
 
-/* "glow" da raiz (Fase 6F): passe de bloom aditivo no pos; ausente = sem glow. */
-int parse_glow_root(const Where *w, VfxEffect *e)
-{
-    const cJSON *g = cJSON_GetObjectItemCaseSensitive(w->obj, "glow");
-    const cJSON *it;
-    e->has_glow = 0;
-    e->glow.threshold = 0.5f; e->glow.scale = 1.5f; e->glow.intensity = 0.1f;
-    e->glow.levels[0] = 0.13f; e->glow.levels[1] = 0.25f; e->glow.blend = 0;
-    if (!g || cJSON_IsNull(g)) return 0;
-    if (!cJSON_IsObject(g)) return bad_field(w, "glow");
-    it = cJSON_GetObjectItemCaseSensitive(g, "threshold");
-    if (it && (!cJSON_IsNumber(it) || !isfinite(it->valuedouble) || it->valuedouble < 0 || it->valuedouble > VFX_LIMIT)) return bad_field(w, "glow.threshold");
-    if (it) e->glow.threshold = (float)it->valuedouble;
-    it = cJSON_GetObjectItemCaseSensitive(g, "scale");
-    if (it && (!cJSON_IsNumber(it) || !isfinite(it->valuedouble) || it->valuedouble < 0 || it->valuedouble > VFX_LIMIT)) return bad_field(w, "glow.scale");
-    if (it) e->glow.scale = (float)it->valuedouble;
-    it = cJSON_GetObjectItemCaseSensitive(g, "intensity");
-    if (it && (!cJSON_IsNumber(it) || !isfinite(it->valuedouble) || it->valuedouble < 0 || it->valuedouble > VFX_LIMIT)) return bad_field(w, "glow.intensity");
-    if (it) e->glow.intensity = (float)it->valuedouble;
-    it = cJSON_GetObjectItemCaseSensitive(g, "levels");
-    if (it && read_nums(it, 2, e->glow.levels)) return bad_field(w, "glow.levels");
-    it = cJSON_GetObjectItemCaseSensitive(g, "blend");
-    if (it && (!cJSON_IsNumber(it) || !isfinite(it->valuedouble) || it->valuedouble != 0)) return bad_field(w, "glow.blend");
-    if (it) e->glow.blend = (int)it->valuedouble;
-    e->has_glow = 1;
-    return 0;
-}
-
 int parse_3d_layer(const Where *w, const char *type, VfxLayer *l)
 {
     if (strcmp(type, "trail3d") == 0) {

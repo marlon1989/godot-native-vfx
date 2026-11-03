@@ -11,6 +11,7 @@
 #define VFX_MAX_UNIFORMS 8
 #define VFX_MAX_PARTICLES 1024
 #define VFX_LIMIT 1e6       /* |valor| máximo de qualquer parâmetro */
+#define VFX_HDR_SCALE 8     /* cor da partícula 3D: o vértice leva rgb/8 e o shader volta ×8 (cor HDR) */
 #define VFX_MAX_RATE 1e4    /* partículas por segundo */
 #define VFX_MAX_BURST 1e6
 #define VFX_FPS 60          /* frames por segundo fixos */

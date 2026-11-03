@@ -1,4 +1,5 @@
 #include "raylib.h"
+#include "rlgl.h" /* depois de raylib.h */
 #include "stage.h"
 #include "vfx.h"
 
@@ -84,7 +85,8 @@ int main(void)
     InitWindow(WIDTH, HEIGHT, "godot-vfx");
     sprite = LoadTexture("sprites/teste.png");
     scene = LoadRenderTextureEx(WIDTH, HEIGHT, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16);
-if (scene.id == 0) TraceLog(LOG_ERROR, "cena: RT half-float nao criado");
+    /* LoadRenderTextureEx devolve id > 0 mesmo com o framebuffer incompleto (sem EXT_color_buffer_float no WebGL2). */
+    if (!rlFramebufferComplete(scene.id)) TraceLog(LOG_ERROR, "cena: framebuffer R16G16B16A16 incompleto");
     shown = LoadRenderTexture(WIDTH, HEIGHT);
     vfx_play(1); /* na web a página carrega o JSON por vfx_load_json */
 #if defined(__EMSCRIPTEN__)

@@ -399,6 +399,25 @@ var GodotImport = (function () {
     return lista.indexOf(nome) >= 0 ? quadros(opt(raiz.props.delay_trails_start, 0.1)) : 0;
   }
 
+  // "glow" da raiz (6F) a partir do Environment do WorldEnvironment com glow_enabled; sem ele, undefined. O Godot não grava
+  // a propriedade que vale o padrão dele, então a chave que falta vale o padrão do Godot 4.4, não o do demo. Só o modo
+  // aditivo (0) é portado: outro modo é erro, como o shader que não é de nenhum portado.
+  function glowDoAmbiente(r) {
+    var we = r.nos.find(function (n) { return n.tipo === "WorldEnvironment"; });
+    var env = we && subDe(we.props.environment, r);
+    if (!env || env.props.glow_enabled !== true) return undefined;
+    var modo = opt(env.props.glow_blend_mode, 2);
+    if (modo !== 0) throw new Error("WorldEnvironment: glow_blend_mode " + modo + " não é portado (só 0, aditivo)");
+    return {
+      enabled: true,
+      threshold: opt(env.props.glow_hdr_threshold, 1),
+      scale: opt(env.props.glow_hdr_scale, 2),
+      intensity: opt(env.props.glow_intensity, 0.8),
+      levels: [opt(env.props["glow_levels/6"], 0), opt(env.props["glow_levels/7"], 0)],
+      blend: modo
+    };
+  }
+
   // Objeto do efeito a partir do texto de um .tscn. Só o GPUParticles3D e o trail viram camada.
   // ler(res://...) devolve o texto de um arquivo do projeto (os .tres de shader); sem ele, shader externo é erro.
   function importarTscn(texto, id, ler) {
@@ -419,19 +438,8 @@ var GodotImport = (function () {
     if (caixa) e.floor = chao(caixa, r);
     var vel = velocidadeDaRaiz(raiz, r);
     if (vel) e.motion = { velocity: vel };
-    var we = r.nos.find(function (n) { return n.tipo === "WorldEnvironment"; });
-    if (we && we.props.environment && we.props.environment.ref === "sub") {
-      var env = r.subs[we.props.environment.id];
-      if (env && env.props.glow_enabled === true) {
-        e.glow = {
-          threshold: opt(env.props["glow_hdr_threshold"], 0.5),
-          scale: opt(env.props["glow_hdr_scale"], 1.5),
-          intensity: opt(env.props.glow_intensity, 0.1),
-          levels: [opt(env.props["glow_levels/6"], 0.13), opt(env.props["glow_levels/7"], 0.25)],
-          blend: opt(env.props.glow_blend_mode, 0)
-        };
-      }
-    }
+    var glow = glowDoAmbiente(r);
+    if (glow) e.glow = glow;
     return e;
   }
 

@@ -15,5 +15,5 @@ void main()
     vec4 color = fragColor * colDiffuse;
     float main_r = texture(MainTex, fragTexCoord + u_time * Speed).r;
     float mask_r = texture(Mask, fragTexCoord).r;
-    finalColor = vec4(color.rgb, color.a * main_r * mask_r);
+    finalColor = vec4(color.rgb * 8.0, color.a * main_r * mask_r); // rgb × 8: a cor do vértice vem dividida (HDR)
 }

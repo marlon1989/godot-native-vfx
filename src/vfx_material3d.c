@@ -10,6 +10,21 @@
 
 #define GRAD_SIDE 64 /* lado da imagem de um gradiente: o padrão do Godot */
 #define MODEL_MAX VFX_MAX_LAYERS
+/* Material padrão (sem material.shader): textura × colDiffuse × cor do vértice, em HDR (rgb × 8). Slot interno, como o
+ * do glow: um shader do usuário com este nome não o substitui. */
+#define HDR_SLOT "__vfx_hdr"
+static const char *HDR_SRC =
+"in vec2 fragTexCoord;\n"
+"in vec4 fragColor;\n"
+"out vec4 finalColor;\n"
+"uniform sampler2D texture0;\n"
+"uniform vec4 colDiffuse;\n"
+"void main() {\n"
+"  vec4 c = texture(texture0, fragTexCoord) * colDiffuse * fragColor;\n"
+"  finalColor = vec4(c.rgb * 8.0, c.a);\n"
+"}\n";
+static VfxShader hdr_slot;
+static int hdr_ready;
 
 /* Cache até vfx_mat3d_free (um efeito novo): a textura de cada gradiente por camada e uniform, e as malhas. */
 static Texture2D grad_tex[VFX_MAX_LAYERS][VFX_MAX_UNIFORMS];
@@ -113,32 +128,41 @@ static void set_cull(VfxCull m)
     rlSetCullFace(m == VFX_CULL_FRONT ? RL_CULL_FACE_FRONT : RL_CULL_FACE_BACK);
 }
 
+/* Shader do material padrão, compilado pelo pipeline de shaders; NULL = não compilou. */
+static const Shader *hdr_shader(void)
+{
+    char err[VFX_ERR_LEN];
+    if (!hdr_ready) {
+        if (vfx_shader_store(HDR_SLOT, HDR_SRC, err, sizeof err)) return NULL;
+        strcpy(hdr_slot.shader, HDR_SLOT);
+        hdr_ready = 1;
+    }
+    return vfx_shader_use(&hdr_slot, 0);
+}
+
 int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int elapsed, Material *mat)
 {
     const Shader *sh;
+    int com_shader = c->shader.shader[0] != 0;
     rlDrawRenderBatchActive(); /* o que já está no batch usa os uniforms e samplers de antes */
     if (!base_ready) {
         base = LoadMaterialDefault();
         base_ready = 1;
     }
     *mat = base;
-    if (!c->shader.shader[0]) {
-        set_cull(VFX_CULL_DISABLED); /* sem shader, a 6C desenha os dois lados */
-        return 1;
-    }
-    sh = vfx_shader_use(&c->shader, elapsed);
+    sh = com_shader ? vfx_shader_use(&c->shader, elapsed) : hdr_shader();
     if (!sh) return 0;
     mat->shader = *sh;
     bind_samplers(c, layer, sh);
     BeginShaderMode(*sh);
-    set_cull(c->cull);
+    set_cull(com_shader ? c->cull : VFX_CULL_DISABLED); /* sem shader, a 6C desenha os dois lados */
     return 1;
 }
 
-void vfx_mat3d_end(const VfxParticles3d *c)
+void vfx_mat3d_end(void)
 {
     rlDrawRenderBatchActive();
-    if (c->shader.shader[0]) EndShaderMode();
+    EndShaderMode();
     rlSetCullFace(RL_CULL_FACE_BACK);
 }
 

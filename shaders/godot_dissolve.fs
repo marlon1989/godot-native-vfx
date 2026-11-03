@@ -20,5 +20,5 @@ void main()
     vec4 dis = texture(DissolveTex, dis_uv);
     vec4 mixed = mix(main_tex, vec4(main_tex.xy * dis.xy, 0.0, 0.0), DissolveAmount);
     vec4 c = fragColor * colDiffuse * mixed;
-    finalColor = vec4(c.rgb, c.a);
+    finalColor = vec4(c.rgb * 8.0, c.a); // rgb × 8: a cor do vértice vem dividida (HDR)
 }
