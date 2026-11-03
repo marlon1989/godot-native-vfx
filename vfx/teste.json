@@ -4,6 +4,12 @@
   "seed": 1337,
   "layers": [
     {"type": "flipbook", "start": 0, "sheet": "fx_teste", "frames": 8, "fps": 10, "scale": 3, "blend": "alpha"},
-    {"type": "flash", "start": 0, "color": "#ffffff", "intensity": 1, "frames": 12}
+    {"type": "flash", "start": 0, "color": "#ffffff", "intensity": 1, "frames": 12},
+    {"type": "particles", "start": 2, "burst": 30, "rate": 0,
+     "life": {"min": 20, "max": 40},
+     "speed": {"min": 60, "max": 180},
+     "gravity": {"min": 100, "max": 100},
+     "scale": {"min": 0.8, "max": 1.2, "curve": [[0, 1.0], [1, 0.0]]},
+     "color": {"gradient": [[0, "#fff6c0"], [1, "#ff6a0000"]]}}
   ]
 }

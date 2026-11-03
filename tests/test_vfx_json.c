@@ -69,15 +69,82 @@ static void check_range_errors(void)
                 "linha 2: campo \"layers[0].sheet\" ausente ou inválido");
 }
 
+static void test_particles_valid(void)
+{
+    const char *json =
+        "{\"id\":\"p\",\"duration\":24,\"seed\":1,\"layers\":["
+        "{\"type\":\"particles\",\"start\":2,\"max_particles\":100,\"rate\":12.5,\"burst\":30,"
+        "\"life\":{\"min\":8,\"max\":16},\"speed\":{\"min\":120,\"max\":260},"
+        "\"angle\":{\"min\":10,\"max\":20},\"gravity\":{\"min\":-5,\"max\":5},"
+        "\"scale\":{\"min\":0.8,\"max\":1.2,\"curve\":[[0,1],[1,0]]},"
+        "\"color\":{\"gradient\":[[0,\"#fff6c0\"],[1,\"#ff6a0000\"]]}},"
+        "{\"type\":\"particles\",\"life\":{\"min\":1,\"max\":1}}]}";
+    VfxEffect e;
+    char err[VFX_ERR_LEN];
+    check(vfx_parse(json, &e, err, sizeof err) == 0, "parse particles válido");
+    const VfxParticles *p = &e.layers[0].as.particles;
+    check(e.layers[0].type == VFX_LAYER_PARTICLES && e.layers[0].start == 2, "tipo/start particles");
+    check(p->max_particles == 100 && p->rate == 12.5f && p->burst == 30, "max_particles/rate/burst");
+    check(p->life.min == 8 && p->life.max == 16 && p->speed.min == 120 && p->speed.max == 260, "life/speed");
+    check(p->angle.min == 10 && p->angle.max == 20 && p->gravity.min == -5 && p->gravity.max == 5, "angle/gravity");
+    check(p->scale.min == 0.8f && p->scale.max == 1.2f && p->scale.has_curve, "scale com curva");
+    check(p->color.has_gradient && p->color.samples[0].r == 0xff && p->color.samples[63].a == 0, "gradiente");
+    p = &e.layers[1].as.particles; /* padrões */
+    check(p->max_particles == 256 && p->rate == 0 && p->burst == 0, "padrões max_particles/rate/burst");
+    check(p->angle.min == 0 && p->angle.max == 360 && p->scale.min == 1 && p->scale.max == 1, "padrões angle/scale");
+    check(p->speed.max == 0 && p->gravity.max == 0 && !p->color.has_gradient, "padrões speed/gravity/cor");
+}
+
+/* Camada de partículas na linha 2: `fields` vem depois de uma vida válida (se with_life). */
+static void check_particles(const char *fields, const char *want)
+{
+    char json[500];
+    snprintf(json, sizeof json, "{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[\n"
+             "{\"type\":\"particles\",%s}]}", fields);
+    check_error(json, want);
+}
+
+#define LIFE "\"life\":{\"min\":5,\"max\":9},"
+
+static void test_particles_errors(void)
+{
+    const char *life = "linha 2: campo \"layers[0].life\" ausente ou inválido";
+    check_particles("\"burst\":1", life);
+    check_particles("\"life\":{\"min\":0,\"max\":9}", life);
+    check_particles("\"life\":{\"min\":9,\"max\":5}", life);
+    check_particles("\"life\":{\"min\":5}", life);
+    check_particles("\"life\":5", life);
+    check_particles("\"life\":{\"min\":5,\"max\":9,\"curve\":[[0,1]]}", life);
+    check_particles(LIFE "\"angle\":{\"min\":0,\"max\":9,\"curve\":[[0,1]]}",
+                    "linha 2: campo \"layers[0].angle\" ausente ou inválido");
+    check_particles(LIFE "\"speed\":{\"min\":3,\"max\":2}", "linha 2: campo \"layers[0].speed\" ausente ou inválido");
+    check_particles(LIFE "\"angle\":{\"min\":\"a\",\"max\":2}", "linha 2: campo \"layers[0].angle\" ausente ou inválido");
+    check_particles(LIFE "\"scale\":{\"min\":-1,\"max\":2}", "linha 2: campo \"layers[0].scale\" ausente ou inválido");
+    check_particles(LIFE "\"max_particles\":0", "linha 2: campo \"layers[0].max_particles\" ausente ou inválido");
+    check_particles(LIFE "\"max_particles\":1025", "linha 2: campo \"layers[0].max_particles\" ausente ou inválido");
+    check_particles(LIFE "\"max_particles\":2.5", "linha 2: campo \"layers[0].max_particles\" ausente ou inválido");
+    check_particles(LIFE "\"rate\":-1", "linha 2: campo \"layers[0].rate\" ausente ou inválido");
+    check_particles(LIFE "\"burst\":-1", "linha 2: campo \"layers[0].burst\" ausente ou inválido");
+    check_particles(LIFE "\"burst\":1e12", "linha 2: campo \"layers[0].burst\" ausente ou inválido");
+    check_particles(LIFE "\"speed\":{\"min\":1,\"max\":2,\"curve\":[]}", "linha 2: campo \"layers[0].speed\" ausente ou inválido");
+    check_particles(LIFE "\"speed\":{\"min\":1,\"max\":2,\"curve\":[[0.5,1],[0.5,2]]}", "linha 2: campo \"layers[0].speed\" ausente ou inválido");
+    check_particles(LIFE "\"speed\":{\"min\":1,\"max\":2,\"curve\":[[1.5,1]]}", "linha 2: campo \"layers[0].speed\" ausente ou inválido");
+    check_particles(LIFE "\"color\":{\"gradient\":[[0,\"vermelho\"]]}", "linha 2: campo \"layers[0].color\" ausente ou inválido");
+    check_particles(LIFE "\"color\":{\"gradient\":[]}", "linha 2: campo \"layers[0].color\" ausente ou inválido");
+    check_particles(LIFE "\"color\":\"#ffffff\"", "linha 2: campo \"layers[0].color\" ausente ou inválido");
+}
+
 int main(void)
 {
     test_valid();
+    test_particles_valid();
+    test_particles_errors();
     check_error("{\n  \"id\": \"a\"\n  \"duration\": 5\n}", "linha 3: JSON inválido");
     check_error("{\"id\":\"a\",\"duration\":5,\"layers\":[]}", "linha 1: campo \"seed\" ausente ou inválido");
     check_error("{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[\n"
                 "{\"type\":\"flash\",\"color\":\"#ffffff\",\"frames\":2},\n"
-                "{\"type\":\"particles\"}]}",
-                "linha 3: layers[1].type \"particles\" ainda não suportado");
+                "{\"type\":\"trail\"}]}",
+                "linha 3: layers[1].type \"trail\" ainda não suportado");
     check_error("{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[\n"
                 "{\"type\":\"flash\",\"color\":\"vermelho\",\"frames\":2}]}",
                 "linha 2: layers[0].color \"vermelho\" inválida");

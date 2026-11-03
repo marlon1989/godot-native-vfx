@@ -22,7 +22,7 @@ static int gpu_open(const char *title)
     return 0;
 }
 
-static Color center_pixel(Texture2D sprite)
+static inline Color pixel_at(Texture2D sprite, int x, int y)
 {
     RenderTexture2D target = LoadRenderTexture(WIDTH, HEIGHT);
     BeginTextureMode(target);
@@ -30,13 +30,18 @@ static Color center_pixel(Texture2D sprite)
     vfx_draw(sprite, WIDTH, HEIGHT);
     EndTextureMode();
     Image img = LoadImageFromTexture(target.texture);
-    Color c = GetImageColor(img, WIDTH / 2, HEIGHT / 2);
+    Color c = GetImageColor(img, x, y);
     UnloadImage(img);
     UnloadRenderTexture(target);
     return c;
 }
 
-static int same_rgb(Color got, Color want, const char *where)
+static inline Color center_pixel(Texture2D sprite)
+{
+    return pixel_at(sprite, WIDTH / 2, HEIGHT / 2);
+}
+
+static inline int same_rgb(Color got, Color want, const char *where)
 {
     if (got.r == want.r && got.g == want.g && got.b == want.b) return 1;
     printf("FAIL %s: esperado (%d,%d,%d), obtido (%d,%d,%d)\n",
@@ -44,7 +49,7 @@ static int same_rgb(Color got, Color want, const char *where)
     return 0;
 }
 
-static void ticks(int n)
+static inline void ticks(int n)
 {
     for (int i = 0; i < n; i++) vfx_tick();
 }

@@ -1,13 +1,20 @@
 /* Efeito ativo, frame atual e desenho das camadas. Mesma lógica na web e no desktop. */
 #include <stdio.h>
 #include <string.h>
-#include "vfx.h"
+#include "vfx_particles.h"
 
 #define VFX_FPS 60
+#define STRIP_MAX_BYTES (64LL << 20) /* pixels RGBA da tira */
+#define PARTICLE_PX 8 /* lado base de uma partícula com scale 1 */
 
 static VfxEffect effect, pending;
 static int has_effect, frame, playing, looping;
 static char last_error[VFX_ERR_LEN];
+static VfxSim sims[VFX_MAX_LAYERS];
+/* Alvo e tamanho do último vfx_draw: a tira usa os mesmos. */
+static Texture2D last_target;
+static int last_w, last_h;
+static unsigned char *strip_png;
 
 /* shortcut: cache de folhas por nome, até VFX_MAX_LAYERS; falha de carga também fica
  * em cache até o próximo vfx_load_json. */
@@ -32,6 +39,29 @@ static Texture2D sheet_texture(const char *name)
     return sheets[sheet_count++].tex;
 }
 
+/* Estado das partículas = função de (efeito, frame): refaz do frame 0 até o atual. */
+static void sim_step_all(int f)
+{
+    for (int i = 0; i < effect.layer_count; i++) {
+        const VfxLayer *l = &effect.layers[i];
+        if (l->type != VFX_LAYER_PARTICLES || f < l->start) continue;
+        vfx_sim_step(&sims[i], &l->as.particles, f - l->start);
+    }
+}
+
+static void resim(void)
+{
+    if (!has_effect) return;
+    for (int i = 0; i < effect.layer_count; i++) vfx_sim_reset(&sims[i], effect.seed, i);
+    for (int f = 0; f <= frame; f++) sim_step_all(f);
+}
+
+const VfxSim *vfx_layer_sim(int layer)
+{
+    if (!has_effect || layer < 0 || layer >= effect.layer_count) return NULL;
+    return effect.layers[layer].type == VFX_LAYER_PARTICLES ? &sims[layer] : NULL;
+}
+
 int vfx_load_json(const char *json)
 {
     if (vfx_parse(json, &pending, last_error, sizeof last_error)) return 1;
@@ -40,22 +70,38 @@ int vfx_load_json(const char *json)
     effect = pending;
     has_effect = 1;
     if (frame >= effect.duration) frame = 0;
+    resim();
     return 0;
 }
 
 const char *vfx_last_error(void) { return last_error; }
+
+void vfx_set_param(int layer, const char *path, float value)
+{
+    const char *why = "camada inexistente";
+    if (has_effect && layer >= 0 && layer < effect.layer_count)
+        why = vfx_param_apply(&effect.layers[layer], path, value);
+    if (why) {
+        snprintf(last_error, sizeof last_error, "set_param(%d, \"%.60s\"): %s", layer, path, why);
+        return;
+    }
+    last_error[0] = '\0';
+    resim();
+}
 
 void vfx_play(int loop)
 {
     playing = 1;
     looping = loop;
     frame = 0;
+    resim();
 }
 
 void vfx_seek(int f)
 {
     int last = has_effect ? effect.duration : 0;
     frame = f < 0 ? 0 : (f > last ? last : f);
+    resim();
 }
 
 int vfx_frame(void) { return frame; }
@@ -64,13 +110,16 @@ void vfx_tick(void)
 {
     if (!playing) return;
     frame++;
-    if (frame < effect.duration) return;
-    if (looping) {
+    if (frame >= effect.duration && looping) {
         frame = 0;
+        resim();
         return;
     }
-    frame = effect.duration;
-    playing = 0;
+    if (frame >= effect.duration) {
+        frame = effect.duration;
+        playing = 0;
+    }
+    sim_step_all(frame);
 }
 
 static void draw_flipbook(const VfxFlipbook *f, int elapsed, Vector2 center)
@@ -98,14 +147,72 @@ static void draw_flash(const VfxFlash *f, int elapsed, Texture2D target, Vector2
     EndBlendMode();
 }
 
-void vfx_draw(Texture2D target, int width, int height)
+/* Quadrado centrado no canvas: lado = base * scale * curva(idade/vida), cor = gradiente(idade/vida). */
+static void draw_particles(const VfxParticles *p, const VfxSim *s, Vector2 center)
 {
-    Vector2 center = {width / 2.0f, height / 2.0f};
+    for (int i = 0; i < s->count; i++) {
+        const VfxParticle *q = &s->p[i];
+        int k = vfx_curve_index(q->age / q->life);
+        float side = PARTICLE_PX * q->scale * (p->scale.has_curve ? p->scale.curve[k] : 1.0f);
+        VfxColor c = p->color.has_gradient ? p->color.samples[k] : (VfxColor){255, 255, 255, 255};
+        DrawRectangleV((Vector2){center.x + q->x - side / 2, center.y + q->y - side / 2},
+                       (Vector2){side, side}, (Color){c.r, c.g, c.b, c.a});
+    }
+}
+
+static void draw_layers(Texture2D target, Vector2 center)
+{
     for (int i = 0; has_effect && i < effect.layer_count; i++) {
         const VfxLayer *l = &effect.layers[i];
         int elapsed = frame - l->start;
         if (elapsed < 0) continue;
         if (l->type == VFX_LAYER_FLIPBOOK) draw_flipbook(&l->as.flipbook, elapsed, center);
         if (l->type == VFX_LAYER_FLASH) draw_flash(&l->as.flash, elapsed, target, center);
+        if (l->type == VFX_LAYER_PARTICLES) draw_particles(&l->as.particles, &sims[i], center);
     }
 }
+
+void vfx_draw(Texture2D target, int width, int height)
+{
+    last_target = target;
+    last_w = width;
+    last_h = height;
+    draw_layers(target, (Vector2){width / 2.0f, height / 2.0f});
+}
+
+/* Desenha o frame f só com as camadas (fundo transparente) e cola no quadro i da tira. */
+static void draw_strip_frame(Image *strip, RenderTexture2D rt, int f, int i)
+{
+    frame = f;
+    resim();
+    BeginTextureMode(rt);
+    ClearBackground(BLANK);
+    draw_layers(last_target, (Vector2){last_w / 2.0f, last_h / 2.0f});
+    EndTextureMode();
+    Image img = LoadImageFromTexture(rt.texture);
+    ImageFlipVertical(&img); /* a imagem de uma render texture vem de cabeça para baixo */
+    ImageDrawImage(strip, img, i * last_w, 0, WHITE);
+    UnloadImage(img);
+}
+
+/* shortcut: o flash usa o último alvo de vfx_draw (sem alvo, retorna 0); cada quadro re-simula
+ * do zero, custo quadrático na duração. Melhorar com efeitos longos (centenas de frames). */
+int vfx_capture_strip(int every_n_frames)
+{
+    if (!has_effect || every_n_frames < 1 || last_w == 0) return 0;
+    long long count = ((long long)effect.duration + every_n_frames - 1) / every_n_frames;
+    int saved = frame, size = 0;
+    if (count * last_w * last_h * 4 > STRIP_MAX_BYTES) return 0; /* evita overflow de int e OOM */
+    RenderTexture2D rt = LoadRenderTexture(last_w, last_h);
+    Image strip = GenImageColor((int)count * last_w, last_h, BLANK);
+    for (int i = 0; i < (int)count; i++) draw_strip_frame(&strip, rt, i * every_n_frames, i);
+    if (strip_png) MemFree(strip_png);
+    strip_png = ExportImageToMemory(strip, ".png", &size);
+    UnloadImage(strip);
+    UnloadRenderTexture(rt);
+    frame = saved;
+    resim();
+    return strip_png ? size : 0;
+}
+
+const unsigned char *vfx_strip_png(void) { return strip_png; }

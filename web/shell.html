@@ -6,13 +6,24 @@
   <style>
     body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center; background: #111; }
     canvas { image-rendering: pixelated; }
+    #painel { position: fixed; top: 0; right: 0; bottom: 0; width: 280px; padding: 8px; overflow: auto;
+              background: #222; color: #ddd; font: 12px monospace; box-sizing: border-box; }
+    #painel h3 { margin: 10px 0 4px; }
+    #painel label { display: grid; grid-template-columns: 90px 1fr 40px; gap: 4px; align-items: center; }
+    #tira { max-width: 100%; margin-top: 8px; background: #000; }
     #erro { position: fixed; top: 0; left: 0; right: 0; padding: 6px 10px; background: #b00020; color: #fff;
             font: 14px monospace; display: none; }
   </style>
 </head>
 <body>
   <div id="erro"></div>
+  <div id="painel">
+    <button id="capturar">Capturar tira</button>
+    <img id="tira" alt="">
+    <div id="campos"></div>
+  </div>
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+  <script src="painel.js"></script>
   <script>
     var ARQUIVO = "teste.json";
     var erro = document.getElementById("erro");
@@ -27,8 +38,10 @@
       try {
         var resp = await fetch("/vfx/" + ARQUIVO, { cache: "no-store" });
         if (!resp.ok) throw new Error("HTTP " + resp.status);
-        var rc = Module.ccall("vfx_load_json", "number", ["string"], [await resp.text()]);
+        var texto = await resp.text();
+        var rc = Module.ccall("vfx_load_json", "number", ["string"], [texto]);
         mostrar(rc ? Module.ccall("vfx_last_error", "string", [], []) : "");
+        if (!rc) montarPainel(texto);
       } catch (e) {
         mostrar("vfx/" + ARQUIVO + ": " + e.message);
       }

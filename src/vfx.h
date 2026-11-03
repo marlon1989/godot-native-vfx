@@ -9,6 +9,10 @@
 #define VFX_CURVE_SAMPLES 64
 #define VFX_MAX_LAYERS 16
 #define VFX_MAX_UNIFORMS 8
+#define VFX_MAX_PARTICLES 1024
+#define VFX_LIMIT 1e6       /* |valor| máximo de qualquer parâmetro */
+#define VFX_MAX_RATE 1e4    /* partículas por segundo */
+#define VFX_MAX_BURST 1e6
 #define VFX_NAME_LEN 64
 #define VFX_ERR_LEN 256
 
@@ -47,7 +51,7 @@ typedef struct {
     int max_particles;
     float rate;
     int burst;
-    VfxParam life, speed, gravity, scale;
+    VfxParam life, speed, angle, gravity, scale;
     VfxGradient color;
 } VfxParticles;
 
@@ -108,6 +112,9 @@ typedef struct {
 /* Texto -> efeito; 0 = ok, senão err recebe "linha N: campo ...". */
 int  vfx_parse(const char *json, VfxEffect *out, char *err, int errsz);
 
+/* Muda um campo da camada se o valor estiver na faixa; NULL = ok, senão o motivo. */
+const char *vfx_param_apply(VfxLayer *l, const char *path, float v);
+
 /* API chamada pela página via Emscripten. */
 int  vfx_load_json(const char *json);           /* 0 = ok; JSON inválido mantém o efeito anterior */
 const char *vfx_last_error(void);               /* "" depois de um carregamento ok */
@@ -120,5 +127,6 @@ int  vfx_frame(void);
 void vfx_draw(Texture2D target, int width, int height); /* por cima de stage_draw */
 int  vfx_capture_strip(int every_n_frames);     /* PNG com os frames lado a lado */
 const char *vfx_schema_json(void);              /* campos e faixas de cada camada */
+const unsigned char *vfx_strip_png(void);       /* PNG da última captura; válido até a próxima */
 
 #endif

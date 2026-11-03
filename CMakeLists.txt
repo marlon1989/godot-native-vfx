@@ -23,7 +23,7 @@ target_compile_options(stage PRIVATE ${VFX_WARNINGS})
 add_library(cjson STATIC third_party/cJSON/cJSON.c)
 target_include_directories(cjson PUBLIC third_party/cJSON)
 
-add_library(vfxcore STATIC src/vfx.c src/vfx_json.c)
+add_library(vfxcore STATIC src/vfx.c src/vfx_json.c src/vfx_particles.c src/vfx_params.c)
 target_include_directories(vfxcore PUBLIC src)
 target_link_libraries(vfxcore PUBLIC raylib cjson)
 target_compile_options(vfxcore PRIVATE ${VFX_WARNINGS})
@@ -33,12 +33,20 @@ target_link_libraries(vfx PRIVATE stage vfxcore)
 target_compile_options(vfx PRIVATE ${VFX_WARNINGS})
 
 if(EMSCRIPTEN)
+    # O raylib exporta só ccall, depois das nossas opções, e o último -sEXPORTED_RUNTIME_METHODS vence.
+    get_target_property(raylib_opts raylib INTERFACE_LINK_OPTIONS)
+    if(raylib_opts)
+        list(FILTER raylib_opts EXCLUDE REGEX "EXPORTED_RUNTIME_METHODS")
+        set_property(TARGET raylib PROPERTY INTERFACE_LINK_OPTIONS ${raylib_opts})
+    endif()
     set_target_properties(vfx PROPERTIES OUTPUT_NAME index SUFFIX ".html")
     target_link_options(vfx PRIVATE
         --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html
         --preload-file ${CMAKE_SOURCE_DIR}/sprites@/sprites
-        "-sEXPORTED_FUNCTIONS=_main,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_seek"
-        "-sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString")
+        "-sEXPORTED_FUNCTIONS=_main,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_seek,_vfx_set_param,_vfx_schema_json,_vfx_capture_strip,_vfx_strip_png"
+        "-sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString,HEAPU8"
+        -sALLOW_MEMORY_GROWTH=1)
+    configure_file(web/painel.js ${CMAKE_BINARY_DIR}/painel.js COPYONLY)
     set_property(TARGET vfx APPEND PROPERTY LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
     return()
 endif()
@@ -50,7 +58,7 @@ target_compile_options(test_sprite PRIVATE ${VFX_WARNINGS})
 add_test(NAME sprite_desenhado COMMAND test_sprite WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(sprite_desenhado PROPERTIES SKIP_RETURN_CODE 77)
 
-foreach(t vfx_json flipbook flash loop)
+foreach(t vfx_json flipbook flash loop rng curve particles set_param strip particle_draw)
     add_executable(test_${t} tests/test_${t}.c)
     target_link_libraries(test_${t} PRIVATE stage vfxcore)
     target_compile_options(test_${t} PRIVATE ${VFX_WARNINGS})
