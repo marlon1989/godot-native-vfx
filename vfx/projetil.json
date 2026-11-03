@@ -1,18 +1,56 @@
 {
   "id": "projetil",
-  "duration": 40,
+  "duration": 10,
   "seed": 3003,
   "layers": [
-    {"type": "trail", "start": 0, "width": 10, "duration": 36,
-     "velocity": {"x": 540, "y": 0}, "gravity": 0,
-     "gradient": [[0, "#fff6c0ff"], [0.5, "#ff9a2ecc"], [1, "#ff3a0000"]]},
-    {"type": "particles", "start": 0, "burst": 0, "rate": 40, "max_particles": 128,
-     "life": {"min": 18, "max": 26},
-     "speed": {"min": 500, "max": 580},
-     "angle": {"min": 0, "max": 3},
-     "gravity": {"min": 0, "max": 0},
-     "scale": {"min": 0.25, "max": 0.45},
-     "color": {"gradient": [[0, "#fff6c0"], [1, "#ffb34700"]]}},
-    {"type": "flash", "start": 34, "color": "#fff6c0", "intensity": 1.5, "frames": 6}
+    {
+      "type": "trail",
+      "start": 0,
+      "width": 10,
+      "duration": 36,
+      "velocity": {
+        "x": 540,
+        "y": 0
+      },
+      "gravity": 0,
+      "gradient": [[0,"#fff6c0ff"],[0.5,"#ff9a2ecc"],[1,"#ff3a0000"]]
+    },
+    {
+      "type": "particles",
+      "start": 0,
+      "burst": 0,
+      "rate": 40,
+      "max_particles": 128,
+      "life": {
+        "min": 18,
+        "max": 26
+      },
+      "speed": {
+        "min": 500,
+        "max": 580
+      },
+      "angle": {
+        "min": 0,
+        "max": 3
+      },
+      "gravity": {
+        "min": 0,
+        "max": 0
+      },
+      "scale": {
+        "min": 0.25,
+        "max": 0.45
+      },
+      "color": {
+        "gradient": [[0,"#fff6c0"],[1,"#ffb34700"]]
+      }
+    },
+    {
+      "type": "flash",
+      "start": 34,
+      "frames": 6,
+      "intensity": 1.5,
+      "color": "#fff6c0"
+    }
   ]
 }
