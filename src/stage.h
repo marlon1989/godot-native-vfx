@@ -6,4 +6,8 @@
 /* Limpa o quadro e desenha o sprite centralizado. */
 void stage_draw(Texture2D sprite, int width, int height);
 
+/* Fundo do palco: 0 escuro, 1 claro, 2 xadrez. Modo fora disso volta ao escuro. */
+void stage_set_background(int modo);
+int stage_get_background(void);
+
 #endif

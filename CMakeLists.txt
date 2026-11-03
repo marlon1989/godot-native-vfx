@@ -43,7 +43,7 @@ if(EMSCRIPTEN)
     target_link_options(vfx PRIVATE
         --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html
         --preload-file ${CMAKE_SOURCE_DIR}/sprites@/sprites
-        "-sEXPORTED_FUNCTIONS=_main,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_pause,_vfx_seek,_vfx_frame,_vfx_set_param,_vfx_set_uniform,_vfx_load_shader,_vfx_shader_uniforms_json,_vfx_schema_json,_vfx_capture_strip,_vfx_strip_png"
+        "-sEXPORTED_FUNCTIONS=_main,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_pause,_vfx_seek,_vfx_frame,_vfx_set_param,_vfx_set_uniform,_vfx_load_shader,_vfx_shader_uniforms_json,_vfx_schema_json,_vfx_capture_strip,_vfx_strip_png,_stage_set_background"
         "-sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString,HEAPU8,FS"
         -sALLOW_MEMORY_GROWTH=1)
     foreach(js efeito paradas curva gradiente timeline app painel)
@@ -60,7 +60,7 @@ target_compile_options(test_sprite PRIVATE ${VFX_WARNINGS})
 add_test(NAME sprite_desenhado COMMAND test_sprite WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(sprite_desenhado PROPERTIES SKIP_RETURN_CODE 77)
 
-foreach(t vfx_json flipbook flash loop rng curve particles set_param strip particle_draw shader_meta shader_header shader pause)
+foreach(t vfx_json flipbook flash loop rng curve particles set_param strip particle_draw shader_meta shader_header shader pause stage_bg)
     add_executable(test_${t} tests/test_${t}.c)
     target_link_libraries(test_${t} PRIVATE stage vfxcore)
     target_compile_options(test_${t} PRIVATE ${VFX_WARNINGS})
@@ -78,7 +78,7 @@ target_compile_options(parse_check PRIVATE ${VFX_WARNINGS})
 
 find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE)
-    add_test(NAME web_js COMMAND ${NODE_EXECUTABLE} --test tests/test_editores.js tests/test_web.js
+    add_test(NAME web_js COMMAND ${NODE_EXECUTABLE} --test tests/test_editores.js tests/test_web.js tests/test_editor.js
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(web_js PROPERTIES ENVIRONMENT "VFX_PARSE_CHECK=$<TARGET_FILE:parse_check>")
 else()

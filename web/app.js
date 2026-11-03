@@ -1,19 +1,31 @@
 // A página: o efeito vive aqui como objeto (`efeito`). Edições vivas (sliders) vão ao runtime e ao objeto;
 // edições estruturais mudam o objeto e recarregam o JSON canônico no runtime (vfx_load_json mantém o frame).
-// Só o botão Salvar grava (PUT /vfx/<nome>.json); `salvo` é o texto canônico do último salvo ou carregado.
+// Só o botão Salvar (ou Ctrl+S) grava (PUT /vfx/<nome>.json); `salvo` é o texto canônico do último salvo ou carregado.
+// Desfazer/refazer: pilha de textos do efeito. Uma edição viva (slider, cor) vira uma entrada quando para um instante.
 var efeito = null, salvo = "", ARQUIVO = null, tocando = true, folhas = [], shaders = [];
+var selecionada = -1; // camada selecionada (índice) ou -1
+var historico = novoHistorico(), pendente = null, fechamento = null, ocupadoHistorico = false;
 var barraDeErro = document.getElementById("erro");
+var PAUSA_DA_EDICAO_VIVA = 400; // ms sem mexer para a edição viva virar uma entrada da pilha
 // Mesmo nome que o servidor aceita: minúsculas (o NTFS ignora a caixa) e fora dos nomes de dispositivo do Windows.
 var NOME_VALIDO = /^(?!(con|nul|aux|prn|com[1-9]|lpt[1-9])$)[a-z_][a-z0-9_]{0,62}$/;
 
 function mostrar(msg) {
   barraDeErro.textContent = msg;
   barraDeErro.style.display = msg ? "block" : "none";
+  marcarCampo(msg);
 }
 
-function naoSalvo() { return efeito !== null && serializar(efeito) !== salvo; }
+function naoSalvo() { return naoSalvoEm(efeito, salvo); }
 
-function atualizarMarcador() { document.getElementById("naosalvo").hidden = !naoSalvo(); }
+// Marca "● não salvo" na barra e um "*" no nome do arquivo no seletor.
+function atualizarMarcador() {
+  var sujo = naoSalvo();
+  document.getElementById("naosalvo").hidden = !sujo;
+  Array.from(document.getElementById("efeitos").options).forEach(function (o) {
+    if (o.value === ARQUIVO) o.textContent = ARQUIVO + (sujo ? " *" : "");
+  });
+}
 
 function erroDoRuntime() { return Module.ccall("vfx_last_error", "string", [], []); }
 
@@ -42,6 +54,7 @@ async function aplicar(completo) {
   if (rc) return false;
   atualizarMarcador();
   if (!completo) return true;
+  selecionada = selecaoValida(selecionada, efeito.layers.length);
   montarPainel();
   montarTimeline(efeito, acoesDaTimeline);
   // shortcut: o shader compila no próximo desenho e dois quadros bastam (heurística; aba oculta só mostra o erro ao voltar). Melhorar com um sinal do runtime.
@@ -51,11 +64,15 @@ async function aplicar(completo) {
 }
 
 // Muda o objeto e aplica; se o runtime recusar, volta ao objeto de antes e mostra o motivo.
-async function mudar(mudanca, completo) {
+// `pilha`: a edição entra no histórico agora (as vivas entram por antesDaEdicaoViva).
+async function mudar(mudanca, completo, pilha) {
   var antes = JSON.stringify(efeito), motivo;
   mudanca();
   try {
-    if (await aplicar(completo)) return;
+    if (await aplicar(completo)) {
+      if (pilha) empilharEstado(historico, antes);
+      return;
+    }
     motivo = barraDeErro.textContent;
   } catch (e) {
     motivo = e.message;
@@ -65,9 +82,67 @@ async function mudar(mudanca, completo) {
   mostrar(motivo);
 }
 
-function editar(mudanca) { return mudar(mudanca, true); }
+// Edição estrutural: fecha a edição viva em curso e entra na pilha por si.
+function editar(mudanca) {
+  fecharEdicaoViva();
+  return mudar(mudanca, true, true);
+}
 
-function editarLeve(mudanca) { return mudar(mudanca, false); }
+// Edição que não refaz o painel (seed, curva, gradiente, cor): conta como edição viva.
+function editarLeve(mudanca) {
+  antesDaEdicaoViva();
+  return mudar(mudanca, false, false);
+}
+
+// Edição viva (arrastar um slider, mexer numa cor): guarda o estado de antes da primeira mudança. A pausa de
+// PAUSA_DA_EDICAO_VIVA ms depois da última fecha a edição, que então vira uma entrada da pilha.
+function antesDaEdicaoViva() {
+  if (pendente === null) pendente = JSON.stringify(efeito);
+  clearTimeout(fechamento);
+  fechamento = setTimeout(fecharEdicaoViva, PAUSA_DA_EDICAO_VIVA);
+}
+
+function fecharEdicaoViva() {
+  clearTimeout(fechamento);
+  fechamento = null;
+  if (pendente !== null && pendente !== JSON.stringify(efeito)) empilharEstado(historico, pendente);
+  pendente = null;
+}
+
+// Efeito novo ou carregado: a pilha começa vazia.
+function limparHistorico() {
+  clearTimeout(fechamento);
+  fechamento = null;
+  pendente = null;
+  historico = novoHistorico();
+}
+
+// Aplica um texto de efeito; se o runtime recusar, volta ao efeito de antes e mostra o motivo.
+async function irPara(texto) {
+  var atual = JSON.stringify(efeito);
+  efeito = JSON.parse(texto);
+  var ok = await aplicar(true).catch(function (e) { mostrar(e.message); return false; });
+  if (ok) return true;
+  var motivo = barraDeErro.textContent;
+  efeito = JSON.parse(atual);
+  await aplicar(true).catch(function () {});
+  mostrar(motivo);
+  return false;
+}
+
+// Desfazer e refazer: o topo da pilha vira o efeito e só então sai dela (o atual vai para a outra pilha).
+// Uma por vez: enquanto uma aplica, a tecla seguinte é ignorada.
+async function andarHistorico(lado) {
+  if (ocupadoHistorico) return;
+  ocupadoHistorico = true;
+  try {
+    fecharEdicaoViva();
+    var texto = proximoEstado(historico, lado), atual = JSON.stringify(efeito);
+    if (texto !== null && await irPara(texto)) andarEstado(historico, lado, atual);
+  } finally {
+    ocupadoHistorico = false;
+  }
+}
 
 async function buscarJson(url) {
   var resp = await fetch(url, { cache: "no-store" });
@@ -83,12 +158,13 @@ async function listarEfeitos() {
   seletor.innerHTML = "";
   nomes.forEach(function (n) { seletor.append(new Option(n, n)); });
   seletor.value = ARQUIVO;
+  atualizarMarcador();
   return nomes;
 }
 
 // JSON inválido (ou recusado pelo runtime) mantém o efeito anterior e mostra o erro.
 async function abrir(nome) {
-  var anterior = { efeito: efeito, salvo: salvo, arquivo: ARQUIVO };
+  var anterior = { efeito: efeito, salvo: salvo, arquivo: ARQUIVO, selecionada: selecionada };
   try {
     var resp = await fetch("/vfx/" + nome, { cache: "no-store" });
     if (!resp.ok) throw new Error("HTTP " + resp.status);
@@ -96,13 +172,18 @@ async function abrir(nome) {
     efeito = JSON.parse(texto);
     salvo = canonico(texto);
     ARQUIVO = nome;
-    if (await aplicar(true)) return;
+    selecionada = -1;
+    if (await aplicar(true)) {
+      limparHistorico();
+      return;
+    }
   } catch (e) {
     mostrar("vfx/" + nome + ": " + e.message);
   }
   efeito = anterior.efeito;
   salvo = anterior.salvo;
   ARQUIVO = anterior.arquivo;
+  selecionada = anterior.selecionada;
   document.getElementById("efeitos").value = ARQUIVO;
 }
 
@@ -131,7 +212,9 @@ async function novo() {
   efeito = novoEfeito(nome);
   ARQUIVO = nome + ".json";
   salvo = "";
+  selecionada = -1;
   await aplicar(true);
+  limparHistorico();
   await listarEfeitos();
 }
 
@@ -162,6 +245,15 @@ function pausar() {
   tocando = false;
 }
 
+// Seleciona a camada i: a barra fica destacada e a seção dela (e só ela) abre no painel. `rolar` leva o painel
+// até a seção; o resumo do próprio painel não rola (quem abriu já a está vendo).
+function selecionar(i, rolar) {
+  selecionada = i;
+  atualizarSelecao();
+  abrirSecoes(i);
+  if (rolar) rolarAte(i);
+}
+
 var acoesDaTimeline = {
   tocando: function () { return tocando; },
   alternar: function () {
@@ -176,13 +268,39 @@ var acoesDaTimeline = {
   buscar: buscar,
   mover: function (i, start) { editar(function () { efeito.layers[i].start = start; }); },
   deslocar: function (i, delta) {
+    selecionada = selecaoAposDeslocar(selecionada, i, delta);
     editar(function () { efeito.layers.splice(i + delta, 0, efeito.layers.splice(i, 1)[0]); });
   },
-  remover: function (i) { editar(function () { efeito.layers.splice(i, 1); }); },
+  remover: function (i) {
+    selecionada = selecaoAposRemover(selecionada, i);
+    editar(function () { efeito.layers.splice(i, 1); });
+  },
   adicionar: function (tipo) {
     editar(function () { efeito.layers.push(camadaPadrao(tipo, folhas[0], shaders[0])); });
+    selecionada = efeito.layers.length - 1;
   },
+  selecionar: function (i) { selecionar(i, true); },
 };
+
+// Teclas: o que cada ação faz (acaoDoTeclado, em efeito.js, decide qual é).
+var ACOES_DE_TECLA = {
+  salvar: function () {
+    document.activeElement.blur(); // um campo com edição pendente fecha antes de gravar
+    return salvar();
+  },
+  desfazer: function () { return andarHistorico("desfazer"); },
+  refazer: function () { return andarHistorico("refazer"); },
+  alternar: function () { acoesDaTimeline.alternar(); },
+  "passo-1": function () { acoesDaTimeline.passo(-1); },
+  "passo+1": function () { acoesDaTimeline.passo(1); },
+};
+
+function aoTeclar(e) {
+  var acao = acaoDoTeclado(e, { tag: e.target.tagName, tipo: e.target.type });
+  if (!acao) return;
+  e.preventDefault();
+  ACOES_DE_TECLA[acao]();
+}
 
 function acompanharQuadro() {
   atualizarCabeca(Module.ccall("vfx_frame", "number", [], []), efeito ? efeito.duration : 0, tocando);
@@ -199,12 +317,16 @@ function ligarControles() {
     else e.target.value = ARQUIVO;
   };
   document.getElementById("novo").onclick = novo;
+  document.getElementById("fundo").onchange = function (e) {
+    Module.ccall("stage_set_background", null, ["number"], [e.target.selectedIndex]);
+  };
+  document.getElementById("salvar").onclick = salvar;
+  document.addEventListener("keydown", aoTeclar);
   window.onbeforeunload = function (e) {
     if (!naoSalvo()) return;
     e.preventDefault();
     e.returnValue = "";
   };
-  document.getElementById("salvar").onclick = salvar;
   new EventSource("/events").onmessage = function (e) { aoMudarEmDisco(e.data); };
 }
 

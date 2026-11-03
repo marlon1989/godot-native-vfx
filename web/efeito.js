@@ -43,6 +43,90 @@ function camadaPadrao(tipo, folha, shader) {
   return padroes[tipo];
 }
 
+// Não salvo: o efeito aberto difere do último texto salvo ou carregado (comparação no texto canônico).
+function naoSalvoEm(efeito, salvo) { return efeito !== null && serializar(efeito) !== salvo; }
+
+// Pilha de desfazer/refazer: textos JSON do efeito (cópias), o mais recente no fim de cada lista.
+var LIMITE_HISTORICO = 100;
+var PILHA_OPOSTA = { desfazer: "refazer", refazer: "desfazer" };
+
+function novoHistorico() { return { desfazer: [], refazer: [] }; }
+
+// Uma edição nova entra na pilha e apaga o que se podia refazer.
+function empilharEstado(h, texto) {
+  h.desfazer.push(texto);
+  if (h.desfazer.length > LIMITE_HISTORICO) h.desfazer.shift();
+  h.refazer = [];
+}
+
+// Texto do topo da pilha `lado` (sem tirar da pilha), ou null se ela está vazia.
+function proximoEstado(h, lado) {
+  var p = h[lado];
+  return p.length ? p[p.length - 1] : null;
+}
+
+// Tira o topo de `lado` e guarda `atual` na pilha oposta; devolve o texto tirado.
+function andarEstado(h, lado, atual) {
+  h[PILHA_OPOSTA[lado]].push(atual);
+  return h[lado].pop();
+}
+
+// Campo que a mensagem do runtime cita: {camada, campo} (camada null para campos da raiz), ou null.
+function campoDoErro(msg) {
+  var m = /layers\[(\d+)\]\.([\w.]+)/.exec(msg) || /set_(?:param|uniform)\((\d+), "([^"]+)"\)/.exec(msg);
+  if (m) return { camada: +m[1], campo: m[2] };
+  m = /campo "(\w+)" ausente/.exec(msg);
+  return m ? { camada: null, campo: m[1] } : null;
+}
+
+// Campo de texto (ou número): ali, Ctrl+Z é do campo e espaço e setas são letras e cursor.
+function digitando(alvo) {
+  if (alvo.tag === "TEXTAREA") return true;
+  return alvo.tag === "INPUT" && ["", "text", "number", "search", "email", "url", "tel", "password"].indexOf(alvo.tipo) >= 0;
+}
+
+// Controles que usam espaço e setas por conta própria (campo, seletor, botão, slider, caixa).
+function controle(alvo) { return ["INPUT", "SELECT", "TEXTAREA", "BUTTON"].indexOf(alvo.tag) >= 0; }
+
+// Ctrl+Z e Ctrl+Shift+Z: desfazer e refazer, salvo quando se digita num campo de texto.
+function acaoDeCtrl(k, shift, alvo) {
+  if (k !== "z" || digitando(alvo)) return null;
+  return shift ? "refazer" : "desfazer";
+}
+
+// Ação de uma tecla do editor, ou null. `ev` tem key, ctrlKey, metaKey e shiftKey; `alvo` é {tag, tipo} do
+// elemento com o foco. Ctrl+S salva em qualquer foco (Ctrl+Shift+S não).
+function acaoDoTeclado(ev, alvo) {
+  var k = ev.key.toLowerCase(), ctrl = ev.ctrlKey || ev.metaKey;
+  if (ctrl && k === "s" && !ev.shiftKey) return "salvar";
+  if (ctrl) return acaoDeCtrl(k, ev.shiftKey, alvo);
+  if (controle(alvo)) return null;
+  if (ev.key === " ") return "alternar";
+  if (ev.key === "ArrowLeft") return "passo-1";
+  if (ev.key === "ArrowRight") return "passo+1";
+  return null;
+}
+
+// Um item por parâmetro do esquema: um par [min, max] quando `x.min` vem seguido de `x.max`; senão o próprio item.
+function agruparFaixas(esquema) {
+  var itens = [];
+  for (var k = 0; k < esquema.length; k++) {
+    var a = esquema[k], b = esquema[k + 1];
+    if (b && a.path === b.path.replace(/\.max$/, ".min")) {
+      itens.push([a, b]);
+      k++;
+    } else {
+      itens.push(a);
+    }
+  }
+  return itens;
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { serializar: serializar, canonico: canonico, novoEfeito: novoEfeito, camadaPadrao: camadaPadrao };
+  module.exports = {
+    serializar: serializar, canonico: canonico, novoEfeito: novoEfeito, camadaPadrao: camadaPadrao,
+    naoSalvoEm: naoSalvoEm, novoHistorico: novoHistorico, empilharEstado: empilharEstado,
+    proximoEstado: proximoEstado, andarEstado: andarEstado, campoDoErro: campoDoErro,
+    acaoDoTeclado: acaoDoTeclado, agruparFaixas: agruparFaixas,
+  };
 }

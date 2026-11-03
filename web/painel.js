@@ -1,38 +1,102 @@
-// Painel do efeito aberto (objeto global `efeito`): campos do efeito, campos estruturais de cada camada,
+// Painel do efeito aberto (objeto global `efeito`): uma seção recolhível por camada, com campos estruturais,
 // sliders gerados pelo esquema do runtime (vfx_schema_json), uniforms anotados, curva e gradiente.
 // Slider e uniform são edições vivas: vão ao runtime e ao objeto; o resto é estrutural (editar/editarLeve, em app.js).
 // shortcut: valor do JSON fora da faixa do slider aparece preso na faixa; melhorar com faixa que acompanha o valor.
 var esquema = null;
 var CURVAS_DE_PARTICULA = ["scale", "speed", "gravity"]; // life e angle não aceitam curva no parser
+// Dica de cada parâmetro: a unidade que o runtime usa (o esquema não traz unidades).
+var DICAS = {
+  life: "vida em frames", speed: "velocidade em px/s", angle: "ângulo em graus", gravity: "gravidade em px/s²",
+  scale: "escala (1 = original)", rate: "partículas por segundo", burst: "partículas no disparo inicial",
+  max_particles: "limite de partículas vivas", fps: "quadros por segundo", rotation: "rotação em graus",
+  intensity: "intensidade (1 = normal)",
+};
 
+// Refaz o painel mantendo a rolagem: uma edição estrutural não deve jogar o usuário para o topo.
 function montarPainel() {
   esquema = JSON.parse(Module.ccall("vfx_schema_json", "string", [], []));
-  var campos = document.getElementById("campos");
+  var campos = document.getElementById("campos"), painel = document.getElementById("painel");
+  var rolagem = painel.scrollTop;
   campos.innerHTML = "";
   camposDoEfeito(campos);
   efeito.layers.forEach(function (camada, i) {
-    var titulo = document.createElement("h3");
-    titulo.textContent = i + " · " + camada.type;
-    campos.appendChild(titulo);
-    camposEstruturais(camada, campos);
-    (esquema[camada.type] || []).forEach(function (c) { campos.appendChild(slider(i, camada, c)); });
-    if (camada.type === "shader") controlesShader(i, camada, campos);
-    if (camada.type === "particles") curvaEGradiente(camada, campos);
+    var sec = secaoDaCamada(camada, i);
+    camposEstruturais(camada, sec);
+    controlesDoEsquema(i, camada, esquema[camada.type] || []).forEach(function (no) { sec.append(no); });
+    if (camada.type === "shader") controlesShader(i, camada, sec);
+    if (camada.type === "particles") curvaEGradiente(camada, sec);
+    campos.append(sec);
   });
+  painel.scrollTop = rolagem;
 }
 
-function campo(nome, controle) {
+// Seção de uma camada: o resumo tem a cor do tipo (a da barra). Abrir o resumo seleciona a camada (sem rolar);
+// fechar a selecionada deixa nenhuma selecionada.
+function secaoDaCamada(camada, i) {
+  var sec = document.createElement("details");
+  sec.dataset.camada = i;
+  sec.open = selecionada === i;
+  sec.append(elemento("summary", camada.type, i + " · " + camada.type));
+  sec.ontoggle = function () {
+    if (sec.open === (selecionada === i)) return; // já reflete a seleção (a abertura veio do próprio código)
+    selecionar(sec.open ? i : -1, false);
+  };
+  return sec;
+}
+
+// Só a seção da camada i fica aberta.
+function abrirSecoes(i) {
+  document.querySelectorAll("#campos details").forEach(function (sec) { sec.open = +sec.dataset.camada === i; });
+}
+
+// Rola o painel até a seção da camada i.
+function rolarAte(i) {
+  var sec = document.querySelector('#campos details[data-camada="' + i + '"]');
+  if (sec) sec.scrollIntoView({ block: "start" });
+}
+
+// Rótulo de um campo: o nome (e a dica, em texto pequeno) à esquerda do controle.
+function campo(nome, controle, dica) {
   var rotulo = document.createElement("label");
-  rotulo.append(nome, controle);
+  rotulo.dataset.campo = nome;
+  rotulo.append(nomeDoCampo(nome, dica), controle);
   return rotulo;
 }
 
-function entradaNumerica(nome, valor, aoMudar) {
+function nomeDoCampo(nome, dica) {
+  var n = elemento("span", "nome", nome);
+  if (dica) n.append(elemento("small", "", dica));
+  return n;
+}
+
+// Entrada de número ou de slider com a faixa do esquema.
+function entrada(tipo, spec, valor) {
+  var e = document.createElement("input");
+  e.type = tipo;
+  e.min = spec.min;
+  e.max = spec.max;
+  e.step = spec.step;
+  e.value = valor;
+  return e;
+}
+
+// Slider e número editável sincronizados. aoMudar(v) tenta a mudança; depois os dois mostram o que o objeto guarda
+// (lerAtual): se o runtime recusou, o valor anterior; se o valor foi limitado, o limite.
+function ligarPar(s, n, aoMudar, lerAtual) {
+  function aceitar(v) {
+    aoMudar(v);
+    s.value = n.value = lerAtual();
+  }
+  s.oninput = function () { aceitar(+s.value); };
+  n.onchange = function () { aceitar(+n.value); };
+}
+
+function entradaNumerica(nome, valor, aoMudar, dica) {
   var n = document.createElement("input");
   n.type = "number";
   n.value = valor;
   n.onchange = function () { aoMudar(+n.value); };
-  return campo(nome, n);
+  return campo(nome, n, dica);
 }
 
 function seletor(nome, opcoes, atual, aoMudar) {
@@ -45,8 +109,8 @@ function seletor(nome, opcoes, atual, aoMudar) {
 
 function camposDoEfeito(campos) {
   campos.append(
-    entradaNumerica("duration", efeito.duration, function (v) { editar(function () { efeito.duration = v; }); }),
-    entradaNumerica("seed", efeito.seed, function (v) { editarLeve(function () { efeito.seed = v; }); }));
+    entradaNumerica("duration", efeito.duration, function (v) { editar(function () { efeito.duration = v; }); }, "frames"),
+    entradaNumerica("seed", efeito.seed, function (v) { editarLeve(function () { efeito.seed = v; }); }, "semente"));
 }
 
 // Muda um campo da camada e refaz o efeito (a timeline e o painel acompanham).
@@ -70,12 +134,28 @@ function camposEstruturais(camada, campos) {
   }
 }
 
+// Cor com seletor nativo e alfa num slider à parte (0 a 255, como o hex de 8 dígitos).
 function corDoFlash(camada) {
-  var c = document.createElement("input");
+  var spec = { min: 0, max: 255, step: 1 }, c = document.createElement("input");
+  var lerAlfa = function () { return paraRgba(camada.color)[3]; };
+  var s = entrada("range", spec, lerAlfa()), n = entrada("number", spec, lerAlfa());
+  function gravar(alfa) {
+    var rgb = paraRgba(c.value).slice(0, 3), a = Math.min(Math.max(Math.round(alfa), 0), 255);
+    editarLeve(function () { camada.color = deRgba(rgb.concat([a])); });
+  }
   c.type = "color";
-  c.value = camada.color.slice(0, 7);
-  c.oninput = function () { editarLeve(function () { camada.color = c.value + camada.color.slice(7); }); };
-  return campo("color", c);
+  c.value = deRgba(paraRgba(camada.color).slice(0, 3));
+  c.oninput = function () { gravar(lerAlfa()); };
+  ligarPar(s, n, gravar, lerAlfa);
+  var par = elemento("span", "par");
+  par.append(c, s, n);
+  return campo("color", par, "cor e alfa");
+}
+
+// Valor do parâmetro no objeto (ex.: "life.min"), ou o padrão do esquema se o JSON omitir.
+function valorDoCaminho(camada, caminho, padrao) {
+  var v = caminho.split(".").reduce(function (o, k) { return o == null ? o : o[k]; }, camada);
+  return v == null ? padrao : v;
 }
 
 // Parâmetro min/max omitido no JSON, com os padrões do parser (os mesmos do esquema).
@@ -95,6 +175,51 @@ function definirCaminho(camada, caminho, valor) {
   }
   if (!camada[partes[0]]) camada[partes[0]] = parametroPadrao(camada, partes[0]);
   camada[partes[0]][partes[1]] = valor;
+}
+
+// Manda um parâmetro ao runtime. Se ele recusar, a mensagem fica na barra e o objeto não muda.
+function ajustar(camada_i, camada, caminho, v) {
+  Module.ccall("vfx_set_param", null, ["number", "string", "number"], [camada_i, caminho, v]);
+  var erro = erroDoRuntime();
+  mostrar(erro);
+  if (erro) return;
+  antesDaEdicaoViva();
+  definirCaminho(camada, caminho, v);
+  atualizarMarcador();
+}
+
+// Um parâmetro: slider e número editável, com a dica da unidade.
+function parametro(camada_i, camada, spec) {
+  var ler = function () { return valorDoCaminho(camada, spec.path, spec.def); };
+  var s = entrada("range", spec, ler()), n = entrada("number", spec, ler());
+  ligarPar(s, n, function (v) { ajustar(camada_i, camada, spec.path, v); }, ler);
+  var par = elemento("span", "par");
+  par.append(s, n);
+  return campo(spec.path, par, DICAS[spec.path.split(".")[0]]);
+}
+
+// Mínimo e máximo de um parâmetro num só trilho com dois cursores; cada número edita o seu cursor.
+function faixa(camada_i, camada, pmin, pmax) {
+  var base = pmin.path.split(".")[0], trilho = elemento("div", "trilho"), numeros = elemento("div", "numeros");
+  [pmin, pmax].forEach(function (spec) {
+    var ler = function () { return valorDoCaminho(camada, spec.path, spec.def); };
+    var s = entrada("range", spec, ler()), n = entrada("number", spec, ler());
+    ligarPar(s, n, function (v) { ajustar(camada_i, camada, spec.path, v); }, ler);
+    trilho.append(s);
+    var rotulo = campo(spec.path.split(".")[1], n);
+    rotulo.dataset.campo = spec.path;
+    numeros.append(rotulo);
+  });
+  var raiz = elemento("div", "faixa");
+  raiz.append(nomeDoCampo(base, DICAS[base]), trilho, numeros);
+  return raiz;
+}
+
+// Controles dos parâmetros de uma camada: min e max de um mesmo parâmetro viram uma faixa.
+function controlesDoEsquema(camada_i, camada, specs) {
+  return agruparFaixas(specs).map(function (item) {
+    return Array.isArray(item) ? faixa(camada_i, camada, item[0], item[1]) : parametro(camada_i, camada, item);
+  });
 }
 
 function curvaEGradiente(camada, campos) {
@@ -138,31 +263,31 @@ function botaoDo(texto, mudanca) {
   return b;
 }
 
-// Uniforms anotados no .fs: @range vira slider, @color vira seletor de cor (vec3 de 0 a 1).
+// Uniforms anotados no .fs: @range vira slider com número, @color vira seletor de cor (vec3 de 0 a 1).
 // shortcut: uniform anotado que o driver eliminou (não usado) ganha controle que não faz nada; melhorar checando GetShaderLocation.
 function controlesShader(i, camada, campos) {
   var anotacoes = JSON.parse(Module.ccall("vfx_shader_uniforms_json", "string", ["number"], [i]));
-  anotacoes.forEach(function (a) {
-    var atual = (camada.uniforms || {})[a.name];
-    var rotulo = document.createElement("label");
+  anotacoes.forEach(function (a) { campos.appendChild(controleUniform(i, camada, a)); });
+}
+
+function controleUniform(i, camada, a) {
+  if (a.type === "color") {
     var c = document.createElement("input");
-    var v = document.createElement("span");
-    if (a.type === "color") {
-      c.type = "color";
-      c.value = paraHex(Array.isArray(atual) ? atual : [0, 0, 0]); // fora do JSON a GPU tem 0
-      c.oninput = function () { enviarUniform(i, a.name, deHex(c.value)); };
-    } else {
-      c.type = "range";
-      c.min = a.min;
-      c.max = a.max;
-      c.step = (a.max - a.min) / 100;
-      c.value = atual == null ? 0 : [].concat(atual)[0]; // fora do JSON a GPU tem 0; o slider prende na faixa
-      v.textContent = c.value;
-      c.oninput = function () { v.textContent = c.value; enviarUniform(i, a.name, [+c.value]); };
-    }
-    rotulo.append(a.name, c, v);
-    campos.appendChild(rotulo);
-  });
+    c.type = "color";
+    c.value = paraHex(Array.isArray(camada.uniforms && camada.uniforms[a.name]) ? camada.uniforms[a.name] : [0, 0, 0]); // fora do JSON a GPU tem 0
+    c.oninput = function () { enviarUniform(i, a.name, deHex(c.value)); };
+    return campo(a.name, c, "cor");
+  }
+  var spec = { min: a.min, max: a.max, step: (a.max - a.min) / 100 };
+  var ler = function () {
+    var v = (camada.uniforms || {})[a.name];
+    return v == null ? 0 : [].concat(v)[0]; // fora do JSON a GPU tem 0; o slider prende na faixa
+  };
+  var s = entrada("range", spec, ler()), n = entrada("number", spec, ler());
+  ligarPar(s, n, function (v) { enviarUniform(i, a.name, [v]); }, ler);
+  var par = elemento("span", "par");
+  par.append(s, n);
+  return campo(a.name, par, "faixa " + a.min + " a " + a.max);
 }
 
 function paraHex(rgb) {
@@ -179,37 +304,35 @@ function deHex(hex) {
 function enviarUniform(camada_i, nome, v) {
   var bytes = new Uint8Array(new Float32Array(v).buffer);
   Module.ccall("vfx_set_uniform", null, ["number", "string", "array", "number"], [camada_i, nome, bytes, v.length]);
-  var erro = Module.ccall("vfx_last_error", "string", [], []);
+  var erro = erroDoRuntime();
   mostrar(erro);
   if (erro) return;
+  antesDaEdicaoViva();
   var camada = efeito.layers[camada_i];
   camada.uniforms = camada.uniforms || {};
   camada.uniforms[nome] = v.length === 1 ? v[0] : v;
   atualizarMarcador();
 }
 
-function slider(camada_i, camada, c) {
-  var valor = c.path.split(".").reduce(function (o, k) { return o == null ? o : o[k]; }, camada);
-  var rotulo = document.createElement("label");
-  var s = document.createElement("input");
-  var v = document.createElement("span");
-  s.type = "range";
-  s.min = c.min;
-  s.max = c.max;
-  s.step = c.step;
-  s.value = v.textContent = valor == null ? c.def : valor;
-  var anterior = s.value;
-  s.oninput = function () {
-    Module.ccall("vfx_set_param", null, ["number", "string", "number"], [camada_i, c.path, +s.value]);
-    var erro = Module.ccall("vfx_last_error", "string", [], []);
-    mostrar(erro);
-    if (erro) s.value = anterior; // o runtime recusou: o slider volta ao valor que vale
-    else definirCaminho(camada, c.path, +s.value);
-    anterior = v.textContent = s.value;
-    atualizarMarcador();
-  };
-  rotulo.append(c.path, s, v);
-  return rotulo;
+// Marca o campo que a mensagem do runtime cita (borda vermelha e a mensagem no título). Sem campo, desmarca tudo.
+function marcarCampo(msg) {
+  document.querySelectorAll("#campos .erro-campo").forEach(function (el) {
+    el.classList.remove("erro-campo");
+    el.removeAttribute("title");
+  });
+  var alvo = campoDoErro(msg);
+  if (!alvo) return;
+  document.querySelectorAll("#campos [data-campo]").forEach(function (el) {
+    if (el.dataset.campo !== alvo.campo || camadaDe(el) !== alvo.camada) return;
+    el.classList.add("erro-campo");
+    el.title = msg;
+  });
+}
+
+// Índice da camada da seção que contém o elemento, ou null se ele é um campo da raiz.
+function camadaDe(el) {
+  var sec = el.closest("details");
+  return sec ? +sec.dataset.camada : null;
 }
 
 document.getElementById("capturar").onclick = function () {

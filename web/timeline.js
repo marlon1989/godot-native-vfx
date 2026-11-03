@@ -1,7 +1,9 @@
-// Timeline: uma barra por camada (de start até o fim), régua com cabeça de reprodução e controles de tempo.
-// shortcut: a cabeça de reprodução aparece só na régua (sem linha atravessando as camadas); melhorar com o uso.
+// Timeline: uma barra por camada (de start até o fim), régua numerada com o fim do efeito, cabeça de reprodução
+// em todas as faixas e controles de tempo. Arrastar a barra muda o start; clicar nela seleciona a camada.
 var TIMELINE_FPS = 60;
 var TIPOS_DE_CAMADA = ["flipbook", "particles", "flash", "shader"];
+var PASSOS_DA_REGUA = [6, 12, 24, 60, 120];
+var DICA_DA_ORDEM = "ordem de desenho: a de baixo fica por cima";
 
 // `start` é opcional no parser; ausente vale 0.
 function inicioDaCamada(camada) { return camada.start || 0; }
@@ -22,6 +24,30 @@ function totalDaTimeline(efeito) {
     .concat(efeito.duration));
 }
 
+// Frame inteiro mais próximo de q, limitado a [0, total] (o último frame também é inteiro).
+function limitarQuadro(q, total) { return Math.min(Math.max(Math.round(q), 0), Math.floor(total)); }
+
+// Frame sob o x (px, a partir da borda esquerda) de uma trilha de `largura` px que mostra `total` frames.
+function quadroEm(x, largura, total) { return limitarQuadro(x / largura * total, total); }
+
+// Start de uma barra arrastada `dx` px a partir do start `inicio`.
+function inicioArrastado(inicio, dx, largura, total) { return limitarQuadro(inicio + dx / largura * total, total); }
+
+// Menor passo da régua (em frames) com no máximo 20 marcas.
+function passoDaRegua(total) {
+  var passo = PASSOS_DA_REGUA.find(function (p) { return total / p <= 20; });
+  return passo || Math.ceil(total / 20);
+}
+
+// Seleção depois de remover a camada i: a mesma camada continua selecionada; a removida deixa nenhuma.
+function selecaoAposRemover(sel, i) { return sel === i ? -1 : sel > i ? sel - 1 : sel; }
+
+// Seleção depois de deslocar a camada i por `delta`: a selecionada acompanha a troca.
+function selecaoAposDeslocar(sel, i, delta) { return sel === i ? i + delta : sel === i + delta ? i : sel; }
+
+// Camada selecionada depois de um efeito de n camadas: a que existe, ou nenhuma (-1).
+function selecaoValida(sel, n) { return sel >= 0 && sel < n ? sel : -1; }
+
 function elemento(tag, classe, texto) {
   var el = document.createElement(tag);
   el.className = classe || "";
@@ -29,86 +55,144 @@ function elemento(tag, classe, texto) {
   return el;
 }
 
-function botao(texto, aoClicar) {
+function botao(texto, aoClicar, dica) {
   var b = elemento("button", "", texto);
   b.onclick = aoClicar;
+  if (dica) b.title = dica;
   return b;
+}
+
+// Posiciona um elemento no frame q de uma timeline de `total` frames (em %).
+function posicionado(el, q, total) {
+  el.style.left = q / total * 100 + "%";
+  return el;
 }
 
 function controles(acoes) {
   var raiz = elemento("div", "controles"), tipo = elemento("select"), quadro = elemento("span");
-  var tocar = botao("", function () { acoes.alternar(); });
+  var tocar = botao("", function () { acoes.alternar(); }, "espaço");
   tocar.id = "tocar";
   quadro.id = "quadro";
   TIPOS_DE_CAMADA.forEach(function (t) { tipo.append(new Option(t, t)); });
-  raiz.append(botao("◀", function () { acoes.passo(-1); }), tocar, botao("▶", function () { acoes.passo(1); }),
+  raiz.append(botao("◀", function () { acoes.passo(-1); }, "seta esquerda: um quadro"), tocar,
+              botao("▶", function () { acoes.passo(1); }, "seta direita: um quadro"),
               quadro, tipo, botao("Adicionar camada", function () { acoes.adicionar(tipo.value); }));
   return raiz;
 }
 
-function regua(total, acoes) {
-  var linha = elemento("div", "linha"), trilha = elemento("div", "trilha regua"), cabeca = elemento("div", "cabeca");
-  cabeca.id = "cabeca";
-  trilha.dataset.total = total;
-  trilha.append(cabeca);
+// Marca numerada em cada passo da régua (o frame 0 também).
+function marcasDaRegua(total) {
+  var passo = passoDaRegua(total), nos = [];
+  for (var q = 0; q <= total; q += passo) nos.push(posicionado(elemento("span", "marca", String(q)), q, total));
+  return nos;
+}
+
+// Linha vertical onde o efeito acaba, quando a régua passa da duração.
+function fimDoEfeito(duracao, total) {
+  if (total <= duracao) return [];
+  var f = posicionado(elemento("div", "fim"), duracao, total);
+  f.title = "fim do efeito: " + duracao + " frames";
+  return [f];
+}
+
+function regua(efeito, total, acoes) {
+  var linha = elemento("div", "linha"), trilha = elemento("div", "trilha regua");
+  trilha.append(...marcasDaRegua(total), ...fimDoEfeito(efeito.duration, total), elemento("div", "cabeca"));
   trilha.onpointerdown = function (e) {
     var r = trilha.getBoundingClientRect();
-    acoes.buscar(Math.round((e.clientX - r.left) / r.width * total));
+    acoes.buscar(quadroEm(e.clientX - r.left, r.width, total));
   };
   linha.append(elemento("span"), trilha, elemento("span"));
   return linha;
 }
 
-// Arrastar a barra muda o start (em frames inteiros); o efeito só é refeito ao soltar.
+// Arrastar a barra muda o start em frames inteiros (o efeito só é refeito ao soltar); soltar sem mover seleciona;
+// cancelar (pointercancel) devolve a barra ao start.
 function ligarArrasto(barra, info, acoes) {
-  var x0 = 0, atual = info.start;
+  var x0 = 0, atual = info.start, ativo = false;
   barra.onpointerdown = function (e) {
-    x0 = e.clientX;
-    atual = info.start;
+    if (e.button !== 0) return;
+    ativo = true; x0 = e.clientX; atual = info.start;
     barra.setPointerCapture(e.pointerId);
+    barra.classList.add("arrastando");
   };
   barra.onpointermove = function (e) {
-    if (!barra.hasPointerCapture(e.pointerId)) return;
-    var largura = barra.parentNode.getBoundingClientRect().width;
-    atual = Math.min(Math.max(Math.round(info.start + (e.clientX - x0) / largura * info.total), 0), info.total);
+    if (!ativo) return;
+    atual = inicioArrastado(info.start, e.clientX - x0, barra.parentNode.getBoundingClientRect().width, info.total);
     barra.style.left = atual / info.total * 100 + "%";
+    barra.textContent = "start " + atual;
   };
-  barra.onpointerup = function () { if (atual !== info.start) acoes.mover(info.i, atual); };
+  barra.onpointerup = function () {
+    if (!ativo) return;
+    ativo = false;
+    soltarBarra(barra, info.rotulo);
+    if (atual !== info.start) acoes.mover(info.i, atual);
+    else acoes.selecionar(info.i);
+  };
+  barra.onpointercancel = function () {
+    if (!ativo) return;
+    ativo = false;
+    soltarBarra(barra, info.rotulo);
+    posicionado(barra, info.start, info.total);
+  };
+}
+
+function soltarBarra(barra, rotulo) {
+  barra.classList.remove("arrastando");
+  barra.textContent = rotulo;
 }
 
 function linhaDaCamada(i, efeito, total, acoes) {
-  var c = efeito.layers[i], fim = fimDaCamada(c, efeito.duration), n = efeito.layers.length;
-  var linha = elemento("div", "linha"), trilha = elemento("div", "trilha"), barra = elemento("div", "barra " + c.type, c.type);
-  barra.style.left = inicioDaCamada(c) / total * 100 + "%";
-  barra.style.width = Math.max(fim - inicioDaCamada(c), 0) / total * 100 + "%";
-  barra.title = "start " + inicioDaCamada(c) + " · fim " + Math.round(fim);
-  ligarArrasto(barra, { i: i, start: inicioDaCamada(c), total: total }, acoes);
-  trilha.append(barra);
-  var subir = botao("↑", function () { acoes.deslocar(i, -1); }), descer = botao("↓", function () { acoes.deslocar(i, 1); });
+  var c = efeito.layers[i], inicio = inicioDaCamada(c), fim = fimDaCamada(c, efeito.duration), n = efeito.layers.length;
+  var linha = elemento("div", "linha"), trilha = elemento("div", "trilha");
+  var barra = elemento("div", "barra " + c.type, c.type);
+  barra.dataset.i = i;
+  posicionado(barra, inicio, total);
+  barra.style.width = Math.max(fim - inicio, 0) / total * 100 + "%";
+  barra.title = "start " + inicio + " · fim " + Math.round(fim) + " (arraste para mudar o start)";
+  ligarArrasto(barra, { i: i, start: inicio, total: total, rotulo: c.type }, acoes);
+  trilha.append(barra, elemento("div", "cabeca"));
+  var subir = botao("↑", function () { acoes.deslocar(i, -1); }, DICA_DA_ORDEM);
+  var descer = botao("↓", function () { acoes.deslocar(i, 1); }, DICA_DA_ORDEM);
   subir.disabled = i === 0;
   descer.disabled = i === n - 1;
   linha.append(elemento("span", "", i + " · " + c.type), trilha, elemento("span", "botoes"));
-  linha.lastChild.append(subir, descer, botao("✕", function () { acoes.remover(i); }));
+  linha.lastChild.append(elemento("span", "rotulo", "ordem"), subir, descer,
+                         botao("✕", function () { acoes.remover(i); }, "remover camada"));
   return linha;
 }
 
 // `acoes`: alternar(), passo(delta), buscar(frame), mover(i, start), deslocar(i, delta), remover(i),
-// adicionar(tipo), tocando().
+// adicionar(tipo), selecionar(i). Usa `selecionada` (app.js) para destacar a barra.
 function montarTimeline(efeito, acoes) {
   var raiz = document.getElementById("timeline"), total = totalDaTimeline(efeito);
   raiz.innerHTML = "";
-  raiz.append(controles(acoes), regua(total, acoes));
+  raiz.dataset.total = total;
+  raiz.append(controles(acoes), regua(efeito, total, acoes));
   efeito.layers.forEach(function (_, i) { raiz.append(linhaDaCamada(i, efeito, total, acoes)); });
+  atualizarSelecao();
 }
 
-// Chamada a cada quadro da página: cabeça, número do quadro e rótulo do botão.
+// Destaca a barra da camada selecionada.
+function atualizarSelecao() {
+  document.querySelectorAll("#timeline .barra").forEach(function (b) {
+    b.classList.toggle("selecionada", +b.dataset.i === selecionada);
+  });
+}
+
+// Chamada a cada quadro da página: cabeça em todas as faixas, número do quadro e rótulo do botão.
 function atualizarCabeca(frame, duracao, tocando) {
-  var cabeca = document.getElementById("cabeca"), quadro = document.getElementById("quadro");
-  var total = cabeca ? +cabeca.parentNode.dataset.total : 0;
+  var raiz = document.getElementById("timeline"), total = +raiz.dataset.total;
   if (!total) return;
-  cabeca.style.left = frame / total * 100 + "%";
-  quadro.textContent = "quadro " + frame + " / " + duracao;
+  raiz.querySelectorAll(".cabeca").forEach(function (c) { c.style.left = frame / total * 100 + "%"; });
+  document.getElementById("quadro").textContent = "quadro " + frame + " / " + duracao;
   document.getElementById("tocar").textContent = tocando ? "Pausar" : "Tocar";
 }
 
-if (typeof module !== "undefined") module.exports = { fimDaCamada: fimDaCamada, inicioDaCamada: inicioDaCamada, totalDaTimeline: totalDaTimeline };
+if (typeof module !== "undefined") {
+  module.exports = {
+    fimDaCamada: fimDaCamada, inicioDaCamada: inicioDaCamada, totalDaTimeline: totalDaTimeline,
+    quadroEm: quadroEm, inicioArrastado: inicioArrastado, passoDaRegua: passoDaRegua,
+    selecaoAposRemover: selecaoAposRemover, selecaoAposDeslocar: selecaoAposDeslocar, selecaoValida: selecaoValida,
+  };
+}
