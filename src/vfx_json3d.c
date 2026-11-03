@@ -1,9 +1,18 @@
-/* Fase 6B: camadas particles3d e trail3d, e a câmera da raiz. Só o que o palco 3D usa; o resto do JSON é ignorado. */
+/* Fase 6C: camadas particles3d (todos os campos da simulação) e trail3d, a câmera e o chão da raiz. O resto do
+ * JSON (shaders de material, por exemplo) é ignorado. */
 #include <math.h>
 #include <string.h>
 #include "vfx_json_int.h"
 
 static const float IDENTIDADE[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+
+/* Faixa aceita de um campo numérico: [lo, hi], e inteiro quando `inteiro`. */
+typedef struct { double lo, hi; int inteiro; } Faixa;
+static const Faixa R01 = {0, 1, 0}, POSITIVO = {0, VFX_LIMIT, 0}, QUALQUER = {-VFX_LIMIT, VFX_LIMIT, 0};
+static const Faixa SPREAD = {0, 180, 0};
+
+/* Objeto de onde se lêem os campos: a própria camada (grupo NULL) ou um sub-objeto, como "emission". */
+typedef struct { const Where *w; const cJSON *o; const char *grupo; } Campo;
 
 /* Lista de n números finitos com |v| <= VFX_LIMIT em out; 0 = ok, 1 = não é essa lista. */
 static int read_nums(const cJSON *arr, int n, float *out)
@@ -30,6 +39,78 @@ static int bad_nested(const Where *w, const char *sub, const char *key)
     return fail(w->c, w->line, "campo \"layers[%d].%s.%s\" ausente ou inválido", w->layer, sub, key);
 }
 
+/* Erro do campo `key` de k: com o nome do grupo quando há um ("emission.radius"). */
+static int erro_campo(const Campo *k, const char *key)
+{
+    if (!k->grupo) return bad_field(k->w, key);
+    return bad_nested(k->w, k->grupo, key);
+}
+
+/* Número opcional em `key` dentro de r; ausente mantém *v (o padrão já escrito). */
+static int num_in(const Campo *k, const char *key, Faixa r, float *v)
+{
+    const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
+    if (!it) return 0;
+    if (!cJSON_IsNumber(it) || it->valuedouble < r.lo || it->valuedouble > r.hi) return erro_campo(k, key);
+    *v = (float)it->valuedouble;
+    return 0;
+}
+
+/* Inteiro opcional em [lo, hi]; ausente mantém *v. */
+static int int_in(const Campo *k, const char *key, int lo, int hi, int *v)
+{
+    const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
+    if (!it) return 0;
+    if (!cJSON_IsNumber(it) || it->valuedouble < lo || it->valuedouble > hi ||
+        it->valuedouble != (int)it->valuedouble)
+        return erro_campo(k, key);
+    *v = (int)it->valuedouble;
+    return 0;
+}
+
+/* Lista de n números opcional (|v| <= VFX_LIMIT); ausente mantém out. */
+static int vec_in(const Campo *k, const char *key, int n, float *out)
+{
+    const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
+    if (!it) return 0;
+    return read_nums(it, n, out) ? erro_campo(k, key) : 0;
+}
+
+/* Booleano opcional; ausente mantém *v. */
+static int bool_in(const Campo *k, const char *key, int *v)
+{
+    const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
+    if (!it) return 0;
+    if (!cJSON_IsBool(it)) return erro_campo(k, key);
+    *v = cJSON_IsTrue(it);
+    return 0;
+}
+
+/* Texto opcional entre as opções de `nomes` (lista terminada em NULL); o índice da opção vai para *v. */
+static int enum_in(const Campo *k, const char *key, const char *const *nomes, int *v)
+{
+    const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
+    if (!it) return 0;
+    if (!cJSON_IsString(it)) return erro_campo(k, key);
+    for (int i = 0; nomes[i]; i++)
+        if (strcmp(nomes[i], it->valuestring) == 0) {
+            *v = i;
+            return 0;
+        }
+    return erro_campo(k, key);
+}
+
+/* Sub-objeto opcional `key`: ausente ou null dá NULL e não é erro; outro tipo é erro. */
+static int obj_in(const Campo *k, const char *key, const cJSON **out)
+{
+    const cJSON *o = cJSON_GetObjectItemCaseSensitive(k->o, key);
+    *out = NULL;
+    if (!o || cJSON_IsNull(o)) return 0;
+    if (!cJSON_IsObject(o)) return erro_campo(k, key);
+    *out = o;
+    return 0;
+}
+
 /* "transform": 12 números (base por linhas, depois a origem); ausente = identidade. */
 static int parse_transform(const Where *w, float *m)
 {
@@ -41,7 +122,7 @@ static int parse_transform(const Where *w, float *m)
     return read_nums(t, 12, m) ? bad_field(w, "transform") : 0;
 }
 
-/* "life" em frames (inteiro de 1 a 1e6); ausente = 0, que quer dizer a duração do efeito. */
+/* "life" do rastro (trail3d) em frames (inteiro de 1 a 1e6); ausente = 0, que quer dizer a duração do efeito. */
 static int parse_life(const Where *w, int *life)
 {
     double d = 0;
@@ -50,6 +131,16 @@ static int parse_life(const Where *w, int *life)
     if (get_num(w, "life", 1, &d)) return 1;
     if (d < 1 || d > 1e6 || d != (int)d) return bad_field(w, "life");
     *life = (int)d;
+    return 0;
+}
+
+/* "life" da partícula: obrigatório, inteiro de 1 a 1e6 frames. */
+static int parse_life3d(const Where *w, VfxParticles3d *p)
+{
+    double d = 0;
+    if (get_num(w, "life", 1, &d)) return 1;
+    if (d < 1 || d > 1e6 || d != (int)d) return bad_field(w, "life");
+    p->life = (int)d;
     return 0;
 }
 
@@ -74,6 +165,21 @@ static int parse_material(const Where *w, VfxParticles3d *p)
     return 0;
 }
 
+/* "material": billboard (none, enabled, fixed_y, particles) e priority (inteiro de -128 a 127). */
+static int parse_material3d(const Where *w, VfxParticles3d *p)
+{
+    static const char *const BILLBOARDS[] = {"none", "enabled", "fixed_y", "particles", NULL};
+    const Campo k = {w, w->obj, NULL};
+    Campo km;
+    const cJSON *m;
+    int bb = 0;
+    if (obj_in(&k, "material", &m)) return 1;
+    km = (Campo){w, m, "material"};
+    if (enum_in(&km, "billboard", BILLBOARDS, &bb)) return 1;
+    p->billboard = (VfxBillboard)bb;
+    return int_in(&km, "priority", -128, 127, &p->priority);
+}
+
 /* "draw": o size [w, h] só vale com a malha "quad" (ou sem malha); outra malha, draw null ou ausente = [1,1]. */
 static int parse_draw(const Where *w, float *size)
 {
@@ -89,12 +195,138 @@ static int parse_draw(const Where *w, float *size)
     return read_nums(sz, 2, size) ? bad_nested(w, "draw", "size") : 0;
 }
 
+/* Padrões do Godot 4.4 para os campos que faltam (o importador já escreve todos). Zera o resto. */
+static void defaults3d(VfxParticles3d *p)
+{
+    memset(p, 0, sizeof *p);
+    memcpy(p->transform, IDENTIDADE, sizeof IDENTIDADE);
+    p->amount = 8;
+    p->emission.radius = 1;
+    p->emission.extents[0] = p->emission.extents[1] = p->emission.extents[2] = 1;
+    p->direction[0] = 1;
+    p->spread = 45;
+    p->gravity[1] = -9.8f;
+    p->scale.min = p->scale.max = 1;
+    p->color[0] = p->color[1] = p->color[2] = p->color[3] = 1;
+    p->alpha.min = p->alpha.max = 1;
+    p->size[0] = p->size[1] = 1;
+}
+
+/* Emissão, o que é o padrão: amount, life_random, explosiveness, randomness e os três bools. */
+static int parse_emitter(const Where *w, VfxParticles3d *p)
+{
+    const Campo k = {w, w->obj, NULL};
+    return int_in(&k, "amount", 1, VFX_MAX_PARTICLES, &p->amount) ||
+           num_in(&k, "life_random", R01, &p->life_random) ||
+           num_in(&k, "explosiveness", R01, &p->explosiveness) ||
+           num_in(&k, "randomness", R01, &p->randomness) ||
+           bool_in(&k, "one_shot", &p->one_shot) ||
+           bool_in(&k, "local_coords", &p->local_coords) ||
+           bool_in(&k, "align_y", &p->align_y);
+}
+
+/* "emission": shape (point, sphere, sphere_surface ou box), radius (>= 0) e extents (>= 0 em cada eixo). */
+static int parse_emission(const Where *w, VfxParticles3d *p)
+{
+    static const char *const FORMAS[] = {"point", "sphere", "sphere_surface", "box", NULL};
+    const Campo kl = {w, w->obj, NULL};
+    const cJSON *o;
+    Campo k;
+    int shape = (int)p->emission.shape;
+    if (obj_in(&kl, "emission", &o)) return 1;
+    k = (Campo){w, o, "emission"};
+    if (enum_in(&k, "shape", FORMAS, &shape)) return 1;
+    p->emission.shape = (VfxEmitShape)shape;
+    if (num_in(&k, "radius", POSITIVO, &p->emission.radius) || vec_in(&k, "extents", 3, p->emission.extents))
+        return 1;
+    for (int i = 0; i < 3; i++)
+        if (p->emission.extents[i] < 0) return erro_campo(&k, "extents");
+    return 0;
+}
+
+/* "direction" (não nula), "spread" em [0, 180], "gravity" e as faixas de speed, radial_accel, damping e angle. */
+static int parse_motion3d(const Where *w, VfxParticles3d *p)
+{
+    const Campo k = {w, w->obj, NULL};
+    float len2;
+    if (vec_in(&k, "direction", 3, p->direction) || num_in(&k, "spread", SPREAD, &p->spread)) return 1;
+    if (vec_in(&k, "gravity", 3, p->gravity)) return 1;
+    len2 = p->direction[0] * p->direction[0] + p->direction[1] * p->direction[1] + p->direction[2] * p->direction[2];
+    if (!(len2 > 0)) return bad_field(w, "direction");
+    return parse_param(w, "speed", 0, &p->speed) || parse_param(w, "radial_accel", -VFX_LIMIT, &p->radial) ||
+           parse_param(w, "damping", 0, &p->damping) || parse_param(w, "angle", -VFX_LIMIT, &p->angle);
+}
+
+/* "scale": {min,max,curve} ou {min,max,curve_xyz:[cx,cy,cz]}: cx na largura, cy na altura; cz não entra no billboard. */
+static int parse_scale3d(const Where *w, VfxParticles3d *p)
+{
+    const cJSON *o, *xyz;
+    VfxParam z;
+    if (parse_param(w, "scale", 0, &p->scale)) return 1;
+    o = cJSON_GetObjectItemCaseSensitive(w->obj, "scale");
+    xyz = o ? cJSON_GetObjectItemCaseSensitive(o, "curve_xyz") : NULL;
+    if (!xyz) return 0;
+    if (!cJSON_IsArray(xyz) || cJSON_GetArraySize(xyz) != 3) return bad_nested(w, "scale", "curve_xyz");
+    return parse_curve(w, "scale.curve_xyz", cJSON_GetArrayItem(xyz, 0), &p->scale) ||
+           parse_curve(w, "scale.curve_xyz", cJSON_GetArrayItem(xyz, 1), &p->scale_y) ||
+           parse_curve(w, "scale.curve_xyz", cJSON_GetArrayItem(xyz, 2), &z);
+}
+
+/* "color" [r,g,b,a] HDR; "color_ramp" (gradiente [[t,"#hex"]]) e "alpha_curve" (curva), se houver. */
+static int parse_color3d(const Where *w, VfxParticles3d *p)
+{
+    const cJSON *ramp = cJSON_GetObjectItemCaseSensitive(w->obj, "color_ramp");
+    const cJSON *alpha = cJSON_GetObjectItemCaseSensitive(w->obj, "alpha_curve");
+    const Campo k = {w, w->obj, NULL};
+    if (vec_in(&k, "color", 4, p->color)) return 1;
+    if (ramp && !cJSON_IsNull(ramp) && gradient_from(w, "color_ramp", ramp, &p->color_ramp)) return 1;
+    if (alpha && !cJSON_IsNull(alpha) && parse_curve(w, "alpha_curve", alpha, &p->alpha)) return 1;
+    return 0;
+}
+
+/* "turbulence": null ou ausente = desligada; senão strength, scale, speed [3], speed_random em [0, 1] e
+ * influence {min, max} (ambos >= 0). */
+static int parse_turbulence(const Where *w, VfxParticles3d *p)
+{
+    const Campo kl = {w, w->obj, NULL};
+    const cJSON *t, *inf;
+    Campo kt, ki;
+    VfxTurbulence *tb = &p->turbulence;
+    if (obj_in(&kl, "turbulence", &t) || !t) return 0;
+    kt = (Campo){w, t, "turbulence"};
+    tb->on = 1;
+    tb->strength = 1;
+    tb->scale = 9;
+    tb->speed_random = 0.2f;
+    tb->influence_min = tb->influence_max = 0.1f;
+    if (num_in(&kt, "strength", QUALQUER, &tb->strength) || num_in(&kt, "scale", POSITIVO, &tb->scale) ||
+        vec_in(&kt, "speed", 3, tb->speed) || num_in(&kt, "speed_random", R01, &tb->speed_random))
+        return 1;
+    if (obj_in(&kt, "influence", &inf)) return 1;
+    ki = (Campo){w, inf, "turbulence.influence"};
+    return num_in(&ki, "min", POSITIVO, &tb->influence_min) || num_in(&ki, "max", POSITIVO, &tb->influence_max);
+}
+
+/* "collision": null ou ausente = sem colisão; senão bounce e friction em [0, 1]. */
+static int parse_collision(const Where *w, VfxParticles3d *p)
+{
+    const Campo kl = {w, w->obj, NULL};
+    const cJSON *c;
+    Campo kc;
+    if (obj_in(&kl, "collision", &c) || !c) return 0;
+    kc = (Campo){w, c, "collision"};
+    p->collision.on = 1;
+    return num_in(&kc, "bounce", R01, &p->collision.bounce) || num_in(&kc, "friction", R01, &p->collision.friction);
+}
+
+/* "amount" com o padrão do Godot e os campos da simulação, na ordem do PLANO_VFX.md. */
 static int parse_particles3d(const Where *w, VfxParticles3d *p)
 {
-    p->texture[0] = '\0';
-    p->blend = VFX_BLEND_ALPHA;
-    if (parse_transform(w, p->transform) || parse_life(w, &p->life)) return 1;
-    if (parse_material(w, p)) return 1;
+    defaults3d(p);
+    if (parse_transform(w, p->transform) || parse_life3d(w, p)) return 1;
+    if (parse_emitter(w, p) || parse_emission(w, p) || parse_motion3d(w, p)) return 1;
+    if (parse_scale3d(w, p) || parse_color3d(w, p) || parse_turbulence(w, p) || parse_collision(w, p)) return 1;
+    if (parse_material(w, p) || parse_material3d(w, p)) return 1;
     return parse_draw(w, p->size);
 }
 
@@ -129,5 +361,16 @@ int parse_camera(const Where *w, VfxCamera *c)
     if (!fov) return 0;
     if (!cJSON_IsNumber(fov) || !(fov->valuedouble > 0 && fov->valuedouble < 180)) return bad_field(w, "camera.fov");
     c->fov = (float)fov->valuedouble;
+    return 0;
+}
+
+/* "floor" da raiz (Fase 6C): y do chão, número com |v| <= VFX_LIMIT; null ou ausente = sem chão. */
+int parse_floor(const Where *w, VfxEffect *e)
+{
+    const cJSON *f = cJSON_GetObjectItemCaseSensitive(w->obj, "floor");
+    if (!f || cJSON_IsNull(f)) return 0;
+    if (!cJSON_IsNumber(f) || !(fabs(f->valuedouble) <= VFX_LIMIT)) return bad_field(w, "floor");
+    e->has_floor = 1;
+    e->floor_y = (float)f->valuedouble;
     return 0;
 }

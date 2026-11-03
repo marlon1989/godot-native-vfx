@@ -100,6 +100,13 @@ test("fimDaCamada: calculado à mão para cada tipo", () => {
   assert.equal(fimDaCamada({ type: "shader", start: 10, shader: "s" }, 48), 48);
 });
 
+// Fase 6C: one_shot acaba em start + life·(2 − explosiveness); sem one_shot, vai até o fim do efeito.
+test("fimDaCamada: particles3d com one_shot acaba na última emissão; sem one_shot, até o fim do efeito", () => {
+  assert.equal(fimDaCamada({ type: "particles3d", start: 30, life: 36, one_shot: true, explosiveness: 1 }, 390), 66);
+  assert.equal(fimDaCamada({ type: "particles3d", start: 0, life: 40, one_shot: true, explosiveness: 0 }, 390), 80);
+  assert.equal(fimDaCamada({ type: "particles3d", start: 5, life: 40, one_shot: false, explosiveness: 0 }, 390), 390);
+});
+
 test("trail: a fita segue até o fim do efeito, e o tipo está na lista de camadas da timeline", () => {
   const rastro = { type: "trail", start: 10, width: 8, duration: 40, velocity: { x: 180, y: -120 }, gravity: 240 };
   assert.equal(fimDaCamada(rastro, 48), 48, "com início 10, ainda vai até o fim do efeito");

@@ -240,6 +240,23 @@ test("curva Curve_ulx4j (AoE01): 16 amostras em k/15; t=0 -> 1; t=1 -> 0; meio a
   assert.deepEqual(a[15], [1, 0]);
 });
 
+// Fase 6C: ParticleProcessMaterial_3ldrp (AnticipationParticles) tem radial_accel_curve e damping_curve.
+// Radial: Curve_hxiss, (0,10) -> (1,0) com tangentes 0: B(u) = 10(1-u)^2(1+2u); em u = 8/15, 4.50074 -> 4.501.
+// Damping: Curve_t2tgn, (0,1) -> (1,100) com tangente esquerda 297.519 no fim: p2 = 100 - 297.519/3 = 0.827;
+// em u = 8/15, 15.94977 -> 15.95.
+test("AoE01 AnticipationParticles: radial_accel e damping trazem a curva (16 amostras)", () => {
+  const p = camada(efeito("Prefabs/AoE01.tscn"), "AnticipationParticles");
+  assert.equal(p.radial_accel.curve.length, 16);
+  assert.deepEqual([p.radial_accel.min, p.radial_accel.max], [-13, -8]);
+  assert.deepEqual(p.radial_accel.curve[0], [0, 10]);
+  assert.deepEqual(p.radial_accel.curve[8], [0.533, 4.501]);
+  assert.deepEqual(p.radial_accel.curve[15], [1, 0]);
+  assert.deepEqual([p.damping.min, p.damping.max], [3, 3]);
+  assert.deepEqual(p.damping.curve[0], [0, 1]);
+  assert.deepEqual(p.damping.curve[8], [0.533, 15.95]);
+  assert.deepEqual(p.damping.curve[15], [1, 100]);
+});
+
 test("curva de 3 pontos com limites 0-5 (Curve_in5cj): antes do primeiro ponto vale 5", () => {
   const xyz = camada(efeito("Prefabs/AoE01.tscn"), "ImpactParticles").scale.curve_xyz;
   assert.equal(xyz.length, 3);

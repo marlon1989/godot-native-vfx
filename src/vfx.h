@@ -85,10 +85,41 @@ typedef struct {
     float position[3], target[3], fov;
 } VfxCamera;
 
-/* Camada particles3d (Fase 6B): só a posição e o billboard; a simulação 3D vem na 6C. */
+/* Camada particles3d (Fase 6C): simulação em vfx_particles3d.c e desenho em vfx_3d.c. */
+typedef enum { VFX_EMIT_POINT, VFX_EMIT_SPHERE, VFX_EMIT_SPHERE_SURFACE, VFX_EMIT_BOX } VfxEmitShape;
+typedef enum { VFX_BB_NONE, VFX_BB_ENABLED, VFX_BB_FIXED_Y, VFX_BB_PARTICLES } VfxBillboard;
+
+typedef struct {
+    VfxEmitShape shape;
+    float radius;                /* sphere e sphere_surface */
+    float extents[3];            /* box: meia-largura em cada eixo */
+} VfxEmission;
+
+typedef struct {
+    int on;
+    float strength, scale, speed[3], speed_random;
+    float influence_min, influence_max;
+} VfxTurbulence;
+
+typedef struct { int on; float bounce, friction; } VfxCollision;
+
 typedef struct {
     float transform[12];         /* base por linhas e origem, como Transform3D do Godot; padrão identidade */
-    int life;                    /* frames; 0 = duração do efeito */
+    int amount, life;            /* partículas por ciclo; vida de cada uma em frames (>= 1, obrigatório) */
+    float life_random, explosiveness, randomness;
+    int one_shot, local_coords, align_y;
+    VfxEmission emission;
+    float direction[3], spread;  /* spread: meio-ângulo do cone, em graus */
+    float gravity[3];
+    /* speed, radial_accel, damping, angle e scale sorteados entre min e max; a curva multiplica na idade.
+     * scale_y é a curva da altura quando há curve_xyz (sem ela, a altura segue scale). alpha é só a curva. */
+    VfxParam speed, radial, damping, angle, scale, scale_y, alpha;
+    float color[4];              /* HDR: sem limite até o desenho */
+    VfxGradient color_ramp;      /* multiplica a cor; sem rampa, branco */
+    VfxTurbulence turbulence;
+    VfxCollision collision;
+    VfxBillboard billboard;
+    int priority;                /* material.priority: ordem de desenho entre as camadas 3D */
     char texture[VFX_NAME_LEN];  /* caminho em sprites/ ("demo/Textures/X.png"); "" = quad branco */
     float size[2];               /* draw.size, padrão [1,1] */
     VfxBlend blend;
@@ -133,6 +164,8 @@ typedef struct {
     int duration;
     unsigned int seed;
     VfxCamera camera;
+    int has_floor;               /* "floor" da raiz (Fase 6C): chão das camadas com collision */
+    float floor_y;
     VfxLayer layers[VFX_MAX_LAYERS];
     int layer_count;
 } VfxEffect;

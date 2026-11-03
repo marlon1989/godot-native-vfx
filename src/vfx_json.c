@@ -220,7 +220,7 @@ static double stops_at(const Stop *s, int n, int k, double t)
     return s[n - 1].v[k];
 }
 
-static int parse_curve(const Where *w, const char *key, const cJSON *arr, VfxParam *p)
+int parse_curve(const Where *w, const char *key, const cJSON *arr, VfxParam *p)
 {
     Stop st[VFX_MAX_STOPS];
     int n = parse_stops(arr, 0, st);
@@ -232,7 +232,7 @@ static int parse_curve(const Where *w, const char *key, const cJSON *arr, VfxPar
 }
 
 /* {"min","max","curve"} em `key`; ausente mantém o padrão de *p. lo = menor min aceito. */
-static int parse_param(const Where *w, const char *key, double lo, VfxParam *p)
+int parse_param(const Where *w, const char *key, double lo, VfxParam *p)
 {
     const cJSON *o = cJSON_GetObjectItemCaseSensitive(w->obj, key);
     if (!o) return 0;
@@ -250,7 +250,7 @@ static int parse_param(const Where *w, const char *key, double lo, VfxParam *p)
 }
 
 /* Paradas de cor `arr` ([t, "#rrggbb[aa]"]) viram VFX_CURVE_SAMPLES amostras em g; `key` nomeia o campo no erro. */
-static int gradient_from(const Where *w, const char *key, const cJSON *arr, VfxGradient *g)
+int gradient_from(const Where *w, const char *key, const cJSON *arr, VfxGradient *g)
 {
     Stop st[VFX_MAX_STOPS];
     int n = parse_stops(arr, 1, st);
@@ -423,7 +423,7 @@ static int parse_root(Ctx *c, const cJSON *root, VfxEffect *e)
     if (get_num(&w, "seed", 1, &seed)) return 1;
     if (seed < 0 || seed > 4294967295.0) return bad_field(&w, "seed");
     e->seed = (unsigned int)seed;
-    if (parse_camera(&w, &e->camera)) return 1;
+    if (parse_camera(&w, &e->camera) || parse_floor(&w, e)) return 1;
     if (!cJSON_IsArray(layers)) return bad_field(&w, "layers");
     if (cJSON_GetArraySize(layers) > VFX_MAX_LAYERS)
         return fail(c, 1, "layers tem mais de %d camadas", VFX_MAX_LAYERS);

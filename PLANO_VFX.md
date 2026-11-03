@@ -137,6 +137,8 @@ Os editores de curva e de gradiente ficam para a Fase 4 de propósito: até lá 
 - **Gradientes:** `offsets` e `colors` viram `[[t, "#rrggbbaa"], ...]`; sem `offsets`, vale o padrão do Godot (preto → branco).
 - **Recursos:** texturas, meshes e shaders por caminho relativo a `sprites/` (`demo/Textures/Beam01.png`, `demo/Models/Ring.obj`); shaders do Godot pelo nome do arquivo (`S_Shader01`), portados à mão na etapa D.
 
+- **Simulação (6C):** CPU, passo de 1/60 s, RNG da camada, refeita do frame 0 como no 2D. `life` é a vida de cada partícula; `amount` partículas por ciclo de `life`, a partícula i nasce em `i/amount · life · (1 − explosiveness)`; `one_shot` emite um ciclo só, senão repete até o fim do efeito. Emissão e `direction` no espaço da camada (transform), gravidade e chão no mundo. Partículas transparentes não escrevem profundidade.
+
 Camada `particles3d` (um `GPUParticles3D`):
 
 ```json

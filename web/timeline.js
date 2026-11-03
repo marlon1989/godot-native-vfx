@@ -9,12 +9,15 @@ var DICA_DA_ORDEM = "ordem de desenho: a de baixo fica por cima";
 function inicioDaCamada(camada) { return camada.start || 0; }
 
 // Frame (60 fps) em que a camada deixa de mostrar algo. Partículas: última emissão + vida máxima, e a
-// emissão contínua (rate) dura até o fim do efeito; shader, rastro e tela: até o fim do efeito.
+// emissão contínua (rate) dura até o fim do efeito; particles3d com one_shot: a última partícula nasce em
+// life·(1 − explosiveness) e vive life, então acaba em start + life·(2 − explosiveness); sem one_shot, até o
+// fim do efeito. Shader, rastro e tela: até o fim do efeito.
 function fimDaCamada(camada, duracao) {
   var inicio = inicioDaCamada(camada);
   if (camada.type === "flipbook") return inicio + camada.frames * TIMELINE_FPS / camada.fps;
   if (camada.type === "flash") return inicio + camada.frames;
   if (camada.type === "particles") return (camada.rate > 0 ? duracao : inicio) + camada.life.max;
+  if (camada.type === "particles3d" && camada.one_shot) return inicio + camada.life * (2 - (camada.explosiveness || 0));
   return duracao;
 }
 

@@ -389,6 +389,13 @@ var GodotImport = (function () {
     return { bounce: opt(pm.collision_bounce, 0), friction: opt(pm.collision_friction, 0) };
   }
 
+  // Faixa com a curva da propriedade <nome>_curve (radial_accel_curve, damping_curve); sem ela, só min e max.
+  function faixaComCurva(pm, nome, r) {
+    var f = faixa(pm, nome), c = curvaDaTextura(pm[nome + "_curve"], r);
+    if (c) f.curve = c;
+    return f;
+  }
+
   function movimento(pm, r) {
     var o = {
       emission: emissao(pm),
@@ -396,8 +403,8 @@ var GodotImport = (function () {
       spread: opt(pm.spread, 45),
       gravity: opt(pm.gravity, [0, -9.8, 0]),
       speed: faixa(pm, "initial_velocity"),
-      radial_accel: faixa(pm, "radial_accel"),
-      damping: faixa(pm, "damping"),
+      radial_accel: faixaComCurva(pm, "radial_accel", r),
+      damping: faixaComCurva(pm, "damping", r),
       angle: faixa(pm, "angle"),
       scale: escala(pm, r),
       color: opt(pm.color, [1, 1, 1, 1]),

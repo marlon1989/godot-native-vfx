@@ -1,16 +1,14 @@
-/* Fase 6B: billboard de particles3d com a câmera padrão do efeito, quadros de início e fim, e textura reduzida.
- * Precisa de GPU: sem ela o teste sai com SKIP. A projeção vem do raylib (GetWorldToScreenEx), não de vfx.c. */
+/* Fase 6C: desenho das particles3d (quads com a câmera do efeito). Precisa de GPU: sem ela o teste sai com SKIP.
+ * A projeção vem do raylib (GetWorldToScreenEx) com a câmera escrita aqui, não de vfx.c. */
 #include <stdio.h>
 #include <string.h>
 #include "harness.h"
 #include "vfx_3d.h"
 
-/* Quadro 0 do efeito, sem câmera nossa: a câmera padrão escrita à mão (position 0,2,6; target 0,-0.5,0; fov 50). */
-static Vector2 projetar(Vector3 p)
-{
-    Camera3D cam = {{0, 2, 6}, {0, -0.5f, 0}, {0, 1, 0}, 50, CAMERA_PERSPECTIVE};
-    return GetWorldToScreenEx(p, cam, WIDTH, HEIGHT);
-}
+/* Câmera padrão do efeito, escrita à mão: position (0,2,6), target (0,-0.5,0), fov 50. */
+static Camera3D camera_padrao(void) { return (Camera3D){{0, 2, 6}, {0, -0.5f, 0}, {0, 1, 0}, 50, CAMERA_PERSPECTIVE}; }
+
+static Vector2 projetar(Camera3D cam, Vector3 p) { return GetWorldToScreenEx(p, cam, WIDTH, HEIGHT); }
 
 /* Cor do pixel (x, y) (origem no canto de cima) do quadro atual, desenhado sobre fundo preto. */
 static Color quadro_em(int x, int y)
@@ -33,58 +31,63 @@ static int ck(int cond, const char *what)
     return cond;
 }
 
-/* Efeito de duração 40 com uma camada: `camada` é o texto JSON da camada. */
-static int load_layer(const char *camada)
+/* Efeito de duração 40 com a câmera padrão e as camadas `camadas` (texto JSON, separadas por vírgula). */
+static int load_layer(const char *camadas)
 {
-    char json[400];
-    snprintf(json, sizeof json, "{\"id\":\"t\",\"duration\":40,\"seed\":1,\"layers\":[%s]}", camada);
+    char json[1200];
+    snprintf(json, sizeof json, "{\"id\":\"t\",\"duration\":40,\"seed\":1,\"layers\":[%s]}", camadas);
     return vfx_load_json(json) == 0;
 }
 
-static const char *ORIGEM = "{\"type\":\"particles3d\",\"life\":40,\"material\":{\"blend\":\"add\"}}";
-static const char *ALTO =
-    "{\"type\":\"particles3d\",\"life\":40,\"transform\":[1,0,0,0,1,0,0,0,1,0,1,0],\"material\":{\"blend\":\"add\"}}";
-static const char *TEMPO = "{\"type\":\"particles3d\",\"start\":10,\"life\":20,\"material\":{\"blend\":\"add\"}}";
-static const char *SEM_VIDA = "{\"type\":\"particles3d\",\"material\":{\"blend\":\"add\"}}";
-
-/* Sem textura, identidade e blend add: branco no ponto onde (0,0,0) é projetado. */
-static int test_origem(void)
+/* Efeito de duração 40 com câmera própria (texto JSON) e as camadas. */
+static int load_cena(const char *camera, const char *camadas)
 {
-    Vector2 o = projetar((Vector3){0, 0, 0});
-    int ok = ck(load_layer(ORIGEM), "carregar particles3d da origem");
-    vfx_seek(0);
-    return ok & same_rgb(quadro_em((int)o.x, (int)o.y), WHITE, "origem: branco no centro do billboard");
+    char json[1600];
+    snprintf(json, sizeof json, "{\"id\":\"t\",\"duration\":40,\"seed\":1,\"camera\":%s,\"layers\":[%s]}", camera, camadas);
+    return vfx_load_json(json) == 0;
 }
 
-/* Origem y = +1 aparece acima da origem: o billboard sai do ponto de (0,0,0). */
+static const char *ORIGEM = "{\"type\":\"particles3d\",\"life\":40,\"amount\":8,\"material\":{\"blend\":\"add\"}}";
+static const char *ALTO =
+    "{\"type\":\"particles3d\",\"life\":40,\"transform\":[1,0,0,0,1,0,0,0,1,0,1,0],\"material\":{\"blend\":\"add\"}}";
+/* Uma partícula, sem gravidade e parada, que nasce no quadro 10 e vive 20 quadros (one_shot). */
+static const char *TEMPO =
+    "{\"type\":\"particles3d\",\"start\":10,\"life\":20,\"amount\":1,\"one_shot\":true,\"gravity\":[0,0,0],"
+    "\"speed\":{\"min\":0,\"max\":0},\"material\":{\"blend\":\"add\"}}";
+
+/* Sem textura, identidade e blend add: branco no ponto onde (0,0,0) é projetado (quadro 0). */
+static int test_origem(void)
+{
+    Vector2 o = projetar(camera_padrao(), (Vector3){0, 0, 0});
+    int ok = ck(load_layer(ORIGEM), "carregar particles3d da origem");
+    vfx_seek(0);
+    return ok & same_rgb(quadro_em((int)o.x, (int)o.y), WHITE, "origem: branco no centro do quad");
+}
+
+/* Origem y = +1: a partícula nasce acima da origem; no ponto de (0,0,0) não há nada. */
 static int test_altura(void)
 {
-    Vector2 acima = projetar((Vector3){0, 1, 0}), centro = projetar((Vector3){0, 0, 0});
+    Vector2 acima = projetar(camera_padrao(), (Vector3){0, 1, 0}), centro = projetar(camera_padrao(), (Vector3){0, 0, 0});
     int ok = ck(load_layer(ALTO), "carregar particles3d em y = 1");
     vfx_seek(0);
     ok &= same_rgb(quadro_em((int)acima.x, (int)acima.y), WHITE, "y = 1: branco acima");
     return ok & same_rgb(quadro_em((int)centro.x, (int)centro.y), BLACK, "y = 1: nada no ponto de (0,0,0)");
 }
 
-/* Visível de start (10) até start + life (30), exclusive; life ausente vale a duração do efeito (40). */
+/* Visível de start (10) até start + life (30), exclusive: a única partícula nasce no 10 e morre no 30. */
 static int test_tempo(void)
 {
-    Vector2 o = projetar((Vector3){0, 0, 0});
+    Vector2 o = projetar(camera_padrao(), (Vector3){0, 0, 0});
     int x = (int)o.x, y = (int)o.y;
     int ok = ck(load_layer(TEMPO), "carregar particles3d com start 10 e life 20");
     vfx_seek(9);
     ok &= same_rgb(quadro_em(x, y), BLACK, "quadro 9: antes de start");
     vfx_seek(10);
-    ok &= same_rgb(quadro_em(x, y), WHITE, "quadro 10: início");
+    ok &= same_rgb(quadro_em(x, y), WHITE, "quadro 10: nascimento");
     vfx_seek(29);
     ok &= same_rgb(quadro_em(x, y), WHITE, "quadro 29: último quadro de vida");
     vfx_seek(30);
-    ok &= same_rgb(quadro_em(x, y), BLACK, "quadro 30: depois de start + life");
-    ok &= ck(load_layer(SEM_VIDA), "carregar particles3d sem life");
-    vfx_seek(39);
-    ok &= same_rgb(quadro_em(x, y), WHITE, "sem life: visível até o fim do efeito");
-    vfx_seek(40);
-    return ok & same_rgb(quadro_em(x, y), BLACK, "sem life: some na duração do efeito");
+    return ok & same_rgb(quadro_em(x, y), BLACK, "quadro 30: a partícula morreu");
 }
 
 /* Flare01.png tem 2048 px de lado: a textura 3D carrega reduzida a 512 px, proporção mantida. */
@@ -94,22 +97,177 @@ static int test_textura_reduzida(void)
     return ck(t.id != 0 && t.width == 512 && t.height == 512, "Flare01 deve carregar em 512x512");
 }
 
-/* A tira (sem palco) desenha o billboard como o vfx_draw: quadro 0 e quadro 1 (frame 10) no ponto de (0,0,0). */
+/* Movimento na tira: velocidade 6 em x = 0.1 por quadro. Quadro 0 na origem, quadro 10 em x = 1, quadro 20 em x = 2.
+ * A tira (sem palco, fundo transparente) mostra a partícula em cada um desses quadros e só nele. */
 static int test_tira(void)
 {
-    Vector2 o = projetar((Vector3){0, 0, 0});
-    int x = (int)o.x, y = (int)o.y, n;
+    const char *MOVE =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"speed\":{\"min\":6,\"max\":6},\"direction\":[1,0,0],"
+        "\"spread\":0,\"gravity\":[0,0,0],\"draw\":{\"mesh\":\"quad\",\"size\":[0.2,0.2]},"
+        "\"material\":{\"blend\":\"add\"}}";
+    Camera3D cam = camera_padrao();
+    Vector2 o = projetar(cam, (Vector3){0, 0, 0}), d1 = projetar(cam, (Vector3){1, 0, 0});
+    Vector2 d2 = projetar(cam, (Vector3){2, 0, 0});
+    int x0 = (int)o.x, y0 = (int)o.y, x1 = (int)d1.x, y1 = (int)d1.y, x2 = (int)d2.x, y2 = (int)d2.y, n;
     Image img;
-    int ok = ck(load_layer(ORIGEM), "carregar particles3d para a tira");
+    int ok = ck(load_layer(MOVE), "carregar partícula em movimento para a tira");
     quadro_em(0, 0); /* um vfx_draw: informa o tamanho do alvo da tira */
     n = vfx_capture_strip(10, 0);
     if (!ck(n > 0, "captura da tira")) return 0;
     img = LoadImageFromMemory(".png", vfx_strip_png(), n);
-    ok &= same_rgb(GetImageColor(img, x, y), WHITE, "tira, quadro 0: branco no ponto de (0,0,0)");
-    ok &= ck(GetImageColor(img, x, y).a > 0, "tira, quadro 0: alfa > 0");
-    ok &= same_rgb(GetImageColor(img, WIDTH + x, y), WHITE, "tira, quadro 1 (frame 10): branco");
+    /* Quadro k da tira ocupa as colunas de k·WIDTH a (k+1)·WIDTH. */
+    ok &= same_rgb(GetImageColor(img, x0, y0), WHITE, "tira, quadro 0: branco na origem");
+    ok &= ck(GetImageColor(img, x1, y1).a == 0, "tira, quadro 0: x = 1 ainda vazio");
+    ok &= ck(GetImageColor(img, WIDTH + x0, y0).a == 0, "tira, quadro 10: a origem já ficou para trás");
+    ok &= same_rgb(GetImageColor(img, WIDTH + x1, y1), WHITE, "tira, quadro 10: branco em x = 1");
+    ok &= same_rgb(GetImageColor(img, 2 * WIDTH + x2, y2), WHITE, "tira, quadro 20: branco em x = 2");
+    ok &= ck(GetImageColor(img, 2 * WIDTH + x2, y2).a > 0, "tira, quadro 20: alfa > 0");
     UnloadImage(img);
     return ok;
+}
+
+/* billboard none com a base girada 90° em x: a quad fica no chão (xz). De cima, o ponto (0.9, 0, 0.9) está nela; com
+ * a base identidade a quad é vertical (xy) e esse ponto fica de fora. */
+static int test_chao(void)
+{
+    const char *CAMERA = "{\"position\":[0,8,2],\"target\":[0,0,0],\"fov\":50}";
+    const char *CHAO =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"transform\":[1,0,0,0,0,1,0,-1,0,0,0,0],\"draw\":{\"mesh\":\"quad\",\"size\":[2,2]},"
+        "\"material\":{\"blend\":\"add\"}}";
+    const char *VERTICAL =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"draw\":{\"mesh\":\"quad\",\"size\":[2,2]},\"material\":{\"blend\":\"add\"}}";
+    Camera3D cam = {{0, 8, 2}, {0, 0, 0}, {0, 1, 0}, 50, CAMERA_PERSPECTIVE};
+    Vector2 px = projetar(cam, (Vector3){0.9f, 0, 0.9f});
+    int ok = ck(load_cena(CAMERA, CHAO), "carregar quad no chão");
+    vfx_seek(0);
+    ok &= same_rgb(quadro_em((int)px.x, (int)px.y), WHITE, "chão: (0.9, 0, 0.9) está no quad");
+    ok &= ck(load_cena(CAMERA, VERTICAL), "carregar quad vertical");
+    vfx_seek(0);
+    return ok & same_rgb(quadro_em((int)px.x, (int)px.y), BLACK, "vertical: (0.9, 0, 0.9) fica fora do quad");
+}
+
+/* Duas camadas com a mesma partícula (cor 0.25 em blend add) somam: 64 + 64 = 128 (blend aditivo; a profundidade
+ * tem o próprio teste, test_profundidade). */
+static int test_soma_aditiva(void)
+{
+    const char *COR =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"color\":[0.25,0.25,0.25,1],\"material\":{\"blend\":\"add\"}}";
+    char camadas[800];
+    Vector2 o = projetar(camera_padrao(), (Vector3){0, 0, 0});
+    snprintf(camadas, sizeof camadas, "%s,%s", COR, COR);
+    int ok = ck(load_layer(camadas), "carregar duas camadas sobrepostas");
+    vfx_seek(0);
+    return ok & same_rgb(quadro_em((int)o.x, (int)o.y), (Color){128, 128, 128, 255}, "duas partículas somam 128");
+}
+
+/* Sem escrita de profundidade: a quad vermelha perto (priority 0, desenhada primeiro, z = 0, 3 de lado) não impede a
+ * branca longe (priority 1, z = -1) de aparecer por cima. Com escrita de profundidade, a longe perderia o teste
+ * (GL_LEQUAL) e o pixel ficaria vermelho. O pixel é a projeção de (0,0,-1), que está dentro da quad perto. */
+static int test_profundidade(void)
+{
+    const char *PERTO =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"draw\":{\"mesh\":\"quad\",\"size\":[3,3]},\"color\":[1,0,0,1],\"material\":{\"priority\":0}}";
+    const char *LONGE =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"transform\":[1,0,0,0,1,0,0,0,1,0,0,-1],\"color\":[1,1,1,1],\"material\":{\"priority\":1}}";
+    char camadas[1000];
+    Vector2 p = projetar(camera_padrao(), (Vector3){0, 0, -1});
+    snprintf(camadas, sizeof camadas, "%s,%s", PERTO, LONGE);
+    int ok = ck(load_layer(camadas), "carregar camadas perto e longe");
+    vfx_seek(0);
+    return ok & same_rgb(quadro_em((int)p.x, (int)p.y), WHITE, "longe, depois de perto: branco por cima");
+}
+
+/* Ordem por material.priority: a camada A (priority 1, branca) está antes no JSON; a B (priority 0, vermelha) deve
+ * ser desenhada primeiro, e a A por cima dá branco. Na ordem do JSON daria vermelho. */
+static int test_prioridade(void)
+{
+    const char *A =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"color\":[1,1,1,1],\"material\":{\"priority\":1}}";
+    const char *B =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"color\":[1,0,0,1],\"material\":{\"priority\":0}}";
+    char camadas[800];
+    Vector2 o = projetar(camera_padrao(), (Vector3){0, 0, 0});
+    snprintf(camadas, sizeof camadas, "%s,%s", A, B);
+    int ok = ck(load_layer(camadas), "carregar camadas com prioridades");
+    vfx_seek(0);
+    return ok & same_rgb(quadro_em((int)o.x, (int)o.y), WHITE, "priority: a de priority 1 fica por cima");
+}
+
+/* Mesma priority: a ordem é a do JSON (estável). A vermelha vem depois, então fica por cima da branca. */
+static int test_empate_de_prioridade(void)
+{
+    const char *BRANCA =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"color\":[1,1,1,1],\"material\":{\"priority\":0}}";
+    const char *VERMELHA =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"color\":[1,0,0,1],\"material\":{\"priority\":0}}";
+    char camadas[800];
+    Vector2 o = projetar(camera_padrao(), (Vector3){0, 0, 0});
+    snprintf(camadas, sizeof camadas, "%s,%s", BRANCA, VERMELHA);
+    int ok = ck(load_layer(camadas), "carregar camadas com a mesma prioridade");
+    vfx_seek(0);
+    return ok & same_rgb(quadro_em((int)o.x, (int)o.y), (Color){255, 0, 0, 255}, "mesma priority: a segunda do JSON fica por cima");
+}
+
+/* Base girada 180° em y: a quad fica com a frente para trás. O material do Godot é cull disabled, então ela tem de
+ * aparecer; com backface culling ligado, some. */
+static int test_base_girada(void)
+{
+    const char *CAMADA =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"transform\":[-1,0,0,0,1,0,0,0,-1,0,0,0],\"material\":{\"blend\":\"add\"}}";
+    Vector2 o = projetar(camera_padrao(), (Vector3){0, 0, 0});
+    int ok = ck(load_layer(CAMADA), "carregar quad com base girada 180 graus em y");
+    vfx_seek(0);
+    return ok & same_rgb(quadro_em((int)o.x, (int)o.y), WHITE, "base girada 180 em y: a quad aparece (sem culling)");
+}
+
+/* align_y sem billboard: o y da quad segue a velocidade. Com velocidade (1,0,0) e size [0.2, 1], a quad se estica
+ * ao longo de x e o ponto (0.4, 0, 0) está nela. Sem align_y, a altura fica no y do mundo e o ponto fica de fora. */
+static int test_align_y(void)
+{
+    const char *BASE =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":1,\"max\":1},"
+        "\"direction\":[1,0,0],\"spread\":0,\"draw\":{\"mesh\":\"quad\",\"size\":[0.2,1]},\"material\":{\"blend\":\"add\"}";
+    char alinhada[600], sem[600];
+    Vector2 p = projetar(camera_padrao(), (Vector3){0.4f, 0, 0});
+    snprintf(alinhada, sizeof alinhada, "%s,\"align_y\":true}", BASE);
+    snprintf(sem, sizeof sem, "%s}", BASE);
+    int ok = ck(load_layer(alinhada), "carregar quad com align_y");
+    vfx_seek(0);
+    ok &= same_rgb(quadro_em((int)p.x, (int)p.y), WHITE, "align_y: quad esticada ao longo de x");
+    ok &= ck(load_layer(sem), "carregar quad sem align_y");
+    vfx_seek(0);
+    return ok & same_rgb(quadro_em((int)p.x, (int)p.y), BLACK, "sem align_y: (0.4, 0, 0) fica fora da quad");
+}
+
+/* Tamanho com a escala da base (como o Godot): base 2·I com size [1,1] dá quad de lado 2. O ponto (0.9, 0.9, 0) está
+ * nela (plana); com billboard enabled, o ponto (0.8, 0, 0) está nela. Sem escala, o lado é 1 e os dois pontos ficam
+ * fora. */
+static int test_tamanho_com_escala(void)
+{
+    const char *PLANA =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"transform\":[2,0,0,0,2,0,0,0,2,0,0,0],\"material\":{\"blend\":\"add\"}}";
+    const char *VOLTADA =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"transform\":[2,0,0,0,2,0,0,0,2,0,0,0],\"material\":{\"blend\":\"add\",\"billboard\":\"enabled\"}}";
+    Vector2 p = projetar(camera_padrao(), (Vector3){0.9f, 0.9f, 0});
+    Vector2 q = projetar(camera_padrao(), (Vector3){0.8f, 0, 0});
+    int ok = ck(load_layer(PLANA), "carregar quad plana com base 2·I");
+    vfx_seek(0);
+    ok &= same_rgb(quadro_em((int)p.x, (int)p.y), WHITE, "plana, base 2·I: (0.9, 0.9, 0) coberto");
+    ok &= ck(load_layer(VOLTADA), "carregar billboard com base 2·I");
+    vfx_seek(0);
+    return ok & same_rgb(quadro_em((int)q.x, (int)q.y), WHITE, "billboard, base 2·I: (0.8, 0, 0) coberto");
 }
 
 int main(void)
@@ -120,6 +278,14 @@ int main(void)
     ok &= test_tempo();
     ok &= test_textura_reduzida();
     ok &= test_tira();
+    ok &= test_chao();
+    ok &= test_soma_aditiva();
+    ok &= test_profundidade();
+    ok &= test_prioridade();
+    ok &= test_base_girada();
+    ok &= test_align_y();
+    ok &= test_empate_de_prioridade();
+    ok &= test_tamanho_com_escala();
     CloseWindow();
     return ok ? 0 : 1;
 }
