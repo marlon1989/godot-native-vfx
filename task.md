@@ -1,57 +1,55 @@
 ---
-workstream_id: fase-4-timeline-editores
+workstream_id: fase-5-rastros-tela
 terminal_state: completed
 from_agent: claude-haiku-5-5
-updated_at: 2026-11-03T04:30:00Z
+updated_at: 2026-11-03T18:00:00Z
 claim_policy: offer_not_claim
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="fase-4-timeline-editores" policy="offer_not_claim" terminal_state="completed">
-Notice (`offer_not_claim`): este bastão pertence à workstream `fase-4-timeline-editores` (encerrada). Sessões paralelas, revisões avulsas, subagentes ou perguntas rápidas NÃO devem reivindicar nem sobrescrever este arquivo sem confirmação explícita do usuário.
+<handoff_baton workstream="fase-5-rastros-tela" policy="offer_not_claim" terminal_state="completed">
+Notice (`offer_not_claim`): este bastão pertence à workstream `fase-5-rastros-tela` (encerrada). Sessões paralelas, revisões avulsas, subagentes ou perguntas rápidas NÃO devem reivindicar nem sobrescrever este arquivo sem confirmação explícita do usuário.
 </handoff_baton>
 
 ## 1. Estado Terminal & Conquistas Reais
-- **Terminal State:** `completed` (Fase 4 entregue, checker em APPROVE na rodada 2, portão verde, commit `e18d974`).
-- **Entregue (Fases 2 a 4):**
-  - [measured] Portão `cmake --workflow --preset desktop && cmake --workflow --preset web` com `exit 0` na Fase 4; ctest `100% tests passed out of 17`.
-  - [measured] Navegador (preview `vfx-web`, Fase 4): efeito novo criado pela página com flipbook, partículas e flash; curva adicionada; salvo como arquivo com ordem canônica de chaves; arquivo de teste apagado depois.
-  - [measured] Commits `220c9e4` (Fase 2), `69ab1f9` (Fase 3), `e18d974` (Fase 4) em `master`.
-  - [reported] Checker: Fase 2 em 2 rodadas; Fase 3 em 3 rodadas; Fase 4 em 2 rodadas.
-  - [reported] Roteamento de subagentes atualizado nos arquivos globais: maker em Haiku 5.5 e checker em Sonnet 5.5, ambos com `effort: high`.
+- **Terminal State:** `completed`. Fase 5 entregue; o usuário aprovou os três efeitos de referência ("estão aprovados"). Todas as fases do `PLANO_VFX.md` (0 a 5) estão entregues.
+- **Entregue (Fase 5):**
+  - [measured] Etapas A–D, cada uma com checker em APPROVE: `cc7fdbc` (editor amigável: timeline, painel, atalhos, desfazer), `85dec7f` (rastro), `5113923` (camada screen: shake e pós), `70c7cf0` (efeitos impacto, aura e projétil).
+  - [measured] Correções depois da revisão do usuário (sem checker): `a4fff14` (tira legível, fundo xadrez), `a7ac0e1` (`aberracao.fs`: alfa = máximo das três amostras), `26c2d25` (`vfx_capture_strip(every, on_stage)`: tira sobre o palco; `vfxcore` agora linka `stage`).
+  - [measured] `3f9fc45`: `vfx/impacto.json` e `vfx/projetil.json` ajustados pelo usuário e aprovados.
+  - [measured] Portão `exit 0`; ctest `100% tests passed out of 24`.
+  - [measured] Navegador: a tira do `impacto` sobre o palco escuro mostra partículas laranja e anel limpo, sem franja verde nem borda preta.
 
 ## 2. Trabalho In-Flight & Métricas
 - **Processos pendentes:** preview `vfx-web` (porta 8765) rodando.
-- **Árvore de trabalho:** sem código pendente. Pendentes só os arquivos de memória (`task.md`, `PROJECT_MEMORY.md`, `.ai/`), que este `/compact` atualizou.
-- **Métricas verificadas:** [measured] `100% tests passed out of 17` (Fase 4).
+- **Árvore de trabalho:** sem código pendente; só os arquivos de memória atualizados por este `/compact`.
 
 ## 3. Próximos Passos & Instruções Condicionais
-- [ ] **Condicional:** run apresentar o plano da Fase 5 (rastros e tela) when o usuário pedir para começar; esperar aprovação antes de codar (regra 5 de `PLANO_VFX.md`).
-- [ ] **Condicional:** run escolher os três efeitos de referência (impacto, aura, projétil) e separar as spritesheets reais when o usuário enviar os efeitos; hoje o critério de pronto da Fase 5 depende disso.
-- [ ] Validar a spritesheet no load de `vfx_load_json` (folha inexistente ou `width % frames != 0` hoje só aparece no desenho, sem erro em `vfx_last_error`).
-- [ ] Achados LOW em aberto da Fase 4: `listarEfeitos()` dentro do `try` do PUT (pode restaurar `salvo` falso); `ligarControles()` antes do primeiro `abrir`; `rfile.read` sem timeout; teste de Content-Length aceita 400 ou 411 (deveria exigir 411).
-- [ ] Achados LOW em aberto da Fase 3: protótipo de `vfx_shader_lacks_uniform` duplicado no `.h`; sem teste de GPU para anotação ruim mantendo o shader anterior.
-- [ ] Achados LOW antigos da Fase 1: erro em campo da raiz cita linha 1; flash 1 px fora com largura ímpar; recargas concorrentes na página; `_vfx_play`/`_vfx_seek` exportados sem uso.
+- [ ] **Condicional:** o próximo trabalho é decisão do usuário; todas as fases do plano estão entregues. Para qualquer fase ou recurso novo, apresentar o plano e esperar aprovação antes de codar.
+- [ ] Limitações conhecidas do runtime: toda camada nasce no centro do palco (falta origem por camada; afeta o projétil); partículas não seguem o rastro; o flash só tinge o sprite alvo; as partículas da aura piscam na volta do loop; o flipbook ainda usa o placeholder `fx_teste` (falta spritesheet real).
+- [ ] Gatilhos de extração: `src/vfx_json.c` com 450 linhas e `tests/test_screen.c` com 468 linhas (limite 500).
+- [ ] Achados LOW da Fase 5: Ctrl+Z segurado pula passos; a seleção depois de desfazer uma reordenação fica no índice, não na camada; Ctrl+S pode salvar valor que o runtime recusa; os testes `efeito_*` não pegam nome de uniform errado; ordem canônica de chaves para uniforms chamados `width`, `x` ou `y`; culling não reativado sem teste; render textures `pp` nunca liberadas; `get_int_range` com 5 parâmetros.
+- [ ] Achados LOW anteriores (Fases 1, 3 e 4): ver `.ai/sessions/2026-11-03-01-fases-2-a-4.md` e o protótipo duplicado em `vfx_shader.h`.
+- [ ] Validar a spritesheet no load de `vfx_load_json` (hoje o erro só aparece no desenho).
 - [ ] Configurar remoto e enviar os commits quando o usuário indicar o destino (nenhum remoto configurado).
-- [ ] Commitar os arquivos de memória pendentes quando o usuário pedir.
+- [ ] Commitar os arquivos de memória quando o usuário pedir.
 
 ## 4. Acesso e Verificação
 - **Comando de verificação:** `cmake --workflow --preset desktop && cmake --workflow --preset web`
-- **Preview web:** `.claude/launch.json`, configuração `vfx-web` (`python server/serve.py --port 8765`). Após mudar `server/serve.py`, reinicie o preview (ver `.ai/gotchas/preview-reuses-stale-server.md`).
-- **Editar código:** use Edit ou Write, não heredoc na Bash tool (ver `.ai/gotchas/bash-heredoc-corrompe-escapes.md`).
+- **Preview web:** `.claude/launch.json`, configuração `vfx-web` (`python server/serve.py --port 8765`). Mudança em `web/shell.html` exige o build web; mudança em `shaders/*.fs` só exige recarregar a página.
+- **Testes de GPU:** `vfx_load_json` mantém o frame atual; chame `vfx_seek(0)` depois do load (ver `.ai/gotchas/load-json-mantem-frame.md`).
 - **Credenciais:** nenhuma.
 
 ## 5. Verbatim Residue
 <verbatim_residue>
-- PATH: CMakeLists.txt, server/serve.py, src/vfx.c, src/vfx.h, src/vfx_json.c, src/vfx_particles.c, src/vfx_particles.h, src/vfx_params.c, src/vfx_shader.c, src/vfx_shader.h, src/main.c, web/app.js, web/painel.js, web/timeline.js, web/curva.js, web/gradiente.js, web/efeito.js, web/paradas.js, web/shell.html, shaders/onda_choque.fs, vfx/teste.json, tests/test_serve.py, tests/test_web.js, tests/test_editores.js, tests/test_pause.c, tests/parse_check.c
-- VERSION / COMMIT: v0.1.0 / e18d974 (branch master; anteriores 69ab1f9, 6653fce, 220c9e4, 4880a32, d707b4a)
+- PATH: src/vfx.c, src/vfx.h, src/vfx_screen.c, src/vfx_screen.h, src/vfx_trail.c, src/vfx_trail.h, src/vfx_json.c, src/vfx_params.c, src/stage.c, src/stage.h, src/main.c, shaders/aberracao.fs, shaders/aura.fs, vfx/impacto.json, vfx/aura.json, vfx/projetil.json, web/app.js, web/painel.js, web/timeline.js, web/efeito.js, web/shell.html, CMakeLists.txt, PLANO_VFX.md, tests/test_screen.c, tests/test_strip.c, tests/test_shader.c, tests/test_trail.c, tests/test_trail_draw.c, tests/test_stage_bg.c, tests/test_editor.js
+- COMMIT: 3f9fc45 (branch master; anteriores 26c2d25, a7ac0e1, a4fff14, 70c7cf0, 5113923, 85dec7f, cc7fdbc, f2066b5)
 - COMMAND: cmake --workflow --preset desktop && cmake --workflow --preset web
-- RESULT: 100% tests passed out of 17; EXIT 0
-- ERROR_LINE (Fase 4, Red, resolvido): FAIL serve_watcher test_put_limits_body_size: ConnectionAbortedError [WinError 10053] em getresponse() (RST ao fechar socket com corpo não lido)
-- ERROR_LINE (Fase 4, Red, resolvido): FAIL erro de anotação malformada não some depois de corrigir: "s.fs: linha 1: anotação @range/@color inválida"
-- ERROR_LINE (Fase 3, Red, resolvido): FAIL no start u_time e u_frame são 0: esperado (0,0,0), obtido (42,10,0)
-- ERROR_LINE (Fase 2, Red, resolvido): CMake Error: Cannot find source file: src/vfx_particles.c
-- NOTA: libraylib.web.a pré-compilado em C:/raylib é ES2/WebGL1; por isso o raylib é compilado da fonte com OPENGL_VERSION "ES 3.0".
-- NOTA: subagente `maker` usa `claude-haiku-5-5` com `effort: high`; `checker` usa `claude-sonnet-5-5` com `effort: high` (arquivos globais em `~/.claude/agents/`).
+- RESULT: 100% tests passed out of 24; exit 0
+- ERROR_LINE (Red, resolvido): FAIL franja vermelha opaca
+- ERROR_LINE (Red, resolvido): FAIL franja vermelha: esperado (255,0,0), obtido (0,0,0)  [causa: frame 22 herdado do teste anterior; corrigido com vfx_seek(0)]
+- ERROR_LINE (Red, resolvido): FAIL centro: sprite do palco: esperado (255,140,0), obtido (255,255,255)  [partículas no centro no quadro 0; checar no quadro 1]
+- NOTA: a tira transparente encolhia para 304x43 px sobre fundo #000 e parecia preta; a captura estava certa (2560x360).
+- NOTA: aberração cromática sobre fundo transparente deixa só a cópia verde (alfa do centro) ou borda preta (alfa máximo); por isso o editor captura a tira sobre o palco (on_stage = 1).
 </verbatim_residue>
