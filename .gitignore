@@ -1,3 +1,4 @@
 build/
 .rtk/
 .tokensave/
+graphify-out/
