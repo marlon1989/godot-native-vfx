@@ -4,10 +4,12 @@
 > O estado tático em voo e o `<verbatim_residue>` vivem em `task.md` (Breakpoint 4).
 
 ## 1. Estado Atual do Produto (v0.1.0)
-- **Fase Vigente:** Fases 0 a 5 entregues, commitadas e aprovadas; todo o `PLANO_VFX.md` está concluído. O próximo trabalho é decisão do usuário.
+- **Fase Vigente:** Fases 0 a 5 entregues e aprovadas. Fase 6 (importar o demo do Godot em 3D) entregue até a 6G: 6A a 6G commitadas; a 6G foi aprovada pelo checker na rodada 1. Não há 6H no `PLANO_VFX.md`.
 - **Stack:** C99 + raylib 6.2 da fonte em `C:/raylib/raylib` (desktop GL 3.3 com GCC 16.2 do w64devkit; web ES 3.0/WebGL2 com emsdk 6.0.12), cJSON v1.7.18 vendorizado em `third_party/cJSON/` (MIT), CMake + Ninja, página HTML com módulos JS globais (`web/*.js`), servidor Python (stdlib, SSE em `/events`, `PUT /vfx/<nome>.json` para salvar).
 - **Portão Oficial de Testes:** `cmake --workflow --preset desktop && cmake --workflow --preset web` (`exit 0`); desktop com 24 testes no ctest, incluindo `node --test` (`web_js`) quando Node está no PATH.
-- **Repositório:** branch `master`, sem remoto. Commits: `d707b4a` (Fase 0), `4880a32` (Fase 1), `220c9e4` (Fase 2), `6653fce` (ignora `graphify-out/`), `69ab1f9` (Fase 3), `e18d974` (Fase 4), `cc7fdbc`..`3f9fc45` (Fase 5).
+- **Repositório:** branch `master`, sem remoto. Commits: `d707b4a` (Fase 0), `4880a32` (Fase 1), `220c9e4` (Fase 2), `6653fce` (ignora `graphify-out/`), `69ab1f9` (Fase 3), `e18d974` (Fase 4), `cc7fdbc`..`3f9fc45` (Fase 5), `71cadf2` (6A), `83d369e` (6B), `262fbb1` (6C), `b5d8ef0` (6D), `b8a7f5f` (6E), `70b42ef` (6F, correção do `9906e53`), `4dc6449` (6G).
+- **Portão em 6F:** desktop 34/34 (`gate_r3.log`, medido nesta sessão); web exit 0.
+- **Portão em 6G:** desktop 38/38, web exit 0 [reported: saída do maker e do checker sobre a árvore do commit `4dc6449`; não rerodado depois do commit].
 
 ## 2. Histórico de Marcos Entregues
 - **[2026-11-02] Marco 0:** Memória ai-memory v3.2 inicializada a partir do `PLANO_VFX.md`.
@@ -16,6 +18,8 @@
 - **[2026-11-03] Marco 3 — Fase 2:** partículas com mínimo, máximo e curva; RNG xorshift32 com seed por camada; captura da tira de PNG; painel gerado pelo esquema. Commit `220c9e4`. Checker: BLOCK com 2 MEDIUM (curvas aceitas e ignoradas; OOM na captura web), APPROVE na rodada 2.
 - **[2026-11-03] Marco 4 — Fase 3:** shaders com cabeçalho por plataforma, sliders das anotações e erro de compilação na tela. Commit `69ab1f9`. Checker: três rodadas até APPROVE.
 - **[2026-11-03] Marco 5 — Fase 4:** timeline, editores de curva e gradiente, salvar pela página (botão "Salvar" apenas). Commit `e18d974`. Checker: BLOCK com 1 HIGH e 4 MEDIUM, APPROVE na rodada 2. Registro em `.ai/sessions/2026-11-03-01-fases-2-a-4.md`.
+- **[2026-11-03] Marcos 6A–6F — Fase 6 (demo do Godot em 3D):** 6A importador `.tscn` → JSON (`71cadf2`); 6B palco 3D com câmera e billboards, importação na página (`83d369e`); 6C partículas 3D com simulação em CPU e colisão no chão (`262fbb1`; BLOCK → APPROVE em duas rodadas); 6D materiais Visual Shader portados e meshes `.obj` (`b5d8ef0`; BLOCK → APPROVE em três rodadas); 6E movimento e rastro GPUTrail (`b8a7f5f`; BLOCK → APPROVE em duas rodadas); 6F glow e cor HDR (`70b42ef`; REJECT → REJECT → REJECT → APPROVE em quatro rodadas sobre o `9906e53`, que foi corrigido em vez de revertido).
+- **[2026-11-03] Marco 6G — prefabs compostos:** o projétil compõe muzzle (quadro 0, segue o projétil) e impacto (quadro 90, parado); camadas ganham `end` e `follow`; `VFX_MAX_LAYERS` 16→32. Commit `4dc6449`. Checker: APPROVE na rodada 1, com três ressalvas corrigidas (teto de tamanho do `VfxEffect`, `fimDaCamada` respeitando `end`, função de teste acima de 30 linhas). [measured] os 8 prefabs e o `VFX_Sparks` carregam na página sem erro (Projectile01 com 23 camadas, Projectile02 com 24, duração 300) e geram a tira; a barra da timeline não foi conferida visualmente. Registro em `.ai/sessions/2026-11-03-04-fase-6g-prefabs.md`.
 - **[2026-11-03] Marco 6 — Fase 5:** editor amigável (A), rastro (B), camada screen com shake e pós (C), efeitos impacto, aura e projétil (D), cada etapa com checker em APPROVE; depois, correções da tira e da aberração. Efeitos aprovados pelo usuário em `3f9fc45`. Registro em `.ai/sessions/2026-11-03-02-fase-5-rastros-tela.md`.
 
 ## 3. Decisões Consolidadas (sem ADR próprio ainda)
@@ -32,7 +36,13 @@
 
 - **Editor em HTML/JS, não raygui** (Fase 5): o usuário preferiu melhorar a página a reescrever o editor.
 - **Cópias de render texture sem mistura:** `rlSetBlendFactors(RL_ONE, RL_ZERO, RL_FUNC_ADD)` + `BLEND_CUSTOM`; `BLEND_ALPHA` eleva o alfa ao quadrado.
+- **Cor HDR das partículas 3D divide por 8 no vértice** (`VFX_HDR_SCALE`), e os shaders multiplicam por 8: decisão do usuário, para o glow ter energia acima de 1. Custo medido: cores sem HDR ficam com 33 níveis (erro de até 4/255). O alfa não se divide.
+- **Glow desligado por padrão** (`enabled` precisa ser `true`), como o contrato C-02 exige; `levels` somados num passe só (P-3); sem controle em tempo real (D-3), ajuste só pelo JSON.
+- **Shaders internos do runtime usam o prefixo `__`** e ocupam slots separados dos 16 de usuário; o prefixo é recusado para shaders de usuário.
+- **Auditoria por contrato** (`contrato-6f.md`, C-01..C-38, T-01..T-11): o checker reprovou o commit `9906e53` com HIGH e MEDIUM reproduzidos na GPU; a correção foi um patch, não uma reversão.
 - **Tira do editor sobre o palco** (`vfx_capture_strip(every, 1)`): pós-processamento precisa de fundo opaco; com `on_stage = 0` a tira continua transparente. `vfxcore` depende de `stage`.
+
+- **Composição de prefabs 6G** (`web/godot_prefab.js`): o projétil compõe muzzle e impacto; o tempo de voo de 90 quadros é fixo (`shortcut:`, sem colisão física). Camadas com `end` (ausente = nunca) e `follow` (padrão `true`; `false` ignora `motion.velocity`). Limite de camadas 32, com cerca de 2,4 MB a mais de `.bss` no wasm [reported]. A tira de baseline (T-07) foi gravada antes do código, em `tests/fixtures/6g/`.
 
 ## Relations
 - `cites: [.ai/gotchas/bash-heredoc-corrompe-escapes.md]` — editar código com Edit/Write, não heredoc.

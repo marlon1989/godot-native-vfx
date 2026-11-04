@@ -23,6 +23,11 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/bash-heredoc-corrompe-escapes.md`](.ai/gotchas/bash-heredoc-corrompe-escapes.md) — **L0:** Bash tool perde `\n`, `\0` e `\\` em heredoc; editar com Edit/Write. (`evidence_count: 1`)
 - [`gotchas/load-json-mantem-frame.md`](.ai/gotchas/load-json-mantem-frame.md) — **L0:** vfx_load_json não volta ao frame 0; testes de GPU dependentes do tempo chamam vfx_seek(0) depois do load. (`evidence_count: 1`)
 
+## Sessões (`sessions/`)
+- [`sessions/2026-11-03-03-fase-6-demo-godot.md`](.ai/sessions/2026-11-03-03-fase-6-demo-godot.md) — **L0:** Fase 6 (6A a 6F) entregue; 6F corrigida após REJECT; falta a 6G.
+
+- [`sessions/2026-11-03-04-fase-6g-prefabs.md`](.ai/sessions/2026-11-03-04-fase-6g-prefabs.md) — **L0:** Fase 6G (prefabs compostos) commit 4dc6449; checker APPROVE na rodada 1.
+
 ## Procedimentos (`procedures/`)
 - *(vazio; promovidos pelo `/reflect`)*
 
