@@ -44,6 +44,8 @@ if(EMSCRIPTEN)
         --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html
         --preload-file ${CMAKE_SOURCE_DIR}/sprites@/sprites
         --exclude-file "*/.godot*"
+        # SHELL: mantém o par junto; sem ele o CMake deduplica o --exclude-file repetido
+        "SHELL:--exclude-file */sprites/testes"
         "-sEXPORTED_FUNCTIONS=_main,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_pause,_vfx_seek,_vfx_frame,_vfx_set_param,_vfx_set_uniform,_vfx_load_shader,_vfx_shader_uniforms_json,_vfx_schema_json,_vfx_capture_strip,_vfx_strip_png,_stage_set_background"
         "-sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString,HEAPU8,FS"
         -sALLOW_MEMORY_GROWTH=1)
