@@ -6,8 +6,8 @@
 ## 1. Estado Atual do Produto (v0.1.0)
 - **Fase Vigente:** Fases 0–5 e Fase 6 (6A–6G, demo do Godot em 3D) entregues; 6H (fidelidade de cor ao Godot 4.7.2, H1–H3), lotes LOW A–D e plano de testes T1–T4 concluídos. Não há 6H no `PLANO_VFX.md`.
 - **Stack:** C99 + raylib 6.2 (desktop GL 3.3 com GCC 16.2 do w64devkit; web WebGL2 com emsdk 6.0.12), cJSON vendorizado, CMake + Ninja, página HTML com módulos JS globais (`web/*.js`), servidor Python stdlib (SSE, `PUT /vfx/<nome>.json`).
-- **Portão:** `cmake --workflow --preset desktop && cmake --workflow --preset web`; [measured] desktop 60/60, web exit 0 após `39bcb42`. Regras de código: `python tools/check_rules.py` (0 violações).
-- **Repositório:** branch `master`, sem remoto. Último commit de código `39bcb42`; de memória `0164ac0`.
+- **Portão:** `cmake --workflow --preset desktop && cmake --workflow --preset web`; [measured] desktop 63/63, web exit 0 após `414424e`. Regras de código: `python tools/check_rules.py` (0 violações).
+- **Repositório:** branch `master`, sem remoto. Último commit de código `414424e` (espelho do shell e git check); de memória `6c502f2`.
 
 ## 2. Histórico de Marcos Entregues
 - Fases 0–5 (2026-11-02/03), Fase 6A–6G (2026-11-03), LOW A–D e 6H (2026-11-04), T1–T4 e regras (2026-11-04). Detalhes, rodadas do checker e commits em `.ai/concepts/historico-e-decisoes.md` e em `.ai/sessions/`.

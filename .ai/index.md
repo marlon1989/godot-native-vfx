@@ -35,6 +35,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-04-03-testes-e-roteamento.md`](.ai/sessions/2026-11-04-03-testes-e-roteamento.md) — **L0:** T1–T4 (`2243fb5`), check_rules corrigido (`81730d0`), split de testes (`39bcb42`), roteamento por rota (`0164ac0`); portão 60/60.
 
+- [`sessions/2026-11-04-04-exports-e-glob.md`](.ai/sessions/2026-11-04-04-exports-e-glob.md) — **L0:** Teste de exports wasm nos dois sentidos e registro por glob (`6dc013c`); portão 63/63 após `414424e`.
+
 ## Procedimentos (`procedures/`)
 - *(vazio; promovidos pelo `/reflect`)*
 

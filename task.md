@@ -3,6 +3,7 @@ workstream_id: fase-6-demo-godot-3d
 terminal_state: completed
 from_agent: claude-opus-5-5
 updated_at: 2026-11-04
+consolidated_by: agent (claude-haiku-5-5, /compact)
 claim_policy: offer_not_claim
 ---
 
@@ -14,10 +15,12 @@ Notice (`offer_not_claim`): bastão da workstream `fase-6-demo-godot-3d`. Sessõ
 
 ## 1. Estado Terminal & Conquistas Reais
 - `completed`. Fase 6 (6A–6G), 6H, LOW A–D e T1–T4 entregues; detalhes em `.ai/sessions/2026-11-04-03-testes-e-roteamento.md` e `.ai/concepts/historico-e-decisoes.md`.
-- [measured] Portão: desktop 60/60, web exit 0 após `39bcb42`; `check_rules` 0 violações.
+- Teste de deriva D1–D4 entregue em `6dc013c`; detalhes em `.ai/sessions/2026-11-04-04-exports-e-glob.md`.
+- Espelho do shell, `git diff --check` e cópia web por glob (E1–E4) entregues em `414424e`.
+- [measured] Portão: desktop 63/63, web exit 0 após `414424e`; `check_rules` 0 violações.
 
 ## 2. Trabalho In-Flight & Métricas
-- Nada em andamento. Memória enxugada (esta sessão): histórico e decisões movidos para o L2, sem commit ainda.
+- Nada em andamento. Memória enxugada (esta sessão): histórico e decisões movidos para o L2 (commit de memória logo após `414424e`).
 
 ## 3. Próximos Passos & Instruções Condicionais
 Nenhuma instrução condicional ditada pelo usuário.
@@ -38,7 +41,7 @@ Nenhuma instrução condicional ditada pelo usuário.
 
 ## 5. Verbatim Residue
 <verbatim_residue>
-- COMMIT: 2243fb5 (T1–T4), 81730d0 (check_rules), 39bcb42 (split de testes), 0164ac0 (roteamento)
+- COMMIT: 2243fb5 (T1–T4), 81730d0 (check_rules), 39bcb42 (split de testes), 0164ac0 (roteamento), 6dc013c (exports e glob), 414424e (E1–E4)
 - COMMAND: cmake --workflow --preset desktop && cmake --workflow --preset web
-- RESULT (após 39bcb42, medido): 100% tests passed out of 60; GATE_EXIT=0
+- RESULT (após 414424e, medido): 100% tests passed out of 63; desktop exit 0; web exit 0
 </verbatim_residue>
