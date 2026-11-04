@@ -30,6 +30,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-04-01-fase-6h-cor.md`](.ai/sessions/2026-11-04-01-fase-6h-cor.md) — **L0:** Fase 6H (H1 linear, H2 glow, H3 dupla conversão) medida contra Godot 4.7.2 sem cenário; AoE01 q70/q90 iguais.
 
+- [`sessions/2026-11-04-02-rtk-e-plano-testes.md`](.ai/sessions/2026-11-04-02-rtk-e-plano-testes.md) — **L0:** RTK enxuto (hook global) e plano de testes T1–T4 aguardando aprovação.
+
 ## Procedimentos (`procedures/`)
 - *(vazio; promovidos pelo `/reflect`)*
 

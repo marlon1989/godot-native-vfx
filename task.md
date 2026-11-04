@@ -2,7 +2,7 @@
 workstream_id: fase-6-demo-godot-3d
 terminal_state: completed
 from_agent: claude-opus-5-5
-updated_at: 2026-11-04T15:30:00-03:00
+updated_at: 2026-11-04T18:00:00-03:00
 claim_policy: offer_not_claim
 ---
 
@@ -45,6 +45,7 @@ Notice (`offer_not_claim`): este bastão pertence à workstream `fase-6-demo-god
 - [reported] Memória de 6G: `VfxEffect` 108376 → 216856 B; `.bss` de `vfx.c.obj` 2.4 → 4.8 MB; sem novo `ALLOW_MEMORY_GROWTH` (já existia).
 
 ## 3. Próximos Passos & Instruções Condicionais
+- [ ] Plano de testes T1–T4 (extraído de akitaonrails/rea-launcher-sdk, docs/STANDARDS.md L477/L518/L537) aguarda aprovação do usuário: T1 sem skip silencioso de Node (`FATAL_ERROR` salvo `VFX_ALLOW_SKIP`); T2 `tools/regen_fixtures.js` + `VFX_UPDATE_BASELINE=1` + `.gitattributes` (fixtures eol=lf, png binary); T3 `tools/check_rules.py` (func-len, params, file-len) com `--explain` e `.vfx-check-waivers` (só o usuário adiciona); T4 `tests/test_godot_ref.c` contra números de `tests/fixtures/godot_ref/aoe.json` gerados pelo Godot (q70/q90 de AoE01 e AoE02).
 - [ ] Forma das faíscas 3D: as do Godot são traços grossos, as nossas agulhas finas (curva de escala XYZ / align_y?); explica o q25 do AoE01 e a explosão do AoE02 mais amarela. Investigar com camada isolada (`Run2.gd -- AoE noglow ImpactParticles`).
 - [ ] Projectile sem referência: a cena VFX_Projectile empilha os 6 prefabs na origem; precisa de driver que dispare o projétil contra a parede (SpawnProjectile). trail3d continua sem linearização (shortcut em `vfx_3d.c`).
 - [ ] Importador não segue `instance=` (AoE01 sem câmera nem glow: a medição cola os da cena à mão).
@@ -68,7 +69,9 @@ Notice (`offer_not_claim`): este bastão pertence à workstream `fase-6-demo-god
 ## 5. Verbatim Residue
 <verbatim_residue>
 - PATH: src/vfx_json_layer.c, src/vfx_layer.h, src/vfx.c, src/vfx.h, src/vfx_3d.c, src/vfx_particles3d.c, src/vfx_particles3d.h, src/vfx_trail3d.c, src/vfx_screen.c, src/vfx_json.c, src/vfx_json_int.h, web/godot_prefab.js, web/godot_import.js, web/timeline.js, web/efeito.js, web/shell.html, tests/test_godot_prefab.js, tests/test_layer_end.c, tests/test_layers32.c, tests/test_follow3d.c, tests/test_baseline6g.c, tests/test_web.js, tests/test_godot_import.js, tests/fixtures/6g/, CMakeLists.txt
-- COMMIT: 360c7a9 (6H: ee73e18 H1, 5009a31 H2, d0a95f4 política, 360c7a9 H3)
+- COMMIT: f6cc6be (CLAUDE.md com bloco RTK enxuto; ce831d2 memória da 6H)
+- NOTA: hook global do rtk instalado com `rtk init -g --hook-only --auto-patch` (backups `~/.claude/settings.json.bak-rtk` e `.bak`); vale após reiniciar o Claude Code. [measured] `rtk gain --project`: 226 comandos, 17,1K tokens salvos (32,9%).
+- COMMIT 6H: 360c7a9 (6H: ee73e18 H1, 5009a31 H2, d0a95f4 política, 360c7a9 H3)
 - RESULT (6H-H3, medido): 100% tests passed out of 55; GATE_EXIT=0
 - NOTA: Godot converte a cor da partícula duas vezes (source_color + vertex_color_is_srgb); a névoa volumétrica escurecia o render de referência e foi tirada da comparação.
 - COMMIT anterior: 1b16858 (lotes LOW: ab662a8, 86814ad, 77b30f9, 1b16858; 6G 4dc6449; anteriores 70b42ef, 9906e53, b8a7f5f, b5d8ef0, 262fbb1, 83d369e, 71cadf2)
