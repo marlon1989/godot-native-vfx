@@ -211,7 +211,8 @@ test("6D: shader externo sem ler é erro com o nome do arquivo", () => {
     NO("P", "GPUParticles3D", ".", ['material_override = SubResource("SM")'])), "d"), /S_Test/);
 });
 
-test("6D: classificação das 13 VisualShaders da demo (shader, blend, cull, billboard)", () => {
+// [shader, blend, cull, billboard] de cada VisualShader dos prefabs e dos .tres da demo, pela chave do arquivo.
+function classificarDemo() {
   const INLINE = /\[sub_resource type="VisualShader" id="([^"]+)"\]\ncode = "([\s\S]*?)"\n/g;
   const achados = {};
   for (const rel of PREFABS) {
@@ -222,12 +223,11 @@ test("6D: classificação das 13 VisualShaders da demo (shader, blend, cull, bil
   for (const rel of ["Shaders/S_Shader01.tres", "Shaders/S_Shader01ALT.tres", "Shaders/S_Fire.tres"]) {
     achados[rel] = classificarShader(/^\[resource\]\ncode = "([\s\S]*?)"\n/m.exec(ler(rel))[1], rel);
   }
-  const resumo = {};
-  for (const k of Object.keys(achados)) {
-    const v = achados[k];
-    resumo[k] = [v.shader, v.blend, v.cull, v.billboard];
-  }
-  assert.deepEqual(resumo, {
+  return Object.fromEntries(Object.entries(achados).map(([k, v]) => [k, [v.shader, v.blend, v.cull, v.billboard]]));
+}
+
+test("6D: classificação das 13 VisualShaders da demo (shader, blend, cull, billboard)", () => {
+  assert.deepEqual(classificarDemo(), {
     "AoE02.tscn VisualShader_6khyn": ["godot_scroll", "add", "disabled", "none"],
     "AoE02.tscn VisualShader_6i4xr": ["godot_dissolve", "mix", "back", "particles"],
     "vfx_Projectile01.tscn VisualShader_25dc1": ["godot_scroll", "mix", "disabled", "none"],

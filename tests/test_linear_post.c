@@ -56,14 +56,14 @@ static int perto(Color c, int want, int tol)
     return abs(c.r - want) <= tol && abs(c.g - want) <= tol && abs(c.b - want) <= tol;
 }
 
-/* Bloco de cor linear v (cinza) em (x, y, w, h), com o shader HDR. */
-static void bloco(int x, int y, int w, int h, float v)
+/* Bloco de cor linear v (cinza) no retângulo r, com o shader HDR. */
+static void bloco(Rectangle r, float v)
 {
     const float c[3] = {v, v, v}, a = 1.0f;
     SetShaderValue(hdr, GetShaderLocation(hdr, "u_c"), c, SHADER_UNIFORM_VEC3);
     SetShaderValue(hdr, GetShaderLocation(hdr, "u_a"), &a, SHADER_UNIFORM_FLOAT);
     BeginShaderMode(hdr);
-    DrawRectangle(x, y, w, h, WHITE);
+    DrawRectangleRec(r, WHITE);
     EndShaderMode();
 }
 
@@ -78,19 +78,19 @@ static void pixel_shader(Shader sh, int x, int y)
 /* Cenas do teste. Todas em 640x360 (WIDTH, HEIGHT). */
 static void cena_dois(void)
 {
-    bloco(0, 0, WIDTH / 2, HEIGHT, 0.5f);
-    bloco(WIDTH / 2, 0, WIDTH / 2, HEIGHT, 0.001f);
+    bloco((Rectangle){0, 0, WIDTH / 2, HEIGHT}, 0.5f);
+    bloco((Rectangle){WIDTH / 2, 0, WIDTH / 2, HEIGHT}, 0.001f);
 }
 
 static void cena_clamp(void)
 {
-    bloco(0, 0, WIDTH / 2, HEIGHT, 1.5f);
-    bloco(WIDTH / 2, 0, WIDTH / 2, HEIGHT, 40.0f);
+    bloco((Rectangle){0, 0, WIDTH / 2, HEIGHT}, 1.5f);
+    bloco((Rectangle){WIDTH / 2, 0, WIDTH / 2, HEIGHT}, 40.0f);
 }
 
 static void cena_nan(void)
 {
-    bloco(0, 0, WIDTH, HEIGHT, 0.3f);
+    bloco((Rectangle){0, 0, WIDTH, HEIGHT}, 0.3f);
     pixel_shader(nan_sh, 320, 180);
     pixel_shader(inf_sh, 330, 180);
 }
@@ -99,7 +99,7 @@ static void cena_nan(void)
 static void cena_halo(int com_nan)
 {
     DrawRectangle(0, 0, WIDTH, HEIGHT, BLACK);
-    bloco(300, 176, 8, 8, 4.0f);
+    bloco((Rectangle){300, 176, 8, 8}, 4.0f);
     if (com_nan) pixel_shader(nan_sh, 310, 180);
     else pixel_shader(zero_g_sh, 310, 180); /* R e B = 0,3 como o NaN_FS; G = 0 (o NaN só troca G) */
 }

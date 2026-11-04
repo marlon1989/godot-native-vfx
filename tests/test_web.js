@@ -10,6 +10,34 @@ const Paradas = require("../web/paradas.js");
 const { serializar, canonico, novoEfeito, camadaPadrao } = require("../web/efeito.js");
 const { fimDaCamada, inicioDaCamada, totalDaTimeline, TIPOS_DE_CAMADA } = require("../web/timeline.js");
 
+// A saída canônica de `embaralhado` no teste de serializar: ordem de chaves fixa, 2 espaços.
+const SERIALIZADO_ESPERADO = [
+  "{",
+  '  "id": "p",',
+  '  "duration": 30,',
+  '  "seed": 7,',
+  '  "layers": [',
+  "    {",
+  '      "type": "particles",',
+  '      "start": 2,',
+  '      "burst": 30,',
+  '      "life": {',
+  '        "min": 20,',
+  '        "max": 40',
+  "      },",
+  '      "scale": {',
+  '        "min": 0.8,',
+  '        "max": 1.2,',
+  '        "curve": [[0,1],[1,0]]',
+  "      },",
+  '      "color": {',
+  '        "gradient": [[0,"#fff6c0"],[1,"#ff6a0000"]]',
+  "      }",
+  "    }",
+  "  ]",
+  "}",
+].join("\n");
+
 test("serializar: ordem de chaves fixa, 2 espaços, listas sem objetos numa linha", () => {
   const embaralhado = {
     seed: 7, id: "p", duration: 30,
@@ -19,33 +47,7 @@ test("serializar: ordem de chaves fixa, 2 espaços, listas sem objetos numa linh
       color: { gradient: [[0, "#fff6c0"], [1, "#ff6a0000"]] },
     }],
   };
-  const esperado = [
-    "{",
-    '  "id": "p",',
-    '  "duration": 30,',
-    '  "seed": 7,',
-    '  "layers": [',
-    "    {",
-    '      "type": "particles",',
-    '      "start": 2,',
-    '      "burst": 30,',
-    '      "life": {',
-    '        "min": 20,',
-    '        "max": 40',
-    "      },",
-    '      "scale": {',
-    '        "min": 0.8,',
-    '        "max": 1.2,',
-    '        "curve": [[0,1],[1,0]]',
-    "      },",
-    '      "color": {',
-    '        "gradient": [[0,"#fff6c0"],[1,"#ff6a0000"]]',
-    "      }",
-    "    }",
-    "  ]",
-    "}",
-  ].join("\n");
-  assert.equal(serializar(embaralhado), esperado);
+  assert.equal(serializar(embaralhado), SERIALIZADO_ESPERADO);
 });
 
 test("serializar: mesmo objeto, mesmo texto; ida e volta preserva o objeto", () => {

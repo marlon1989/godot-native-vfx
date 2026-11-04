@@ -268,6 +268,11 @@ static void test_6c_erros(void)
     check_layer("\"angle\":{\"min\":0,\"max\":90,\"curve\":[[0,1],[1,0]]}",
                 "linha 2: campo \"layers[0].angle\" ausente ou inválido");
     check_layer("\"alpha_curve\":[[0,2,3]]", "linha 2: campo \"layers[0].alpha_curve\" ausente ou inválido");
+}
+
+/* Erro do campo da raiz (o chão) da 6C: a linha 1, não a da camada. */
+static void test_6c_erro_raiz(void)
+{
     check_error("{\"id\":\"a\",\"duration\":5,\"seed\":1,\"floor\":\"x\",\"layers\":[]}",
                 "linha 1: campo \"floor\" ausente ou inválido");
 }
@@ -449,6 +454,7 @@ int main(void)
     test_6c_campos_resto();
     test_6c_defaults();
     test_6c_erros();
+    test_6c_erro_raiz();
     test_6d_shader();
     test_6d_padroes();
     test_6d_scale_z();

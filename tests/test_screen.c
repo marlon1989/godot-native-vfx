@@ -29,11 +29,16 @@ static int ck(int cond, const char *what)
     return cond;
 }
 
-/* Deslocamento esperado, refeito à mão: estado = seed ^ (camada+1)·0x9E3779B9 ^ quadro·0x85EBCA6B, dois sorteios
- * do xorshift32 em [-1, 1), vezes a amplitude (em float, sem arredondar). */
-static void expected_shake_f(unsigned int seed, int layer, int elapsed, float amp, float *x, float *y)
+/* Estado inicial do xorshift da camada no quadro: seed ^ (camada+1)·0x9E3779B9 ^ quadro·0x85EBCA6B. */
+static unsigned int estado(unsigned int seed, int layer, int elapsed)
 {
-    unsigned int st = seed ^ ((unsigned int)(layer + 1) * 0x9E3779B9u) ^ ((unsigned int)elapsed * 0x85EBCA6Bu);
+    return seed ^ ((unsigned int)(layer + 1) * 0x9E3779B9u) ^ ((unsigned int)elapsed * 0x85EBCA6Bu);
+}
+
+/* Deslocamento esperado a partir do estado, refeito à mão: dois sorteios do xorshift32 em [-1, 1), vezes a
+ * amplitude (em float, sem arredondar). */
+static void expected_shake_f(unsigned int st, float amp, float *x, float *y)
+{
     float ux = ((float)(vfx_rng_next(&st) >> 8) / 16777216.0f) * 2.0f - 1.0f;
     float uy = ((float)(vfx_rng_next(&st) >> 8) / 16777216.0f) * 2.0f - 1.0f;
     *x = amp * ux;
@@ -41,10 +46,10 @@ static void expected_shake_f(unsigned int seed, int layer, int elapsed, float am
 }
 
 /* Mesmo deslocamento, arredondado para pixel. */
-static void expected_shake(unsigned int seed, int layer, int elapsed, float amp, int *dx, int *dy)
+static void expected_shake(unsigned int st, float amp, int *dx, int *dy)
 {
     float x, y;
-    expected_shake_f(seed, layer, elapsed, amp, &x, &y);
+    expected_shake_f(st, amp, &x, &y);
     *dx = (int)lroundf(x);
     *dy = (int)lroundf(y);
 }
@@ -82,7 +87,7 @@ static int test_shake_seed(void)
     Vector2 a = vfx_screen_shake(&s, 7, 0, 3), b = vfx_screen_shake(&s, 7, 0, 3);
     Vector2 c = vfx_screen_shake(&s, 8, 0, 3), d = vfx_screen_shake(&s, 7, 1, 3);
     int dx, dy;
-    expected_shake(7, 0, 3, 12.5f, &dx, &dy);
+    expected_shake(estado(7, 0, 3), 12.5f, &dx, &dy);
     int ok = ck(a.x == b.x && a.y == b.y, "mesma seed, camada e quadro: mesmo deslocamento");
     ok &= ck(a.x != c.x || a.y != c.y, "seed diferente: deslocamento diferente");
     ok &= ck(a.x != d.x || a.y != d.y, "camada diferente: deslocamento diferente");
@@ -108,7 +113,7 @@ static int test_decay(void)
     int ok = ck(fabsf(vfx_screen_amplitude(&s, 0) - 100) < EPS, "quadro 0: amplitude cheia");
     ok &= ck(fabsf(vfx_screen_amplitude(&s, 2) - 25) < EPS, "D 0,5, quadro 2: 100·0,5² = 25");
     int dx, dy;
-    expected_shake(7, 0, 2, 25, &dx, &dy);
+    expected_shake(estado(7, 0, 2), 25, &dx, &dy);
     Vector2 v = vfx_screen_shake(&s, 7, 0, 2);
     ok &= ck((int)roundf(v.x) == dx && (int)roundf(v.y) == dy, "deslocamento do quadro 2 = 25 vezes o sorteio");
     s.amplitude = 80;
@@ -177,8 +182,8 @@ static int test_shake_draw_and_live(void)
 {
     int ok = ck(vfx_load_json(SHAKE_ONLY) == 0, "carregar shake");
     int dx0, dy0, dx3, dy3;
-    expected_shake(1, 0, 0, 10, &dx0, &dy0);
-    expected_shake(1, 0, 3, 10, &dx3, &dy3);
+    expected_shake(estado(1, 0, 0), 10, &dx0, &dy0);
+    expected_shake(estado(1, 0, 3), 10, &dx3, &dy3);
     ok &= ck(dx0 != 0 || dy0 != 0, "seed 1: o quadro 0 desloca");
     ok &= ck(dx3 != 0 || dy3 != 0, "seed 1: o quadro 3 desloca quando o decay é 0");
     vfx_seek(0);
@@ -286,22 +291,26 @@ static const char *HALF_IDENT = "{\"id\":\"m\",\"duration\":30,\"seed\":1,\"laye
                                 "\"color\":{\"gradient\":[[0,\"#ff800080\"],[1,\"#ff800080\"]]}},"
                                 "{\"type\":\"screen\",\"amplitude\":0,\"shader\":\"identidade\"}]}";
 
-/* Cena do quadro (palco escuro, ou fundo vazio com stage = 0, mais as camadas) e a saída de vfx_post_draw, ambas
- * como imagens de cima para baixo. */
-static void frame_images(const char *json, int stage, int frame, Image *cena, Image *saida)
+/* O quadro a testar: o JSON, se o palco escuro entra (senão fundo vazio) e o número do quadro. */
+typedef struct { const char *json; int stage; int frame; } Quadro;
+/* A cena do quadro e a saída de vfx_post_draw, ambas como imagens de cima para baixo. */
+typedef struct { Image cena, saida; } Imagens;
+
+/* Cena do quadro (palco escuro, ou fundo vazio com stage = 0, mais as camadas) e a saída de vfx_post_draw. */
+static void frame_images(const Quadro *q, Imagens *im)
 {
     RenderTexture2D scene = LoadRenderTexture(WIDTH, HEIGHT), out = LoadRenderTexture(WIDTH, HEIGHT);
-    vfx_load_json(json);
-    vfx_seek(frame);
+    vfx_load_json(q->json);
+    vfx_seek(q->frame);
     BeginTextureMode(scene);
-    ClearBackground(stage ? DARK : BLANK);
+    ClearBackground(q->stage ? DARK : BLANK);
     vfx_draw(sprite, WIDTH, HEIGHT);
     EndTextureMode();
     vfx_post_draw(scene, out);
-    *cena = LoadImageFromTexture(scene.texture);
-    *saida = LoadImageFromTexture(out.texture);
-    ImageFlipVertical(cena);
-    ImageFlipVertical(saida);
+    im->cena = LoadImageFromTexture(scene.texture);
+    im->saida = LoadImageFromTexture(out.texture);
+    ImageFlipVertical(&im->cena);
+    ImageFlipVertical(&im->saida);
     UnloadRenderTexture(scene);
     UnloadRenderTexture(out);
 }
@@ -315,13 +324,13 @@ static int same_rgba(Color got, Color want, const char *where)
 }
 
 /* O pós não muda o pixel (x, y) da cena: cópia exata, com cor e alfa. */
-static int copy_keeps(const char *json, int stage, int frame, int x, int y, const char *what)
+static int copy_keeps(const Quadro *q, int x, int y, const char *what)
 {
-    Image cena, saida;
-    frame_images(json, stage, frame, &cena, &saida);
-    Color a = GetImageColor(cena, x, y), b = GetImageColor(saida, x, y);
-    UnloadImage(cena);
-    UnloadImage(saida);
+    Imagens im;
+    frame_images(q, &im);
+    Color a = GetImageColor(im.cena, x, y), b = GetImageColor(im.saida, x, y);
+    UnloadImage(im.cena);
+    UnloadImage(im.saida);
     return ck(a.a < 255, "o pixel da cena tem que ser semitransparente") && same_rgba(b, a, what);
 }
 
@@ -329,10 +338,10 @@ static int copy_keeps(const char *json, int stage, int frame, int x, int y, cons
 static int test_copy_alpha(void)
 {
     int ok = ck(vfx_load_shader("identidade", IDENTIDADE) == 0, "carregar identidade");
-    ok &= copy_keeps(HALF_PLAIN, 1, 0, 320, 180, "sem screen, palco escuro");
-    ok &= copy_keeps(HALF_PLAIN, 0, 0, 320, 180, "sem screen, fundo vazio");
-    ok &= copy_keeps(HALF_IDENT, 1, 0, 320, 180, "shader identidade, palco escuro");
-    ok &= copy_keeps(HALF_IDENT, 0, 0, 320, 180, "shader identidade, fundo vazio");
+    ok &= copy_keeps(&(Quadro){HALF_PLAIN, 1, 0}, 320, 180, "sem screen, palco escuro");
+    ok &= copy_keeps(&(Quadro){HALF_PLAIN, 0, 0}, 320, 180, "sem screen, fundo vazio");
+    ok &= copy_keeps(&(Quadro){HALF_IDENT, 1, 0}, 320, 180, "shader identidade, palco escuro");
+    ok &= copy_keeps(&(Quadro){HALF_IDENT, 0, 0}, 320, 180, "shader identidade, fundo vazio");
     return ok;
 }
 
@@ -340,8 +349,9 @@ static int test_copy_alpha(void)
 static int test_strip_alpha(void)
 {
     static unsigned char buf[STRIP_CAP];
-    Image cena, saida;
-    frame_images(HALF_PLAIN, 0, 0, &cena, &saida);
+    Imagens im;
+    frame_images(&(Quadro){HALF_PLAIN, 0, 0}, &im);
+    Image cena = im.cena, saida = im.saida;
     Color want = GetImageColor(cena, WIDTH / 2, HEIGHT / 2);
     UnloadImage(cena);
     UnloadImage(saida);
@@ -361,8 +371,9 @@ static const char *FALL = "{\"id\":\"q\",\"duration\":90,\"seed\":1,\"layers\":[
 
 static int test_post_keeps_orientation(void)
 {
-    Image cena, saida;
-    frame_images(FALL, 1, 60, &cena, &saida);
+    Imagens im;
+    frame_images(&(Quadro){FALL, 1, 60}, &im);
+    Image cena = im.cena, saida = im.saida;
     Color topo = GetImageColor(cena, 320, 120), base = GetImageColor(cena, 320, 240);
     int ok = ck(topo.r == 255 && topo.g == 128, "cena: partícula em y 120");
     ok &= same_rgba(GetImageColor(saida, 320, 120), topo, "pós: partícula no mesmo lugar");
@@ -380,7 +391,7 @@ static int test_shake_from_start(void)
 {
     int dx, dy;
     int ok = ck(vfx_load_json(LATE) == 0, "carregar shake que começa no quadro 5");
-    expected_shake(1, 0, 0, 10, &dx, &dy);
+    expected_shake(estado(1, 0, 0), 10, &dx, &dy);
     ok &= ck(dx != 0 || dy != 0, "seed 1: o primeiro quadro do shake desloca");
     vfx_seek(5);
     return ok && sprite_starts_at(SPRITE_X + dx, SPRITE_Y + dy);
@@ -395,8 +406,8 @@ static int test_two_shakes_sum(void)
 {
     float x0, y0, x1, y1;
     int ok = ck(vfx_load_json(DUAS) == 0, "carregar duas telas");
-    expected_shake_f(1, 0, 0, 10, &x0, &y0);
-    expected_shake_f(1, 1, 0, 10, &x1, &y1);
+    expected_shake_f(estado(1, 0, 0), 10, &x0, &y0);
+    expected_shake_f(estado(1, 1, 0), 10, &x1, &y1);
     int dx = (int)roundf(x0 + x1), dy = (int)roundf(y0 + y1);
     ok &= ck(dx != (int)roundf(x0) || dy != (int)roundf(y0), "soma diferente do shake da camada 0");
     ok &= ck(dx != (int)roundf(x1) || dy != (int)roundf(y1), "soma diferente do shake da camada 1");

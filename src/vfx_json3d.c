@@ -51,11 +51,11 @@ static int num_in(const Campo *k, const char *key, Faixa r, float *v)
 }
 
 /* Inteiro opcional em [lo, hi]; ausente mantém *v. */
-static int int_in(const Campo *k, const char *key, int lo, int hi, int *v)
+static int int_in(const Campo *k, const char *key, Faixa r, int *v)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
     if (!it) return 0;
-    if (!cJSON_IsNumber(it) || it->valuedouble < lo || it->valuedouble > hi ||
+    if (!cJSON_IsNumber(it) || it->valuedouble < r.lo || it->valuedouble > r.hi ||
         it->valuedouble != (int)it->valuedouble)
         return erro_campo(k, key);
     *v = (int)it->valuedouble;
@@ -171,7 +171,7 @@ static int parse_material3d(const Where *w, VfxParticles3d *p)
     km = (Campo){w, m, "material"};
     if (enum_in(&km, "billboard", BILLBOARDS, &bb)) return 1;
     p->billboard = (VfxBillboard)bb;
-    return int_in(&km, "priority", -128, 127, &p->priority);
+    return int_in(&km, "priority", (Faixa){-128, 127, 1}, &p->priority);
 }
 
 /* "draw": a malha "quad" com size [w, h] (padrão [1,1]) ou um .obj em sprites/ (parse_mesh, que ignora o size);
@@ -211,7 +211,7 @@ static void defaults3d(VfxParticles3d *p)
 static int parse_emitter(const Where *w, VfxParticles3d *p)
 {
     const Campo k = {w, w->obj, NULL};
-    return int_in(&k, "amount", 1, VFX_MAX_PARTICLES, &p->amount) ||
+    return int_in(&k, "amount", (Faixa){1, VFX_MAX_PARTICLES, 1}, &p->amount) ||
            num_in(&k, "life_random", R01, &p->life_random) ||
            num_in(&k, "explosiveness", R01, &p->explosiveness) ||
            num_in(&k, "randomness", R01, &p->randomness) ||
@@ -331,7 +331,7 @@ static int parse_trail_length(const Campo *k, VfxTrail3d *t)
 {
     float secs = 0;
     t->length = 100;
-    if (!cJSON_GetObjectItemCaseSensitive(k->o, "length_seconds")) return int_in(k, "length", 1, VFX_TRAIL3D_MAX, &t->length);
+    if (!cJSON_GetObjectItemCaseSensitive(k->o, "length_seconds")) return int_in(k, "length", (Faixa){1, VFX_TRAIL3D_MAX, 1}, &t->length);
     if (num_in(k, "length_seconds", SEGUNDOS, &secs)) return 1;
     t->length = (int)(secs * VFX_FPS + 0.5f);
     if (t->length < 1) t->length = 1;

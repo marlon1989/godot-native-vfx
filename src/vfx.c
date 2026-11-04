@@ -328,19 +328,22 @@ static void paste(Image *strip, const Image *img, int x0)
         memcpy(dst + y * strip->width + x0, src + y * img->width, (size_t)img->width * sizeof(Color));
 }
 
+/* O que a captura usa além da tira: rts[0] é a cena e rts[1] a saída do pós; on_stage põe o palco atrás. */
+typedef struct { RenderTexture2D rts[2]; int on_stage; } Captura;
+
 /* Desenha o frame f (sobre o palco, ou com fundo transparente), passa pelo pós-processamento e cola no quadro i da
- * tira. rts[0] é a cena e rts[1] a saída do pós. */
-static void draw_strip_frame(Image *strip, const RenderTexture2D rts[2], int f, int i, int on_stage)
+ * tira. */
+static void draw_strip_frame(Image *strip, const Captura *c, int f, int i)
 {
     frame = f;
     resim();
-    BeginTextureMode(rts[0]);
+    BeginTextureMode(c->rts[0]);
     ClearBackground(BLANK);
-    if (on_stage) stage_draw(last_target, last_w, last_h); /* o pós (aberração etc.) precisa de fundo opaco */
+    if (c->on_stage) stage_draw(last_target, last_w, last_h); /* o pós (aberração etc.) precisa de fundo opaco */
     draw_scene(last_target, last_w, last_h);
     EndTextureMode();
-    vfx_post_draw(rts[0], rts[1]);
-    Image img = LoadImageFromTexture(rts[1].texture);
+    vfx_post_draw(c->rts[0], c->rts[1]);
+    Image img = LoadImageFromTexture(c->rts[1].texture);
     ImageFlipVertical(&img); /* a imagem de uma render texture vem de cabeça para baixo */
     paste(strip, &img, i * last_w);
     UnloadImage(img);
@@ -354,14 +357,14 @@ int vfx_capture_strip(int every_n_frames, int on_stage)
     long long count = ((long long)effect.duration + every_n_frames - 1) / every_n_frames;
     int saved = frame, size = 0;
     if (count * last_w * last_h * 4 > STRIP_MAX_BYTES) return 0; /* evita overflow de int e OOM */
-    RenderTexture2D rts[2] = {LoadRenderTextureEx(last_w, last_h, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16), LoadRenderTexture(last_w, last_h)};
+    Captura c = {{LoadRenderTextureEx(last_w, last_h, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16), LoadRenderTexture(last_w, last_h)}, on_stage};
     Image strip = GenImageColor((int)count * last_w, last_h, BLANK);
-    for (int i = 0; i < (int)count; i++) draw_strip_frame(&strip, rts, i * every_n_frames, i, on_stage);
+    for (int i = 0; i < (int)count; i++) draw_strip_frame(&strip, &c, i * every_n_frames, i);
     if (strip_png) MemFree(strip_png);
     strip_png = ExportImageToMemory(strip, ".png", &size);
     UnloadImage(strip);
-    UnloadRenderTexture(rts[0]);
-    UnloadRenderTexture(rts[1]);
+    UnloadRenderTexture(c.rts[0]);
+    UnloadRenderTexture(c.rts[1]);
     frame = saved;
     resim();
     return strip_png ? size : 0;

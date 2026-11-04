@@ -311,12 +311,15 @@ static int parse_gradient(const Where *w, VfxGradient *g)
     return gradient_from(w, "color", cJSON_GetObjectItemCaseSensitive(c, "gradient"), g);
 }
 
+/* Limites de um inteiro opcional, inclusive. */
+typedef struct { double lo, hi; } Intervalo;
+
 /* Inteiro opcional em [lo, hi]; *v traz o padrão. */
-static int get_int_range(const Where *w, const char *key, double lo, double hi, int *v)
+static int get_int_range(const Where *w, const char *key, Intervalo r, int *v)
 {
     double d = *v;
     if (get_num(w, key, 0, &d)) return 1;
-    if (d < lo || d > hi || d != (int)d) return bad_field(w, key);
+    if (d < r.lo || d > r.hi || d != (int)d) return bad_field(w, key);
     *v = (int)d;
     return 0;
 }
@@ -336,8 +339,8 @@ static int parse_particles(const Where *w, VfxParticles *p)
     p->angle.max = 360;
     p->scale.min = p->scale.max = 1;
     if (parse_motion(w, p)) return 1;
-    if (get_int_range(w, "max_particles", 1, VFX_MAX_PARTICLES, &p->max_particles)) return 1;
-    if (get_int_range(w, "burst", 0, VFX_MAX_BURST, &p->burst) || get_num(w, "rate", 0, &rate)) return 1;
+    if (get_int_range(w, "max_particles", (Intervalo){1, VFX_MAX_PARTICLES}, &p->max_particles)) return 1;
+    if (get_int_range(w, "burst", (Intervalo){0, VFX_MAX_BURST}, &p->burst) || get_num(w, "rate", 0, &rate)) return 1;
     if (rate < 0 || rate > VFX_MAX_RATE) return bad_field(w, "rate");
     p->rate = (float)rate;
     return parse_gradient(w, &p->color);

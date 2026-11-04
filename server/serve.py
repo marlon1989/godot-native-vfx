@@ -66,8 +66,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ".data": "application/octet-stream",
     }
 
-    def __init__(self, *args, vfx_dir, shaders_dir, watcher, **kwargs):
-        self.folders = {"/vfx/": vfx_dir, "/shaders/": shaders_dir}
+    def __init__(self, *args, folders, watcher, **kwargs):
+        self.folders = folders  # prefixo da URL -> pasta no disco
         self.watcher = watcher
         super().__init__(*args, **kwargs)
 
@@ -171,8 +171,8 @@ def save_atomically(target, body):
 
 def make_server(port, web_dir, vfx_dir, shaders_dir):
     watcher = Watcher(vfx_dir, shaders_dir)
-    handler = functools.partial(Handler, directory=str(web_dir), vfx_dir=vfx_dir,
-                                shaders_dir=shaders_dir, watcher=watcher)
+    folders = {"/vfx/": vfx_dir, "/shaders/": shaders_dir}
+    handler = functools.partial(Handler, directory=str(web_dir), folders=folders, watcher=watcher)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
     server.daemon_threads = True
     return server, watcher

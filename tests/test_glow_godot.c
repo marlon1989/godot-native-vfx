@@ -394,8 +394,8 @@ static int test_g3(void)
     return ok;
 }
 
-/* Pixel de uma imagem w×h (de cabeça para baixo, como px). */
-static Color px_tam(Image img, int w, int h, int x, int y) { return ((Color *)img.data)[(h - 1 - y) * w + x]; }
+/* Pixel de uma imagem (de cabeça para baixo, como px); a largura e a altura vêm da própria imagem. */
+static Color px_tam(Image img, int x, int y) { return ((Color *)img.data)[(img.height - 1 - y) * img.width + x]; }
 
 /* Render texture w×h com meia (já preenchida), efeito json, saída 8 bits. Cria e libera os alvos a cada chamada. */
 static Image roda_tam(int w, int h, const char *json)
@@ -468,7 +468,7 @@ static int test_r1(void)
         img = roda_tam(w, h, json);
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++) {
-                Color c = px_tam(img, w, h, x, y);
+                Color c = px_tam(img, x, y);
                 if (fabs(c.r - e) > TOL_LIN || fabs(c.g - e) > TOL_LIN || fabs(c.b - e) > TOL_LIN) ruins++;
             }
         if (ruins) printf("  %dx%d: %d pixels fora de %.1f\n", w, h, ruins, e);
