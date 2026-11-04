@@ -4,6 +4,7 @@
 // Desfazer/refazer: pilha de textos do efeito. Uma edição viva (slider, cor) vira uma entrada quando para um instante.
 var efeito = null, salvo = "", ARQUIVO = null, tocando = true, folhas = [], shaders = [];
 var selecionada = -1; // camada selecionada (índice) ou -1
+var geracao = 0, geracaoShaders = 0; // #12: só a última recarga (de abrir, ou de shaders) entrega o resultado
 var historico = novoHistorico(), pendente = null, fechamento = null, ocupadoHistorico = false;
 var barraDeErro = document.getElementById("erro");
 var PAUSA_DA_EDICAO_VIVA = 400; // ms sem mexer para a edição viva virar uma entrada da pilha
@@ -41,15 +42,19 @@ function shaderDaCamada(camada) {
 }
 
 // Busca o fonte de cada shader usado pelas camadas e entrega ao runtime (compila no próximo desenho).
+// Chamada superada por outra (geracaoShaders) não entrega nada: a mais nova já busca os seus shaders (#12).
 async function carregarShaders() {
-  var vistos = {};
+  var minha = ++geracaoShaders, vistos = {};
   for (var camada of efeito.layers) {
     var nome = shaderDaCamada(camada);
     if (!nome || vistos[nome]) continue;
     vistos[nome] = true;
     var resp = await fetch("/shaders/" + encodeURIComponent(nome) + ".fs", { cache: "no-store" });
+    if (minha !== geracaoShaders) return;
     if (!resp.ok) throw new Error("shaders/" + nome + ".fs: HTTP " + resp.status);
-    Module.ccall("vfx_load_shader", "number", ["string", "string"], [nome, await resp.text()]);
+    var fonte = await resp.text();
+    if (minha !== geracaoShaders) return;
+    Module.ccall("vfx_load_shader", "number", ["string", "string"], [nome, fonte]);
   }
 }
 
@@ -170,24 +175,28 @@ async function listarEfeitos() {
   return nomes;
 }
 
-// JSON inválido (ou recusado pelo runtime) mantém o efeito anterior e mostra o erro.
+// JSON inválido (ou recusado pelo runtime) mantém o efeito anterior e mostra o erro. Só a última requisição vale (#12):
+// uma recarga superada não entrega texto, não mostra erro e não restaura o estado de antes.
 async function abrir(nome) {
-  var anterior = { efeito: efeito, salvo: salvo, arquivo: ARQUIVO, selecionada: selecionada };
+  var minha = ++geracao, anterior = { efeito: efeito, salvo: salvo, arquivo: ARQUIVO, selecionada: selecionada };
   try {
     var resp = await fetch("/vfx/" + nome, { cache: "no-store" });
+    if (minha !== geracao) return;
     if (!resp.ok) throw new Error("HTTP " + resp.status);
     var texto = await resp.text();
+    if (minha !== geracao) return;
     efeito = JSON.parse(texto);
     salvo = canonico(texto);
     ARQUIVO = nome;
     selecionada = -1;
     if (await aplicar(true)) {
-      limparHistorico();
+      if (minha === geracao) limparHistorico();
       return;
     }
   } catch (e) {
-    mostrar("vfx/" + nome + ": " + e.message);
+    if (minha === geracao) mostrar("vfx/" + nome + ": " + e.message);
   }
+  if (minha !== geracao) return;
   efeito = anterior.efeito;
   salvo = anterior.salvo;
   ARQUIVO = anterior.arquivo;

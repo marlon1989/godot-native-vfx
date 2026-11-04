@@ -120,7 +120,28 @@ function trocar(camada, chave) {
   return function (v) { editar(function () { camada[chave] = v; }); };
 }
 
+// Fim da camada em frames (todo tipo): vazio = nunca. O texto vai a fimDigitado; se o parser recusar, o campo fica marcado.
+function campoFim(camada) {
+  var n = document.createElement("input");
+  n.type = "number";
+  n.placeholder = "nunca";
+  n.value = camada.end === undefined ? "" : camada.end;
+  n.onchange = function () { editar(function () { fimDigitado(camada, n.value); }); };
+  return campo("end", n, "quadro em que a camada para (vazio = nunca)");
+}
+
+// Seguir o movimento (camadas 3D). Marcado quando a chave falta: é o padrão do parser.
+function campoSeguir(camada) {
+  var c = document.createElement("input");
+  c.type = "checkbox";
+  c.checked = camada.follow !== false;
+  c.onchange = function () { editar(function () { definirSeguir(camada, c.checked); }); };
+  return campo("follow", c, "anda com motion.velocity");
+}
+
 function camposEstruturais(camada, campos) {
+  campos.append(campoFim(camada));
+  if (temSeguir(camada.type)) campos.append(campoSeguir(camada));
   if (camada.type === "flipbook") {
     campos.append(seletor("sheet", folhas, camada.sheet, trocar(camada, "sheet")),
                   entradaNumerica("frames", camada.frames, trocar(camada, "frames")),

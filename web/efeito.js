@@ -47,6 +47,23 @@ function camadaPadrao(tipo, folha, shader) {
   return padroes[tipo];
 }
 
+// Campo "end" do painel, pelo texto digitado: vazio (ou só espaços) tira a chave (a camada para só no fim do efeito).
+// Sem outra regra: o número vai ao objeto e o parser C decide (inteiro em (start, 1e6]); ele marca o campo se recusar.
+function fimDigitado(camada, texto) {
+  var t = texto.trim();
+  if (t === "") delete camada.end;
+  else camada.end = Number(t);
+}
+
+// Campo "follow", só nas camadas 3D (o parser recusa a chave nas outras). Ausente = ligado (padrão do parser).
+function temSeguir(tipo) { return tipo === "particles3d" || tipo === "trail3d"; }
+
+// Desmarcar grava follow: false; remarcar tira a chave, para o objeto voltar ao texto de antes.
+function definirSeguir(camada, ligado) {
+  if (ligado) delete camada.follow;
+  else camada.follow = false;
+}
+
 // Não salvo: o efeito aberto difere do último texto salvo ou carregado (comparação no texto canônico).
 function naoSalvoEm(efeito, salvo) { return efeito !== null && serializar(efeito) !== salvo; }
 
@@ -132,5 +149,6 @@ if (typeof module !== "undefined") {
     naoSalvoEm: naoSalvoEm, novoHistorico: novoHistorico, empilharEstado: empilharEstado,
     proximoEstado: proximoEstado, andarEstado: andarEstado, campoDoErro: campoDoErro,
     acaoDoTeclado: acaoDoTeclado, agruparFaixas: agruparFaixas,
+    fimDigitado: fimDigitado, temSeguir: temSeguir, definirSeguir: definirSeguir,
   };
 }

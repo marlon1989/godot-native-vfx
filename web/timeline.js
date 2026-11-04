@@ -15,7 +15,7 @@ function inicioDaCamada(camada) { return camada.start || 0; }
 // end (Fase 6G): a camada para no quadro end, então a barra não passa dele.
 function fimDaCamada(camada, duracao) {
   var fim = fimSemEnd(camada, duracao);
-  return camada.end ? Math.min(fim, camada.end) : fim;
+  return camada.end !== undefined ? Math.min(fim, camada.end) : fim;
 }
 
 function fimSemEnd(camada, duracao) {

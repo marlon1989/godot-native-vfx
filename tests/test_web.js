@@ -107,6 +107,12 @@ test("fimDaCamada: end corta a barra (Fase 6G); end além do fim natural não es
   assert.equal(fimDaCamada({ type: "particles", start: 0, burst: 3, life: { min: 100, max: 100 }, end: 20 }, 48), 20);
 });
 
+// C-C05: end 0 é estado que o parser recusa (o painel o desfaz); se existir, limita o fim a 0. Ausente não muda nada.
+test("fimDaCamada: end 0 limita o fim a 0; end ausente vale o fim natural", () => {
+  assert.equal(fimDaCamada({ type: "shader", start: 0, shader: "s", end: 0 }, 60), 0);
+  assert.equal(fimDaCamada({ type: "shader", start: 0, shader: "s" }, 60), 60);
+});
+
 test("fimDaCamada: particles3d com one_shot acaba na última emissão; sem one_shot, até o fim do efeito", () => {
   assert.equal(fimDaCamada({ type: "particles3d", start: 30, life: 36, one_shot: true, explosiveness: 1 }, 390), 66);
   assert.equal(fimDaCamada({ type: "particles3d", start: 0, life: 40, one_shot: true, explosiveness: 0 }, 390), 80);

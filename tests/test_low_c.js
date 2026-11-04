@@ -1,0 +1,217 @@
+// Lote C (LOW): o painel edita end e follow (funções de efeito.js, com o parser C como juiz); #12 (recargas
+// concorrentes de app.js, com fetch que o teste responde na ordem que quer); vfx/*.json não ganha chave ao ser aberto.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const vm = require("node:vm");
+const { spawnSync } = require("node:child_process");
+const { serializar, canonico, camadaPadrao, fimDigitado, definirSeguir, temSeguir, campoDoErro } = require("../web/efeito.js");
+
+const RAIZ = path.join(__dirname, "..");
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vfx-low-c-"));
+let n = 0;
+
+function parseNoC(texto) {
+  const bin = process.env.VFX_PARSE_CHECK;
+  assert.ok(bin, "defina VFX_PARSE_CHECK com o executável parse_check (o ctest faz isso)");
+  const arquivo = path.join(dir, "e" + n++ + ".json");
+  fs.writeFileSync(arquivo, texto);
+  return spawnSync(bin, [arquivo], { encoding: "utf8" });
+}
+
+const comCamadas = (...camadas) => ({ id: "t", duration: 60, seed: 1, layers: camadas });
+const flash = (extra) => Object.assign(camadaPadrao("flash", "f", "s"), extra);
+const P3D = { type: "particles3d", start: 0, life: 30, transform: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0] };
+
+test("end vazio (ou só espaços) tira a chave: a camada para só no fim do efeito", () => {
+  for (const vazio of ["", "   "]) {
+    const c = flash({ end: 30 });
+    fimDigitado(c, vazio);
+    assert.equal("end" in c, false, JSON.stringify(vazio));
+    assert.equal(serializar(comCamadas(c)).includes('"end"'), false);
+  }
+  const nova = flash({});
+  fimDigitado(nova, "");
+  assert.equal("end" in nova, false, "vazio numa camada sem end não cria a chave");
+});
+
+test("end digitado grava número; o parser C decide: inteiro em (start, 1e6]", () => {
+  const c = flash({});
+  fimDigitado(c, "30");
+  assert.equal(c.end, 30);
+  assert.equal(parseNoC(serializar(comCamadas(c))).status, 0);
+  for (const [start, ruim] of [[0, "0"], [0, "-3"], [0, "1.5"], [0, "1000001"], [5, "5"]]) {
+    const d = flash({ start });
+    fimDigitado(d, ruim);
+    const r = parseNoC(serializar(comCamadas(d)));
+    assert.equal(r.status, 1, ruim);
+    assert.deepEqual(campoDoErro(r.stdout), { camada: 0, campo: "end" }, ruim);
+  }
+});
+
+test("follow: desmarcar grava false (3D aceita); remarcar tira a chave; a camada 2D recusa follow", () => {
+  const p = { ...P3D };
+  definirSeguir(p, false);
+  assert.equal(p.follow, false);
+  assert.equal(parseNoC(serializar(comCamadas(p))).status, 0, "particles3d com follow false");
+  definirSeguir(p, true);
+  assert.equal("follow" in p, false, "remarcar tira a chave (ausente = ligado)");
+  const f = flash({});
+  definirSeguir(f, false);
+  assert.notEqual(parseNoC(serializar(comCamadas(f))).status, 0, "flash com follow: o controle não existe nela");
+});
+
+test("temSeguir: só as camadas 3D têm o controle", () => {
+  const tipos = ["flipbook", "particles", "flash", "shader", "trail", "screen", "particles3d", "trail3d"];
+  assert.deepEqual(tipos.filter(temSeguir), ["particles3d", "trail3d"]);
+});
+
+// width é conhecida e vem depois de follow: sem end/follow na ordem fixa, eles cairiam depois dela (não antes).
+test("ordem das chaves: end e follow logo depois de start, antes de width", () => {
+  const linhas = serializar({ width: 8, follow: false, type: "particles3d", end: 50, start: 2, id: "x" }).split("\n");
+  assert.deepEqual(linhas.slice(1, -1).map((l) => l.trim()),
+    ['"id": "x",', '"type": "particles3d",', '"start": 2,', '"end": 50,', '"follow": false,', '"width": 8']);
+});
+
+test("vfx/*.json: mexer no vazio do painel não muda o objeto (nenhuma chave nova)", () => {
+  const arquivos = fs.readdirSync(path.join(RAIZ, "vfx")).filter((a) => a.endsWith(".json"));
+  assert.ok(arquivos.length >= 4, "vfx/ com os efeitos de referência");
+  for (const arq of arquivos) {
+    const texto = fs.readFileSync(path.join(RAIZ, "vfx", arq), "utf8");
+    const obj = JSON.parse(texto), antes = serializar(obj);
+    for (const c of obj.layers) {
+      if (!("end" in c)) fimDigitado(c, "");
+      if (!("follow" in c)) definirSeguir(c, true);
+    }
+    assert.deepEqual(obj, JSON.parse(texto), arq);
+    assert.equal(serializar(obj), antes, arq);
+  }
+});
+
+// --- #12: recargas concorrentes em app.js. Contexto vm; o fetch só responde quando o teste manda ----------------
+const esperar = () => new Promise((r) => setImmediate(r));
+// texto pode ser uma promessa: text() só devolve o corpo quando ela resolve (corpo adiado).
+const resposta = (texto, ok = true) => ({ ok, status: ok ? 200 : 404, text: async () => texto });
+const efeitoJson = (duration, layers = []) => JSON.stringify({ id: "a", duration, seed: 1, layers });
+const BASE = efeitoJson(60), VELHO = efeitoJson(30), NOVO = efeitoJson(90);
+const COM_SHADER = efeitoJson(30, [{ type: "shader", start: 0, shader: "onda" }]);
+
+function harness(textoInicial) {
+  const h = { fila: [], shaders: [], carregados: [], eventSources: 0 };
+  const elementos = {};
+  const el = () => ({ style: {}, options: [], hidden: false, value: "", textContent: "" });
+  h.ctx = {
+    setTimeout, clearTimeout, requestAnimationFrame: (cb) => cb(),
+    fetch: (url) => new Promise((ok) => h.fila.push({ url, ok })),
+    document: { getElementById: (id) => (elementos[id] ||= el()), querySelectorAll: () => [], addEventListener() {} },
+    window: {}, EventSource: class { constructor() { h.eventSources++; } },
+    montarPainel() {}, marcarCampo() {}, abrirSecoes() {}, rolarAte() {},
+    Module: { ccall(nome, _tipo, _args, v) {
+      if (nome === "vfx_load_json") h.carregados.push(v[0]);
+      if (nome === "vfx_load_shader") h.shaders.push([v[0], v[1]]);
+      return nome === "vfx_last_error" ? "" : 0;
+    } },
+  };
+  vm.createContext(h.ctx);
+  for (const f of ["efeito.js", "timeline.js", "app.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(RAIZ, "web", f), "utf8"), h.ctx, { filename: f });
+  }
+  h.ctx.montarTimeline = () => {}; // timeline.js define a sua; o teste não desenha a timeline
+  h.ctx.efeito = JSON.parse(textoInicial);
+  h.ctx.salvo = canonico(textoInicial);
+  h.ctx.ARQUIVO = "a.json";
+  h.elementos = elementos;
+  return h;
+}
+
+test("#12: duas recargas do mesmo arquivo; a última requisição vence mesmo se a velha chega por último", async () => {
+  const h = harness(BASE), f = h.fila;
+  const p1 = h.ctx.aoMudarEmDisco("a.json"); await esperar(); // f[0]: conferência da 1ª
+  const p2 = h.ctx.aoMudarEmDisco("a.json"); await esperar(); // f[1]: conferência da 2ª
+  f[0].ok(resposta(VELHO)); await esperar();                  // f[2]: abrir da 1ª (a velha)
+  f[1].ok(resposta(NOVO)); await esperar();                   // f[3]: abrir da 2ª (a nova)
+  f[3].ok(resposta(NOVO)); await esperar();
+  f[2].ok(resposta(VELHO)); await esperar();
+  await Promise.all([p1, p2]);
+  assert.equal(h.ctx.efeito.duration, 90, "o efeito é o da recarga mais nova");
+  assert.equal(JSON.parse(h.carregados.at(-1)).duration, 90, "o último vfx_load_json é o novo");
+  assert.equal(h.ctx.salvo, canonico(NOVO));
+});
+
+test("#12: a recarga velha que falha (shader 404) depois de uma nova aplicada não restaura o estado de antes", async () => {
+  const h = harness(BASE), f = h.fila;
+  const p1 = h.ctx.aoMudarEmDisco("a.json"); await esperar(); // f[0]: conferência da velha
+  f[0].ok(resposta(COM_SHADER)); await esperar();             // f[1]: abrir da velha
+  f[1].ok(resposta(COM_SHADER)); await esperar();             // f[2]: shaders/onda.fs da velha
+  const p2 = h.ctx.aoMudarEmDisco("a.json"); await esperar(); // f[3]: conferência da nova
+  f[3].ok(resposta(NOVO)); await esperar();                   // f[4]: abrir da nova
+  f[4].ok(resposta(NOVO)); await esperar();
+  f[2].ok(resposta("", false)); await esperar();
+  await Promise.all([p1, p2]);
+  assert.equal(h.ctx.efeito.duration, 90, "a recarga nova continua no lugar");
+});
+
+test("#12: a leitura da recarga velha falha depois de a nova aplicada; o rollback não restaura o estado de antes", async () => {
+  const h = harness(BASE), f = h.fila;
+  const p1 = h.ctx.aoMudarEmDisco("a.json"); await esperar();  // f[0]: conferência da velha
+  let falhar;
+  f[0].ok(resposta(VELHO)); await esperar();                   // f[1]: abrir da velha (o corpo demora)
+  f[1].ok({ ok: true, status: 200, text: () => new Promise((_, rej) => { falhar = rej; }) }); await esperar();
+  const p2 = h.ctx.aoMudarEmDisco("a.json"); await esperar(); // f[2]: conferência da nova
+  f[2].ok(resposta(NOVO)); await esperar();                    // f[3]: abrir da nova
+  f[3].ok(resposta(NOVO)); await esperar();
+  falhar(new Error("conexão caiu")); await esperar();
+  await Promise.all([p1, p2]);
+  assert.equal(h.ctx.efeito.duration, 90, "a recarga nova continua no lugar");
+  assert.equal(h.elementos.erro.textContent, "", "a recarga superada não mostra o erro dela");
+});
+
+test("#12: shaders: o corpo velho chega depois da chamada nova e não é carregado", async () => {
+  const h = harness(COM_SHADER), f = h.fila;
+  let chegar;
+  const corpoVelho = new Promise((ok) => { chegar = ok; });
+  const p1 = h.ctx.carregarShaders(); await esperar(); // f[0]: fetch da 1ª, que passa e espera o corpo
+  f[0].ok(resposta(corpoVelho)); await esperar();
+  const p2 = h.ctx.carregarShaders(); await esperar(); // f[1]: fetch da 2ª
+  f[1].ok(resposta("nova")); await esperar();
+  await p2;
+  chegar("velha"); await esperar();
+  await p1;
+  assert.deepEqual(h.shaders, [["onda", "nova"]], "o corpo velho, chegado depois, não entra no runtime");
+});
+
+test("#12: a recarga velha que termina depois da nova não limpa o histórico", async () => {
+  const h = harness(BASE), f = h.fila;
+  const p1 = h.ctx.aoMudarEmDisco("a.json"); await esperar(); // f[0]: conferência da velha
+  f[0].ok(resposta(COM_SHADER)); await esperar();              // f[1]: abrir da velha
+  f[1].ok(resposta(COM_SHADER)); await esperar();              // f[2]: shader da velha, pendente
+  const p2 = h.ctx.aoMudarEmDisco("a.json"); await esperar(); // f[3]: conferência da nova
+  f[3].ok(resposta(NOVO)); await esperar();                    // f[4]: abrir da nova
+  f[4].ok(resposta(NOVO)); await esperar();
+  h.ctx.empilharEstado(h.ctx.historico, BASE);                 // a nova já tem uma entrada no histórico
+  f[2].ok(resposta("")); await esperar();                      // a velha termina por último
+  await Promise.all([p1, p2]);
+  assert.equal(h.ctx.historico.desfazer.length, 1, "o histórico da nova continua");
+  assert.equal(h.elementos.erro.textContent, "", "a velha não mostra erro");
+  assert.equal(h.ctx.efeito.duration, 90);
+});
+
+test("#12: shaders: a resposta velha de uma chamada superada não vence a nova", async () => {
+  const h = harness(COM_SHADER), f = h.fila;
+  const p1 = h.ctx.carregarShaders(); await esperar(); // f[0]
+  const p2 = h.ctx.carregarShaders(); await esperar(); // f[1]
+  f[1].ok(resposta("nova")); await esperar();
+  f[0].ok(resposta("velha")); await esperar();
+  await Promise.all([p1, p2]);
+  assert.deepEqual(h.shaders, [["onda", "nova"]], "só a fonte da chamada mais nova chega ao runtime");
+});
+
+test("C-C13: ligarControles cria um único EventSource", () => {
+  const h = harness(BASE);
+  h.ctx.ligarControles();
+  assert.equal(h.eventSources, 1);
+});
+
+test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
