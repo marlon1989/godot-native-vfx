@@ -2,6 +2,7 @@
   "id": "vfx_Projectile01_Impact",
   "duration": 210,
   "seed": 1,
+  "color_space": "linear",
   "layers": [
     {
       "type": "particles3d",
@@ -45,7 +46,8 @@
         "texture": "demo/Textures/Beam01.png",
         "billboard": "none",
         "cull": "back",
-        "priority": 2
+        "priority": 2,
+        "vertex_srgb": true
       },
       "name": "Flash",
       "one_shot": true,
@@ -101,7 +103,8 @@
         "texture": "demo/Textures/Circle02.png",
         "billboard": "none",
         "cull": "back",
-        "priority": 1
+        "priority": 1,
+        "vertex_srgb": true
       },
       "name": "Shockwave",
       "one_shot": true,
@@ -156,7 +159,8 @@
         "texture": "demo/Textures/Beam01.png",
         "billboard": "none",
         "cull": "back",
-        "priority": -1
+        "priority": -1,
+        "vertex_srgb": true
       },
       "name": "BeamDark",
       "one_shot": true,
@@ -211,7 +215,8 @@
         "texture": "demo/Textures/ImpactMark01.png",
         "billboard": "none",
         "cull": "back",
-        "priority": 1
+        "priority": 1,
+        "vertex_srgb": true
       },
       "name": "ImpactMarkBright",
       "one_shot": true,
@@ -266,7 +271,8 @@
         "texture": "demo/Textures/ImpactMark01.png",
         "billboard": "none",
         "cull": "back",
-        "priority": -1
+        "priority": -1,
+        "vertex_srgb": true
       },
       "name": "ImpactMarkDark",
       "one_shot": true,
@@ -323,7 +329,8 @@
         "texture": "demo/Textures/Beam01.png",
         "billboard": "particles",
         "cull": "back",
-        "priority": 0
+        "priority": 0,
+        "vertex_srgb": true
       },
       "name": "ImpactParticlesBright",
       "one_shot": true,
@@ -389,7 +396,8 @@
         "texture": "demo/Textures/Beam01.png",
         "billboard": "particles",
         "cull": "back",
-        "priority": 0
+        "priority": 0,
+        "vertex_srgb": true
       },
       "name": "ImpactParticlesDark",
       "one_shot": true,

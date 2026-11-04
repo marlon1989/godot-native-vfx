@@ -447,6 +447,7 @@ static int parse_layer(Ctx *c, const cJSON *o, int idx, VfxLayer *l)
     if (get_str(&w, "type", 1, type) || get_num(&w, "start", 0, &start)) return 1;
     if (start < 0 || start > 1e6 || start != floor(start)) return bad_field(&w, "start");
     l->start = (int)start;
+    if (linear_rejects_layer(&w, type)) return 1;
     if (parse_end_follow(&w, type, start, l)) return 1;
     return parse_by_type(&w, type, l);
 }
@@ -460,6 +461,7 @@ static int parse_root(Ctx *c, const cJSON *root, VfxEffect *e)
     if (get_num(&w, "seed", 1, &seed)) return 1;
     if (seed < 0 || seed > 4294967295.0) return bad_field(&w, "seed");
     e->seed = (unsigned int)seed;
+    if (parse_color_space(&w, e)) return 1;
     if (parse_camera(&w, &e->camera) || parse_floor(&w, e) || parse_motion_root(&w, e) || parse_glow_root(&w, e)) return 1;
     if (!cJSON_IsArray(layers)) return bad_field(&w, "layers");
     if (cJSON_GetArraySize(layers) > VFX_MAX_LAYERS)
@@ -473,7 +475,7 @@ static int parse_root(Ctx *c, const cJSON *root, VfxEffect *e)
 
 int vfx_parse(const char *json, VfxEffect *out, char *err, int errsz)
 {
-    Ctx c = {json, err, errsz};
+    Ctx c = {json, err, errsz, 0};
     memset(out, 0, sizeof *out);
     cJSON *root = cJSON_Parse(json);
     if (!root) {

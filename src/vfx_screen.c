@@ -8,7 +8,7 @@
 #include "rlgl.h" /* depois de raylib.h (via vfx.h) */
 
 static RenderTexture2D pp[2]; /* alvos alternados da cadeia, do tamanho da cena */
-static int pp_w, pp_h;
+static int pp_w, pp_h, pp_linear;
 
 float vfx_screen_amplitude(const VfxScreen *s, int elapsed)
 {
@@ -39,16 +39,28 @@ Vector2 vfx_screen_shake(const VfxScreen *s, unsigned int effect_seed, int layer
 }
 
 /* shortcut: os alvos da cadeia ficam alocados até o fim do processo (sem vfx_shutdown). */
-/* Alvos do tamanho da cena; recriados se ela mudar de tamanho. */
-static void ensure_pingpong(int w, int h)
+static void load_pingpong(int w, int h, int linear)
 {
-    if (pp_w == w && pp_h == h) return;
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 2; i++)
+        pp[i] = linear ? LoadRenderTextureEx(w, h, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16) : LoadRenderTexture(w, h);
+}
+
+/* Alvos do tamanho da cena; recriados se ela mudar de tamanho ou de formato (H1: float em linear). Sem float completo
+ * (WebGL2 sem EXT_color_buffer_float), a cadeia linear cai para 8 bits: o degrau escuro some, mas nada fica sem desenho. */
+static void ensure_pingpong(int w, int h, int linear)
+{
+    if (pp_w == w && pp_h == h && pp_linear == linear) return;
+    for (int i = 0; i < 2; i++)
         if (pp[i].id) UnloadRenderTexture(pp[i]);
-        pp[i] = LoadRenderTexture(w, h);
+    load_pingpong(w, h, linear);
+    if (linear && !(rlFramebufferComplete(pp[0].id) && rlFramebufferComplete(pp[1].id))) {
+        TraceLog(LOG_ERROR, "vfx: alvo float da cadeia linear incompleto; cai para 8 bits");
+        for (int i = 0; i < 2; i++) UnloadRenderTexture(pp[i]);
+        load_pingpong(w, h, 0);
     }
     pp_w = w;
     pp_h = h;
+    pp_linear = linear;
 }
 
 /* Cópia de render texture sem mistura: a fonte substitui o destino, cor e alfa. BLEND_ALPHA multiplicaria o RGB
@@ -111,12 +123,51 @@ static Vector2 total_shake(const VfxEffect *e, int frame)
     return (Vector2){roundf(sum.x), roundf(sum.y)};
 }
 
-/* Copia src para out (limpo antes), deslocado por off. */
-static void compose(RenderTexture2D src, RenderTexture2D out, Vector2 off)
+/* Encode linear -> sRGB (H1, C-H1-02): clamp em [0, 1] com guarda de NaN (NaN vira 0, +Inf vira 1), alfa intacto. Num
+ * efeito srgb não roda: compose faz a cópia pura de sempre. */
+#define ENCODE_SLOT "__vfx_encode"
+static const char *ENCODE_SRC =
+"precision highp float;\n"
+"in vec2 fragTexCoord;\n"
+"in vec4 fragColor;\n"
+"out vec4 finalColor;\n"
+"uniform sampler2D texture0;\n"
+"uniform vec4 colDiffuse;\n"
+"float l2s1(float x) {\n"
+"  x = x > 0.0 ? min(x, 1.0) : 0.0;\n"
+"  return x < 0.0031308 ? 12.92 * x : 1.055 * pow(x, 1.0 / 2.4) - 0.055;\n"
+"}\n"
+"void main() {\n"
+"  vec4 c = texture(texture0, fragTexCoord) * colDiffuse * fragColor;\n"
+"  finalColor = vec4(l2s1(c.r), l2s1(c.g), l2s1(c.b), c.a);\n"
+"}\n";
+
+/* Shader do encode, compilado na primeira vez; NULL = não compilou (o erro vai para o log). */
+static const Shader *encode_shader(void)
 {
+    static VfxShader slot;
+    static int ready;
+    char err[VFX_ERR_LEN];
+    if (!ready) {
+        if (vfx_shader_store(ENCODE_SLOT, ENCODE_SRC, err, sizeof err)) {
+            TraceLog(LOG_WARNING, "%s", err);
+            return NULL;
+        }
+        strcpy(slot.shader, ENCODE_SLOT);
+        ready = 1;
+    }
+    return vfx_shader_use(&slot, 0);
+}
+
+/* Copia src para out (limpo antes), deslocado por off. Em linear, a cópia passa pelo encode para sRGB. */
+static void compose(RenderTexture2D src, RenderTexture2D out, Vector2 off, int linear)
+{
+    const Shader *sh = linear ? encode_shader() : NULL;
     BeginTextureMode(out);
     ClearBackground(BLANK);
+    if (sh) BeginShaderMode(*sh);
     copy_rt(src, off);
+    if (sh) EndShaderMode();
     EndTextureMode();
 }
 
@@ -183,7 +234,8 @@ static void glow_shader(const VfxGlow *g, VfxShader *gs)
 
 void vfx_screen_draw(const VfxEffect *e, int frame, RenderTexture2D scene, RenderTexture2D out)
 {
-    ensure_pingpong(scene.texture.width, scene.texture.height);
+    int linear = e && e->linear;
+    ensure_pingpong(scene.texture.width, scene.texture.height, linear);
     int k = 0;
     RenderTexture2D src = scene;
     if (e && e->has_glow) {
@@ -196,7 +248,7 @@ void vfx_screen_draw(const VfxEffect *e, int frame, RenderTexture2D scene, Rende
         }
     }
     src = chain(e, frame, src, &k);
-    compose(src, out, total_shake(e, frame));
+    compose(src, out, total_shake(e, frame), linear);
 }
 
 void vfx_present(RenderTexture2D fx)

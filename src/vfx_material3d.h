@@ -11,6 +11,8 @@ Image vfx_gradient2d_image(const VfxSampler *s);
  * o material padrão do raylib, com o shader da camada quando há um. 0 = o shader não está pronto (erro em
  * vfx_last_error). `layer` indexa o cache de gradientes. */
 int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int elapsed, Material *mat);
+/* Espaço de cor das camadas 3D (H1): 1 = o material padrão converte albedo e vértice de sRGB para linear. */
+void vfx_mat3d_set_linear(int linear);
 /* Fecha o que vfx_mat3d_begin abriu. */
 void vfx_mat3d_end(void);
 /* Malha de sprites/<path> (.obj), carregada no primeiro uso; NULL se não carregou. */

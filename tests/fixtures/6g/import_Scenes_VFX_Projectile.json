@@ -2,7 +2,13 @@
   "id": "VFX_Projectile",
   "duration": 60,
   "seed": 1,
+  "color_space": "linear",
   "layers": [],
+  "camera": {
+    "fov": 50,
+    "position": [-8.97652,8.79728,11.4697],
+    "target": [-1.48158937321,1.98742943051,0.403899074589]
+  },
   "glow": {
     "blend": 0,
     "intensity": 0.1,

@@ -315,6 +315,7 @@ static void draw_trails(const VfxEffect *e, const VfxTrailSim3d *trails, Camera3
 {
     for (int i = 0; i < e->layer_count; i++) {
         if (e->layers[i].type != VFX_LAYER_TRAIL3D || !vfx_layer_live(&e->layers[i], frame)) continue;
+        /* shortcut: trail3d não linearizado em color_space linear; corrigir quando o Projectile for comparado (H2). */
         vfx_trail3d_draw(&e->layers[i].as.trail3d, &trails[i], cam, frame - e->layers[i].start);
     }
 }
@@ -326,6 +327,7 @@ void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *
     int ord[VFX_MAX_LAYERS], n;
     DrawCtx ctx;
     if (!e) return;
+    vfx_mat3d_set_linear(e->linear);
     n = order_of(e, ord);
     if (n == 0 && !has_trail(e)) return;
     ctx.cam = camera_of(&e->camera);

@@ -4,6 +4,7 @@
 var GodotImport = (function () {
   var tscn = typeof module !== "undefined" ? require("./godot_tscn.js") : GodotTscn;
   var prefab = typeof module !== "undefined" ? require("./godot_prefab.js") : GodotPrefab;
+  var camera = typeof module !== "undefined" ? require("./godot_camera.js") : GodotCamera;
   var FPS = 60;
   var BLEND = ["mix", "add", "sub", "mul"];
   var BILLBOARD = ["none", "enabled", "fixed_y", "particles"];
@@ -212,6 +213,7 @@ var GodotImport = (function () {
       priority: opt(p.render_priority, 0),
     };
     if (p.albedo_texture) m.texture = valorDe(p.albedo_texture, r);
+    if (p.vertex_color_is_srgb === true) m.vertex_srgb = true; // H1: a cor do vértice é sRGB (só com color_space linear)
     return m;
   }
 
@@ -439,7 +441,7 @@ var GodotImport = (function () {
       else if (no.tipo === "GPUParticles3D") camadas.push(camadaParticulas(no, r, inicio));
     });
     var fim = camadas.reduce(function (m, c) { return Math.max(m, c.start + c.life); }, 60);
-    var e = { id: id, duration: fim, seed: 1, layers: camadas };
+    var e = { id: id, duration: fim, seed: 1, color_space: "linear", layers: camadas };
     var caixa = r.nos.find(function (n) { return n.tipo === "GPUParticlesCollisionBox3D"; });
     if (caixa) e.floor = chao(caixa, r);
     var vel = velocidadeDaRaiz(raiz, r);
@@ -449,6 +451,8 @@ var GodotImport = (function () {
     }
     var glow = glowDoAmbiente(r);
     if (glow) e.glow = glow;
+    var cam = camera.daCena(r, mundo);
+    if (cam) e.camera = cam;
     return e;
   }
 

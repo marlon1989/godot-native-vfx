@@ -2,6 +2,7 @@
   "id": "vfx_Projectile01_Muzzle",
   "duration": 60,
   "seed": 1,
+  "color_space": "linear",
   "layers": [
     {
       "type": "particles3d",
@@ -46,7 +47,8 @@
         "texture": "demo/Textures/Flare02.png",
         "billboard": "particles",
         "cull": "back",
-        "priority": 1
+        "priority": 1,
+        "vertex_srgb": true
       },
       "name": "QuickImpact",
       "one_shot": true,
@@ -102,7 +104,8 @@
         "texture": "demo/Textures/Circle02.png",
         "billboard": "particles",
         "cull": "back",
-        "priority": 1
+        "priority": 1,
+        "vertex_srgb": true
       },
       "name": "Shockwave",
       "one_shot": true,
@@ -157,7 +160,8 @@
         "texture": "demo/Textures/Beam01.png",
         "billboard": "particles",
         "cull": "back",
-        "priority": 2
+        "priority": 2,
+        "vertex_srgb": true
       },
       "name": "Flash",
       "one_shot": true,
@@ -212,7 +216,8 @@
         "texture": "demo/Textures/Beam01.png",
         "billboard": "particles",
         "cull": "back",
-        "priority": -1
+        "priority": -1,
+        "vertex_srgb": true
       },
       "name": "BeamDark",
       "one_shot": true,
@@ -269,7 +274,8 @@
         "texture": "demo/Textures/Beam01.png",
         "billboard": "particles",
         "cull": "back",
-        "priority": 0
+        "priority": 0,
+        "vertex_srgb": true
       },
       "name": "ParticlesBurstBright",
       "one_shot": true,
@@ -335,7 +341,8 @@
         "texture": "demo/Textures/Beam01.png",
         "billboard": "particles",
         "cull": "back",
-        "priority": 0
+        "priority": 0,
+        "vertex_srgb": true
       },
       "name": "ParticlesBurstDark",
       "one_shot": true,

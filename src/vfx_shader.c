@@ -85,7 +85,7 @@ int vfx_shader_meta_json(const char *src, char *out, int outsz)
     return 0;
 }
 
-#define VFX_INTERNAL_SLOTS 2 /* __vfx_glow e __vfx_hdr: não disputam a tabela com os shaders do usuário */
+#define VFX_INTERNAL_SLOTS 4 /* __vfx_glow, __vfx_hdr, __vfx_hdr_lin e __vfx_encode: não disputam a tabela com os do usuário */
 /* shortcut: no máximo VFX_MAX_LAYERS shaders do usuário (mais os internos, de nome "__...") guardados, sem remoção. */
 typedef struct {
     char name[VFX_NAME_LEN];

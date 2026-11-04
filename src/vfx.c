@@ -108,6 +108,7 @@ int vfx_load_json(const char *json)
     vfx_3d_free_textures();
     vfx_mat3d_free();
     effect = pending;
+    stage_set_linear(effect.linear);
     has_effect = 1;
     if (frame >= effect.duration) frame = 0;
     resim();

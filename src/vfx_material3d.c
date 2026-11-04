@@ -23,8 +23,29 @@ static const char *HDR_SRC =
 "  vec4 c = texture(texture0, fragTexCoord) * colDiffuse * fragColor;\n"
 "  finalColor = vec4(c.rgb * 8.0, c.a);\n"
 "}\n";
-static VfxShader hdr_slot;
-static int hdr_ready;
+#define HDR_LIN_SLOT "__vfx_hdr_lin" /* o mesmo material em linear (H1): outro fonte, mesmo papel */
+/* Linear (H1): o albedo (textura sRGB) vai para linear; o tint (cor × 8) também, só com vertex_srgb (u_vtx). O alfa nunca
+ * converte. Teto: o tint sRGB é <= 8, então o tint linear é <= s2l(8) = 131,447 (o byte do vértice satura em 255). */
+static const char *HDR_LIN_SRC =
+"precision highp float;\n"
+"in vec2 fragTexCoord;\n"
+"in vec4 fragColor;\n"
+"out vec4 finalColor;\n"
+"uniform sampler2D texture0;\n"
+"uniform vec4 colDiffuse;\n"
+"uniform float u_vtx;\n"
+"float s2l1(float x) {\n"
+"  x = x > 0.0 ? x : 0.0;\n"
+"  return x < 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4);\n"
+"}\n"
+"vec3 s2l(vec3 x) { return vec3(s2l1(x.r), s2l1(x.g), s2l1(x.b)); }\n"
+"void main() {\n"
+"  vec4 tx = texture(texture0, fragTexCoord);\n"
+"  vec3 tint = colDiffuse.rgb * fragColor.rgb * 8.0;\n"
+"  if (u_vtx > 0.5) tint = s2l(tint);\n"
+"  finalColor = vec4(s2l(tx.rgb) * tint, tx.a * colDiffuse.a * fragColor.a);\n"
+"}\n";
+static int linear_mode; /* 1 = a camada em color_space linear (vfx_mat3d_set_linear) */
 
 /* Cache até vfx_mat3d_free (um efeito novo): a textura de cada gradiente por camada e uniform, e as malhas. */
 static Texture2D grad_tex[VFX_MAX_LAYERS][VFX_MAX_UNIFORMS];
@@ -128,16 +149,28 @@ static void set_cull(VfxCull m)
     rlSetCullFace(m == VFX_CULL_FRONT ? RL_CULL_FACE_FRONT : RL_CULL_FACE_BACK);
 }
 
-/* Shader do material padrão, compilado pelo pipeline de shaders; NULL = não compilou. */
+/* Shader do material padrão do espaço da camada (srgb: __vfx_hdr; linear: __vfx_hdr_lin), compilado pelo pipeline de
+ * shaders; NULL = não compilou. */
 static const Shader *hdr_shader(void)
 {
+    static VfxShader slot[2];
+    static int ready[2];
     char err[VFX_ERR_LEN];
-    if (!hdr_ready) {
-        if (vfx_shader_store(HDR_SLOT, HDR_SRC, err, sizeof err)) return NULL;
-        strcpy(hdr_slot.shader, HDR_SLOT);
-        hdr_ready = 1;
+    int k = linear_mode ? 1 : 0;
+    if (!ready[k]) {
+        if (vfx_shader_store(k ? HDR_LIN_SLOT : HDR_SLOT, k ? HDR_LIN_SRC : HDR_SRC, err, sizeof err)) return NULL;
+        strcpy(slot[k].shader, k ? HDR_LIN_SLOT : HDR_SLOT);
+        ready[k] = 1;
     }
-    return vfx_shader_use(&hdr_slot, 0);
+    return vfx_shader_use(&slot[k], 0);
+}
+
+/* Modo linear: o vértice do material padrão é sRGB só quando material.vertex_srgb (u_vtx do shader linear). */
+static void set_vtx(const Shader *sh, int vtx)
+{
+    float v = vtx ? 1.0f : 0.0f;
+    int loc = GetShaderLocation(*sh, "u_vtx");
+    if (loc >= 0) SetShaderValue(*sh, loc, &v, SHADER_UNIFORM_FLOAT);
 }
 
 int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int elapsed, Material *mat)
@@ -154,6 +187,7 @@ int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int elapsed, Material *m
     if (!sh) return 0;
     mat->shader = *sh;
     bind_samplers(c, layer, sh);
+    if (!com_shader && linear_mode) set_vtx(sh, c->vertex_srgb);
     BeginShaderMode(*sh);
     set_cull(com_shader ? c->cull : VFX_CULL_DISABLED); /* sem shader, a 6C desenha os dois lados */
     return 1;
@@ -165,6 +199,8 @@ void vfx_mat3d_end(void)
     EndShaderMode();
     rlSetCullFace(RL_CULL_FACE_BACK);
 }
+
+void vfx_mat3d_set_linear(int linear) { linear_mode = linear != 0; }
 
 const Model *vfx_mat3d_model(const char *path)
 {

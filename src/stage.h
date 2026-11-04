@@ -10,4 +10,7 @@ void stage_draw(Texture2D sprite, int width, int height);
 void stage_set_background(int modo);
 int stage_get_background(void);
 
+/* Espaço de cor do efeito (H1): 1 = o palco é desenhado em linear (o fundo e o sprite viram linear). */
+void stage_set_linear(int linear);
+
 #endif

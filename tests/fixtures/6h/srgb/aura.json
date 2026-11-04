@@ -1,0 +1,16 @@
+{
+  "id": "aura",
+  "duration": 120,
+  "seed": 2002,
+  "layers": [
+    {"type": "shader", "start": 0, "shader": "aura",
+     "uniforms": {"u_intensity": 0.9, "u_radius": 0.22, "u_color": [0.5, 0.85, 1.0]}},
+    {"type": "particles", "start": 0, "burst": 0, "rate": 24, "max_particles": 96,
+     "life": {"min": 60, "max": 90},
+     "speed": {"min": 20, "max": 40},
+     "angle": {"min": 245, "max": 295},
+     "gravity": {"min": -20, "max": -10},
+     "scale": {"min": 0.8, "max": 1.2, "curve": [[0, 1.0], [1, 0.4]]},
+     "color": {"gradient": [[0, "#e6fbffe6"], [0.5, "#7fd8ffa6"], [1, "#4fb8ff00"]]}}
+  ]
+}

@@ -5,7 +5,7 @@
 #include "cJSON.h"
 #include "vfx.h"
 
-typedef struct { const char *text; char *err; int errsz; } Ctx;
+typedef struct { const char *text; char *err; int errsz; int linear; } Ctx; /* linear: color_space "linear" (H1) */
 /* Objeto em análise: a raiz (layer = -1) ou layers[layer]. */
 typedef struct { Ctx *c; const cJSON *obj; int line; int layer; } Where;
 
@@ -38,6 +38,10 @@ int parse_camera(const Where *w, VfxCamera *c);
 int parse_floor(const Where *w, VfxEffect *e);
 int parse_motion_root(const Where *w, VfxEffect *e);
 int parse_glow_root(const Where *w, VfxEffect *e);
+/* "color_space" da raiz (vfx_json_space.c): ausente ou "srgb" = srgb; "linear" liga e->linear e w->c->linear. 0 = ok. */
+int parse_color_space(const Where *w, VfxEffect *e);
+/* Num efeito linear, camada 2D (flipbook, flash, particles, trail, shader) é erro na linha da camada; 0 = ok. */
+int linear_rejects_layer(const Where *w, const char *type);
 
 /* Curvas, gradientes e faixas de vfx_json.c, reaproveitados pelas camadas 3D. key nomeia o campo no erro. */
 int parse_param(const Where *w, const char *key, double lo, VfxParam *p);

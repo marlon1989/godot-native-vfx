@@ -150,6 +150,7 @@ typedef struct {
     int sampler_count;
     VfxCull cull;                /* material.cull: só vale com shader; sem shader a 6C desenha os dois lados */
     char mesh[VFX_NAME_LEN];     /* draw.mesh: .obj em sprites/ ("demo/Models/X.obj"); "" = quad */
+    int vertex_srgb;             /* material.vertex_srgb (H1): a cor do vértice é sRGB e vai para linear em color_space linear */
 } VfxParticles3d;
 
 /* Camada trail3d (Fase 6B/6E): simulação e desenho em vfx_trail3d.c. Os segmentos do emissor são guardados até `length`. */
@@ -196,6 +197,7 @@ typedef struct {
     char id[VFX_NAME_LEN];
     int duration;
     unsigned int seed;
+    int linear;                  /* color_space "linear" (H1): 1 = a cena é linear e o encode vai para sRGB no fim */
     VfxCamera camera;
     int has_floor;               /* "floor" da raiz (Fase 6C): chão das camadas com collision */
     float floor_y;

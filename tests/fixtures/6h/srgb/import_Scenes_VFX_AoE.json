@@ -1,0 +1,14 @@
+{
+  "id": "VFX_AoE",
+  "duration": 60,
+  "seed": 1,
+  "layers": [],
+  "glow": {
+    "blend": 0,
+    "intensity": 0.1,
+    "scale": 1.5,
+    "enabled": true,
+    "levels": [0.13,0.25],
+    "threshold": 0.5
+  }
+}

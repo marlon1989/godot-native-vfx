@@ -124,6 +124,16 @@ static int parse_uniforms3d(const Where *w, const cJSON *o, VfxParticles3d *p)
     return 0;
 }
 
+/* material.vertex_srgb (H1): bool opcional, padrão false. Só tem efeito com color_space linear. */
+static int parse_vertex_srgb(const Where *w, const cJSON *m, VfxParticles3d *p)
+{
+    const cJSON *v = cJSON_GetObjectItemCaseSensitive(m, "vertex_srgb");
+    if (!v) return 0;
+    if (!cJSON_IsBool(v)) return bad_nested(w, "material", "vertex_srgb");
+    p->vertex_srgb = cJSON_IsTrue(v);
+    return 0;
+}
+
 /* "material": shader (identificador), cull e uniforms. Uniforms sem shader é erro; sem material, nada disso. */
 int parse_shader3d(const Where *w, VfxParticles3d *p)
 {
@@ -132,7 +142,7 @@ int parse_shader3d(const Where *w, VfxParticles3d *p)
     if (!m || !cJSON_IsObject(m)) return 0;
     sh = cJSON_GetObjectItemCaseSensitive(m, "shader");
     u = cJSON_GetObjectItemCaseSensitive(m, "uniforms");
-    if (parse_cull(w, cJSON_GetObjectItemCaseSensitive(m, "cull"), p)) return 1;
+    if (parse_cull(w, cJSON_GetObjectItemCaseSensitive(m, "cull"), p) || parse_vertex_srgb(w, m, p)) return 1;
     if (!sh || cJSON_IsNull(sh)) return u && !cJSON_IsNull(u) ? bad_nested(w, "material", "uniforms") : 0;
     if (!cJSON_IsString(sh) || !vfx_is_ident(sh->valuestring)) return bad_nested(w, "material", "shader");
     strcpy(p->shader.shader, sh->valuestring);

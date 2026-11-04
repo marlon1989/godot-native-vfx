@@ -1,6 +1,6 @@
 // O efeito como objeto JS: texto canônico para o git (ordem de chaves fixa, 2 espaços), efeito novo e camadas padrão.
 // type e start ficam antes de duration, que é o do efeito (raiz) e o do rastro (camada), depois de width.
-var ORDEM_DAS_CHAVES = ["id", "type", "start", "end", "follow", "width", "duration", "velocity", "x", "y", "seed", "layers", "sheet",
+var ORDEM_DAS_CHAVES = ["id", "type", "start", "end", "follow", "width", "duration", "velocity", "x", "y", "seed", "color_space", "layers", "sheet",
   "amplitude", "decay", "shader", "frames", "fps", "blend", "rotation", "intensity", "burst", "rate", "max_particles", "life", "speed",
   "angle", "gravity", "scale", "min", "max", "curve", "texture", "gradient", "color", "uniforms"];
 

@@ -167,6 +167,12 @@ Camada `particles3d` (um `GPUParticles3D`):
 
 `emission.shape` é `point`, `sphere`, `sphere_surface` ou `box` (com `radius` ou `extents`); `scale.curve` ou `scale.curve_xyz`; `turbulence` é `{"strength","scale","speed","speed_random","influence":{"min","max"}}`; `collision` é `{"bounce","friction"}` e o efeito ganha `"floor": y` quando a cena tem `GPUParticlesCollisionBox3D`. Material de shader: `"shader": "S_Shader01"` e `"uniforms"` (vec2 como lista; textura como caminho; `GradientTexture2D` como `{"gradient","from","to","repeat"}`). Camada `trail3d` (nó com o script `GPUTrail3D.gd`): `transform`, `life`, `length`, `length_seconds`, `texture`, `scroll`, `color_ramp`, `curve`, `use_red_as_alpha`, `billboard`.
 
+#### Fase 6H-H1: pipeline linear
+
+- **Modo linear:** `"color_space": "linear"` na raiz (ausente ou `"srgb"` = o comportamento de sempre). A cena fica linear em half float; o albedo e a cor do vértice (com `material.vertex_srgb`) entram em linear, e o encode para sRGB roda no `compose`, com ou sem glow e screen. Camadas 2D (flipbook, flash, particles, trail, shader) são recusadas em linear; `trail3d` ainda não é linearizado (shortcut, fica para H2).
+- **Teto (C-H1-03):** o tint linear fica em ≤ s2l(8) = 131,447, porque o vértice satura em 8. Acima de 65504 o half float estoura para Inf: o encode trata Inf como 1 e NaN como 0, mas o glow atual ainda gera NaN ao lado de Inf (R-H1-03, correção em H2).
+- **Vértice de 8 bits (R-H1-04):** o passo HDR é 0,031 por canal; depois do pow, cores HDR escuras ficam grosseiras. Pré-existente, não corrigido em H1.
+
 ## Quem faz o quê
 
 | Trabalho | Humano | Claude |

@@ -6,7 +6,7 @@
 #include "harness.h"
 
 #define EVERY 12
-#define FIXTURE "tests/fixtures/6g/baseline_tiras.txt"
+#define FIXTURE "tests/fixtures/6h/baseline_srgb.txt" /* 6H-H1: a linha de base do srgb (cópias byte a byte de 6G) */
 #define MIN_LINHAS 13 /* 4 de vfx/ e 9 de import_: sem isso a fixture foi truncada */
 
 static int ok = 1;
