@@ -7,7 +7,7 @@
  * Cada função da API é implementada na fase que a usa. */
 
 #define VFX_CURVE_SAMPLES 64
-#define VFX_MAX_LAYERS 16
+#define VFX_MAX_LAYERS 32   /* Fase 6G: 16 -> 32 (o Projectile01 composto tem 23 camadas) */
 #define VFX_MAX_UNIFORMS 8
 #define VFX_MAX_PARTICLES 1024
 #define VFX_LIMIT 1e6       /* |valor| máximo de qualquer parâmetro */
@@ -175,6 +175,8 @@ typedef struct {
 typedef struct {
     VfxLayerType type;
     int start;
+    int end;                     /* Fase 6G: quadro em que a camada para (não simula, não desenha, não emite); 0 = nunca */
+    int follow;                  /* Fase 6G, só 3D: 1 = anda com motion.velocity (padrão); 0 = parada no mundo */
     union {
         VfxParticles particles;
         VfxFlipbook flipbook;

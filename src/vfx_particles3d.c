@@ -213,26 +213,27 @@ static void carry(VfxP3d *q, const VfxEffect *e)
 }
 
 /* Um passo de uma partícula viva (a idade já foi somada): forças, damping, posição, chão e aparência. */
-static void step_one(VfxP3d *q, const VfxEffect *e, const VfxParticles3d *c, const float *org)
+static void step_one(VfxP3d *q, const VfxEffect *e, const VfxLayer *l, const float *org)
 {
+    const VfxParticles3d *c = &l->as.particles3d;
     int k = vfx_curve_index(q->age / q->life);
     accelerate(q, c, k, org);
     damp(q, c, k);
     move(q, c);
-    if (c->local_coords) carry(q, e);
+    if (c->local_coords && l->follow) carry(q, e);
     collide(q, e, c);
     look(q, c);
 }
 
 /* Envelhece e move as vivas; compacta pela ordem, então a ordem de nascimento se mantém. */
-static void advance(VfxSim3d *s, const VfxEffect *e, const VfxParticles3d *c, const float *org)
+static void advance(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, const float *org)
 {
     int n = 0;
     for (int i = 0; i < s->count; i++) {
         VfxP3d q = s->p[i];
         q.age += 1.0f;
         if (q.age >= q.life) continue;
-        step_one(&q, e, c, org);
+        step_one(&q, e, l, org);
         s->p[n++] = q;
     }
     s->count = n;
@@ -255,9 +256,16 @@ void vfx_p3d_reset(VfxSim3d *s, unsigned int effect_seed, int layer)
     s->rng = vfx_layer_seed(effect_seed, layer);
 }
 
-void vfx_p3d_origin(const VfxEffect *e, const float *transform, int frame, float *out)
+void vfx_p3d_origin(const float *transform, const float *velocity, int frame, float *out)
 {
-    for (int i = 0; i < 3; i++) out[i] = transform[9 + i] + e->velocity[i] * (float)frame / VFX_FPS;
+    for (int i = 0; i < 3; i++) out[i] = transform[9 + i] + velocity[i] * (float)frame / VFX_FPS;
+}
+
+/* A velocidade que a camada usa: a do efeito se segue o emissor (follow), zero se não. */
+const float *vfx_layer_velocity(const VfxEffect *e, const VfxLayer *l)
+{
+    static const float PARADO[3] = {0, 0, 0};
+    return l->follow ? e->velocity : PARADO;
 }
 
 void vfx_p3d_step(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame)
@@ -265,7 +273,7 @@ void vfx_p3d_step(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame)
     const VfxParticles3d *c = &l->as.particles3d;
     int elapsed = frame - l->start;
     float org[3];
-    vfx_p3d_origin(e, c->transform, frame, org);
-    if (elapsed > 0) advance(s, e, c, org);
+    vfx_p3d_origin(c->transform, vfx_layer_velocity(e, l), frame, org);
+    if (elapsed > 0) advance(s, e, l, org);
     emit(s, c, elapsed, org);
 }

@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "vfx_3d.h"
+#include "vfx_layer.h"
 #include "vfx_material3d.h"
 #include "rlgl.h" /* depois do raylib.h, que define Matrix; rlgl.h só reaproveita o tipo */
 
@@ -313,9 +314,8 @@ static int has_trail(const VfxEffect *e)
 static void draw_trails(const VfxEffect *e, const VfxTrailSim3d *trails, Camera3D cam, int frame)
 {
     for (int i = 0; i < e->layer_count; i++) {
-        int elapsed = frame - e->layers[i].start;
-        if (e->layers[i].type != VFX_LAYER_TRAIL3D || elapsed < 0) continue;
-        vfx_trail3d_draw(&e->layers[i].as.trail3d, &trails[i], cam, elapsed);
+        if (e->layers[i].type != VFX_LAYER_TRAIL3D || !vfx_layer_live(&e->layers[i], frame)) continue;
+        vfx_trail3d_draw(&e->layers[i].as.trail3d, &trails[i], cam, frame - e->layers[i].start);
     }
 }
 
@@ -334,9 +334,9 @@ void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *
     rlDisableDepthMask();
     for (int k = 0; k < n; k++) {
         int i = ord[k];
+        if (!vfx_layer_live(&e->layers[i], frame)) continue;
         ctx.layer = i;
         ctx.elapsed = frame - e->layers[i].start;
-        if (ctx.elapsed < 0) continue;
         draw_layer(&e->layers[i].as.particles3d, &sims[i], &ctx);
     }
     draw_trails(e, trails, ctx.cam, frame);

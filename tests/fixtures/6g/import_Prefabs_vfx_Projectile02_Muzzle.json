@@ -1,0 +1,343 @@
+{
+  "id": "vfx_Projectile02_Muzzle",
+  "duration": 60,
+  "seed": 1,
+  "layers": [
+    {
+      "type": "particles3d",
+      "start": 0,
+      "life": 18,
+      "speed": {
+        "min": 0,
+        "max": 0
+      },
+      "angle": {
+        "min": -360,
+        "max": 360
+      },
+      "gravity": [0,0,0],
+      "scale": {
+        "min": 1.6,
+        "max": 2.6,
+        "curve": [[0,0],[0.067,0.201],[0.133,0.373],[0.2,0.519],[0.267,0.64],[0.333,0.74],[0.4,0.819],[0.467,0.88],[0.533,0.926],[0.6,0.959],[0.667,0.981],[0.733,0.994],[0.8,1],[0.867,1.001],[0.933,1.001],[1,1]]
+      },
+      "color": [1,1.2,2,1],
+      "align_y": false,
+      "amount": 2,
+      "collision": null,
+      "color_ramp": [[0,"#ffffffff"],[1,"#000000ff"]],
+      "damping": {
+        "min": 0,
+        "max": 0
+      },
+      "direction": [1,0,0],
+      "draw": {
+        "mesh": "quad",
+        "size": [1,1]
+      },
+      "emission": {
+        "shape": "point"
+      },
+      "explosiveness": 1,
+      "life_random": 0,
+      "local_coords": false,
+      "material": {
+        "blend": "add",
+        "texture": "demo/Textures/Flare02.png",
+        "billboard": "particles",
+        "cull": "back",
+        "priority": 1
+      },
+      "name": "QuickImpact",
+      "one_shot": true,
+      "radial_accel": {
+        "min": 0,
+        "max": 0
+      },
+      "randomness": 0,
+      "spread": 45,
+      "transform": [1,0,0,0,1,0,0,0,1,0,0,0],
+      "turbulence": null
+    },
+    {
+      "type": "particles3d",
+      "start": 0,
+      "life": 30,
+      "speed": {
+        "min": 0,
+        "max": 0
+      },
+      "angle": {
+        "min": -360,
+        "max": 360
+      },
+      "gravity": [0,0,0],
+      "scale": {
+        "min": 3,
+        "max": 3,
+        "curve": [[0,0],[0.067,0.201],[0.133,0.373],[0.2,0.519],[0.267,0.64],[0.333,0.74],[0.4,0.819],[0.467,0.88],[0.533,0.926],[0.6,0.959],[0.667,0.981],[0.733,0.994],[0.8,1],[0.867,1.001],[0.933,1.001],[1,1]]
+      },
+      "color": [0,0.8,1,0.35],
+      "align_y": false,
+      "amount": 1,
+      "collision": null,
+      "color_ramp": [[0,"#ffffffff"],[1,"#000000ff"]],
+      "damping": {
+        "min": 0,
+        "max": 0
+      },
+      "direction": [1,0,0],
+      "draw": {
+        "mesh": "quad",
+        "size": [1,1]
+      },
+      "emission": {
+        "shape": "point"
+      },
+      "explosiveness": 1,
+      "life_random": 0,
+      "local_coords": false,
+      "material": {
+        "blend": "add",
+        "texture": "demo/Textures/Circle02.png",
+        "billboard": "particles",
+        "cull": "back",
+        "priority": 1
+      },
+      "name": "Shockwave",
+      "one_shot": true,
+      "radial_accel": {
+        "min": 0,
+        "max": 0
+      },
+      "randomness": 0,
+      "spread": 45,
+      "transform": [1,0,0,0,1,0,0,0,1,0,0,0],
+      "turbulence": null
+    },
+    {
+      "type": "particles3d",
+      "start": 0,
+      "life": 12,
+      "speed": {
+        "min": 0,
+        "max": 0
+      },
+      "angle": {
+        "min": -360,
+        "max": 360
+      },
+      "gravity": [0,0,0],
+      "scale": {
+        "min": 0.8,
+        "max": 0.8
+      },
+      "color": [1,1.6,1.8,1],
+      "align_y": false,
+      "amount": 1,
+      "collision": null,
+      "color_ramp": [[0,"#ffffffff"],[1,"#000000ff"]],
+      "damping": {
+        "min": 0,
+        "max": 0
+      },
+      "direction": [1,0,0],
+      "draw": {
+        "mesh": "quad",
+        "size": [1,1]
+      },
+      "emission": {
+        "shape": "point"
+      },
+      "explosiveness": 1,
+      "life_random": 0,
+      "local_coords": false,
+      "material": {
+        "blend": "add",
+        "texture": "demo/Textures/Beam01.png",
+        "billboard": "particles",
+        "cull": "back",
+        "priority": 2
+      },
+      "name": "Flash",
+      "one_shot": true,
+      "radial_accel": {
+        "min": 0,
+        "max": 0
+      },
+      "randomness": 0,
+      "spread": 45,
+      "transform": [1,0,0,0,1,0,0,0,1,0,0,0],
+      "turbulence": null
+    },
+    {
+      "type": "particles3d",
+      "start": 0,
+      "life": 48,
+      "speed": {
+        "min": 0,
+        "max": 0
+      },
+      "angle": {
+        "min": -360,
+        "max": 360
+      },
+      "gravity": [0,0,0],
+      "scale": {
+        "min": 1.7,
+        "max": 1.7
+      },
+      "color": [0,0,0,0.851],
+      "align_y": false,
+      "alpha_curve": [[0,0],[0.067,0.669],[0.133,0.978],[0.2,0.992],[0.267,0.953],[0.333,0.886],[0.4,0.798],[0.467,0.693],[0.533,0.579],[0.6,0.461],[0.667,0.345],[0.733,0.236],[0.8,0.142],[0.867,0.067],[0.933,0.018],[1,0]],
+      "amount": 1,
+      "collision": null,
+      "damping": {
+        "min": 0,
+        "max": 0
+      },
+      "direction": [1,0,0],
+      "draw": {
+        "mesh": "quad",
+        "size": [1,1]
+      },
+      "emission": {
+        "shape": "point"
+      },
+      "explosiveness": 1,
+      "life_random": 0,
+      "local_coords": false,
+      "material": {
+        "blend": "mix",
+        "texture": "demo/Textures/Beam01.png",
+        "billboard": "particles",
+        "cull": "back",
+        "priority": -1
+      },
+      "name": "BeamDark",
+      "one_shot": true,
+      "radial_accel": {
+        "min": 0,
+        "max": 0
+      },
+      "randomness": 0,
+      "spread": 45,
+      "transform": [1,0,0,0,1,0,0,0,1,0,0,0],
+      "turbulence": null
+    },
+    {
+      "type": "particles3d",
+      "start": 0,
+      "life": 30,
+      "speed": {
+        "min": 2,
+        "max": 3
+      },
+      "angle": {
+        "min": 0,
+        "max": 0
+      },
+      "gravity": [0,0,0],
+      "scale": {
+        "min": 0.1,
+        "max": 0.25,
+        "curve": [[0,0],[0.067,0.719],[0.133,0.997],[0.2,0.967],[0.267,0.912],[0.333,0.836],[0.4,0.743],[0.467,0.64],[0.533,0.53],[0.6,0.419],[0.667,0.311],[0.733,0.212],[0.8,0.127],[0.867,0.06],[0.933,0.016],[1,0]]
+      },
+      "color": [2,3,4.5,1],
+      "align_y": true,
+      "amount": 10,
+      "collision": null,
+      "color_ramp": [[0,"#ffffffff"],[1,"#000000ff"]],
+      "damping": {
+        "min": 0,
+        "max": 0
+      },
+      "direction": [1,0,0],
+      "draw": {
+        "mesh": "quad",
+        "size": [0.2,1]
+      },
+      "emission": {
+        "radius": 0.2,
+        "shape": "sphere"
+      },
+      "explosiveness": 1,
+      "life_random": 0,
+      "local_coords": false,
+      "material": {
+        "blend": "add",
+        "texture": "demo/Textures/Beam01.png",
+        "billboard": "none",
+        "cull": "back",
+        "priority": 0
+      },
+      "name": "ParticlesBurstBright",
+      "one_shot": true,
+      "radial_accel": {
+        "min": 0,
+        "max": 0
+      },
+      "randomness": 0,
+      "spread": 45,
+      "transform": [1,0,0,0,1,0,0,0,1,0,0,0.194093],
+      "turbulence": null
+    },
+    {
+      "type": "particles3d",
+      "start": 0,
+      "life": 30,
+      "speed": {
+        "min": 2,
+        "max": 3
+      },
+      "angle": {
+        "min": 0,
+        "max": 0
+      },
+      "gravity": [0,0,0],
+      "scale": {
+        "min": 0.15,
+        "max": 0.3,
+        "curve": [[0,0],[0.067,0.719],[0.133,0.997],[0.2,0.967],[0.267,0.912],[0.333,0.836],[0.4,0.743],[0.467,0.64],[0.533,0.53],[0.6,0.419],[0.667,0.311],[0.733,0.212],[0.8,0.127],[0.867,0.06],[0.933,0.016],[1,0]]
+      },
+      "color": [0,0,0,1],
+      "align_y": true,
+      "alpha_curve": [[0,1],[0.067,0.987],[0.133,0.951],[0.2,0.896],[0.267,0.825],[0.333,0.741],[0.4,0.648],[0.467,0.55],[0.533,0.45],[0.6,0.352],[0.667,0.259],[0.733,0.175],[0.8,0.104],[0.867,0.049],[0.933,0.013],[1,0]],
+      "amount": 10,
+      "collision": null,
+      "damping": {
+        "min": 0,
+        "max": 0
+      },
+      "direction": [1,0,0],
+      "draw": {
+        "mesh": "quad",
+        "size": [0.2,1]
+      },
+      "emission": {
+        "radius": 0.2,
+        "shape": "sphere"
+      },
+      "explosiveness": 1,
+      "life_random": 0,
+      "local_coords": false,
+      "material": {
+        "blend": "mix",
+        "texture": "demo/Textures/Beam01.png",
+        "billboard": "none",
+        "cull": "back",
+        "priority": 0
+      },
+      "name": "ParticlesBurstDark",
+      "one_shot": true,
+      "radial_accel": {
+        "min": 0,
+        "max": 0
+      },
+      "randomness": 0,
+      "spread": 45,
+      "transform": [1,0,0,0,1,0,0,0,1,0,0,0.194093],
+      "turbulence": null
+    }
+  ]
+}

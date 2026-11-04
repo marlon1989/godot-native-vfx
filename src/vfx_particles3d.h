@@ -25,10 +25,13 @@ typedef struct {
 
 /* Zera a camada e põe o RNG da seed do efeito e do índice da camada (como as 2D). */
 void vfx_p3d_reset(VfxSim3d *s, unsigned int effect_seed, int layer);
-/* Um passo de 1/60 s da camada `l` no quadro `frame` (nascimentos quando frame - start = 0). Usa o chão e a velocidade de `e`. */
+/* Um passo de 1/60 s da camada `l` no quadro `frame` (nascimentos quando frame - start = 0). Usa o chão de `e`; a
+ * velocidade do emissor só entra se a camada segue (follow, Fase 6G). Não é chamada depois do end da camada. */
 void vfx_p3d_step(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame);
 /* Origem do emissor no quadro `frame`: a origem do transform mais velocity · frame/60 (3 floats em `out`). */
-void vfx_p3d_origin(const VfxEffect *e, const float *transform, int frame, float *out);
+void vfx_p3d_origin(const float *transform, const float *velocity, int frame, float *out);
+/* Velocidade que a camada usa: a do efeito se segue o emissor (follow), senão zero (Fase 6G). */
+const float *vfx_layer_velocity(const VfxEffect *e, const VfxLayer *l);
 /* Estado da camada (NULL se não for particles3d); para testes e desenho. */
 const VfxSim3d *vfx_layer_sim3d(int layer);
 

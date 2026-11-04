@@ -41,7 +41,7 @@ void vfx_trail3d_step(VfxTrailSim3d *s, const VfxEffect *e, const VfxLayer *l, i
         s->count--;
     }
     g = &s->seg[s->count++];
-    vfx_p3d_origin(e, t->transform, frame, g->c);
+    vfx_p3d_origin(t->transform, vfx_layer_velocity(e, l), frame, g->c);
     for (int i = 0; i < 3; i++) g->h[i] = t->transform[1 + 3 * i];
 }
 

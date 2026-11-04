@@ -12,7 +12,13 @@ function inicioDaCamada(camada) { return camada.start || 0; }
 // emissão contínua (rate) dura até o fim do efeito; particles3d com one_shot: a última partícula nasce em
 // life·(1 − explosiveness) e vive life, então acaba em start + life·(2 − explosiveness); sem one_shot, até o
 // fim do efeito. Shader, rastro e tela: até o fim do efeito.
+// end (Fase 6G): a camada para no quadro end, então a barra não passa dele.
 function fimDaCamada(camada, duracao) {
+  var fim = fimSemEnd(camada, duracao);
+  return camada.end ? Math.min(fim, camada.end) : fim;
+}
+
+function fimSemEnd(camada, duracao) {
   var inicio = inicioDaCamada(camada);
   if (camada.type === "flipbook") return inicio + camada.frames * TIMELINE_FPS / camada.fps;
   if (camada.type === "flash") return inicio + camada.frames;

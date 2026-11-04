@@ -275,7 +275,8 @@ test("6D: todo material de shader da demo traz as texturas do seu shader (nenhum
       for (const nome of SAMPLERS[m.shader]) assert.ok(m.uniforms[nome], rel + " " + c.name + ": " + nome);
     }
   }
-  assert.equal(usados, 17, "17 GPUParticles3D com ShaderMaterial nos prefabs (3 + 5 + 4 + 1 + 4)");
+  // 6G: o Projectile01 agora traz o impacto composto, e o Fire dele (ShaderMaterial) entra no conjunto: 3 + 5 + 5 + 1 + 4.
+  assert.equal(usados, 18, "18 GPUParticles3D com ShaderMaterial nos prefabs (3 + 5 + 5 + 1 + 4)");
 });
 
 test("6D: render_priority do ShaderMaterial vira material.priority (CapsuleBright 2, CapsuleDark 1, CapsuleSmall 3, Smoke -1; AoE02 Smoke -1)", () => {

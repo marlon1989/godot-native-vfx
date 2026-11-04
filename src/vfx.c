@@ -4,6 +4,7 @@
 #include <string.h>
 #include "stage.h"
 #include "vfx_3d.h"
+#include "vfx_layer.h"
 #include "vfx_material3d.h"
 #include "vfx_particles.h"
 #include "vfx_particles3d.h"
@@ -49,12 +50,25 @@ static Texture2D sheet_texture(const char *name)
     return sheets[sheet_count++].tex;
 }
 
-/* Estado das partículas = função de (efeito, frame): refaz do frame 0 até o atual. */
+/* Zera o estado da camada i (a seed é a do efeito mais o índice). */
+static void reset_layer(int i)
+{
+    vfx_sim_reset(&sims[i], effect.seed, i);
+    vfx_p3d_reset(&sims3d[i], effect.seed, i);
+    vfx_trail3d_reset(&trails3d[i]);
+}
+
+/* Estado das partículas = função de (efeito, frame): refaz do frame 0 até o atual. Depois do end a camada fica zerada
+ * (não simula nem emite; por isso não conta partículas vivas). */
 static void sim_step_all(int f)
 {
     for (int i = 0; i < effect.layer_count; i++) {
         const VfxLayer *l = &effect.layers[i];
         if (f < l->start) continue;
+        if (!vfx_layer_live(l, f)) {
+            reset_layer(i);
+            continue;
+        }
         if (l->type == VFX_LAYER_PARTICLES) vfx_sim_step(&sims[i], &l->as.particles, f - l->start);
         if (l->type == VFX_LAYER_PARTICLES3D) vfx_p3d_step(&sims3d[i], &effect, l, f);
         if (l->type == VFX_LAYER_TRAIL3D) vfx_trail3d_step(&trails3d[i], &effect, l, f);
@@ -64,11 +78,7 @@ static void sim_step_all(int f)
 static void resim(void)
 {
     if (!has_effect) return;
-    for (int i = 0; i < effect.layer_count; i++) {
-        vfx_sim_reset(&sims[i], effect.seed, i);
-        vfx_p3d_reset(&sims3d[i], effect.seed, i);
-        vfx_trail3d_reset(&trails3d[i]);
-    }
+    for (int i = 0; i < effect.layer_count; i++) reset_layer(i);
     for (int f = 0; f <= frame; f++) sim_step_all(f);
 }
 
@@ -275,7 +285,7 @@ static void draw_layers(Texture2D target, Vector2 center)
     for (int i = 0; has_effect && i < effect.layer_count; i++) {
         const VfxLayer *l = &effect.layers[i];
         int elapsed = frame - l->start;
-        if (elapsed < 0) continue;
+        if (!vfx_layer_live(l, frame)) continue;
         if (l->type == VFX_LAYER_FLIPBOOK) draw_flipbook(&l->as.flipbook, elapsed, center);
         if (l->type == VFX_LAYER_FLASH) draw_flash(&l->as.flash, elapsed, target, center);
         if (l->type == VFX_LAYER_PARTICLES) draw_particles(&l->as.particles, &sims[i], center);

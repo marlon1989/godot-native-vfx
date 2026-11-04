@@ -1,6 +1,7 @@
 /* Camada screen: shake do palco inteiro (deslocamento sem estado) e cadeia de shaders de pós-processamento. */
 #include <math.h>
 #include <string.h>
+#include "vfx_layer.h"
 #include "vfx_particles.h"
 #include "vfx_screen.h"
 #include "vfx_shader.h"
@@ -87,7 +88,7 @@ static RenderTexture2D chain(const VfxEffect *e, int frame, RenderTexture2D src,
     for (int i = 0; e && i < e->layer_count; i++) {
         const VfxLayer *l = &e->layers[i];
         int elapsed = frame - l->start;
-        if (l->type != VFX_LAYER_SCREEN || elapsed < 0 || !l->as.screen.post.shader[0]) continue;
+        if (l->type != VFX_LAYER_SCREEN || !vfx_layer_live(l, frame) || !l->as.screen.post.shader[0]) continue;
         if (post_pass(src, pp[*k], &l->as.screen.post, elapsed)) {
             src = pp[*k];
             *k ^= 1;
@@ -102,7 +103,7 @@ static Vector2 total_shake(const VfxEffect *e, int frame)
     Vector2 sum = {0, 0};
     for (int i = 0; e && i < e->layer_count; i++) {
         const VfxLayer *l = &e->layers[i];
-        if (l->type != VFX_LAYER_SCREEN) continue;
+        if (l->type != VFX_LAYER_SCREEN || !vfx_layer_live(l, frame)) continue;
         Vector2 d = vfx_screen_shake(&l->as.screen, e->seed, i, frame - l->start);
         sum.x += d.x;
         sum.y += d.y;

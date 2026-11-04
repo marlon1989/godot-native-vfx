@@ -408,8 +408,9 @@ static int parse_layer(Ctx *c, const cJSON *o, int idx, VfxLayer *l)
     char type[VFX_NAME_LEN];
     double start = 0;
     if (get_str(&w, "type", 1, type) || get_num(&w, "start", 0, &start)) return 1;
-    if (start < 0 || start > 1e6) return bad_field(&w, "start");
+    if (start < 0 || start > 1e6 || start != floor(start)) return bad_field(&w, "start");
     l->start = (int)start;
+    if (parse_end_follow(&w, type, start, l)) return 1;
     return parse_by_type(&w, type, l);
 }
 

@@ -3,6 +3,7 @@
 // Regras e defaults: PLANO_VFX.md, "Fase 6: formato 3D".
 var GodotImport = (function () {
   var tscn = typeof module !== "undefined" ? require("./godot_tscn.js") : GodotTscn;
+  var prefab = typeof module !== "undefined" ? require("./godot_prefab.js") : GodotPrefab;
   var FPS = 60;
   var BLEND = ["mix", "add", "sub", "mul"];
   var BILLBOARD = ["none", "enabled", "fixed_y", "particles"];
@@ -384,10 +385,13 @@ var GodotImport = (function () {
   }
 
   // Raiz com ProjectileMove.gd: anda para -Z (o FORWARD do Godot) a `speed` por segundo; outra raiz não anda.
+  // speed precisa ser finito e diferente de 0 (C-09).
   function velocidadeDaRaiz(raiz, r) {
     var sc = raiz && raiz.props.script;
     if (!sc || sc.ref !== "ext" || !/ProjectileMove\.gd$/.test(r.exts[sc.id].path)) return null;
-    return [0, 0, 0 - opt(raiz.props.speed, 10)]; // 10 é o padrão de ProjectileMove.gd (speed = 10.0)
+    var speed = opt(raiz.props.speed, 10); // 10 é o padrão de ProjectileMove.gd (speed = 10.0)
+    if (!Number.isFinite(speed) || speed === 0) throw new Error("ProjectileMove: speed " + speed + " inválido (finito e diferente de 0)");
+    return [0, 0, 0 - speed];
   }
 
   // ProjectileMove.gd: os rastros de `trails` ficam parados (speed_scale = 0) por delay_trails_start segundos e depois
@@ -420,9 +424,11 @@ var GodotImport = (function () {
 
   // Objeto do efeito a partir do texto de um .tscn. Só o GPUParticles3D e o trail viram camada.
   // ler(res://...) devolve o texto de um arquivo do projeto (os .tres de shader); sem ele, shader externo é erro.
-  function importarTscn(texto, id, ler) {
+  // pilha: caminhos dos prefabs que contêm este arquivo (ciclo e profundidade, em godot_prefab.js).
+  function importarTscn(texto, id, ler, pilha) {
     var r = tscn.indexar(texto);
     r.ler = ler;
+    r.pilha = pilha || [];
     var raiz = r.nos.find(function (n) { return n.pai === undefined; });
     var atrasos = (raiz && raiz.props.delays) || {};
     var camadas = [];
@@ -437,7 +443,10 @@ var GodotImport = (function () {
     var caixa = r.nos.find(function (n) { return n.tipo === "GPUParticlesCollisionBox3D"; });
     if (caixa) e.floor = chao(caixa, r);
     var vel = velocidadeDaRaiz(raiz, r);
-    if (vel) e.motion = { velocity: vel };
+    if (vel) {
+      e.motion = { velocity: vel };
+      prefab.componer(e, raiz, r, importarTscn);
+    }
     var glow = glowDoAmbiente(r);
     if (glow) e.glow = glow;
     return e;

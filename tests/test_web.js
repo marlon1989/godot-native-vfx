@@ -101,6 +101,12 @@ test("fimDaCamada: calculado à mão para cada tipo", () => {
 });
 
 // Fase 6C: one_shot acaba em start + life·(2 − explosiveness); sem one_shot, vai até o fim do efeito.
+test("fimDaCamada: end corta a barra (Fase 6G); end além do fim natural não estende", () => {
+  assert.equal(fimDaCamada({ type: "flipbook", start: 2, frames: 8, fps: 10, end: 30 }, 48), 30); // natural 50
+  assert.equal(fimDaCamada({ type: "flash", start: 5, frames: 12, end: 200 }, 48), 17); // natural 17
+  assert.equal(fimDaCamada({ type: "particles", start: 0, burst: 3, life: { min: 100, max: 100 }, end: 20 }, 48), 20);
+});
+
 test("fimDaCamada: particles3d com one_shot acaba na última emissão; sem one_shot, até o fim do efeito", () => {
   assert.equal(fimDaCamada({ type: "particles3d", start: 30, life: 36, one_shot: true, explosiveness: 1 }, 390), 66);
   assert.equal(fimDaCamada({ type: "particles3d", start: 0, life: 40, one_shot: true, explosiveness: 0 }, 390), 80);

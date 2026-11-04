@@ -1,0 +1,13 @@
+tests/fixtures/6g/import_Prefabs_AoE01.json 1339099 bf4dd3f91c99fb9d
+tests/fixtures/6g/import_Prefabs_AoE02.json 1360755 7d2e13e0b34d5016
+tests/fixtures/6g/import_Prefabs_vfx_Projectile01_Impact.json 442367 94d89d11302470ca
+tests/fixtures/6g/import_Prefabs_vfx_Projectile01_Muzzle.json 101329 0f310f2325d478a2
+tests/fixtures/6g/import_Prefabs_vfx_Projectile02_Impact.json 456162 deb3ec85ce1162bb
+tests/fixtures/6g/import_Prefabs_vfx_Projectile02_Muzzle.json 84320 a1d1e06f59ffaa84
+tests/fixtures/6g/import_Scenes_VFX_AoE.json 44720 be787014b765619e
+tests/fixtures/6g/import_Scenes_VFX_Projectile.json 44720 be787014b765619e
+tests/fixtures/6g/import_Scenes_VFX_Sparks.json 66237 8dba18ede7173044
+vfx/aura.json 93612 7e297a92bfd45a9e
+vfx/impacto.json 27805 f0c5d5c36a8dc468
+vfx/projetil.json 9000 e4a446cb904824c8
+vfx/teste.json 37230 837e8db8d0ee4bcc
