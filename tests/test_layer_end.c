@@ -71,6 +71,30 @@ static void test_end_accepts(void)
     check(parse2d("\"start\":0") == 0 && fx.layers[0].end == 0, "T-05 end ausente = nunca (0)");
 }
 
+/* C-A05: start é inteiro em [0, 1e6] (cada limite é individual); end é inteiro em (start, 1e6]. Os dois limites são
+ * testados nos valores exatos da fronteira: 1e6 passa, 1e6+1 e -1 são recusados. */
+static void test_start_fronteira(void)
+{
+    check(parse2d("\"start\":999999,\"end\":1000000") == 0, "C-A05 start 999999 e end 1e6 passam");
+    check(fx.layers[0].start == 999999 && fx.layers[0].end == 1000000, "C-A05 start e end guardados nos limites");
+    check(parse2d("\"start\":1000000") == 0 && fx.layers[0].start == 1000000, "C-A05 start = 1e6 passa");
+    recusa2d("\"start\":1000000,\"end\":1000000", "end", "C-A05 end = start = 1e6 recusado");
+    recusa2d("\"start\":1000001", "start", "C-A05 start = 1e6+1 recusado");
+    recusa2d("\"start\":2.5", "start", "C-A05 start não inteiro recusado");
+    recusa2d("\"start\":-1", "start", "C-A05 start negativo recusado");
+}
+
+/* C-A06 (caracterização, sem mutante de produção): start 1e6 com life 1e6 na 3D parseia e a soma 2e6 cabe em int. O
+ * parser não checa start + vida; se isso virar requisito, é mudança de produção fora do Lote A. */
+static void test_start_com_vida(void)
+{
+    static const char *J = "{\"id\":\"e\",\"duration\":60,\"seed\":1,\"layers\":[{\"type\":\"particles3d\","
+                           "\"start\":1000000,\"amount\":1,\"life\":1000000}]}";
+    int rc = vfx_parse(J, &fx, err, sizeof err);
+    check(rc == 0 && fx.layers[0].start + fx.layers[0].as.particles3d.life == 2000000,
+          "C-A06 start 1e6 + life 1e6 parseia e a soma 2e6 é representável");
+}
+
 /* T-05: follow não booleano é recusado; em camada 2D também; padrão true na 3D. */
 static void test_follow(void)
 {
@@ -176,6 +200,8 @@ int main(void)
     test_end_accepts();
     test_follow();
     test_layer_cap();
+    test_start_fronteira();
+    test_start_com_vida();
     if (!gpu_open("layer_end")) return ok ? SKIP_CODE : 1; /* falha de parser não vira SKIP */
     Texture2D sprite = LoadTexture("sprites/teste.png");
     test_end_pixels(sprite);

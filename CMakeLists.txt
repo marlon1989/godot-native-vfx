@@ -61,7 +61,7 @@ target_compile_options(test_sprite PRIVATE ${VFX_WARNINGS})
 add_test(NAME sprite_desenhado COMMAND test_sprite WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(sprite_desenhado PROPERTIES SKIP_RETURN_CODE 77)
 
-foreach(t vfx_json vfx_json3d gradient2d material3d flipbook flash loop rng curve particles particles3d set_param strip particle_draw shader_meta shader_header shader pause stage_bg trail trail_draw screen draw3d motion3d trail3d draw_trail3d glow hdr layer_end layers32 follow3d baseline6g)
+foreach(t vfx_json vfx_json3d gradient2d material3d flipbook flash loop rng curve particles particles3d set_param strip particle_draw shader_meta shader_header shader pause stage_bg trail trail_draw screen draw3d motion3d trail3d draw_trail3d glow hdr hdr_dissolve layer_end layer_end_draw layers32 follow3d baseline6g)
     add_executable(test_${t} tests/test_${t}.c)
     target_link_libraries(test_${t} PRIVATE stage vfxcore)
     target_compile_options(test_${t} PRIVATE ${VFX_WARNINGS})

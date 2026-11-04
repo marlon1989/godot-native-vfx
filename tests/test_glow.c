@@ -257,18 +257,57 @@ static int test_sem_glow(void)
     return ok;
 }
 
-/* NaN em um pixel da cena contribui 0: nenhum vizinho muda em relação à mesma cena sem glow. */
+/* Todos os pixels iguais entre a e b, exceto (ex, ey). */
+static int imagem_igual_exceto(Image a, Image b, int ex, int ey)
+{
+    for (int y = 0; y < HEIGHT; y++)
+        for (int x = 0; x < WIDTH; x++)
+            if (!(x == ex && y == ey) && !mesmo_pixel(px(a, x, y), px(b, x, y))) return 0;
+    return 1;
+}
+
+/* No pixel do NaN, r, b e alfa devem bater com a cena sem glow; o G não é afirmado: NaN convertido para 8 bits é
+ * indefinido na GPU. */
+static int mesmo_pixel_nan(Color a, Color b) { return a.r == b.r && a.b == b.b && a.a == b.a; }
+
+/* NaN em um pixel da cena contribui 0 para toda a imagem: só o próprio pixel do NaN pode diferir da cena sem glow. */
 static int test_nan(void)
 {
     Image com = render(COM_GLOW(LIGADO), scene_nan, BLACK), sem = render(SEM_GLOW, scene_nan, BLACK);
-    int diferentes = 0;
-    for (int y = 170; y <= 190; y++)
-        for (int x = 310; x <= 330; x++)
-            if (!(x == 320 && y == 180) && !mesmo_pixel(px(com, x, y), px(sem, x, y))) diferentes++;
-    if (diferentes) printf("  %d vizinhos do pixel NaN mudaram com o glow\n", diferentes);
+    int ok = ck(imagem_igual_exceto(com, sem, 320, 180), "NaN na cena não muda nenhum outro pixel do glow");
+    ok &= ck(mesmo_pixel_nan(px(com, 320, 180), px(sem, 320, 180)), "pixel do NaN: r, b e alfa iguais à cena sem glow");
     UnloadImage(com);
     UnloadImage(sem);
-    return ck(diferentes == 0, "NaN na cena não contamina os vizinhos");
+    return ok;
+}
+
+/* Cena do halo: o bloco 8x8 (cor 4) e um NaN a 3 px da borda dele. O kernel do glow amostra ±2 px, então o NaN fica
+ * dentro do alcance: os pixels que o bloco ilumina (x = 314, 315) são vizinhos do NaN. */
+#define NAN_HALO_X 313
+static void scene_block_e_nan(void)
+{
+    scene_block();
+    BeginShaderMode(nan_sh);
+    DrawRectangle(NAN_HALO_X, 180, 1, 1, WHITE);
+    EndShaderMode();
+}
+
+/* Com halo presente, o NaN contribui 0: a cena com o NaN e a só com o bloco dão a mesma imagem, salvo o pixel do NaN.
+ * Não vácuo: sem o NaN, o halo chega ao pixel (314,180), vizinho direto do NaN. */
+static int test_nan_com_halo(void)
+{
+    Image a, b;
+    Color v;
+    int ok;
+    g_c[0] = g_c[1] = g_c[2] = 4;
+    a = render(COM_GLOW(FORTE), scene_block_e_nan, BLACK);
+    b = render(COM_GLOW(FORTE), scene_block, BLACK);
+    v = px(b, NAN_HALO_X + 1, 180);
+    ok = ck(halo(b) > 0 && v.r + v.g + v.b > 0, "sem NaN: o halo chega ao pixel (314,180), vizinho do NaN");
+    ok &= ck(imagem_igual_exceto(a, b, NAN_HALO_X, 180), "NaN dentro do halo não muda nenhum pixel, salvo o dele");
+    UnloadImage(a);
+    UnloadImage(b);
+    return ok;
 }
 
 /* Determinismo: o mesmo quadro duas vezes dá os mesmos bytes. */
@@ -369,7 +408,7 @@ int main(void)
     nan_sh = LoadShaderFromMemory(NULL, NAN_FS);
     ok = ck(vfx_load_shader("inverte", INVERTE) == 0 && vfx_load_shader("bloco", BLOCO) == 0, "carregar shaders de apoio");
     ok &= test_monotonia() & test_limiar() & test_intensidade() & test_levels();
-    ok &= test_alfa() & test_sem_glow() & test_nan() & test_determinismo();
+    ok &= test_alfa() & test_sem_glow() & test_nan() & test_nan_com_halo() & test_determinismo();
     ok &= test_ordem() & test_carga_recusada() & test_tira();
     UnloadTexture(sprite);
     CloseWindow();
