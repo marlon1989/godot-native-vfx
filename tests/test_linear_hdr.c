@@ -1,6 +1,7 @@
-/* Fase 6H-H1, albedo e vértice em linear (GPU): a tabela da seção 1.4 do contrato, conferida contra um oráculo do próprio
- * teste (pow do libm sobre os texels do PNG original), o teto do tint (8) e a igualdade do srgb com e sem vertex_srgb.
- * Sem GPU, SKIP. A tolerância da tabela é ±2 (TOL) e não aumenta; o oráculo e a tabela batem em ±0,5. */
+/* Fase 6H-H1/H3, albedo e vértice em linear (GPU): a tabela de N1 conferida contra um oráculo do próprio teste (pow do
+ * libm sobre os texels de bandas_h3.png, 256 px, sem redução pelo runtime), o teto do tint (1024, depois da 2a conversão: C-H3-07) e a igualdade do srgb com
+ * e sem vertex_srgb. Em linear, H3 (dupla conversão). Sem GPU, SKIP. A tolerância da tabela é ±2 (TOL) e não aumenta; o
+ * oráculo e a tabela batem em ±0,5. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,22 +14,24 @@
 #define RADIOS 4
 #define MODOS 3     /* 0 = srgb, 1 = linear com vertex_srgb true, 2 = linear com vertex_srgb false */
 
-/* Partícula de N1: um quad 1x1, parado na origem, com Beam01 aditiva. A câmera fica a 0,5/tan(25°) do quad. */
+/* Partícula de N1: um quad 1x1, parado na origem, com bandas_h3.png aditiva. A câmera fica a 0,5/tan(25°) do quad. */
 #define CABECA "{\"id\":\"n\",\"duration\":60,\"seed\":1,%s\"camera\":{\"position\":[0,0,1.0722535],\"target\":[0,0,0],\"fov\":50}," \
                "\"layers\":[{\"type\":\"particles3d\",\"life\":60,\"amount\":1,\"one_shot\":true,\"gravity\":[0,0,0]," \
                "\"speed\":{\"min\":0,\"max\":0},\"draw\":{\"mesh\":\"quad\",\"size\":[1,1]},%s}]}"
 #define LINEAR "\"color_space\":\"linear\","
-#define MAT_BEAM "\"color\":[4.5,3,2,1],\"material\":{\"texture\":\"demo/Textures/Beam01.png\",\"blend\":\"add\",\"cull\":\"disabled\""
-#define COR_DO_TESTE_8 "\"color\":[8,8,8,1],\"material\":{\"texture\":\"demo/Textures/Beam01.png\",\"blend\":\"add\",\"cull\":\"disabled\",\"vertex_srgb\":true}"
-#define COR_DO_TESTE_16 "\"color\":[16,16,16,1],\"material\":{\"texture\":\"demo/Textures/Beam01.png\",\"blend\":\"add\",\"cull\":\"disabled\",\"vertex_srgb\":true}"
-#define COR_PRETA "\"color\":[0,0,0,1],\"material\":{\"texture\":\"demo/Textures/Beam01.png\",\"blend\":\"add\",\"cull\":\"disabled\",\"vertex_srgb\":true}"
+#define MAT_BEAM "\"color\":[4.5,3,2,1],\"material\":{\"texture\":\"testes/bandas_h3.png\",\"blend\":\"add\",\"cull\":\"disabled\""
+#define COR_DO_TESTE_8 "\"color\":[8,8,8,1],\"material\":{\"texture\":\"testes/bandas_h3.png\",\"blend\":\"add\",\"cull\":\"disabled\",\"vertex_srgb\":true}"
+#define COR_DO_TESTE_16 "\"color\":[16,16,16,1],\"material\":{\"texture\":\"testes/bandas_h3.png\",\"blend\":\"add\",\"cull\":\"disabled\",\"vertex_srgb\":true}"
+#define COR_PRETA "\"color\":[0,0,0,1],\"material\":{\"texture\":\"testes/bandas_h3.png\",\"blend\":\"add\",\"cull\":\"disabled\",\"vertex_srgb\":true}"
 
-static const int RAIOS[RADIOS] = {0, 300, 400, 430};
-/* Tabela da seção 1.4 do contrato: (R, G, B) por raio e modo. O g dos raios é o alfa (= RGB) da textura. */
+/* Posições (x, y = centro) de quatro faixas de bandas_h3.png (256 px, esticada no quad de 1024): 255, 120, 31 e 12. */
+static const int RAIOS[RADIOS] = {128, 384, 640, 896};
+/* Tabela: (R, G, B) por raio e modo. O cinza dos raios é o RGB = alfa da textura (faixa de bandas_h3.png; a Beam01 é reduzida a 512 px pelo load_3d e não serve de oráculo). srgb é o do H1; os dois
+ * linear são o H3 (C-H3-04: s2l(rgb) × base × alfa, com teto 1024 no vertex_srgb), calculados por canal_ref deste teste. */
 static const int TABELA[MODOS][RADIOS][3] = {
     {{255, 255, 255}, {253, 170, 113}, {17, 11, 8}, {3, 2, 1}},
-    {{255, 255, 255}, {255, 255, 177}, {67, 40, 23}, {17, 7, 3}},
-    {{255, 255, 255}, {169, 141, 117}, {21, 16, 11}, {3, 2, 1}},
+    {{255, 255, 255}, {255, 255, 255}, {255, 215, 75}, {117, 75, 21}},
+    {{255, 255, 255}, {255, 255, 177}, {67, 40, 22}, {17, 7, 3}},
 };
 static const double COR[3] = {4.5, 3, 2}; /* cor de MAT_BEAM */
 
@@ -59,18 +62,25 @@ static double l2s_ref(double x)
     return x < 0.0031308 ? 12.92 * x : 1.055 * pow(x, 1 / 2.4) - 0.055;
 }
 
-/* Vértice de 8 bits: o byte de cor/8 (round) volta a ser cor/8 × 255/255, como o tint_of do vfx_3d.c. */
+/* srgb: o vértice leva cor/8 em byte (round), e o shader volta ×8, como o tint_of do vfx_3d.c. */
 static double tint_ref(double cor)
 {
     int b = (int)(cor / 8.0 * 255.0 + 0.5);
     return b / 255.0 * 8.0;
 }
 
-/* Canal em [0, 1] com albedo rgb, alfa a e tint v (cor do vértice já ×8). vtx = 1 converte o tint de sRGB. */
-static double canal_ref(double rgb, double a, double v, int modo)
+/* Linear (C-H3-02): a cor-base é s2l do canal limitado a [0, 8]; o vértice da partícula de N1 não tem rampa (1). */
+static double base_ref(double cor) { return s2l_ref(cor > 0 ? (cor > 8 ? 8 : cor) : 0); }
+
+/* Canal em [0, 1] com albedo rgb, alfa a e cor da camada. srgb: rgb × tint × a. Linear (C-H3-04): s2l(rgb) × tint × a, com
+ * tint = base (vertex_srgb false) ou min(s2l(base), 1024) (vertex_srgb true, C-H3-07). */
+static double canal_ref(double rgb, double a, double cor, int modo)
 {
-    if (modo == 0) return clamp01(rgb * v * a);
-    return l2s_ref(s2l_ref(rgb) * (modo == 1 ? s2l_ref(v) : v) * a);
+    double tint;
+    if (modo == 0) return clamp01(rgb * tint_ref(cor) * a);
+    tint = base_ref(cor);
+    if (modo == 1) tint = fmin(s2l_ref(tint), 1024.0);
+    return l2s_ref(s2l_ref(rgb) * tint * a);
 }
 
 /* Cena de um JSON com a câmera de N1: o efeito no frame 0 sobre preto, pós para 8 bits, na ordem da tela. */
@@ -98,8 +108,8 @@ static Image render(const char *json)
 
 static Color px(Image img, int x, int y) { return ((Color *)img.data)[y * img.width + x]; }
 
-/* Texel do PNG original (1024 px) no raio r, na linha do centro: o mesmo texel que a GPU amostra no pixel. */
-static Color texel(int r) { return px(beam, CENTRO + r, CENTRO); }
+/* Texel da faixa em x (tela de 1024 px sobre a textura de 256): o mesmo texel que a GPU amostra no pixel, sem redução. */
+static Color texel(int x) { return px(beam, x * beam.width / CENA, beam.height / 2); }
 
 /* Compara um pixel com a tabela (±TOL) e com o oráculo (±0,5 entre os dois), canal a canal. */
 static int confere(Color got, Color t, int i, int modo)
@@ -107,7 +117,7 @@ static int confere(Color got, Color t, int i, int modo)
     int gotv[3] = {got.r, got.g, got.b}, ok_pixel = 1;
     for (int c = 0; c < 3; c++) {
         double rgb = (c == 0 ? t.r : c == 1 ? t.g : t.b) / 255.0;
-        double ref = 255.0 * canal_ref(rgb, t.a / 255.0, tint_ref(COR[c]), modo);
+        double ref = 255.0 * canal_ref(rgb, t.a / 255.0, COR[c], modo);
         int tab = TABELA[modo][i][c];
         if (fabs(ref - tab) > 0.5 || abs(gotv[c] - tab) > TOL) {
             printf("  modo %d, r=%d, canal %d: obtido %d, tabela %d, oráculo %.2f\n", modo, RAIOS[i], c, gotv[c], tab, ref);
@@ -128,20 +138,21 @@ static int test_tabela(void)
         Image img;
         snprintf(json, sizeof json, CABECA, CS[m], RESTO[m]);
         img = render(json);
-        for (int i = 0; i < RADIOS; i++) ok_modo &= confere(px(img, CENTRO + RAIOS[i], CENTRO), texel(RAIOS[i]), i, m);
+        for (int i = 0; i < RADIOS; i++) ok_modo &= confere(px(img, RAIOS[i], CENTRO), texel(RAIOS[i]), i, m);
         UnloadImage(img);
     }
     ck(ok_modo, "N1 tabela de 1.4: srgb, linear com vertex_srgb e linear sem (±2 da GPU; oráculo ±0,5)");
     return ok_modo;
 }
 
-/* Teto (C-H1-03): o tint linear é s2l(8), não 8: no raio 430 (alfa 12/255), [8,8,8] dá o valor de s2l(8) e não o de 8.
- * [16,16,16] tem o mesmo pixel de [8,8,8] (o byte satura), e [0,0,0] dá preto. */
+/* Teto (C-H1-03, H3): a cor-base linear é s2l(8) = 131,4 e o tint vertex_srgb é min(s2l(131,4), 1024) = 1024, não 8 nem
+ * 107 061: no raio 430 (alfa 12/255), [8,8,8] dá o valor de 1024 e não o de 8. [16,16,16] tem o mesmo pixel de [8,8,8]
+ * (o teto da cor da camada), e [0,0,0] dá preto. */
 static int test_teto(void)
 {
     char json[1200];
     Image a, b, z;
-    Color p8, p16, p0, t = texel(430);
+    Color p8, p16, p0, t = texel(RAIOS[3]);
     int ok_teto;
     double ref8 = 255.0 * canal_ref(t.r / 255.0, t.a / 255.0, 8.0, 1);
     snprintf(json, sizeof json, CABECA, LINEAR, COR_DO_TESTE_8);
@@ -150,15 +161,15 @@ static int test_teto(void)
     b = render(json);
     snprintf(json, sizeof json, CABECA, LINEAR, COR_PRETA);
     z = render(json);
-    p8 = px(a, CENTRO + 430, CENTRO);
-    p16 = px(b, CENTRO + 430, CENTRO);
-    p0 = px(z, CENTRO + 430, CENTRO);
+    p8 = px(a, RAIOS[3], CENTRO);
+    p16 = px(b, RAIOS[3], CENTRO);
+    p0 = px(z, RAIOS[3], CENTRO);
     ok_teto = fabs(p8.r - ref8) <= TOL && fabs(p8.g - ref8) <= TOL && fabs(p8.b - ref8) <= TOL;
-    ck(ok_teto, "T-H1-N2 [8,8,8] no raio 430 segue s2l(8), não 8");
+    ck(ok_teto, "T-H1-N2 [8,8,8] no raio 430 segue o tint de H3 (teto 1024), não 8");
     if (!ok_teto) printf("  obtido (%d,%d,%d), oráculo %.2f\n", p8.r, p8.g, p8.b, ref8);
     ck(p16.r == p8.r && p16.g == p8.g && p16.b == p8.b, "T-H1-N2 [16,16,16] tem o pixel de [8,8,8] (teto do byte)");
     ck(p0.r == 0 && p0.g == 0 && p0.b == 0, "T-H1-N2 cor [0,0,0] dá preto");
-    ck(px(a, CENTRO, CENTRO).r == 255, "T-H1-N2 [8,8,8] no centro (r=0) satura em 255");
+    ck(px(a, RAIOS[0], CENTRO).r == 255, "T-H1-N2 [8,8,8] na faixa de 255 satura em 255");
     UnloadImage(a);
     UnloadImage(b);
     UnloadImage(z);
@@ -210,9 +221,9 @@ static int test_srgb_sem_efeito(void)
 int main(void)
 {
     if (!gpu_open("test_linear_hdr")) return SKIP_CODE;
-    beam = LoadImage("sprites/demo/Textures/Beam01.png");
+    beam = LoadImage("sprites/testes/bandas_h3.png");
     ImageFormat(&beam, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8); /* Color por texel, como px() supõe */
-    ck(beam.data != NULL && beam.width == 1024 && beam.height == 1024, "Beam01.png 1024x1024 para o oráculo");
+    ck(beam.data != NULL && beam.width == 256 && beam.height == 256, "bandas_h3.png 256x256 para o oráculo");
     test_tabela();
     test_teto();
     test_srgb_sem_efeito();

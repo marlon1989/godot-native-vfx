@@ -33,7 +33,6 @@ target_link_libraries(vfx PRIVATE stage vfxcore)
 target_compile_options(vfx PRIVATE ${VFX_WARNINGS})
 
 if(EMSCRIPTEN)
-    # O raylib exporta só ccall, depois das nossas opções, e o último -sEXPORTED_RUNTIME_METHODS vence.
     get_target_property(raylib_opts raylib INTERFACE_LINK_OPTIONS)
     if(raylib_opts)
         list(FILTER raylib_opts EXCLUDE REGEX "EXPORTED_RUNTIME_METHODS")
@@ -44,7 +43,6 @@ if(EMSCRIPTEN)
         --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html
         --preload-file ${CMAKE_SOURCE_DIR}/sprites@/sprites
         --exclude-file "*/.godot*"
-        # SHELL: mantém o par junto; sem ele o CMake deduplica o --exclude-file repetido
         "SHELL:--exclude-file */sprites/testes"
         "-sEXPORTED_FUNCTIONS=_main,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_pause,_vfx_seek,_vfx_frame,_vfx_set_param,_vfx_set_uniform,_vfx_load_shader,_vfx_shader_uniforms_json,_vfx_schema_json,_vfx_capture_strip,_vfx_strip_png,_stage_set_background"
         "-sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString,HEAPU8,FS"
@@ -57,26 +55,27 @@ if(EMSCRIPTEN)
 endif()
 
 enable_testing()
+
+# Macro auxiliar para registrar testes C sem permitir skip mudo em desenvolvimento local
+macro(add_vfx_test testname)
+    add_executable(test_${testname} tests/test_${testname}.c)
+    target_link_libraries(test_${testname} PRIVATE stage vfxcore)
+    target_compile_options(test_${testname} PRIVATE ${VFX_WARNINGS})
+    add_test(NAME ${testname} COMMAND test_${testname} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    
+    # Só com VFX_ALLOW_GL_SKIP (CI sem GPU) o 77 vira skip; sem ela, o 77 é falha como qualquer exit != 0.
+    if(DEFINED ENV{VFX_ALLOW_GL_SKIP})
+        set_tests_properties(${testname} PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+endmacro()
+
 add_executable(test_sprite tests/test_sprite.c)
 target_link_libraries(test_sprite PRIVATE stage)
 target_compile_options(test_sprite PRIVATE ${VFX_WARNINGS})
 add_test(NAME sprite_desenhado COMMAND test_sprite WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-set_tests_properties(sprite_desenhado PROPERTIES SKIP_RETURN_CODE 77)
 
-foreach(t vfx_json vfx_json3d gradient2d material3d flipbook flash loop rng curve particles particles3d set_param strip particle_draw shader_meta shader_header shader pause stage_bg trail trail_draw screen draw3d motion3d trail3d draw_trail3d glow hdr hdr_dissolve layer_end layer_end_draw layers32 follow3d baseline6g glow_levels glow_godot)
-    add_executable(test_${t} tests/test_${t}.c)
-    target_link_libraries(test_${t} PRIVATE stage vfxcore)
-    target_compile_options(test_${t} PRIVATE ${VFX_WARNINGS})
-    add_test(NAME ${t} COMMAND test_${t} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-    set_tests_properties(${t} PROPERTIES SKIP_RETURN_CODE 77)
-endforeach()
-# H1 (pipeline linear): parser sem GPU, albedo/vértice e pós-processamento com GPU.
-foreach(t linear_parse linear_hdr linear_post)
-    add_executable(test_${t} tests/test_${t}.c)
-    target_link_libraries(test_${t} PRIVATE stage vfxcore)
-    target_compile_options(test_${t} PRIVATE ${VFX_WARNINGS})
-    add_test(NAME ${t} COMMAND test_${t} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-    set_tests_properties(${t} PROPERTIES SKIP_RETURN_CODE 77)
+foreach(t vfx_json vfx_json3d gradient2d material3d flipbook flash loop rng curve particles particles3d set_param strip particle_draw shader_meta shader_header shader pause stage_bg trail trail_draw screen draw3d motion3d trail3d draw_trail3d glow hdr hdr_dissolve layer_end layer_end_draw layers32 follow3d baseline6g glow_levels glow_godot linear_parse linear_hdr linear_post linear_color)
+    add_vfx_test(${t})
 endforeach()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
@@ -87,16 +86,19 @@ add_executable(parse_check tests/parse_check.c)
 target_link_libraries(parse_check PRIVATE vfxcore)
 target_compile_options(parse_check PRIVATE ${VFX_WARNINGS})
 
-# Efeitos de referência: o parser C real precisa aceitar cada JSON (parse_check sai com 0 só se aceitar).
 foreach(e impacto aura projetil)
     add_test(NAME efeito_${e} COMMAND parse_check ${CMAKE_SOURCE_DIR}/vfx/${e}.json)
 endforeach()
 
 find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE)
-    add_test(NAME web_js COMMAND ${NODE_EXECUTABLE} --test tests/test_editores.js tests/test_web.js tests/test_editor.js tests/test_godot_import.js tests/test_godot_motion.js tests/test_godot_glow.js tests/test_godot_prefab.js tests/test_godot_quadros.js tests/test_godot_linear.js tests/test_low_c.js
-             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-    set_tests_properties(web_js PROPERTIES ENVIRONMENT "VFX_PARSE_CHECK=$<TARGET_FILE:parse_check>")
+    # Cada arquivo JS vira um teste isolado no CTest para diagnóstico cirúrgico por agentes
+    set(JS_TEST_FILES test_editores.js test_web.js test_editor.js test_godot_import.js test_godot_motion.js test_godot_glow.js test_godot_prefab.js test_godot_quadros.js test_godot_linear.js test_low_c.js)
+    foreach(js_test ${JS_TEST_FILES})
+        get_filename_component(test_name ${js_test} NAME_WE)
+        add_test(NAME js_${test_name} COMMAND ${NODE_EXECUTABLE} --test tests/${js_test} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        set_tests_properties(js_${test_name} PROPERTIES ENVIRONMENT "VFX_PARSE_CHECK=$<TARGET_FILE:parse_check>")
+    endforeach()
 else()
-    message(WARNING "node não encontrado: os testes JS (web_js) não foram registrados")
+    message(WARNING "node não encontrado: os testes JS não foram registrados")
 endif()

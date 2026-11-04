@@ -116,6 +116,16 @@ static Color tint_of(const float *rgba)
                    byte_of(rgba[3])};
 }
 
+/* Cor do vértice (C-H3-03): em srgb, como tint_of. Em linear, só a rampa (rgba / color, 0 se color <= 0): a cor-base vai no
+ * uniform u_hdr. O alfa não se divide. */
+static Color vertex_of(const VfxParticles3d *c, const float *rgba)
+{
+    float r[3];
+    if (!vfx_mat3d_linear()) return tint_of(rgba);
+    for (int i = 0; i < 3; i++) r[i] = c->color[i] > 0 ? rgba[i] / c->color[i] : 0;
+    return (Color){byte_of(r[0]), byte_of(r[1]), byte_of(r[2]), byte_of(rgba[3])};
+}
+
 /* Comprimento da coluna `col` da base (0 = x, 1 = y): a escala da base no eixo, que multiplica o tamanho da quad
  * (como o Godot: a base escalada escala a partícula). */
 static float axis_len(const float *m, int col)
@@ -132,7 +142,7 @@ static void draw_facing(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam, 
     Vector2 origin = {size.x / 2, size.y / 2};
     float n = sqrtf(q->vel[0] * q->vel[0] + q->vel[1] * q->vel[1] + q->vel[2] * q->vel[2]);
     if (c->align_y && n > 0) up = (Vector3){q->vel[0] / n, q->vel[1] / n, q->vel[2] / n};
-    DrawBillboardPro(cam, s.tex, s.src, pos, up, size, origin, q->angle, tint_of(q->rgba));
+    DrawBillboardPro(cam, s.tex, s.src, pos, up, size, origin, q->angle, vertex_of(c, q->rgba));
 }
 
 /* Vetor unitário de v (em place); vetor nulo fica como está. */
@@ -179,7 +189,7 @@ static void draw_flat(const VfxParticles3d *c, const VfxP3d *q, Sprite3d s)
     float u0 = s.src.x / s.tex.width, u1 = (s.src.x + s.src.width) / s.tex.width;
     float v0 = s.src.y / s.tex.height, v1 = (s.src.y + s.src.height) / s.tex.height;
     float us[4] = {u0, u1, u1, u0}, vs[4] = {v1, v1, v0, v0};
-    Color t = tint_of(q->rgba);
+    Color t = vertex_of(c, q->rgba);
     flat_axes(c, q, ex, ey);
     rlSetTexture(s.tex.id);
     rlBegin(RL_QUADS);
@@ -249,7 +259,7 @@ static void draw_meshes(const VfxParticles3d *c, const VfxSim3d *s, Camera3D cam
     if (!m) return;
     for (int i = 0; i < s->count; i++) {
         Matrix mt = mesh_matrix(c, &s->p[i], cam);
-        mat->maps[MATERIAL_MAP_DIFFUSE].color = tint_of(s->p[i].rgba);
+        mat->maps[MATERIAL_MAP_DIFFUSE].color = vertex_of(c, s->p[i].rgba);
         for (int k = 0; k < m->meshCount; k++) DrawMesh(m->meshes[k], *mat, mt);
     }
 }
@@ -315,7 +325,7 @@ static void draw_trails(const VfxEffect *e, const VfxTrailSim3d *trails, Camera3
 {
     for (int i = 0; i < e->layer_count; i++) {
         if (e->layers[i].type != VFX_LAYER_TRAIL3D || !vfx_layer_live(&e->layers[i], frame)) continue;
-        /* shortcut: trail3d não linearizado em color_space linear; corrigir quando o Projectile for comparado (H2). */
+        /* shortcut: trail3d fora do H3 (dupla conversão não aplicada); corrigir junto ao gate do Projectile. */
         vfx_trail3d_draw(&e->layers[i].as.trail3d, &trails[i], cam, frame - e->layers[i].start);
     }
 }

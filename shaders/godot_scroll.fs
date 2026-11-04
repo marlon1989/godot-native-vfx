@@ -9,11 +9,12 @@ uniform vec2 Speed;
 uniform sampler2D MainTex;
 uniform sampler2D Mask;
 uniform vec4 colDiffuse;
+uniform vec3 u_hdr; // cor-base do runtime: 8 em srgb; lin(cor) em linear (o vértice leva só a rampa)
 
 void main()
 {
     vec4 color = fragColor * colDiffuse;
     float main_r = texture(MainTex, fragTexCoord + u_time * Speed).r;
     float mask_r = texture(Mask, fragTexCoord).r;
-    finalColor = vec4(color.rgb * 8.0, color.a * main_r * mask_r); // rgb × 8: a cor do vértice vem dividida (HDR)
+    finalColor = vec4(color.rgb * u_hdr, color.a * main_r * mask_r);
 }

@@ -13,6 +13,8 @@ Image vfx_gradient2d_image(const VfxSampler *s);
 int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int elapsed, Material *mat);
 /* Espaço de cor das camadas 3D (H1): 1 = o material padrão converte albedo e vértice de sRGB para linear. */
 void vfx_mat3d_set_linear(int linear);
+/* Espaço de cor das camadas 3D (H3): 1 = linear. Em linear, o vértice leva só a rampa e a cor-base vai em u_hdr. */
+int vfx_mat3d_linear(void);
 /* Fecha o que vfx_mat3d_begin abriu. */
 void vfx_mat3d_end(void);
 /* Malha de sprites/<path> (.obj), carregada no primeiro uso; NULL se não carregou. */

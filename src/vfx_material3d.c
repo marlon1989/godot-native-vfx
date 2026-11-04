@@ -24,8 +24,9 @@ static const char *HDR_SRC =
 "  finalColor = vec4(c.rgb * 8.0, c.a);\n"
 "}\n";
 #define HDR_LIN_SLOT "__vfx_hdr_lin" /* o mesmo material em linear (H1): outro fonte, mesmo papel */
-/* Linear (H1): o albedo (textura sRGB) vai para linear; o tint (cor × 8) também, só com vertex_srgb (u_vtx). O alfa nunca
- * converte. Teto: o tint sRGB é <= 8, então o tint linear é <= s2l(8) = 131,447 (o byte do vértice satura em 255). */
+/* Linear (H3, C-H3-04): o tint é u_hdr (cor-base, s2l da cor da camada) × colDiffuse × fragColor (rampa no vértice). Com
+ * vertex_srgb (u_vtx), a 2a conversão entra e o tint tem teto VFX_TINT_MAX (C-H3-07: s2l(131,4) = 107 061 > 65504, que o
+ * half float não guarda). O albedo (textura sRGB) vai para linear. O alfa nunca converte. */
 static const char *HDR_LIN_SRC =
 "precision highp float;\n"
 "in vec2 fragTexCoord;\n"
@@ -34,6 +35,8 @@ static const char *HDR_LIN_SRC =
 "uniform sampler2D texture0;\n"
 "uniform vec4 colDiffuse;\n"
 "uniform float u_vtx;\n"
+"uniform vec3 u_hdr;\n"
+"const float VFX_TINT_MAX = 1024.0;\n"
 "float s2l1(float x) {\n"
 "  x = x > 0.0 ? x : 0.0;\n"
 "  return x < 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4);\n"
@@ -41,8 +44,8 @@ static const char *HDR_LIN_SRC =
 "vec3 s2l(vec3 x) { return vec3(s2l1(x.r), s2l1(x.g), s2l1(x.b)); }\n"
 "void main() {\n"
 "  vec4 tx = texture(texture0, fragTexCoord);\n"
-"  vec3 tint = colDiffuse.rgb * fragColor.rgb * 8.0;\n"
-"  if (u_vtx > 0.5) tint = s2l(tint);\n"
+"  vec3 tint = u_hdr * colDiffuse.rgb * fragColor.rgb;\n"
+"  if (u_vtx > 0.5) tint = min(s2l(tint), vec3(VFX_TINT_MAX));\n"
 "  finalColor = vec4(s2l(tx.rgb) * tint, tx.a * colDiffuse.a * fragColor.a);\n"
 "}\n";
 static int linear_mode; /* 1 = a camada em color_space linear (vfx_mat3d_set_linear) */
@@ -173,6 +176,24 @@ static void set_vtx(const Shader *sh, int vtx)
     if (loc >= 0) SetShaderValue(*sh, loc, &v, SHADER_UNIFORM_FLOAT);
 }
 
+/* s2l (C-H3-01/02) de um canal da cor da camada: o canal é limitado a [0, 8] antes (NaN e negativo caem em 0). */
+static float s2l_hdr(float x)
+{
+    x = x > 0 ? (x > VFX_HDR_SCALE ? VFX_HDR_SCALE : x) : 0;
+    return x < 0.04045f ? x / 12.92f : powf((x + 0.055f) / 1.055f, 2.4f);
+}
+
+/* u_hdr (C-H3-06), se o shader o declara: srgb = 8 (o ×8 de sempre); linear = a cor-base da camada. O nome é reservado: um
+ * uniform do JSON com esse nome é sobrescrito aqui. */
+static void set_hdr(const Shader *sh, const VfxParticles3d *c)
+{
+    float v[3] = {VFX_HDR_SCALE, VFX_HDR_SCALE, VFX_HDR_SCALE};
+    int loc = GetShaderLocation(*sh, "u_hdr");
+    if (loc < 0) return;
+    if (linear_mode) for (int i = 0; i < 3; i++) v[i] = s2l_hdr(c->color[i]);
+    SetShaderValue(*sh, loc, v, SHADER_UNIFORM_VEC3);
+}
+
 int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int elapsed, Material *mat)
 {
     const Shader *sh;
@@ -188,6 +209,7 @@ int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int elapsed, Material *m
     mat->shader = *sh;
     bind_samplers(c, layer, sh);
     if (!com_shader && linear_mode) set_vtx(sh, c->vertex_srgb);
+    set_hdr(sh, c);
     BeginShaderMode(*sh);
     set_cull(com_shader ? c->cull : VFX_CULL_DISABLED); /* sem shader, a 6C desenha os dois lados */
     return 1;
@@ -201,6 +223,8 @@ void vfx_mat3d_end(void)
 }
 
 void vfx_mat3d_set_linear(int linear) { linear_mode = linear != 0; }
+
+int vfx_mat3d_linear(void) { return linear_mode; }
 
 const Model *vfx_mat3d_model(const char *path)
 {

@@ -64,6 +64,7 @@ if __name__ == "__main__":
     print("# H3: pixel (r g b) do centro de um quad branco, add sobre preto, linear. Gerado por gen_h3.py")
     for name, c, rb, ab in ROWS:
         for mname, vs, sh in MODES:
+            if name == "R7" and sh == "portado": continue   # R7 so existe para o shader padrao (TINT_MAX)
             print(name, mname, *pixel(c, rb, ab, vs, sh, TEX_B.get(name, 255)))
     if len(sys.argv) > 1 and sys.argv[1] == "mutantes":
         for mut in ("sem_1a_conversao", "teto8_na_base_linear", "conv_na_rampa", "conv_depois_da_rampa", "2a_conv_nos_portados", "sem_2a_conv", "sem_teto_tint"):

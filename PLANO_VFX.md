@@ -173,6 +173,13 @@ Camada `particles3d` (um `GPUParticles3D`):
 - **Teto (C-H1-03):** o tint linear fica em ≤ s2l(8) = 131,447, porque o vértice satura em 8. Acima de 65504 o half float estoura para Inf: o encode trata Inf como 1 e NaN como 0; o glow trata NaN como 0 e Inf como 65504 (C-H2-08, R-H1-03 fechado em H2).
 - **Vértice de 8 bits (R-H1-04):** o passo HDR é 0,031 por canal; depois do pow, cores HDR escuras ficam grosseiras. Pré-existente, não corrigido em H1.
 
+#### Fase 6H-H3: dupla conversão da cor da partícula
+
+- **Dupla conversão (C-H3-02..06):** em linear, a cor da camada entra como `u_hdr = s2l(clamp(cor, 0, 8))` (uniform `vec3`, setado em todo shader que o declara; em srgb vale 8). O vértice leva só a rampa (`rgba / cor`, 0 se cor ≤ 0). O shader padrão linear faz `tint = u_hdr × colDiffuse × fragColor`, e com `material.vertex_srgb` aplica a 2ª conversão.
+- **Tetos (C-H3-07):** a base é ≤ s2l(8) = 131,447; a 2ª conversão dá até 107 061, que estoura o half float, então o tint do padrão é limitado a 1024. Os portados (`godot_scroll`, `godot_dissolve`) usam `* u_hdr` e não fazem a 2ª conversão.
+- **Fora (R-H3-02):** `trail3d` continua sem dupla conversão (shortcut em `vfx_3d.c`, corrigir junto ao gate do Projectile). Shader do usuário sem `u_hdr` vê só a rampa em linear.
+- **Testes:** o N1 usa `sprites/testes/bandas_h3.png` (256 px, faixas 255/120/31/12), porque o `load_3d` reduz texturas acima de 512 px e a Beam01 deixaria de ser oráculo. A tabela `tests/fixtures/6h3/h3_tabela.txt` não tem R7 nos shaders portados (o teto 1024 é só do shader padrão).
+
 ## Quem faz o quê
 
 | Trabalho | Humano | Claude |
