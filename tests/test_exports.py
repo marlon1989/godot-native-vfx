@@ -26,6 +26,13 @@ class ExportsTest(unittest.TestCase):
     def test_todo_export_tem_ccall(self):
         self.assertEqual(sorted(self.exp - self.cha), [], "export sem ccall é código morto")
 
+    def test_shell_carrega_todo_js(self):
+        shell = (RAIZ / "web" / "shell.html").read_text(encoding="utf-8")
+        carregados = set(re.findall(r"<script\s+src=[\"']([^\"']+)[\"']", shell))
+        arquivos = {p.name for p in (RAIZ / "web").glob("*.js")}
+        self.assertEqual(sorted(arquivos - carregados), [], "web/*.js copiado mas nunca carregado")
+        self.assertEqual(sorted(carregados - arquivos), [], "<script src> sem arquivo em web/")
+
     def test_extrator_le_nomes(self):
         self.assertEqual(exportados('"-sEXPORTED_FUNCTIONS=_main,_a,_b"'), {"a", "b"})
         self.assertEqual(chamados(['Module.ccall("x", null, [], []); ccall( \'y\''] ), {"x", "y"})

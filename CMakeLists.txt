@@ -47,8 +47,11 @@ if(EMSCRIPTEN)
         "-sEXPORTED_FUNCTIONS=_main,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_pause,_vfx_seek,_vfx_frame,_vfx_set_param,_vfx_set_uniform,_vfx_load_shader,_vfx_shader_uniforms_json,_vfx_schema_json,_vfx_capture_strip,_vfx_strip_png,_stage_set_background"
         "-sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString,HEAPU8,FS"
         -sALLOW_MEMORY_GROWTH=1)
-    foreach(js efeito paradas curva gradiente timeline godot_tscn godot_prefab godot_camera godot_glow godot_import app painel)
-        configure_file(web/${js}.js ${CMAKE_BINARY_DIR}/${js}.js COPYONLY)
+    # Todo web/*.js vai para o build; tests/test_exports.py exige que o shell.html carregue cada um.
+    file(GLOB WEB_JS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/web/*.js)
+    foreach(js ${WEB_JS})
+        get_filename_component(nome ${js} NAME)
+        configure_file(${js} ${CMAKE_BINARY_DIR}/${nome} COPYONLY)
     endforeach()
     set_property(TARGET vfx APPEND PROPERTY LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
     return()
@@ -62,7 +65,7 @@ macro(add_vfx_test testname)
     target_link_libraries(test_${testname} PRIVATE stage vfxcore)
     target_compile_options(test_${testname} PRIVATE ${VFX_WARNINGS})
     add_test(NAME ${testname} COMMAND test_${testname} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-    
+
     # Só com VFX_ALLOW_GL_SKIP (CI sem GPU) o 77 vira skip; sem ela, o 77 é falha como qualquer exit != 0.
     if(DEFINED ENV{VFX_ALLOW_GL_SKIP})
         set_tests_properties(${testname} PROPERTIES SKIP_RETURN_CODE 77)
@@ -87,6 +90,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME serve_watcher COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_serve.py)
 add_test(NAME check_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_check_rules.py)
 add_test(NAME exports COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_exports.py)
+add_test(NAME git_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_git_check.py)
 
 # Auxiliar dos testes JS: o parser C real valida o que a página gera.
 add_executable(parse_check tests/parse_check.c)
