@@ -28,6 +28,7 @@ Teto de SessionStart: soma inline <= 10.000 chars (~8.000 em PT-BR + código).
 3. **[Zero Falsos Positivos]:** Proibido return silencioso, oráculo circular e afrouxar tolerância. *(Fonte: `.ai/_rules/test-policy.md`)*
 4. **[Limites]:** Funções ≤ 30L, arquivos ≤ 500L, ≤ 4 parâmetros. *(Fonte: `.ai/_rules/coding-standards.md`)*
 5. **[Uma Fase por Vez]:** Siga as fases de `PLANO_VFX.md` na ordem; apresente o plano de implementação e espere aprovação antes de iniciar cada fase.
+6. **[Roteamento por Tarefa]:** Todo passo do plano leva `rota:`; o manager passa `model` e `effort` na chamada do maker e do checker pela tabela, com o oráculo um nível acima do implementador. *(Fonte: `.ai/_rules/model-routing.md`)*
 <!-- ai-memory:end -->
 </promoted_rules>
 
