@@ -33,8 +33,11 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-04-02-rtk-e-plano-testes.md`](.ai/sessions/2026-11-04-02-rtk-e-plano-testes.md) — **L0:** RTK enxuto (hook global) e plano de testes T1–T4 aguardando aprovação.
 
+- [`sessions/2026-11-04-03-testes-e-roteamento.md`](.ai/sessions/2026-11-04-03-testes-e-roteamento.md) — **L0:** T1–T4 (`2243fb5`), check_rules corrigido (`81730d0`), split de testes (`39bcb42`), roteamento por rota (`0164ac0`); portão 60/60.
+
 ## Procedimentos (`procedures/`)
 - *(vazio; promovidos pelo `/reflect`)*
 
 ## Conceitos (`concepts/`)
 - [`concepts/architecture-overview.md`](.ai/concepts/architecture-overview.md) — **L0:** Camadas de efeito, runtime wasm, painéis, servidor local e fases 0–5 do `PLANO_VFX.md`.
+- [`concepts/historico-e-decisoes.md`](.ai/concepts/historico-e-decisoes.md) — **L0:** Commits, portões por marco, histórico das Fases 0–6H e T1–T4 e todas as decisões técnicas (L2 do PROJECT_MEMORY).
