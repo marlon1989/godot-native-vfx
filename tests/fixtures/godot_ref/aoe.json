@@ -1,0 +1,75 @@
+{
+  "godot": "4.7.2-stable",
+  "fps": 60,
+  "cena": "RunRef (VFX_AoE sem cenário)",
+  "medidas": [
+    {
+      "efeito": "AoE01",
+      "quadro": 70,
+      "pico": [
+        255,
+        255,
+        255
+      ],
+      "centroide": [
+        342.86,
+        227.73
+      ],
+      "resolucao": [
+        640,
+        360
+      ]
+    },
+    {
+      "efeito": "AoE01",
+      "quadro": 90,
+      "pico": [
+        127,
+        255,
+        255
+      ],
+      "centroide": [
+        342.53,
+        227.52
+      ],
+      "resolucao": [
+        640,
+        360
+      ]
+    },
+    {
+      "efeito": "AoE02",
+      "quadro": 70,
+      "pico": [
+        255,
+        255,
+        246
+      ],
+      "centroide": [
+        342.69,
+        226.84
+      ],
+      "resolucao": [
+        640,
+        360
+      ]
+    },
+    {
+      "efeito": "AoE02",
+      "quadro": 90,
+      "pico": [
+        255,
+        255,
+        107
+      ],
+      "centroide": [
+        341.72,
+        225.36
+      ],
+      "resolucao": [
+        640,
+        360
+      ]
+    }
+  ]
+}

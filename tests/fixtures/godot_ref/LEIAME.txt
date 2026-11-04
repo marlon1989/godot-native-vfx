@@ -1,0 +1,15 @@
+T4: aoe.json = medidas do Godot 4.7.2 real (não do nosso código) que tests/test_godot_ref.c compara com o runtime.
+Cena: tools/godot_ref/RunRef.gd (VFX_AoE sem chão, montanhas, névoa e céu; fundo 24,24,32; prefab na origem;
+câmera current e glow da cena), 640x360 por tools/godot_ref/override.cfg, 60 fps fixos, quadros 70 e 90.
+Métrica: ver o cabeçalho de tools/godot_ref/medir.py (luma >= max-2, centroide, média 7x7 no centroide).
+
+Regerar (só quando a referência mudar; nunca para fazer o teste passar):
+  1. copie tools/godot_ref/RunRef.gd, RunRef.tscn e override.cfg para sprites/demo
+  2. para E em AoE01 AoE02:
+       Godot_v4.7.2-stable_win64_console.exe --path sprites/demo --fixed-fps 60 --quit-after 100 \
+         --write-movie <pasta_E>/f.png res://RunRef.tscn -- E
+  3. apague os três arquivos copiados de sprites/demo
+  4. python tools/godot_ref/medir.py AoE01=<pasta_AoE01> AoE02=<pasta_AoE02> > tests/fixtures/godot_ref/aoe.json
+     (no Windows, PYTHONIOENCODING=utf-8)
+Ruído do Godot entre duas execuções (partículas de GPU sem seed fixa) [measured 2026-11-04]: centroide até 1,0 px,
+pico até 2 níveis. As tolerâncias do teste (±6 por canal, ±2 px) foram fixadas antes de rodar o nosso lado.

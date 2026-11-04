@@ -1,0 +1,4 @@
+# Fixtures e oráculos são comparados byte a byte: LF em qualquer checkout (core.autocrlf não converte).
+tests/fixtures/** text eol=lf
+# PNG nunca passa por conversão de fim de linha nem por diff de texto.
+*.png binary
