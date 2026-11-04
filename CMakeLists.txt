@@ -54,6 +54,13 @@ if(EMSCRIPTEN)
         configure_file(${js} ${CMAKE_BINARY_DIR}/${nome} COPYONLY)
     endforeach()
     set_property(TARGET vfx APPEND PROPERTY LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
+    # Paridade desktop × wasm: o parse_check do preset desktop é o oráculo (o portão roda desktop antes de web).
+    enable_testing()
+    find_program(NODE_EXECUTABLE node REQUIRED)
+    add_test(NAME wasm_paridade COMMAND ${NODE_EXECUTABLE} --test tests/wasm_paridade.js
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(wasm_paridade PROPERTIES ENVIRONMENT
+        "VFX_WASM_DIR=${CMAKE_BINARY_DIR};VFX_PARSE_CHECK=${CMAKE_SOURCE_DIR}/build/desktop/parse_check${CMAKE_HOST_EXECUTABLE_SUFFIX}")
     return()
 endif()
 

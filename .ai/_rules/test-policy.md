@@ -4,11 +4,11 @@ title: Política de Testes e Portão de Saída
 pinned: true
 tier: semantic
 applies_to: ["*"]
-paths: ["tests/**/*", "src/**/*", "web/**/*", "server/**/*"]
+paths: ["tests/**/*", "src/**/*", "web/**/*", "server/**/*", "tools/**/*"]
 enforced_by: test-gate
-abstract: "TDD com prova de reversão, portão estrito sem skips silenciosos, blindagem contra reuso de estado, ciclo de vida atômico de servidores e integridade de escapes em shaders."
-summary: "Portão único desktop e web via CMake. Proibido skip (77) em desenvolvimento local. Invariantes mandatórias extraídas diretamente dos gotchas históricos do repositório."
-evidence_count: 9
+abstract: "TDD com evidência obrigatória de saída vermelha, portão estrito desktop+web sem skips silenciosos, recarga limpa e ciclo atômico de servidores."
+summary: "Portão único desktop e web via CMake (ambos com ctest). Exige prova de saída vermelha (mutante ou reversão) antes de aceitar o verde."
+evidence_count: 10
 generated:
   by: human:architect
   at: 2026-11-04T00:00:00Z
@@ -32,15 +32,15 @@ cited_by: []
 <verification_gate>
 Comando oficial e único de saída verde (`exit 0`), executado na raiz do repositório:
 `cmake --workflow --preset desktop && cmake --workflow --preset web`
-1. **Desktop (`ctest --output-on-failure`):** Compila `libvfxcore` com `-Wall -Wextra -Werror`, executa o CTest isolando cada teste binário C, as suítes individuais JS (`js_*`) e o validador Python (`serve_watcher`).
-2. **Web (`emsdk`):** Compila `index.wasm` sem warnings e valida a integridade da ponte de funções exportadas.
+1. **Desktop (`ctest --output-on-failure`):** Compila `libvfxcore` com `-Wall -Wextra -Werror`, executa cada teste C (`test_*.c`), as suítes individuais JS (`js_*`), os validadores de efeitos (`efeito_*`) e os auditores Python (`serve_watcher`, `check_rules`, `exports`, `git_check`).
+2. **Web (`emsdk` + `ctest`):** Compila `index.wasm` sem warnings e executa `wasm_paridade` no CTest, confrontando o módulo Wasm real com o `parse_check` nativo (`--schema` e corpus de paridade).
 </verification_gate>
 
 <anti_false_positive_rules>
-1. **Red-Green-Revert-Green:** O teste deve falhar antes do código de produção. Após o verde, reverta temporariamente a linha crítica do fix e reexecute para provar que o teste falha pelo motivo exato esperado.
-2. **Proibido Skip Silencioso (`77`):** Em ambiente local de desenvolvimento, falhas de contexto gráfico ou fixtures geram falha imediata (`exit 1`). O código `77` é restrito a ambientes CI sem GPU mediante variável explícita (`VFX_ALLOW_GL_SKIP=1`).
-3. **Invariante de Reuso de Estado (Gotcha: `load-json-mantem-frame`):** Todo subsistema (`particles`, `trail`, `glow`, `shader`) deve possuir teste cobrindo o carregamento de um novo JSON sobre uma struct/instância previamente avançada no tempo. É expressamente proibido reter lixo de frames, partículas órfãs ou *uniforms* anteriores após um novo `vfx_load_json`.
-4. **Ciclo de Vida Atômico de Servidores (Gotcha: `preview-reuses-stale-server`):** Testes de integração baseados em servidores locais (como `test_serve.py`) devem garantir bind/unbind atômico de portas e limpeza estrita de processos órfãos. Nunca execute assertions contra servidores mantidos em cache de execuções anteriores.
-5. **Integridade de Escapes em Shaders e Scripts (Gotcha: `bash-heredoc-corrompe-escapes`):** É proibido o uso de comandos complexos via `Heredoc` do Bash para gerar ou modificar arquivos GLSL (`.fs`) ou JSONs de efeitos. Edições em shaders e arquivos estruturados devem ser feitas por ferramentas atômicas de escrita de arquivos para blindar barras invertidas e caracteres de escape contra corrupção por shell.
-6. **100% Offscreen / Headless:** Testes C com Raylib devem utilizar estritamente `FLAG_WINDOW_HIDDEN` via `tests/harness.h`, sem abrir janelas visíveis ou interferir no desktop do sistema operacional.
+1. **Regra da Saída Vermelha (Red-Green-Revert):** Nenhum teste novo ou bugfix é válido sem evidência literal da saída vermelha (`FAIL` ou `AssertionError` com `exit != 0`). O teste deve falhar antes do código de produção ou contra um mutante cirúrgico na linha protegida (revertendo o mutante em seguida e confirmando o verde). Se o teste passar com o código quebrado, o teste é falso positivo e deve ser corrigido.
+2. **Proibido Skip Silencioso (`77`):** Em ambiente local de desenvolvimento, falhas de contexto gráfico, ausência do Node ou fixtures ausentes geram falha imediata (`exit 1`). O código `77` é restrito a ambientes CI sem GPU (`VFX_ALLOW_GL_SKIP=1`) e o skip de Node a `VFX_ALLOW_SKIP=1`.
+3. **Invariante de Reuso de Estado (Gotcha: `load-json-mantem-frame`):** O contrato em `tests/test_reload.c` exige que carregar qualquer efeito B após rodar um efeito A produza exatamente o mesmo quadro, byte a byte, que carregar B em instância limpa no mesmo frame. Nenhum subsistema novo pode reter estado residual após `vfx_load_json`.
+4. **Ciclo de Vida Atômico de Servidores (Gotcha: `preview-reuses-stale-server`):** Testes de integração baseados em servidores locais (`test_serve.py`) garantem bind/unbind atômico de portas e limpeza de processos órfãos, sem reutilizar servidores em cache.
+5. **Integridade de Escapes em Shaders e Scripts (Gotcha: `bash-heredoc-corrompe-escapes`):** É proibido o uso de `Heredoc` do Bash para gerar ou modificar arquivos GLSL (`.fs`) ou JSONs. Use escrita direta de arquivos.
+6. **100% Offscreen / Sem Afrouxar Oráculo:** Testes C com Raylib usam `FLAG_WINDOW_HIDDEN` via `tests/harness.h`. É proibido usar oráculo circular, editar `tests/fixtures/**` sem `VFX_UPDATE_BASELINE=1` ou aumentar margens de tolerância para forçar o verde.
 </anti_false_positive_rules>

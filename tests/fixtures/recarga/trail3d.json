@@ -1,0 +1,2 @@
+{"id": "trail3d", "duration": 60, "seed": 3, "motion": {"velocity": [6, 0, 0]},
+ "layers": [{"type": "trail3d", "start": 0, "length_seconds": 0.5}]}

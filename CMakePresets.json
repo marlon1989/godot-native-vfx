@@ -29,6 +29,11 @@
       "name": "desktop",
       "configurePreset": "desktop",
       "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "web",
+      "configurePreset": "web",
+      "output": { "outputOnFailure": true }
     }
   ],
   "workflowPresets": [
@@ -44,7 +49,8 @@
       "name": "web",
       "steps": [
         { "type": "configure", "name": "web" },
-        { "type": "build", "name": "web" }
+        { "type": "build", "name": "web" },
+        { "type": "test", "name": "web" }
       ]
     }
   ]
