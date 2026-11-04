@@ -94,7 +94,7 @@ endforeach()
 find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE)
     # Cada arquivo JS vira um teste isolado no CTest para diagnóstico cirúrgico por agentes
-    set(JS_TEST_FILES test_editores.js test_web.js test_editor.js test_godot_import.js test_godot_motion.js test_godot_glow.js test_godot_prefab.js test_godot_quadros.js test_godot_linear.js test_low_c.js test_regen_fixtures.js)
+    set(JS_TEST_FILES test_editores.js test_web.js test_editor.js test_godot_import.js test_godot_shaders.js test_godot_arquivos.js test_godot_motion.js test_godot_glow.js test_godot_prefab.js test_godot_quadros.js test_godot_linear.js test_low_c.js test_regen_fixtures.js)
     foreach(js_test ${JS_TEST_FILES})
         get_filename_component(test_name ${js_test} NAME_WE)
         add_test(NAME js_${test_name} COMMAND ${NODE_EXECUTABLE} --test tests/${js_test} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
