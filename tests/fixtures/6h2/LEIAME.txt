@@ -1,0 +1,6 @@
+Fase 6H-H2 (checker): referencia independente do glow do Godot 4.7.2 (Forward+, caminho compute).
+glowref.py  modelo em numpy: copy.glsl (MODE_GAUSSIAN_BLUR + MODE_GLOW), renderer_scene_render_rd.cpp, tonemap.glsl.
+cases.py    cenas e pixels amostrados; mut.py = os mutantes que o modelo distingue (diferenca em unidades de 255).
+gen_glow_ref.py  gera glow_ref.txt:  python gen_glow_ref.py > glow_ref.txt  (cerca de 4 min; trocar CRLF por LF no Windows).
+glow_ref.txt     "caso x y R G B" = valor LINEAR scene+glow (min 4), linha 0 no topo; "SUM caso v" = soma de (R+G+B)/255 fora do bloco.
+Nunca regenerar para fazer um teste passar: o arquivo vem do modelo, nao do codigo C.

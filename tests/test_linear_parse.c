@@ -196,11 +196,11 @@ static void testa_fixtures_6h_srgb(void)
     }
 }
 
-/* VfxEffect não pode crescer além de 217000 B: test_layers32 aceita a faixa 200000..220000 (H1 soma ~132 B). */
+/* VfxEffect não pode crescer além de 217100 B: test_layers32 aceita a faixa 200000..220000 (H1 soma ~132 B). */
 static void testa_tamanho(void)
 {
     printf("sizeof(VfxEffect) = %lu\n", (unsigned long)sizeof(VfxEffect));
-    ck(sizeof(VfxEffect) <= 217000, "T-H1-J6 sizeof(VfxEffect) <= 217000");
+    ck(sizeof(VfxEffect) <= 217100, "T-H1-J6 sizeof(VfxEffect) <= 217100");
 }
 
 int main(void)

@@ -1,0 +1,3 @@
+6H-H3 (checker). gen_h3.py = oraculo independente (so as formulas do Godot). h3_tabela.txt = saida de `python gen_h3.py`.
+Regerar: python tests/fixtures/6h3/gen_h3.py > tests/fixtures/6h3/h3_tabela.txt ; `python gen_h3.py mutantes` lista os mutantes (linhas "#").
+O teste C le h3_tabela.txt (nao recalcula so com codigo de producao) e recomputa com powf em C como segundo oraculo.

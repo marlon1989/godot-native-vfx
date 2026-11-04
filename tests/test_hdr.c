@@ -8,7 +8,7 @@
 #define PARTICULA "{\"type\":\"particles3d\",\"life\":60,\"amount\":1,\"one_shot\":true,\"gravity\":[0,0,0],"          \
                   "\"speed\":{\"min\":0,\"max\":0},\"draw\":{\"mesh\":\"quad\",\"size\":[4,4]},"
 #define CABECALHO "{\"id\":\"h\",\"duration\":60,\"seed\":1,\"layers\":["
-#define GLOW ",\"glow\":{\"enabled\":true,\"threshold\":1,\"scale\":1.5,\"intensity\":1,\"levels\":[1,0]}"
+#define GLOW ",\"glow\":{\"enabled\":true,\"threshold\":1,\"scale\":1.5,\"intensity\":1,\"levels\":[0,1,0,0,0,0,0]}"
 /* Textura principal e máscara do godot_scroll como gradientes sólidos (sem arquivo): 0,25 e branco. */
 #define GRADIENTE_CINZA "{\"gradient\":[[0,\"#404040ff\"],[1,\"#404040ff\"]],\"from\":[0,0],\"to\":[1,1],\"repeat\":0}"
 #define GRADIENTE_BRANCO "{\"gradient\":[[0,\"#ffffffff\"],[1,\"#ffffffff\"]],\"from\":[0,0],\"to\":[1,1],\"repeat\":0}"
@@ -142,6 +142,23 @@ static int test_glow_hdr(void)
     return ck(g > 100, "partícula HDR sozinha acende o glow (threshold 1)");
 }
 
+/* Controle LDR: partícula com cor [0.9, 0.6, 0.4] (todo canal abaixo do limiar 1) não acende o glow: ganho exatamente 0,
+ * e a partícula aparece (não é vácuo). */
+static int test_controle_ldr(void)
+{
+    char com[700], sem[500];
+    Image s;
+    int visivel;
+    double g;
+    snprintf(com, sizeof com, CABECALHO PARTICULA "\"color\":[0.9,0.6,0.4,1],\"material\":{\"blend\":\"alpha\"}}]" GLOW "}");
+    snprintf(sem, sizeof sem, CABECALHO PARTICULA "\"color\":[0.9,0.6,0.4,1],\"material\":{\"blend\":\"alpha\"}}]}");
+    g = ganho_do_glow(com, sem);
+    s = cena(sem);
+    visivel = soma(s) > 0;
+    UnloadImage(s);
+    return ck(g == 0.0 && visivel, "controle LDR: cor abaixo do limiar 1 dá ganho exatamente 0 (a partícula aparece)");
+}
+
 /* MEDIUM 1: com a tabela de shaders cheia de shaders do usuário, o slot interno __vfx_hdr ainda tem de existir; sem a
  * reserva, a partícula padrão some em silêncio. Roda depois de test_godot_scroll (que já ocupa um slot de usuário) e antes
  * de qualquer desenho padrão, que é quando o slot interno é criado. */
@@ -200,7 +217,7 @@ int main(void)
     ok &= test_slots_usuario(); /* depois do godot_scroll (16º slot de usuário) e antes de qualquer desenho padrão */
     ok &= test_padrao_cinza();
     ok &= test_malha_hdr();
-    ok &= test_glow_hdr();
+    ok &= test_glow_hdr() & test_controle_ldr();
     ok &= test_malha_cor();
     UnloadTexture(sprite);
     CloseWindow();

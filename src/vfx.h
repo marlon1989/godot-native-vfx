@@ -191,7 +191,7 @@ typedef struct {
 } VfxLayer;
 
 /* Glow (Fase 6F): passe de bloom aditivo no pós-processamento, alimentado por cores HDR. */
-typedef struct { float threshold, scale, intensity, levels[2]; int blend; } VfxGlow;
+typedef struct { float threshold, scale, intensity, levels[7]; int blend; } VfxGlow;
 
 typedef struct {
     char id[VFX_NAME_LEN];

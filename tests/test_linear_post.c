@@ -28,7 +28,9 @@
 
 static int ok = 1;
 static int carga_falhou;
-static Shader hdr, nan_sh, inf_sh;
+static Shader hdr, nan_sh, inf_sh, zero_g_sh;
+#define ZERO_G_FS "#version 330\nin vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\n" \
+                  "void main() { finalColor = vec4(0.3, 0.0, 0.3, 1.0); }\n"
 static Texture2D sprite;
 
 static void ck(int cond, const char *what)
@@ -99,7 +101,7 @@ static void cena_halo(int com_nan)
     DrawRectangle(0, 0, WIDTH, HEIGHT, BLACK);
     bloco(300, 176, 8, 8, 4.0f);
     if (com_nan) pixel_shader(nan_sh, 310, 180);
-    else bloco(310, 180, 1, 1, 0.3f);
+    else pixel_shader(zero_g_sh, 310, 180); /* R e B = 0,3 como o NaN_FS; G = 0 (o NaN só troca G) */
 }
 
 static void cena_halo_nan(void) { cena_halo(1); }
@@ -256,7 +258,7 @@ static int test_nan_halo(void)
     char json[400];
     Image com, sem;
     int r;
-    monta(json, sizeof json, LIN GLOW_ON, "");
+    monta(json, sizeof json, LIN "\"glow\":{\"enabled\":true,\"threshold\":0.5,\"scale\":0.5,\"intensity\":1,\"levels\":[0,1,0,0,0,0,0]},", "");
     com = render(json, cena_halo_nan);
     sem = render(json, cena_halo_sem);
     r = igual_exceto(com, sem, 310, 180) && px(sem, 308, 180).r > 0;
@@ -396,6 +398,7 @@ int main(void)
     sprite = LoadTexture("sprites/teste.png");
     hdr = LoadShaderFromMemory(NULL, HDR_FS);
     nan_sh = LoadShaderFromMemory(NULL, NAN_FS);
+    zero_g_sh = LoadShaderFromMemory(NULL, ZERO_G_FS);
     inf_sh = LoadShaderFromMemory(NULL, INF_FS);
     ok &= vfx_load_shader("passa", PASSA) == 0;
     sem = test_encode(); /* a referência do encode: o caso sem glow nem screen */
