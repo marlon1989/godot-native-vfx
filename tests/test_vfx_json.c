@@ -242,6 +242,62 @@ static void test_shader_errors(void)
                  "linha 2: campo \"layers[0].uniforms.a-b\" ausente ou inválido");
 }
 
+/* Erro de campo da raiz cita a linha do token-chave no nível 1; campo ausente cita a linha do '{'. Linhas à mão. */
+static void check_root_lines(void)
+{
+    check_error("{\n\"id\":\"a\",\n\"duration\":5,\n\"seed\":-1,\n\"layers\":[]\n}",
+                "linha 4: campo \"seed\" ausente ou inválido");
+    check_error("{\n\"id\":\"a\",\n\"duration\":5.5,\n\"seed\":1,\n\"layers\":[]}",
+                "linha 3: campo \"duration\" ausente ou inválido");
+    check_error("{\n\"id\":\"a\",\n\"duration\":5,\n\"seed\":1,\n\"layers\":5}",
+                "linha 5: campo \"layers\" ausente ou inválido");
+    check_error("{\n\"id\":\"a\",\n\"duration\":5,\n\"glow\":{\"levels\":[1]},\n\"seed\":1,\n\"layers\":[]}",
+                "linha 4: campo \"glow.levels\" ausente ou inválido");
+    check_error("{\n\"id\":\"a\",\n\"duration\":5,\n\"seed\":1,\n\"motion\":{\"velocity\":[1,2]},\n\"layers\":[]}",
+                "linha 5: campo \"motion.velocity\" ausente ou inválido");
+    check_error("\n\n{\"id\":\"a\",\"duration\":5,\"layers\":[]}", "linha 3: campo \"seed\" ausente ou inválido");
+    check_error("{\r\n\"id\":\"a\",\r\n\"duration\":5,\r\n\"seed\":-1,\r\n\"layers\":[]}",
+                "linha 4: campo \"seed\" ausente ou inválido");
+}
+
+/* Decoys: a mesma chave em outro nível ou dentro de string não pode enganar a busca. */
+static void check_root_decoys(void)
+{
+    check_error("{\n\"layers\":[\n{\"type\":\"trail\",\"width\":4,\"duration\":40}],\n\"id\":\"a\",\n\"duration\":5.5,\n\"seed\":1}",
+                "linha 5: campo \"duration\" ausente ou inválido");
+    check_error("{\n\"id\":\"seed\",\n\"duration\":5,\n\"seed\":-1,\n\"layers\":[]}",
+                "linha 4: campo \"seed\" ausente ou inválido");
+    check_error("{\n\"id\":\"x\\\"seed\\\":1\",\n\"duration\":5,\n\"seed\":-1,\n\"layers\":[]}",
+                "linha 4: campo \"seed\" ausente ou inválido");
+    /* uma aspa escapada sozinha troca a paridade das aspas: sem tratar \" a chave some. */
+    check_error("{\n\"id\":\"a\\\"b\",\n\"duration\":5,\n\"seed\":-1,\n\"layers\":[]}",
+                "linha 4: campo \"seed\" ausente ou inválido");
+}
+
+/* Mais de VFX_MAX_LAYERS camadas: a linha citada é a do "layers" (linha 5). */
+static void check_too_many_layers(void)
+{
+    static char json[4096];
+    int n = snprintf(json, sizeof json, "{\n\"id\":\"a\",\n\"duration\":5,\n\"seed\":1,\n\"layers\":[");
+    for (int i = 0; i < 33; i++)
+        n += snprintf(json + n, sizeof json - (size_t)n, "%s{\"type\":\"flash\",\"color\":\"#ffffff\",\"frames\":1}", i ? "," : "");
+    snprintf(json + n, sizeof json - (size_t)n, "]}");
+    check_error(json, "linha 5: layers tem mais de 32 camadas");
+}
+
+/* errsz 16 com erro de raiz na linha 4: NUL dentro de 16 bytes, prefixo preservado, nada escrito além de errsz. */
+static void check_root_truncated(void)
+{
+    const char *json = "{\n\"id\":\"a\",\n\"duration\":5,\n\"seed\":-1,\n\"layers\":[]}";
+    char buf[64];
+    VfxEffect e;
+    memset(buf, 'S', sizeof buf);
+    int rc = vfx_parse(json, &e, buf, 16);
+    check(rc != 0 && memchr(buf, '\0', 16) != NULL, "erro truncado termina em NUL dentro de errsz");
+    check(strncmp(buf, "linha 4: ", 9) == 0, "prefixo \"linha 4: \" com errsz 16");
+    check(buf[16] == 'S', "vfx_parse não escreve além de errsz");
+}
+
 int main(void)
 {
     test_valid();
@@ -261,5 +317,9 @@ int main(void)
                 "{\"type\":\"flash\",\"color\":\"vermelho\",\"frames\":2}]}",
                 "linha 2: layers[0].color \"vermelho\" inválida");
     check_range_errors();
+    check_root_lines();
+    check_root_decoys();
+    check_too_many_layers();
+    check_root_truncated();
     return ok ? 0 : 1;
 }

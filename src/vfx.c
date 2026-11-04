@@ -254,7 +254,9 @@ static void draw_flash(const VfxFlash *f, int elapsed, Texture2D target, Vector2
     if (alpha > 255.0f) alpha = 255.0f;
     Color tint = {f->color.r, f->color.g, f->color.b, (unsigned char)(alpha + 0.5f)};
     BeginBlendMode(BLEND_ADDITIVE);
-    DrawTexture(target, (int)center.x - target.width / 2, (int)center.y - target.height / 2, tint);
+    /* Mesma conta de stage_draw: (W - sw) / 2 com divisão inteira, para o flash cobrir o sprite do palco pixel a pixel. */
+    int x0 = ((int)(center.x * 2.0f) - target.width) / 2, y0 = ((int)(center.y * 2.0f) - target.height) / 2;
+    DrawTexture(target, x0, y0, tint);
     EndBlendMode();
 }
 

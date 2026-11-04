@@ -48,10 +48,47 @@ static const char *path(const Where *w, const char *key, char *buf)
     return buf;
 }
 
+/* Fim de uma string que começa na aspa p: o caractere após a aspa de fechamento, ou NULL se não fecha. */
+static const char *skip_str(const char *p)
+{
+    for (p++; *p && *p != '"'; p++)
+        if (*p == '\\' && p[1]) p++;
+    return *p ? p + 1 : NULL;
+}
+
+/* A string entre q (aspa de abertura) e end é a chave seg[0..n) seguida de ':'. */
+static int is_key(const char *q, const char *end, const char *seg, size_t n)
+{
+    const char *a = end + strspn(end, " \t\r\n");
+    return (size_t)(end - q - 2) == n && strncmp(q + 1, seg, n) == 0 && *a == ':';
+}
+
+/* Varre o texto por profundidade: só conta chave de nível 1 (dentro do '{' da raiz), nunca dentro de string. */
+int root_line(const Ctx *c, const char *key)
+{
+    size_t n = strcspn(key, ".");
+    const char *p = c->text;
+    int depth = 0;
+    while (*p) {
+        if (*p == '"') {
+            const char *end = skip_str(p);
+            if (!end) break;
+            if (depth == 1 && is_key(p, end, key, n)) return line_at(c->text, p);
+            p = end;
+            continue;
+        }
+        if (*p == '{' || *p == '[') depth++;
+        if (*p == '}' || *p == ']') depth--;
+        p++;
+    }
+    return line_at(c->text, c->text + strspn(c->text, " \t\r\n"));
+}
+
 int bad_field(const Where *w, const char *key)
 {
     char buf[80];
-    return fail(w->c, w->line, "campo \"%s\" ausente ou inválido", path(w, key, buf));
+    int line = w->layer < 0 ? root_line(w->c, key) : w->line;
+    return fail(w->c, line, "campo \"%s\" ausente ou inválido", path(w, key, buf));
 }
 
 int get_num(const Where *w, const char *key, int required, double *v)
@@ -416,8 +453,7 @@ static int parse_layer(Ctx *c, const cJSON *o, int idx, VfxLayer *l)
 
 static int parse_root(Ctx *c, const cJSON *root, VfxEffect *e)
 {
-    /* shortcut: erros dos campos da raiz sempre citam a linha 1. */
-    Where w = {c, root, 1, -1};
+    Where w = {c, root, 0, -1}; /* raiz: a linha vem de root_line(), não de w.line */
     double seed = 0;
     const cJSON *layers = cJSON_GetObjectItemCaseSensitive(root, "layers");
     if (get_str(&w, "id", 1, e->id) || get_pos_int(&w, "duration", &e->duration)) return 1;
@@ -427,7 +463,7 @@ static int parse_root(Ctx *c, const cJSON *root, VfxEffect *e)
     if (parse_camera(&w, &e->camera) || parse_floor(&w, e) || parse_motion_root(&w, e) || parse_glow_root(&w, e)) return 1;
     if (!cJSON_IsArray(layers)) return bad_field(&w, "layers");
     if (cJSON_GetArraySize(layers) > VFX_MAX_LAYERS)
-        return fail(c, 1, "layers tem mais de %d camadas", VFX_MAX_LAYERS);
+        return fail(c, root_line(c, "layers"), "layers tem mais de %d camadas", VFX_MAX_LAYERS);
     for (int i = 0; i < cJSON_GetArraySize(layers); i++) {
         if (parse_layer(c, cJSON_GetArrayItem(layers, i), i, &e->layers[i])) return 1;
         e->layer_count++;

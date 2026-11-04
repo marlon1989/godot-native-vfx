@@ -377,7 +377,7 @@ int parse_motion_root(const Where *w, VfxEffect *e)
     if (!cJSON_IsObject(m)) return bad_field(w, "motion");
     v = cJSON_GetObjectItemCaseSensitive(m, "velocity");
     if (!v) return 0;
-    if (read_nums(v, 3, e->velocity)) return fail(w->c, w->line, "campo \"motion.velocity\" ausente ou inválido");
+    if (read_nums(v, 3, e->velocity)) return fail(w->c, root_line(w->c, "motion"), "campo \"motion.velocity\" ausente ou inválido");
     return 0;
 }
 

@@ -2,6 +2,7 @@
  * vfx_set_uniform, uniform inexistente, u_time e u_frame vindos do frame do runtime. */
 #include <string.h>
 #include "harness.h"
+#include "vfx_shader.h"
 
 #define HEAD "in vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\n"
 
@@ -169,13 +170,72 @@ static int test_aberration_alpha(void)
     return ok && ck(empty.a == 0, "longe do branco continua transparente");
 }
 
+/* Desenha só o shader `name` (compila se preciso) num alvo de 8x8. */
+static void draw_named(const char *name)
+{
+    VfxShader s = {0};
+    RenderTexture2D rt = LoadRenderTexture(8, 8);
+    strcpy(s.shader, name);
+    BeginTextureMode(rt);
+    vfx_shader_draw(&s, 0, sprite, (Vector2){8, 8});
+    EndTextureMode();
+    UnloadRenderTexture(rt);
+}
+
+/* Slots internos ("__...", ex. __vfx_glow) reportam erro de compilação em vfx_last_error. Precedência: erro de camada
+ * > interno > uniform. Shader de usuário quebrado sem camada que o use não entra. */
+static int test_internal_precedence(void);
+
+static int test_internal_errors(void)
+{
+    char err[VFX_ERR_LEN];
+    int ok = ck(vfx_shader_store("__bad", BROKEN, err, sizeof err) == 0, "guardar __bad");
+    ok = ok && ck(vfx_last_error()[0] == '\0', "antes de desenhar não há erro");
+    draw_named("__bad");
+    ok = ok && ck(strstr(vfx_last_error(), "__bad.fs") != NULL, "erro do slot interno aparece");
+    ok = ok && ck(vfx_shader_store("__bad", SOLID, err, sizeof err) == 0, "__bad consertado");
+    draw_named("__bad");
+    ok = ok && ck(vfx_last_error()[0] == '\0', "recarregar o slot interno limpa o erro");
+    return ok && test_internal_precedence();
+}
+
+/* Precedência (camada antes do interno), nome interno de 63 caracteres e shader de usuário sem camada. */
+static int test_internal_precedence(void)
+{
+    char err[VFX_ERR_LEN], longo[VFX_NAME_LEN];
+    memset(longo, 'n', sizeof longo - 1);
+    longo[sizeof longo - 1] = '\0';
+    longo[0] = longo[1] = '_'; /* 63 caracteres, nome interno */
+    int ok = ck(vfx_shader_store("__bad", BROKEN, err, sizeof err) == 0, "__bad quebrado de novo");
+    ok = ok && ck(vfx_load_shader("broken", BROKEN) == 0, "carregar broken") && load_effect("broken", "{}");
+    vfx_seek(0);
+    center_pixel(sprite);
+    draw_named("__bad");
+    ok = ok && ck(strncmp(vfx_last_error(), "broken.fs", 9) == 0, "erro de camada vem antes do interno");
+    ok = ok && ck(vfx_load_shader("broken", SOLID) == 0, "broken consertado") && load_effect("broken", "{}");
+    vfx_seek(0);
+    center_pixel(sprite);
+    ok = ok && ck(vfx_shader_store("__bad", SOLID, err, sizeof err) == 0, "__bad consertado de novo");
+    draw_named("__bad");
+    ok = ok && ck(vfx_last_error()[0] == '\0', "sem erro antes do nome longo");
+    ok = ok && ck(vfx_shader_store(longo, BROKEN, err, sizeof err) == 0, "nome longo guardado");
+    draw_named(longo);
+    const char *e = vfx_last_error();
+    ok = ok && ck(strlen(e) < VFX_ERR_LEN && strncmp(e, longo, VFX_NAME_LEN - 1) == 0, "nome de 63 caracteres sem estourar");
+    ok = ok && ck(vfx_load_shader("sobra", BROKEN) == 0, "carregar sobra");
+    draw_named("sobra");
+    ok = ok && ck(vfx_shader_store(longo, SOLID, err, sizeof err) == 0, "nome longo consertado");
+    draw_named(longo);
+    return ok && ck(vfx_last_error()[0] == '\0', "shader do usuário sem camada não prende o erro");
+}
+
 int main(void)
 {
     if (!gpu_open("test_shader")) return SKIP_CODE;
     sprite = LoadTexture("sprites/teste.png");
     int ok = sprite.id != 0 && test_repo_shaders() && test_uniforms() && test_broken_keeps_previous();
     ok = ok && test_missing_uniform() && test_clock() && test_start() && test_unused_error() && test_silent_log();
-    ok = ok && test_aberration_alpha();
+    ok = ok && test_aberration_alpha() && test_internal_errors();
     UnloadTexture(sprite);
     CloseWindow();
     return ok ? 0 : 1;

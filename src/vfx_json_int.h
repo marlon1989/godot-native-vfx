@@ -13,6 +13,8 @@ typedef struct { Ctx *c; const cJSON *obj; int line; int layer; } Where;
 int fail(Ctx *c, int line, const char *fmt, ...);
 /* "campo <key> ausente ou inválido" (key ganha o prefixo layers[i]. dentro de uma camada); sempre 1. */
 int bad_field(const Where *w, const char *key);
+/* Linha da chave `key` no nível 1 da raiz (chave com ponto usa o segmento antes do ponto); sem ela, a do '{' da raiz. */
+int root_line(const Ctx *c, const char *key);
 /* Número em `key`; required = 0 e ausente devolve 0 e não mexe em *v. */
 int get_num(const Where *w, const char *key, int required, double *v);
 

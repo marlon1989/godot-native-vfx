@@ -14,7 +14,7 @@ int vfx_is_ident(const char *s);                 /* [A-Za-z_][A-Za-z0-9_]*, meno
 /* Guarda o fonte de name e marca para recompilar; 0 = ok, senão err recebe o motivo. */
 int vfx_shader_store(const char *name, const char *source, char *err, int errsz);
 const char *vfx_shader_source(const char *name); /* NULL se nunca guardado */
-const char *vfx_shader_error(const VfxEffect *e); /* compilação (shaders do efeito) ou uniform; "" se tudo certo */
+const char *vfx_shader_error(const VfxEffect *e); /* compilação (shaders do efeito, depois os internos "__") ou uniform; "" se tudo certo */
 int vfx_shader_lacks_uniform(const char *shader, const char *uniform); /* 1 = compilado e sem esse uniform */
 int vfx_shader_lacks_uniform(const char *shader, const char *uniform); /* 1 = compilado e sem esse uniform */
 void vfx_shader_frame_begin(void);               /* esquece o erro de uniform do quadro anterior */

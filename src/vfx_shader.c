@@ -108,11 +108,14 @@ static Slot *find_slot(const char *name)
     return NULL;
 }
 
+/* Shader interno: nome com prefixo "__" (__vfx_glow, __vfx_hdr). */
+static int internal_name(const char *name) { return name[0] == '_' && name[1] == '_'; }
+
 /* Slot de name, criado se preciso; NULL se a tabela encheu (a dos internos, "__...", é separada da do usuário). */
 static Slot *slot_for(const char *name)
 {
     Slot *s = find_slot(name);
-    int internal = name[0] == '_' && name[1] == '_';
+    int internal = internal_name(name);
     int *used = internal ? &internal_slots : &user_slots;
     if (s || *used >= (internal ? VFX_INTERNAL_SLOTS : VFX_MAX_LAYERS)) return s;
     s = &slots[slot_count++];
@@ -165,12 +168,16 @@ static const char *shader_name(const VfxLayer *l)
     return "";
 }
 
+/* Ordem: erro do shader de uma camada do efeito; depois o de slot interno (glow, hdr: nenhuma camada os nomeia);
+ * por fim o de uniform do quadro. */
 const char *vfx_shader_error(const VfxEffect *e)
 {
     for (int i = 0; e && i < e->layer_count; i++) {
         const Slot *s = find_slot(shader_name(&e->layers[i]));
         if (s && s->cerr[0]) return s->cerr;
     }
+    for (int i = 0; i < slot_count; i++)
+        if (internal_name(slots[i].name) && slots[i].cerr[0]) return slots[i].cerr;
     return uerr;
 }
 
