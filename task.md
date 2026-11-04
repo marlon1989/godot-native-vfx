@@ -2,7 +2,7 @@
 workstream_id: fase-6-demo-godot-3d
 terminal_state: completed
 from_agent: claude-opus-5-5
-updated_at: 2026-11-04T03:00:00-03:00
+updated_at: 2026-11-04T15:30:00-03:00
 claim_policy: offer_not_claim
 ---
 
@@ -13,7 +13,14 @@ Notice (`offer_not_claim`): este bastão pertence à workstream `fase-6-demo-god
 </handoff_baton>
 
 ## 1. Estado Terminal & Conquistas Reais
-- **Terminal State:** `completed`. Fase 6 entregue até a 6G; achados LOW corrigidos em quatro lotes (Contract-First, checker APPROVE em cada). Último commit: `1b16858`.
+- **Terminal State:** `completed`. Fase 6H (fidelidade de cor ao Godot) entregue em três lotes, cada um com checker APPROVE. Último commit: `360c7a9`.
+- **Fase 6H (referência: Godot 4.7.2 em C:\Users\marli\OneDrive\Documentos\Godot_v4.7.2-stable_win64, modo filme; driver em `tools/godot_ref/`):**
+  - [measured] H1 `ee73e18`: `color_space: "linear"` (albedo e cor do vértice em linear, encode sRGB no `compose`, palco linearizado); importador emite `color_space`, `material.vertex_srgb` e `camera` (current). srgb byte a byte igual (baseline `tests/fixtures/6h/`).
+  - [measured] H2 `5009a31`: glow do Godot 4.7.2 (reduções + gaussiano 9 taps em RGBA16F, smoothstep depois do borrão, soma bicúbica); `levels` de 7; padrões 4.7.2 no importador (`web/godot_glow.js`). Oráculo `tests/fixtures/6h2/` validado no Godot real (campo 0,25: 137/180/144 vs 137,0/180,5/144,5).
+  - [measured] H3 `360c7a9`: dupla conversão da cor da partícula (`color_value : source_color` no ParticleProcessMaterial + `vertex_color_is_srgb`): `u_hdr = s2l(clamp(cor,0,8))`, vértice só com a rampa.
+  - [measured] Aceite (referência sem cenário: chão/névoa/céu fora, fundo 24,24,32, glow on; câmera current de VFX_AoE.tscn colada à mão; pico média 7×7; posição = centroide de luma ≥ máx−2): AoE01 q70 (255,255,255)/(343,227) = Godot (255,255,255)/(343,228); q90 (132,255,255)/(342,227) = Godot igual. q25 FALHA: nosso (60,240,248)/(348,222) vs Godot (188,255,255)/(377,233), porque o pico do Godot cai numa faísca e as nossas faíscas são finas (diferença de forma, fora da 6H).
+  - [measured] Portão final: desktop 55/55 (testes JS separados em `js_*`), web exit 0.
+  - Política de testes nova do usuário em `d0a95f4`; macro `add_vfx_test` corrigida (endif; 77 só com `VFX_ALLOW_GL_SKIP`).
 - **Correção dos LOWs (lotes A–D):**
   - [measured] A `ab662a8`: testes de `end` (flipbook, flash, screen, rastro 3D), fronteiras de start/end, `test_nan` na imagem inteira + `test_nan_com_halo`, `test_hdr_dissolve`. Só testes.
   - [measured] B `86814ad`: erro em campo da raiz cita a linha real (scanner de chave de nível 1); `draw_flash` centraliza sprite ímpar; `vfx_shader_error` mostra erro de slot interno `__`; `start` fracionário segue recusado (importador já arredonda: caracterização em `test_godot_quadros.js`).
@@ -33,12 +40,14 @@ Notice (`offer_not_claim`): este bastão pertence à workstream `fase-6-demo-god
 - **Verificação no navegador desta sessão:** [measured] AoE01 e VFX_Sparks importam sem erro; o AoE01 sai azulado após a 6F; o Projectile01 anda com `motion.velocity` [0,0,-14].
 
 ## 2. Trabalho In-Flight & Métricas
-- Árvore com `task.md`, `PROJECT_MEMORY.md`, `.ai/index.md` e `.ai/sessions/` ainda sem commit (só memória; não é código).
-- Nenhum maker ou checker em andamento.
-- Servidor `vfx-web` (porta 8765) iniciado nesta sessão para verificação.
+- Nenhum maker ou checker em andamento. Contratos 6H-H1..H3 ficaram no scratchpad da sessão (não versionados); oráculos versionados em `tests/fixtures/6h*/`.
+- Quadros de referência do Godot copiados para `build/web/__ref/` (ignorado pelo git; pode apagar).
 - [reported] Memória de 6G: `VfxEffect` 108376 → 216856 B; `.bss` de `vfx.c.obj` 2.4 → 4.8 MB; sem novo `ALLOW_MEMORY_GROWTH` (já existia).
 
 ## 3. Próximos Passos & Instruções Condicionais
+- [ ] Forma das faíscas 3D: as do Godot são traços grossos, as nossas agulhas finas (curva de escala XYZ / align_y?); explica o q25 do AoE01 e a explosão do AoE02 mais amarela. Investigar com camada isolada (`Run2.gd -- AoE noglow ImpactParticles`).
+- [ ] Projectile sem referência: a cena VFX_Projectile empilha os 6 prefabs na origem; precisa de driver que dispare o projétil contra a parede (SpawnProjectile). trail3d continua sem linearização (shortcut em `vfx_3d.c`).
+- [ ] Importador não segue `instance=` (AoE01 sem câmera nem glow: a medição cola os da cena à mão).
 - [ ] Conferir visualmente a barra da timeline cortada em `end` (a função `fimDaCamada` devolve 90 para o projétil; a captura não deixou ver).
 - [ ] LOWs fora dos lotes (lote E, opcional): rastros do projétil cortam em seco no quadro 90; shader de usuário sem o `×8` sai escuro (nota no PLANO).
 - [ ] Decidir se `start + life > 1e6` vira regra do parser (hoje não existe; `test_layer_end.c` só caracteriza).
@@ -59,7 +68,10 @@ Notice (`offer_not_claim`): este bastão pertence à workstream `fase-6-demo-god
 ## 5. Verbatim Residue
 <verbatim_residue>
 - PATH: src/vfx_json_layer.c, src/vfx_layer.h, src/vfx.c, src/vfx.h, src/vfx_3d.c, src/vfx_particles3d.c, src/vfx_particles3d.h, src/vfx_trail3d.c, src/vfx_screen.c, src/vfx_json.c, src/vfx_json_int.h, web/godot_prefab.js, web/godot_import.js, web/timeline.js, web/efeito.js, web/shell.html, tests/test_godot_prefab.js, tests/test_layer_end.c, tests/test_layers32.c, tests/test_follow3d.c, tests/test_baseline6g.c, tests/test_web.js, tests/test_godot_import.js, tests/fixtures/6g/, CMakeLists.txt
-- COMMIT: 1b16858 (lotes LOW: ab662a8, 86814ad, 77b30f9, 1b16858; 6G 4dc6449; anteriores 70b42ef, 9906e53, b8a7f5f, b5d8ef0, 262fbb1, 83d369e, 71cadf2)
+- COMMIT: 360c7a9 (6H: ee73e18 H1, 5009a31 H2, d0a95f4 política, 360c7a9 H3)
+- RESULT (6H-H3, medido): 100% tests passed out of 55; GATE_EXIT=0
+- NOTA: Godot converte a cor da partícula duas vezes (source_color + vertex_color_is_srgb); a névoa volumétrica escurecia o render de referência e foi tirada da comparação.
+- COMMIT anterior: 1b16858 (lotes LOW: ab662a8, 86814ad, 77b30f9, 1b16858; 6G 4dc6449; anteriores 70b42ef, 9906e53, b8a7f5f, b5d8ef0, 262fbb1, 83d369e, 71cadf2)
 - RESULT (lote D, medido): 100% tests passed out of 40; GATE_EXIT=0
 - NOTA: contratos LOW-A..D ficaram no scratchpad da sessão (não versionados).
 - NOTA: Fase 1 LOWs (#10 erro da raiz, #11 flash ímpar) corrigidos no lote B; #12 recargas concorrentes no lote C.
