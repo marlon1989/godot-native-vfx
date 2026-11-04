@@ -4,37 +4,43 @@ title: Política de Testes e Portão de Saída
 pinned: true
 tier: semantic
 applies_to: ["*"]
-paths: ["tests/**/*"]
+paths: ["tests/**/*", "src/**/*", "web/**/*", "server/**/*"]
 enforced_by: test-gate
-abstract: "TDD Red-Green-Refactor, testes determinísticos sem falso positivo e portão verde (exit 0) antes de qualquer entrega."
-summary: "Portão fixado na Fase 0: workflows CMake desktop (build + ctest) e web (build wasm). Testes saltam com código 77 sem contexto OpenGL; nunca return silencioso."
-evidence_count: 1
+abstract: "TDD com prova de reversão, portão estrito sem skips silenciosos, blindagem contra reuso de estado, ciclo de vida atômico de servidores e integridade de escapes em shaders."
+summary: "Portão único desktop e web via CMake. Proibido skip (77) em desenvolvimento local. Invariantes mandatórias extraídas diretamente dos gotchas históricos do repositório."
+evidence_count: 9
 generated:
   by: human:architect
-  at: 2026-11-02T00:00:00Z
+  at: 2026-11-04T00:00:00Z
 valid_from: 2026-11-02T00:00:00Z
 valid_to: null
 relations:
   causes: []
-  fixes: []
+  fixes:
+    - gotchas/load-json-mantem-frame.md
+    - gotchas/preview-reuses-stale-server.md
+    - gotchas/bash-heredoc-corrompe-escapes.md
   contradicts: []
 cites:
   - _rules/coding-standards.md
+  - _rules/critical-constraint.md
 cited_by: []
 ---
 
 # Política de Testes e Portão de Saída
 
 <verification_gate>
-Comando oficial de saída verde (`exit 0`), na raiz do repositório:
+Comando oficial e único de saída verde (`exit 0`), executado na raiz do repositório:
 `cmake --workflow --preset desktop && cmake --workflow --preset web`
-O preset `desktop` compila com o GCC do w64devkit e roda o ctest; o `web` compila com o emsdk de `C:/raylib/emsdk` (WebGL2). A validação no navegador (sprite visível, contexto WebGL 2.0) fica fora do ctest e é feita pelo preview `vfx-web`.
+1. **Desktop (`ctest --output-on-failure`):** Compila `libvfxcore` com `-Wall -Wextra -Werror`, executa o CTest isolando cada teste binário C, as suítes individuais JS (`js_*`) e o validador Python (`serve_watcher`).
+2. **Web (`emsdk`):** Compila `index.wasm` sem warnings e valida a integridade da ponte de funções exportadas.
 </verification_gate>
 
 <anti_false_positive_rules>
-1. **Red-Green-Refactor:** o teste com a falha esperada existe antes do código de produção.
-2. **Sem early-return silencioso:** ausência de recurso (GPU, janela) exige skip explícito (código 77, `SKIP_RETURN_CODE` no ctest), nunca retorno que faz o teste passar.
-3. **Sem oráculo circular:** o esperado nunca é calculado pela função sob teste.
-4. **Sem afrouxar tolerância:** corrija a causa raiz; não aumente margens para forçar o verde.
-5. **Determinismo:** a mesma seed deve gerar bytes idênticos na tira de PNG.
+1. **Red-Green-Revert-Green:** O teste deve falhar antes do código de produção. Após o verde, reverta temporariamente a linha crítica do fix e reexecute para provar que o teste falha pelo motivo exato esperado.
+2. **Proibido Skip Silencioso (`77`):** Em ambiente local de desenvolvimento, falhas de contexto gráfico ou fixtures geram falha imediata (`exit 1`). O código `77` é restrito a ambientes CI sem GPU mediante variável explícita (`VFX_ALLOW_GL_SKIP=1`).
+3. **Invariante de Reuso de Estado (Gotcha: `load-json-mantem-frame`):** Todo subsistema (`particles`, `trail`, `glow`, `shader`) deve possuir teste cobrindo o carregamento de um novo JSON sobre uma struct/instância previamente avançada no tempo. É expressamente proibido reter lixo de frames, partículas órfãs ou *uniforms* anteriores após um novo `vfx_load_json`.
+4. **Ciclo de Vida Atômico de Servidores (Gotcha: `preview-reuses-stale-server`):** Testes de integração baseados em servidores locais (como `test_serve.py`) devem garantir bind/unbind atômico de portas e limpeza estrita de processos órfãos. Nunca execute assertions contra servidores mantidos em cache de execuções anteriores.
+5. **Integridade de Escapes em Shaders e Scripts (Gotcha: `bash-heredoc-corrompe-escapes`):** É proibido o uso de comandos complexos via `Heredoc` do Bash para gerar ou modificar arquivos GLSL (`.fs`) ou JSONs de efeitos. Edições em shaders e arquivos estruturados devem ser feitas por ferramentas atômicas de escrita de arquivos para blindar barras invertidas e caracteres de escape contra corrupção por shell.
+6. **100% Offscreen / Headless:** Testes C com Raylib devem utilizar estritamente `FLAG_WINDOW_HIDDEN` via `tests/harness.h`, sem abrir janelas visíveis ou interferir no desktop do sistema operacional.
 </anti_false_positive_rules>
