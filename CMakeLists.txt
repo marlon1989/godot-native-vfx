@@ -74,30 +74,38 @@ target_link_libraries(test_sprite PRIVATE stage)
 target_compile_options(test_sprite PRIVATE ${VFX_WARNINGS})
 add_test(NAME sprite_desenhado COMMAND test_sprite WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
-foreach(t vfx_json vfx_json3d gradient2d material3d flipbook flash loop rng curve particles particles3d set_param strip particle_draw shader_meta shader_header shader pause stage_bg trail trail_draw screen draw3d motion3d trail3d draw_trail3d glow hdr hdr_dissolve layer_end layer_end_draw layers32 follow3d baseline6g glow_levels glow_godot linear_parse linear_hdr linear_post linear_color godot_ref)
+# Todo tests/test_*.c entra no portão sem lista à mão (test_sprite tem registro próprio acima).
+file(GLOB VFX_C_TESTS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/test_*.c)
+list(REMOVE_ITEM VFX_C_TESTS ${CMAKE_SOURCE_DIR}/tests/test_sprite.c)
+foreach(c_test ${VFX_C_TESTS})
+    get_filename_component(t ${c_test} NAME_WE)
+    string(REGEX REPLACE "^test_" "" t ${t})
     add_vfx_test(${t})
 endforeach()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME serve_watcher COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_serve.py)
 add_test(NAME check_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_check_rules.py)
+add_test(NAME exports COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_exports.py)
 
 # Auxiliar dos testes JS: o parser C real valida o que a página gera.
 add_executable(parse_check tests/parse_check.c)
 target_link_libraries(parse_check PRIVATE vfxcore)
 target_compile_options(parse_check PRIVATE ${VFX_WARNINGS})
 
-foreach(e impacto aura projetil)
-    add_test(NAME efeito_${e} COMMAND parse_check ${CMAKE_SOURCE_DIR}/vfx/${e}.json)
+file(GLOB VFX_EFEITOS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/vfx/*.json)
+foreach(efeito ${VFX_EFEITOS})
+    get_filename_component(e ${efeito} NAME_WE)
+    add_test(NAME efeito_${e} COMMAND parse_check ${efeito})
 endforeach()
 
 find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE)
     # Cada arquivo JS vira um teste isolado no CTest para diagnóstico cirúrgico por agentes
-    set(JS_TEST_FILES test_editores.js test_web.js test_editor.js test_godot_import.js test_godot_shaders.js test_godot_arquivos.js test_godot_motion.js test_godot_glow.js test_godot_prefab.js test_godot_quadros.js test_godot_linear.js test_low_c.js test_regen_fixtures.js)
+    file(GLOB JS_TEST_FILES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/test_*.js)
     foreach(js_test ${JS_TEST_FILES})
         get_filename_component(test_name ${js_test} NAME_WE)
-        add_test(NAME js_${test_name} COMMAND ${NODE_EXECUTABLE} --test tests/${js_test} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        add_test(NAME js_${test_name} COMMAND ${NODE_EXECUTABLE} --test ${js_test} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(js_${test_name} PROPERTIES ENVIRONMENT "VFX_PARSE_CHECK=$<TARGET_FILE:parse_check>")
     endforeach()
 elseif(DEFINED ENV{VFX_ALLOW_SKIP})
