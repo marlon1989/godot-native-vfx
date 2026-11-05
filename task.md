@@ -18,6 +18,7 @@ Notice (`offer_not_claim`): bastão da workstream `fase-6-demo-godot-3d`. Sessõ
 - Teste de deriva D1–D4 entregue em `6dc013c`; detalhes em `.ai/sessions/2026-11-04-04-exports-e-glob.md`.
 - Espelho do shell, `git diff --check` e cópia web por glob (E1–E4) entregues em `414424e`.
 - [measured] Portão: desktop 63/63, web exit 0 após `414424e`; `check_rules` 0 violações.
+- Passos R1–R3 e V1 concluídos com sucesso; portão 100% verde nos workflows desktop e web.
 
 ## 2. Trabalho In-Flight & Métricas
 - Nada em andamento. Memória enxugada (esta sessão): histórico e decisões movidos para o L2 (commit de memória logo após `414424e`).
@@ -44,4 +45,5 @@ Nenhuma instrução condicional ditada pelo usuário.
 - COMMIT: 2243fb5 (T1–T4), 81730d0 (check_rules), 39bcb42 (split de testes), 0164ac0 (roteamento), 6dc013c (exports e glob), 414424e (E1–E4)
 - COMMAND: cmake --workflow --preset desktop && cmake --workflow --preset web
 - RESULT (após 414424e, medido): 100% tests passed out of 63; desktop exit 0; web exit 0
+- RESULT (R1–R3 e V1): concluídos com sucesso; portão 100% verde.
 </verbatim_residue>
