@@ -1,4 +1,4 @@
-# T4: referência de cor da VFX_AoE sem cenário (sem chão, montanhas, névoa e céu), fundo 24,24,32, um prefab na origem.
+# T4: referência de cor da VFX_AoE sem cenário (sem chão, montanhas, névoa, DOF e céu), fundo 24,24,32, um prefab na origem.
 # Uso: copie RunRef.gd e RunRef.tscn para a raiz de sprites/demo; depois
 #   Godot_v4.7.2-stable_win64.exe --path sprites/demo --resolution 640x360 --fixed-fps 60 --quit-after 100 \
 #     --write-movie <pasta>/f.png res://RunRef.tscn -- AoE01
@@ -20,5 +20,12 @@ func _ready():
 	env.background_energy_multiplier = 1.0
 	env.volumetric_fog_enabled = false
 	we.environment = env
+	var ca = we.camera_attributes.duplicate()
+	ca.dof_blur_far_enabled = false
+	we.camera_attributes = ca
+	for child in prefab.get_children():
+		if child is GPUParticles3D:
+			child.use_fixed_seed = true
+			child.seed = 1
 	add_child(cena)
 	prefab.play_particles = true

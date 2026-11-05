@@ -439,8 +439,22 @@ static void test_escala_velocidade(void)
     check(near(len3(sim0()->p[0].vel), 20.0f, TOL_V), "base 2·I: |v| = 2·speed");
 }
 
+/* emission.scale achata a forma: esfera com scale [1,0,1] vira disco plano em y=0. */
+static void test_escala_forma(void)
+{
+    const char *DISCO = "{\"type\":\"particles3d\",\"amount\":8,\"life\":40,\"explosiveness\":1,\"gravity\":[0,0,0],"
+                        "\"speed\":{\"min\":0,\"max\":0},\"emission\":{\"shape\":\"sphere\",\"radius\":2,\"scale\":[1,0,1]}}";
+    if (!load(3, "", DISCO)) return;
+    vfx_seek(0);
+    for (int i = 0; i < sim0()->count; i++) {
+        const float *p = sim0()->p[i].pos;
+        check(near(p[1], 0.0f, TOL) && len3(p) <= 2.0f + TOL, "sphere com scale [1,0,1]: disco plano em y=0");
+    }
+}
+
 int main(void)
 {
+    test_escala_forma();
     test_escala_velocidade();
     test_chao_nao_zero();
     test_chao_sem_collision();

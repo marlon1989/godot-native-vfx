@@ -114,6 +114,7 @@ typedef struct {
     VfxEmitShape shape;
     float radius;                /* sphere e sphere_surface */
     float extents[3];            /* box: meia-largura em cada eixo */
+    float scale[3];              /* escala da forma em cada eixo; padrão [1,1,1] */
 } VfxEmission;
 
 typedef struct {
@@ -128,7 +129,7 @@ typedef struct {
     float transform[12];         /* base por linhas e origem, como Transform3D do Godot; padrão identidade */
     int amount, life;            /* partículas por ciclo; vida de cada uma em frames (>= 1, obrigatório) */
     float life_random, explosiveness, randomness;
-    int one_shot, local_coords, align_y;
+    unsigned char one_shot, local_coords, align_y, vertex_srgb;
     VfxEmission emission;
     float direction[3], spread;  /* spread: meio-ângulo do cone, em graus */
     float gravity[3];
@@ -150,7 +151,6 @@ typedef struct {
     int sampler_count;
     VfxCull cull;                /* material.cull: só vale com shader; sem shader a 6C desenha os dois lados */
     char mesh[VFX_NAME_LEN];     /* draw.mesh: .obj em sprites/ ("demo/Models/X.obj"); "" = quad */
-    int vertex_srgb;             /* material.vertex_srgb (H1): a cor do vértice é sRGB e vai para linear em color_space linear */
 } VfxParticles3d;
 
 /* Camada trail3d (Fase 6B/6E): simulação e desenho em vfx_trail3d.c. Os segmentos do emissor são guardados até `length`. */

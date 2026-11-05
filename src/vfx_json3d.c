@@ -198,6 +198,7 @@ static void defaults3d(VfxParticles3d *p)
     p->amount = 8;
     p->emission.radius = 1;
     p->emission.extents[0] = p->emission.extents[1] = p->emission.extents[2] = 1;
+    p->emission.scale[0] = p->emission.scale[1] = p->emission.scale[2] = 1;
     p->direction[0] = 1;
     p->spread = 45;
     p->gravity[1] = -9.8f;
@@ -211,16 +212,21 @@ static void defaults3d(VfxParticles3d *p)
 static int parse_emitter(const Where *w, VfxParticles3d *p)
 {
     const Campo k = {w, w->obj, NULL};
-    return int_in(&k, "amount", (Faixa){1, VFX_MAX_PARTICLES, 1}, &p->amount) ||
+    int os = p->one_shot, lc = p->local_coords, ay = p->align_y;
+    int r = int_in(&k, "amount", (Faixa){1, VFX_MAX_PARTICLES, 1}, &p->amount) ||
            num_in(&k, "life_random", R01, &p->life_random) ||
            num_in(&k, "explosiveness", R01, &p->explosiveness) ||
            num_in(&k, "randomness", R01, &p->randomness) ||
-           bool_in(&k, "one_shot", &p->one_shot) ||
-           bool_in(&k, "local_coords", &p->local_coords) ||
-           bool_in(&k, "align_y", &p->align_y);
+           bool_in(&k, "one_shot", &os) ||
+           bool_in(&k, "local_coords", &lc) ||
+           bool_in(&k, "align_y", &ay);
+    p->one_shot = (unsigned char)os;
+    p->local_coords = (unsigned char)lc;
+    p->align_y = (unsigned char)ay;
+    return r;
 }
 
-/* "emission": shape (point, sphere, sphere_surface ou box), radius (>= 0) e extents (>= 0 em cada eixo). */
+/* "emission": shape (point, sphere, sphere_surface ou box), radius (>= 0), extents (>= 0 cada eixo) e scale. */
 static int parse_emission(const Where *w, VfxParticles3d *p)
 {
     static const char *const FORMAS[] = {"point", "sphere", "sphere_surface", "box", NULL};
@@ -234,6 +240,7 @@ static int parse_emission(const Where *w, VfxParticles3d *p)
     p->emission.shape = (VfxEmitShape)shape;
     if (num_in(&k, "radius", POSITIVO, &p->emission.radius) || vec_in(&k, "extents", 3, p->emission.extents))
         return 1;
+    if (vec_in(&k, "scale", 3, p->emission.scale)) return 1;
     for (int i = 0; i < 3; i++)
         if (p->emission.extents[i] < 0) return erro_campo(&k, "extents");
     return 0;

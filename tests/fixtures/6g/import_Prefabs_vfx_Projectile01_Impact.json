@@ -452,6 +452,7 @@
         "size": [1,1]
       },
       "emission": {
+        "scale": [0,1,0],
         "radius": 0.5,
         "shape": "sphere"
       },

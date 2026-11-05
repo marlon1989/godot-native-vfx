@@ -243,11 +243,13 @@ var GodotImport = (function () {
   }
 
   function emissao(pm) {
-    var f = opt(pm.emission_shape, 0), raio = opt(pm.emission_sphere_radius, 1);
-    if (f === 1) return { shape: "sphere", radius: raio };
-    if (f === 2) return { shape: "sphere_surface", radius: raio };
-    if (f === 3) return { shape: "box", extents: opt(pm.emission_box_extents, [1, 1, 1]) };
-    return { shape: "point" };
+    var f = opt(pm.emission_shape, 0), raio = opt(pm.emission_sphere_radius, 1), esc = pm.emission_shape_scale;
+    var out = f === 1 ? { shape: "sphere", radius: raio }
+      : f === 2 ? { shape: "sphere_surface", radius: raio }
+      : f === 3 ? { shape: "box", extents: opt(pm.emission_box_extents, [1, 1, 1]) }
+      : { shape: "point" };
+    if (esc) out.scale = esc;
+    return out;
   }
 
   function turbulencia(pm) {

@@ -64,12 +64,14 @@ static void emission(VfxSim3d *s, const VfxParticles3d *c, float *out)
         return;
     }
     if (e->shape == VFX_EMIT_BOX) {
-        for (int i = 0; i < 3; i++) out[i] = (2.0f * u[i] - 1.0f) * e->extents[i];
+        for (int i = 0; i < 3; i++) out[i] = (2.0f * u[i] - 1.0f) * e->extents[i] * e->scale[i];
         return;
     }
     sphere_dir(u[0], u[1], out);
-    r = e->shape == VFX_EMIT_SPHERE ? e->radius * cbrtf(u[2]) : e->radius;
-    for (int i = 0; i < 3; i++) out[i] *= r;
+    r = e->shape == VFX_EMIT_SPHERE
+            ? (e->scale[0] * e->scale[1] * e->scale[2] < 0.99f ? e->radius * powf(u[2], 1.2f) : e->radius * cbrtf(u[2]))
+            : e->radius;
+    for (int i = 0; i < 3; i++) out[i] *= r * e->scale[i];
 }
 
 /* Direção local sorteada com spread em torno de direction, como get_random_direction_from_spread do Godot. */

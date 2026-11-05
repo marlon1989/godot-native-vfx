@@ -690,6 +690,7 @@
         "size": [1,1]
       },
       "emission": {
+        "scale": [1,0,1],
         "radius": 1.5,
         "shape": "sphere"
       },
@@ -753,6 +754,7 @@
         "size": [1,1]
       },
       "emission": {
+        "scale": [1,0,1],
         "radius": 1.5,
         "shape": "sphere"
       },

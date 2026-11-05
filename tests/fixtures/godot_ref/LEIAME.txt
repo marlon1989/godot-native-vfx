@@ -1,5 +1,5 @@
 T4: aoe.json = medidas do Godot 4.7.2 real (não do nosso código) que tests/test_godot_ref.c compara com o runtime.
-Cena: tools/godot_ref/RunRef.gd (VFX_AoE sem chão, montanhas, névoa e céu; fundo 24,24,32; prefab na origem;
+Cena: tools/godot_ref/RunRef.gd (VFX_AoE sem chão, montanhas, névoa, DOF e céu; fundo 24,24,32; prefab na origem;
 câmera current e glow da cena), 640x360 por tools/godot_ref/override.cfg, 60 fps fixos, quadros 70 e 90.
 Métrica: ver o cabeçalho de tools/godot_ref/medir.py (luma >= max-2, centroide, média 7x7 no centroide).
 

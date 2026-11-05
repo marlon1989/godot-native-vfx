@@ -54,21 +54,24 @@ test("transform: composto com o pai, e o nó raiz não entra", () => {
   assert.deepEqual(camada(e, "P").transform, [2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 3, 0]);
 });
 
-test("emission: sphere com raio, sphere_surface, box com extents padrão (1,1,1)", () => {
+test("emission: sphere com raio, sphere_surface, box com extents padrão (1,1,1) e scale", () => {
   const e = importarTscn(CENA(
     SUB("ParticleProcessMaterial", "M1", ["emission_shape = 1", "emission_sphere_radius = 2.5"]),
     SUB("ParticleProcessMaterial", "M2", ["emission_shape = 3"]),
     SUB("ParticleProcessMaterial", "M3", ["emission_shape = 2", "emission_sphere_radius = 3.0"]),
     SUB("ParticleProcessMaterial", "M4", ["emission_shape = 1"]),
+    SUB("ParticleProcessMaterial", "M5", ["emission_shape = 1", "emission_sphere_radius = 1.5", "emission_shape_scale = Vector3(1, 0, 1)"]),
     RAIZ,
     NO("A", "GPUParticles3D", ".", ['process_material = SubResource("M1")']),
     NO("B", "GPUParticles3D", ".", ['process_material = SubResource("M2")']),
     NO("C", "GPUParticles3D", ".", ['process_material = SubResource("M3")']),
-    NO("D", "GPUParticles3D", ".", ['process_material = SubResource("M4")'])), "d");
+    NO("D", "GPUParticles3D", ".", ['process_material = SubResource("M4")']),
+    NO("E", "GPUParticles3D", ".", ['process_material = SubResource("M5")'])), "d");
   assert.deepEqual(camada(e, "A").emission, { shape: "sphere", radius: 2.5 });
   assert.deepEqual(camada(e, "B").emission, { shape: "box", extents: [1, 1, 1] });
   assert.deepEqual(camada(e, "C").emission, { shape: "sphere_surface", radius: 3 });
   assert.deepEqual(camada(e, "D").emission, { shape: "sphere", radius: 1 });
+  assert.deepEqual(camada(e, "E").emission, { shape: "sphere", radius: 1.5, scale: [1, 0, 1] });
 });
 
 test("turbulence: só com turbulence_enabled; padrões 1, 9, (0,0,0), 0.2, 0.1 e 0.1", () => {

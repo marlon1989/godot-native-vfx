@@ -161,7 +161,7 @@ static const char *CAMPOS_6C =
     "{\"id\":\"a\",\"duration\":60,\"seed\":1,\"floor\":-0.9,\"layers\":[{\"type\":\"particles3d\",\"start\":3,"
     "\"transform\":[1,0,0,0,1,0,0,0,1,0,-0.8,0],"
     "\"amount\":60,\"life\":36,\"life_random\":0.25,\"one_shot\":true,\"explosiveness\":1,\"randomness\":0.5,"
-    "\"local_coords\":true,\"emission\":{\"shape\":\"sphere_surface\",\"radius\":3},"
+    "\"local_coords\":true,\"emission\":{\"shape\":\"sphere_surface\",\"radius\":3,\"scale\":[1,0,1]},"
     "\"direction\":[0,1,0],\"spread\":30,\"speed\":{\"min\":5,\"max\":25},\"gravity\":[0,-2,0],"
     "\"radial_accel\":{\"min\":-13,\"max\":-8,\"curve\":[[0,10],[1,0]]},\"damping\":{\"min\":3,\"max\":3},"
     "\"angle\":{\"min\":0,\"max\":90},"
@@ -187,7 +187,7 @@ static void test_6c_campos(void)
     check(near(p->life_random, 0.25f) && p->one_shot == 1 && near(p->explosiveness, 1) && near(p->randomness, 0.5f),
           "life_random, one_shot, explosiveness, randomness");
     check(p->local_coords == 1 && p->align_y == 1, "local_coords e align_y");
-    check(p->emission.shape == VFX_EMIT_SPHERE_SURFACE && near(p->emission.radius, 3), "emission sphere_surface r 3");
+    check(p->emission.shape == VFX_EMIT_SPHERE_SURFACE && near(p->emission.radius, 3) && near(p->emission.scale[1], 0), "emission sphere_surface r 3 scale");
     check(near(p->direction[1], 1) && near(p->spread, 30), "direction e spread");
     check(near(p->speed.min, 5) && near(p->speed.max, 25), "speed");
     check(near(p->gravity[1], -2), "gravity");
@@ -231,12 +231,24 @@ static void test_6c_defaults(void)
     check(p->amount == 8 && p->one_shot == 0 && p->explosiveness == 0 && p->randomness == 0, "amount 8, sem one_shot");
     check(p->direction[0] == 1 && p->direction[1] == 0 && p->direction[2] == 0 && p->spread == 45, "direction e spread");
     check(p->gravity[0] == 0 && p->gravity[1] == -9.8f && p->gravity[2] == 0, "gravity (0,-9.8,0)");
-    check(p->emission.shape == VFX_EMIT_POINT, "emission point");
+    check(p->emission.shape == VFX_EMIT_POINT && near(p->emission.scale[0], 1), "emission point scale 1");
     check(p->speed.min == 0 && p->speed.max == 0 && p->angle.min == 0 && p->angle.max == 0, "speed e angle 0");
     check(p->scale.min == 1 && p->scale.max == 1 && !p->scale.has_curve && !p->scale_y.has_curve, "scale 1");
     check(p->color[0] == 1 && p->color[3] == 1 && !p->color_ramp.has_gradient && !p->alpha.has_curve, "cor branca");
     check(!p->turbulence.on && !p->collision.on && p->align_y == 0, "sem turbulência, colisão ou align_y");
     check(p->billboard == VFX_BB_NONE && p->priority == 0, "billboard none, priority 0");
+}
+
+static void test_6c_erros_extra(void)
+{
+    check_layer("\"scale\":{\"min\":1,\"max\":1,\"curve_xyz\":[[[0,1],[1,1]],[[0,2],[1,2]]]}",
+                "linha 2: campo \"layers[0].scale.curve_xyz\" ausente ou inválido");
+    check_layer("\"color\":[1,2,3]", "linha 2: campo \"layers[0].color\" ausente ou inválido");
+    check_layer("\"radial_accel\":{\"min\":1,\"max\":2,\"curve\":[[1,0],[0,1]]}",
+                "linha 2: campo \"layers[0].radial_accel\" ausente ou inválido");
+    check_layer("\"angle\":{\"min\":0,\"max\":90,\"curve\":[[0,1],[1,0]]}",
+                "linha 2: campo \"layers[0].angle\" ausente ou inválido");
+    check_layer("\"alpha_curve\":[[0,2,3]]", "linha 2: campo \"layers[0].alpha_curve\" ausente ou inválido");
 }
 
 /* Erros da 6C: a faixa do campo e a linha 2 (ou a linha 1 do chão, que é da raiz). */
@@ -254,20 +266,14 @@ static void test_6c_erros(void)
                 "linha 2: campo \"layers[0].emission.radius\" ausente ou inválido");
     check_layer("\"emission\":{\"shape\":\"box\",\"extents\":[1,-1,1]}",
                 "linha 2: campo \"layers[0].emission.extents\" ausente ou inválido");
+    check_layer("\"emission\":{\"shape\":\"sphere\",\"scale\":[1,2]}",
+                "linha 2: campo \"layers[0].emission.scale\" ausente ou inválido");
     check_layer("\"collision\":{\"bounce\":1.5}", "linha 2: campo \"layers[0].collision.bounce\" ausente ou inválido");
     check_layer("\"turbulence\":{\"influence\":{\"min\":-1,\"max\":1}}",
                 "linha 2: campo \"layers[0].turbulence.influence.min\" ausente ou inválido");
     check_layer("\"turbulence\":{\"speed\":[1,2]}", "linha 2: campo \"layers[0].turbulence.speed\" ausente ou inválido");
     check_layer("\"material\":{\"billboard\":\"x\"}", "linha 2: campo \"layers[0].material.billboard\" ausente ou inválido");
     check_layer("\"material\":{\"priority\":300}", "linha 2: campo \"layers[0].material.priority\" ausente ou inválido");
-    check_layer("\"scale\":{\"min\":1,\"max\":1,\"curve_xyz\":[[[0,1],[1,1]],[[0,2],[1,2]]]}",
-                "linha 2: campo \"layers[0].scale.curve_xyz\" ausente ou inválido");
-    check_layer("\"color\":[1,2,3]", "linha 2: campo \"layers[0].color\" ausente ou inválido");
-    check_layer("\"radial_accel\":{\"min\":1,\"max\":2,\"curve\":[[1,0],[0,1]]}",
-                "linha 2: campo \"layers[0].radial_accel\" ausente ou inválido");
-    check_layer("\"angle\":{\"min\":0,\"max\":90,\"curve\":[[0,1],[1,0]]}",
-                "linha 2: campo \"layers[0].angle\" ausente ou inválido");
-    check_layer("\"alpha_curve\":[[0,2,3]]", "linha 2: campo \"layers[0].alpha_curve\" ausente ou inválido");
 }
 
 /* Erro do campo da raiz (o chão) da 6C: a linha 1, não a da camada. */
@@ -454,6 +460,7 @@ int main(void)
     test_6c_campos_resto();
     test_6c_defaults();
     test_6c_erros();
+    test_6c_erros_extra();
     test_6c_erro_raiz();
     test_6d_shader();
     test_6d_padroes();
