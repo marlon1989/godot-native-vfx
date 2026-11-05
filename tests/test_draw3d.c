@@ -230,15 +230,22 @@ static int test_base_girada(void)
     return ok & same_rgb(quadro_em((int)o.x, (int)o.y), WHITE, "base girada 180 em y: a quad aparece (sem culling)");
 }
 
-/* align_y sem billboard: o y da quad segue a velocidade. Com velocidade (1,0,0) e size [0.2, 1], a quad se estica
- * ao longo de x e o ponto (0.4, 0, 0) está nela. Sem align_y, a altura fica no y do mundo e o ponto fica de fora. */
+/* align_y sem billboard: o y da quad segue a velocidade e, como no ParticleProcessMaterial do Godot, z = cross(x_base, y)
+ * e x = cross(y, z). Com velocidade (0.6, 0, 0.8), base 0.0005·I e size [4000, 400], o eixo x é (0.8, 0, -0.6) e o ponto
+ * (0.4, 0, -0.3) está nela; com cross(y, z_base) o eixo x vira (0, -1, 0) e esse ponto fica fora. */
 static int test_align_y(void)
 {
     const char *BASE =
         "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":1,\"max\":1},"
         "\"direction\":[1,0,0],\"spread\":0,\"draw\":{\"mesh\":\"quad\",\"size\":[0.2,1]},\"material\":{\"blend\":\"add\"}";
+    const char *OBLIQUA =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":1,\"max\":1},"
+        "\"direction\":[0.6,0,0.8],\"spread\":0,\"align_y\":true,\"draw\":{\"mesh\":\"quad\",\"size\":[4000,400]},"
+        "\"transform\":[0.0005,0,0, 0,0.0005,0, 0,0,0.0005, 0,0,0],"
+        "\"material\":{\"blend\":\"add\"}}";
     char alinhada[600], sem[600];
     Vector2 p = projetar(camera_padrao(), (Vector3){0.4f, 0, 0});
+    Vector2 q = projetar(camera_padrao(), (Vector3){0.4f, 0, -0.3f});
     snprintf(alinhada, sizeof alinhada, "%s,\"align_y\":true}", BASE);
     snprintf(sem, sizeof sem, "%s}", BASE);
     int ok = ck(load_layer(alinhada), "carregar quad com align_y");
@@ -246,7 +253,10 @@ static int test_align_y(void)
     ok &= same_rgb(quadro_em((int)p.x, (int)p.y), WHITE, "align_y: quad esticada ao longo de x");
     ok &= ck(load_layer(sem), "carregar quad sem align_y");
     vfx_seek(0);
-    return ok & same_rgb(quadro_em((int)p.x, (int)p.y), BLACK, "sem align_y: (0.4, 0, 0) fica fora da quad");
+    ok &= same_rgb(quadro_em((int)p.x, (int)p.y), BLACK, "sem align_y: (0.4, 0, 0) fica fora da quad");
+    ok &= ck(load_layer(OBLIQUA), "carregar quad oblíqua com align_y");
+    vfx_seek(0);
+    return ok & same_rgb(quadro_em((int)q.x, (int)q.y), WHITE, "align_y oblíqua: eixo x segue cross(y, cross(x_base, y))");
 }
 
 /* Tamanho com a escala da base (como o Godot): base 2·I com size [1,1] dá quad de lado 2. O ponto (0.9, 0.9, 0) está

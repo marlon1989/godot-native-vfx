@@ -160,17 +160,21 @@ static void cross3(const float *a, const float *b, float *out)
 }
 
 /* Eixos unitários da quad sem billboard. Sem align_y: as colunas x e y da base. Com align_y (como o Godot): y segue a
- * velocidade (sem velocidade, o y da base) e x = cross(y, z da base); se x sair nulo, fica o x da base. */
+ * velocidade; z = cross(x_base, y) e x = cross(y, z); se x e y forem colineares, x = cross(y, z_base). */
 static void flat_axes(const VfxParticles3d *c, const VfxP3d *q, float *ex, float *ey)
 {
     const float *m = c->transform;
-    float x[3] = {m[0], m[3], m[6]}, y[3] = {m[1], m[4], m[7]}, z[3] = {m[2], m[5], m[8]}, cx[3];
+    float x[3] = {m[0], m[3], m[6]}, y[3] = {m[1], m[4], m[7]}, z[3] = {m[2], m[5], m[8]}, cz[3];
     float v[3] = {q->vel[0], q->vel[1], q->vel[2]};
+    unit3(x);
     if (c->align_y) {
         if (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] > 0) memcpy(y, v, sizeof y);
         unit3(y);
-        cross3(y, z, cx);
-        if (cx[0] * cx[0] + cx[1] * cx[1] + cx[2] * cx[2] > 0) memcpy(x, cx, sizeof x);
+        cross3(x, y, cz);
+        if (cz[0] * cz[0] + cz[1] * cz[1] + cz[2] * cz[2] > 1e-6f)
+            cross3(y, cz, x);
+        else
+            cross3(y, z, x);
     }
     unit3(x);
     unit3(y);

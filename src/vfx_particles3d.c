@@ -72,23 +72,24 @@ static void emission(VfxSim3d *s, const VfxParticles3d *c, float *out)
     for (int i = 0; i < 3; i++) out[i] *= r;
 }
 
-/* Direção local sorteada num cone de meio-ângulo `spread` em torno de `direction`. Dois sorteios. */
+/* Direção local sorteada com spread em torno de direction, como get_random_direction_from_spread do Godot. */
 static void cone(VfxSim3d *s, const VfxParticles3d *c, float *out)
 {
-    float d[3], e1[3], e2[3], a[3] = {1, 0, 0}, th, ph;
-    for (int i = 0; i < 3; i++) d[i] = c->direction[i];
+    float sp = c->spread * DEG, a1 = rnd(s, -sp, sp), a2 = rnd(s, -sp, sp);
+    float c2 = cosf(a2), d2 = sqrtf(fabsf(c2)), z2 = c2 / (d2 > 1e-4f ? d2 : 1e-4f);
+    float sd[3] = {sinf(a1) * z2, sinf(a2), cosf(a1) * z2};
+    float d[3] = {c->direction[0], c->direction[1], c->direction[2]}, up[3] = {0, 1, 0}, b[3], n[3];
     unit3(d);
-    if (fabsf(d[0]) > 0.9f) {
-        a[0] = 0.0f;
-        a[1] = 1.0f;
+    cross3(up, d, b);
+    if (dot3(b, b) < 1e-8f) {
+        b[0] = 0.0f;
+        b[2] = 1.0f;
     }
-    cross3(d, a, e1);
-    unit3(e1);
-    cross3(d, e1, e2);
-    th = c->spread * DEG * uni(s);
-    ph = TAU * uni(s);
+    unit3(b);
+    cross3(b, d, n);
     for (int i = 0; i < 3; i++)
-        out[i] = d[i] * cosf(th) + sinf(th) * (cosf(ph) * e1[i] + sinf(ph) * e2[i]);
+        out[i] = b[i] * sd[0] + n[i] * sd[1] + d[i] * sd[2];
+    unit3(out);
 }
 
 /* Vida, posição e velocidade iniciais: emissão e direção levadas ao mundo pela base do transform; a posição soma a

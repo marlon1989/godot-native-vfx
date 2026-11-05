@@ -297,24 +297,35 @@ static void test_formas_espalham(void)
     }
 }
 
-/* spread 30: nenhuma velocidade passa de 30 graus do eixo da direção, e há partículas acima de 15 (cone cheio). */
+/* spread 30 e 180 (get_random_direction_from_spread do Godot): no plano (b, d) o desvio fica <= 30° e na quina 3D
+ * vai até 40.28°; com d = (0,1,0), b cai em (0,0,1); com spread 180 e c2 < 0, fabsf(c2) evita esmagar v.y em 0. */
 static void test_cone_spread(void)
 {
-    const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":200,\"life\":40,\"explosiveness\":1,\"gravity\":[0,0,0],"
-                         "\"direction\":[1,0,0],\"spread\":30,\"speed\":{\"min\":10,\"max\":10}}";
-    float maior = 0.0f;
-    int acima15 = 0;
-    if (!load(4, "", CAMADA)) return;
+    const char *FMT = "{\"type\":\"particles3d\",\"amount\":200,\"life\":40,\"explosiveness\":1,\"gravity\":[0,0,0],"
+                      "\"direction\":%s,\"spread\":%d,\"speed\":{\"min\":10,\"max\":10}}";
+    char c[256];
+    float maior = 0, xz = 0, yz = 0, xy = 0, r = 180.0f / 3.14159265f;
+    int fora_xz = 0;
+    snprintf(c, sizeof c, FMT, "[1,0,0]", 30);
+    if (!load(4, "", c)) return;
     vfx_seek(0);
-    check(sim0()->count == 200, "cone: 200 partículas no quadro 0");
     for (int i = 0; i < sim0()->count; i++) {
-        const float *v = sim0()->p[i].vel;
-        float ang = acosf(v[0] / len3(v)) * 180.0f / 3.14159265f;
-        if (ang > maior) maior = ang;
-        if (ang > 15.0f) acima15++;
+        maior = fmaxf(maior, acosf(sim0()->p[i].vel[0] / len3(sim0()->p[i].vel)) * r);
+        xz = fmaxf(xz, atan2f(fabsf(sim0()->p[i].vel[2]), sim0()->p[i].vel[0]) * r);
     }
-    check(maior <= 30.0f + 1e-3f, "cone: nenhuma velocidade acima de 30 graus");
-    check(acima15 > 0, "cone: há velocidades acima de 15 graus");
+    snprintf(c, sizeof c, FMT, "[0,1,0]", 30);
+    if (!load(4, "", c)) return;
+    vfx_seek(0);
+    for (int i = 0; i < sim0()->count; i++) {
+        yz = fmaxf(yz, atan2f(fabsf(sim0()->p[i].vel[2]), sim0()->p[i].vel[1]) * r);
+        xy = fmaxf(xy, atan2f(fabsf(sim0()->p[i].vel[0]), sim0()->p[i].vel[1]) * r);
+    }
+    snprintf(c, sizeof c, FMT, "[1,0,0]", 180);
+    if (!load(4, "", c)) return;
+    vfx_seek(0);
+    for (int i = 0; i < sim0()->count; i++) fora_xz += fabsf(sim0()->p[i].vel[1]) > 0.5f;
+    check(xz <= 30.001f && maior > 31.0f && maior <= 40.3f, "cone x: xz <= 30° e diagonal em (31°, 40.3°]");
+    check(yz <= 30.001f && xy > 30.2f && fora_xz > 180, "cone y e spread 180: fallback b=(0,0,1) e fabsf(c2)");
 }
 
 /* life_random 0.5: cada vida fica em (20, 40] (40 · (1 - u · 0.5)), e há vidas menores que 40. */
