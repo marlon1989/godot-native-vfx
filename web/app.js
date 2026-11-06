@@ -377,6 +377,9 @@ function ligarControles() {
   document.getElementById("fundo").onchange = function (e) {
     Module.ccall("stage_set_background", null, ["number"], [e.target.selectedIndex]);
   };
+  document.getElementById("alvo").onchange = function (e) {
+    Module.ccall("stage_set_target", null, ["number"], [e.target.selectedIndex]);
+  };
   document.getElementById("salvar").onclick = salvar;
   document.addEventListener("keydown", aoTeclar);
   window.onbeforeunload = function (e) {

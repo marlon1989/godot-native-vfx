@@ -59,6 +59,41 @@ int stage_get_background(void)
     return background;
 }
 
+static int target_mode = 0;
+static Texture2D tex_manequim = {0};
+static Texture2D tex_teste = {0};
+static int manequim_loaded = 0;
+static int teste_loaded = 0;
+
+void stage_set_target(int modo)
+{
+    target_mode = modo >= 0 && modo <= 2 ? modo : 0;
+}
+
+int stage_get_target(void)
+{
+    return target_mode;
+}
+
+Texture2D stage_get_target_texture(void)
+{
+    if (target_mode == 1) {
+        if (!manequim_loaded) {
+            tex_manequim = LoadTexture("sprites/manequim.png");
+            manequim_loaded = 1;
+        }
+        return tex_manequim;
+    }
+    if (target_mode == 2) {
+        if (!teste_loaded) {
+            tex_teste = LoadTexture("sprites/teste.png");
+            teste_loaded = 1;
+        }
+        return tex_teste;
+    }
+    return (Texture2D){0};
+}
+
 /* Quadrados CHECK_B sobre o quadro já limpo em CHECK_A; cada linha de quadrados começa deslocada da anterior. */
 static void draw_checker(int width, int height)
 {
@@ -77,7 +112,7 @@ static void draw_linear(Texture2D sprite, int width, int height)
     BeginShaderMode(sh);
     DrawRectangle(0, 0, width, height, background == 1 ? STAGE_LIGHT : background == 2 ? CHECK_A : STAGE_DARK);
     if (background == 2) draw_checker(width, height);
-    DrawTexture(sprite, (width - sprite.width) / 2, (height - sprite.height) / 2, WHITE);
+    if (sprite.id > 0) DrawTexture(sprite, (width - sprite.width) / 2, (height - sprite.height) / 2, WHITE);
     EndShaderMode();
 }
 
@@ -89,5 +124,5 @@ void stage_draw(Texture2D sprite, int width, int height)
     }
     ClearBackground(background == 1 ? STAGE_LIGHT : background == 2 ? CHECK_A : STAGE_DARK);
     if (background == 2) draw_checker(width, height);
-    DrawTexture(sprite, (width - sprite.width) / 2, (height - sprite.height) / 2, WHITE);
+    if (sprite.id > 0) DrawTexture(sprite, (width - sprite.width) / 2, (height - sprite.height) / 2, WHITE);
 }
