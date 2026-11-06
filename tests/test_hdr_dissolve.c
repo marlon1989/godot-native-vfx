@@ -111,6 +111,7 @@ static int test_padrao_dissolve(void)
     int ok;
     snprintf(json, sizeof json, CABECALHO PARTICULA "\"color\":[1.5,3,4,1]," MATERIAL(GRADIENTE_CINZA) "}]}");
     img = cena(json);
+    if (!ck(img.data != NULL, "img.data nulo")) return 0;
     c = no_centro(img);
     ok = ck(perto(c.r, 96, 3) && perto(c.g, 191, 3) && perto(c.b, 255, 3), "dissolve: cor HDR com MainTex 0,25");
     if (!ok) printf("  obtido (%d,%d,%d), esperado (96,191,255)\n", c.r, c.g, c.b);

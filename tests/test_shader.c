@@ -229,13 +229,24 @@ static int test_internal_precedence(void)
     return ok && ck(vfx_last_error()[0] == '\0', "shader do usuário sem camada não prende o erro");
 }
 
+static int test_internal_error_does_not_leak(void)
+{
+    char err[VFX_ERR_LEN];
+    int ok = ck(vfx_shader_store("__bad_leak", BROKEN, err, sizeof err) == 0, "guardar __bad_leak");
+    draw_named("__bad_leak");
+    ok = ok && ck(strstr(vfx_last_error(), "__bad_leak.fs") != NULL, "erro apareceu apos draw");
+    ok = ok && ck(vfx_load_json("{\"id\":\"limpo\",\"duration\":10,\"seed\":1,\"layers\":[]}") == 0, "carregar efeito limpo");
+    ok = ok && ck(vfx_last_error()[0] == '\0', "vfx_last_error vazio apos carregar efeito limpo");
+    return ok;
+}
+
 int main(void)
 {
     if (!gpu_open("test_shader")) return SKIP_CODE;
     sprite = LoadTexture("sprites/teste.png");
     int ok = sprite.id != 0 && test_repo_shaders() && test_uniforms() && test_broken_keeps_previous();
     ok = ok && test_missing_uniform() && test_clock() && test_start() && test_unused_error() && test_silent_log();
-    ok = ok && test_aberration_alpha() && test_internal_errors();
+    ok = ok && test_aberration_alpha() && test_internal_errors() && test_internal_error_does_not_leak();
     UnloadTexture(sprite);
     CloseWindow();
     return ok ? 0 : 1;

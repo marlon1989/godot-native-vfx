@@ -104,6 +104,7 @@ int vfx_load_json(const char *json)
 {
     if (vfx_parse(json, &pending, last_error, sizeof last_error)) return 1;
     last_error[0] = '\0';
+    vfx_shader_clear_errors();
     free_sheets();
     vfx_3d_free_textures();
     vfx_mat3d_free();

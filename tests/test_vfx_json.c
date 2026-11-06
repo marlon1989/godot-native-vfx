@@ -114,6 +114,7 @@ static void test_particles_errors(void)
     check_particles("\"life\":{\"min\":9,\"max\":5}", life);
     check_particles("\"life\":{\"min\":5}", life);
     check_particles("\"life\":5", life);
+    check_particles("\"start\":600000,\"life\":{\"min\":1,\"max\":600000}", life);
     check_particles("\"life\":{\"min\":5,\"max\":9,\"curve\":[[0,1]]}", life);
     check_particles(LIFE "\"angle\":{\"min\":0,\"max\":9,\"curve\":[[0,1]]}",
                     "linha 2: campo \"layers[0].angle\" ausente ou inválido");

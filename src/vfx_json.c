@@ -452,7 +452,8 @@ static int parse_layer(Ctx *c, const cJSON *o, int idx, VfxLayer *l)
     l->start = (int)start;
     if (linear_rejects_layer(&w, type)) return 1;
     if (parse_end_follow(&w, type, start, l)) return 1;
-    return parse_by_type(&w, type, l);
+    if (parse_by_type(&w, type, l)) return 1;
+    return check_layer_timing(&w, l);
 }
 
 static int parse_root(Ctx *c, const cJSON *root, VfxEffect *e)

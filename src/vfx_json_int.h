@@ -27,6 +27,8 @@ int bad_nested(const Where *w, const char *sub, const char *key);
 
 /* "end" e "follow" da camada (vfx_json_layer.c); start já lido. Padrões: end 0 e follow 1. 0 = ok. */
 int parse_end_follow(const Where *w, const char *type, double start, VfxLayer *l);
+/* Validação de tempo da camada (start + life <= VFX_LIMIT); 0 = ok. */
+int check_layer_timing(const Where *w, const VfxLayer *l);
 /* Camadas 3D (vfx_json3d.c): tipo "particles3d" ou "trail3d"; 0 = ok. */
 int parse_3d_layer(const Where *w, const char *type, VfxLayer *l);
 /* Material com shader (shader, cull, uniforms) de uma camada particles3d (vfx_json_mat.c); 0 = ok. */

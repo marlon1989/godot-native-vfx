@@ -183,6 +183,13 @@ const char *vfx_shader_error(const VfxEffect *e)
 
 void vfx_shader_frame_begin(void) { uerr[0] = '\0'; }
 
+void vfx_shader_clear_errors(void)
+{
+    for (int i = 0; i < slot_count; i++)
+        if (internal_name(slots[i].name))
+            slots[i].cerr[0] = '\0';
+}
+
 /* Guarda só as mensagens de erro do raylib durante a compilação. */
 static void on_log(int level, const char *text, va_list args)
 {

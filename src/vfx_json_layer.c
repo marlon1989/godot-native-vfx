@@ -38,3 +38,20 @@ int parse_end_follow(const Where *w, const char *type, double start, VfxLayer *l
     l->follow = 1;
     return parse_end(w, start, l) || parse_follow(w, type, l);
 }
+
+/* Validação de limites temporais: start + life <= VFX_LIMIT. */
+int check_layer_timing(const Where *w, const VfxLayer *l)
+{
+    if (l->end > 0) return 0;
+    if (l->type == VFX_LAYER_PARTICLES && (double)l->start + l->as.particles.life.max > VFX_LIMIT) {
+        return bad_field(w, "life");
+    }
+    if (l->type == VFX_LAYER_PARTICLES3D && (double)l->start + l->as.particles3d.life > VFX_LIMIT) {
+        return bad_field(w, "life");
+    }
+    if (l->type == VFX_LAYER_TRAIL3D && l->as.trail3d.life > 0 &&
+        (double)l->start + l->as.trail3d.life > VFX_LIMIT) {
+        return bad_field(w, "life");
+    }
+    return 0;
+}

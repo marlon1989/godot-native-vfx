@@ -16,8 +16,8 @@ int vfx_shader_store(const char *name, const char *source, char *err, int errsz)
 const char *vfx_shader_source(const char *name); /* NULL se nunca guardado */
 const char *vfx_shader_error(const VfxEffect *e); /* compilação (shaders do efeito, depois os internos "__") ou uniform; "" se tudo certo */
 int vfx_shader_lacks_uniform(const char *shader, const char *uniform); /* 1 = compilado e sem esse uniform */
-int vfx_shader_lacks_uniform(const char *shader, const char *uniform); /* 1 = compilado e sem esse uniform */
 void vfx_shader_frame_begin(void);               /* esquece o erro de uniform do quadro anterior */
+void vfx_shader_clear_errors(void);              /* limpa erros de slots internos no ciclo de vida do efeito */
 /* Quad de tela cheia com o shader; quad dá a textura0 e as coordenadas 0..1. */
 void vfx_shader_draw(const VfxShader *l, int elapsed, Texture2D quad, Vector2 size);
 /* Shader pronto para o desenho 3D (Fase 6D): compila se preciso, põe os uniforms e u_time = elapsed/60. NULL = não

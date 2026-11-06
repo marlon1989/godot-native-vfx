@@ -159,6 +159,7 @@ function efeitoCom(camadas) {
 test("parser C: recusa o que está errado (o juiz não aceita tudo)", () => {
   assert.notEqual(parseNoC('{"id":"x"}').status, 0);
   assert.notEqual(parseNoC(serializar(efeitoCom([{ type: "flash", start: 0 }]))).status, 0);
+  assert.notEqual(parseNoC(serializar(efeitoCom([{ type: "particles", start: 600000, burst: 10, life: { min: 1, max: 600000 } }]))).status, 0);
 });
 
 test("parser C: aceita o efeito Novo e uma camada nova de cada tipo", () => {
