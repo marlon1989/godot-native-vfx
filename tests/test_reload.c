@@ -1,6 +1,6 @@
 /* R1: recarga não herda estado (test-policy, regra 3), num contrato só para todas as camadas.
  * Para cada efeito B com camadas do corpus (sem camadas, só serve de A), duas histórias têm de dar o mesmo quadro, byte a byte, pelo caminho do main.c:
- *   H2: carrega A (outro efeito), toca e desenha M quadros, carrega B sem seek (o frame fica) e desenha T quadros;
+ *   H2: carrega A (outro efeito), toca e desenha m quadros, carrega B sem seek (o frame fica) e desenha T quadros;
  *   H1: carrega B, toca, vai ao mesmo frame por seek e desenha T quadros.
  * O oráculo é o determinismo por seed: nenhuma fixture gravada. Usa GPU (SKIP só com VFX_ALLOW_GL_SKIP). */
 #include <stdlib.h>
@@ -9,8 +9,10 @@
 #include "rlgl.h"
 #include "cJSON.h"
 
-#define M 5 /* quadros de A antes da recarga */
-#define T 4 /* quadros de B depois dela */
+#define T 4 /* quadros de B depois da recarga */
+/* Quadros de A antes da recarga: 5 (o frame cai dentro dos efeitos curtos) e 30 (camadas com start alto, e o frame
+ * passa da duração de B, o que faz vfx_load_json voltar ao frame 0). */
+static const int ANTES[] = {5, 30};
 #define MAX_EFEITOS 64
 #define BYTES (WIDTH * HEIGHT * 4)
 
@@ -142,12 +144,12 @@ static int diff_pixels(Image a, Image b, const char *efeito)
     return n;
 }
 
-/* H2 com A antes de B; devolve o quadro e, em *frame, o frame em que B ficou depois da recarga. */
-static Image historia_recarga(const char *a, const char *b, int *frame)
+/* H2 com A por m quadros antes de B; devolve o quadro e, em *frame, o frame em que B ficou depois da recarga. */
+static Image historia_recarga(const char *a, const char *b, int m, int *frame)
 {
     load(a);
     vfx_play(1);
-    run_frames(M);
+    run_frames(m);
     load(b);
     *frame = vfx_frame();
     run_frames(T);
@@ -198,20 +200,32 @@ static void check_visivel(Image img, Image sem_camadas, const char *efeito)
     check(diff_pixels(img, sem_camadas, NULL) > 0, "efeito não aparece no quadro comparado", efeito);
 }
 
-static void check_efeito(int i)
+static void check_efeito(int i, int m)
 {
     const char *b = efeitos[i], *a = efeitos[(i + 1) % n_efeitos];
     int frame;
-    Image h2 = historia_recarga(a, b, &frame);
+    Image h2 = historia_recarga(a, b, m, &frame);
     Image h1 = historia_limpa(b, frame);
     Image sem_camadas = historia_sem_camadas(b, frame);
     int n = diff_pixels(h2, h1, b);
     check(n == 0, "recarga sobre outro efeito muda o quadro", b);
     check_visivel(h1, sem_camadas, b);
-    printf("%s %s (A = %s, frame %d): %d pixels diferentes\n", n ? "FAIL" : "ok", b, a, frame, n);
+    printf("%s %s (A = %s, A tocou %d, frame %d): %d pixels diferentes\n", n ? "FAIL" : "ok", b, a, m, frame, n);
     UnloadImage(h2);
     UnloadImage(h1);
     UnloadImage(sem_camadas);
+}
+
+/* H1 e H2 seguem o frame que o runtime reporta, então não veem se ele estiver errado: este confere o próprio frame.
+ * curto.json dura 3 quadros; carregá-lo com o frame em m >= 3 tem de voltar ao frame 0 (vfx_load_json). */
+static void check_frame_zerado(int m)
+{
+    const char *longo = "tests/fixtures/recarga/trail3d.json", *curto = "tests/fixtures/recarga/curto.json";
+    load(longo);
+    vfx_play(1);
+    run_frames(m);
+    load(curto);
+    check(vfx_frame() == 0, "efeito mais curto que o frame atual não voltou ao frame 0", curto);
 }
 
 static void open_targets(void)
@@ -230,11 +244,14 @@ int main(void)
     load_shaders();
     check_minimo("vfx", add_dir("vfx", ""), 4);
     check_minimo("tests/fixtures/6g", add_dir("tests/fixtures/6g", "import_"), 7);
-    check_minimo("tests/fixtures/recarga", add_dir("tests/fixtures/recarga", ""), 1);
+    check_minimo("tests/fixtures/recarga", add_dir("tests/fixtures/recarga", ""), 2); /* trail3d.json e curto.json */
     check(n_efeitos < MAX_EFEITOS, "corpus atingiu MAX_EFEITOS e foi truncado", "corpus");
     check(n_efeitos >= 2, "corpus com menos de 2 efeitos", "corpus");
-    for (int i = 0; i < n_efeitos; i++) {
-        if (com_camadas[i]) check_efeito(i);
+    for (size_t k = 0; k < sizeof ANTES / sizeof ANTES[0]; k++) {
+        for (int i = 0; i < n_efeitos; i++) {
+            if (com_camadas[i]) check_efeito(i, ANTES[k]);
+        }
+        check_frame_zerado(ANTES[k]);
     }
     print_so_a();
     CloseWindow();

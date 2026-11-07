@@ -34,6 +34,18 @@ function desktop(args) {
   return { rc: r.status, msg: r.stdout.replace(/\r?\n$/, "") };
 }
 
+// Cada fixture de paridade é recusada por um motivo: o trecho da mensagem que o parser tem de dar. Fixture nova entra aqui.
+const MOTIVOS = {
+  "end_antes_do_start.json": 'campo "layers[0].end" ausente ou inválido',
+  "follow_em_2d.json": 'campo "layers[0].follow" só vale em camadas 3D',
+  "fora_de_faixa.json": 'campo "duration" ausente ou inválido',
+  "sintaxe.json": "JSON inválido",
+  "start_fracionario.json": 'campo "layers[0].start" ausente ou inválido',
+  "start_mais_life.json": 'campo "layers[0].life" ausente ou inválido',
+  "tipo_desconhecido.json": 'layers[0].type "laser" ainda não suportado',
+};
+const DIR_PARIDADE = "tests/fixtures/paridade";
+
 function corpus() {
   const de = (dir, filtro) => fs.readdirSync(path.join(RAIZ, dir)).filter(filtro).map((f) => path.join(dir, f));
   return [
@@ -41,6 +53,26 @@ function corpus() {
     ...de("tests/fixtures/6g", (f) => f.startsWith("import_") && f.endsWith(".json")),
     ...de("tests/fixtures/paridade", (f) => f.endsWith(".json")),
   ];
+}
+
+// vfx_load_json do wasm sobre o arquivo: rc e a mensagem de erro.
+function noWasm(M, rel) {
+  const rc = M.ccall("vfx_load_json", "number", ["string"], [fs.readFileSync(path.join(RAIZ, rel), "utf8")]);
+  return { rc, msg: M.ccall("vfx_last_error", "string", [], []) };
+}
+
+function checarMotivos(M) {
+  const arquivos = fs.readdirSync(path.join(RAIZ, DIR_PARIDADE)).filter((f) => f.endsWith(".json")).sort();
+  assert.deepStrictEqual(arquivos, Object.keys(MOTIVOS).sort(), "fixture sem motivo na tabela, ou motivo sem fixture");
+  for (const f of arquivos) {
+    const rel = path.join(DIR_PARIDADE, f);
+    const d = desktop([path.join(RAIZ, rel)]);
+    assert.strictEqual(d.rc, 1, `${f}: o desktop tinha de recusar`);
+    assert.ok(d.msg.includes(MOTIVOS[f]), `${f}: motivo esperado "${MOTIVOS[f]}", desktop disse "${d.msg}"`);
+    const w = noWasm(M, rel);
+    assert.strictEqual(w.rc, 1, `${f}: o wasm tinha de recusar`);
+    assert.ok(w.msg.includes(MOTIVOS[f]), `${f}: motivo do wasm, disse "${w.msg}"`);
+  }
 }
 
 test("paridade desktop × wasm", async (t) => {
@@ -57,14 +89,14 @@ test("paridade desktop × wasm", async (t) => {
   for (const rel of corpus()) {
     await t.test(rel, () => {
       const d = desktop([path.join(RAIZ, rel)]);
-      const rc = M.ccall("vfx_load_json", "number", ["string"], [fs.readFileSync(path.join(RAIZ, rel), "utf8")]);
-      const msg = M.ccall("vfx_last_error", "string", [], []);
-      assert.deepStrictEqual({ aceito: rc === 0, msg }, { aceito: d.rc === 0, msg: d.rc === 0 ? "" : d.msg });
+      const w = noWasm(M, rel);
+      assert.deepStrictEqual({ aceito: w.rc === 0, msg: w.msg }, { aceito: d.rc === 0, msg: d.rc === 0 ? "" : d.msg });
     });
   }
 
-  await t.test("o corpus tem casos aceitos e recusados", () => {
-    const rcs = corpus().map((rel) => desktop([path.join(RAIZ, rel)]).rc);
-    assert.ok(rcs.includes(0) && rcs.filter((r) => r === 1).length >= 6, `rcs: ${rcs}`);
+  await t.test("cada fixture de paridade tem motivo e é recusada por ele, no desktop e no wasm", () => checarMotivos(M));
+
+  await t.test("o corpus tem casos aceitos", () => {
+    assert.ok(corpus().some((rel) => desktop([path.join(RAIZ, rel)]).rc === 0));
   });
 });
