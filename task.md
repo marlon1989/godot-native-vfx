@@ -20,7 +20,39 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 
 ## 2. Trabalho In-Flight & Métricas
 - 2026-11-07: verificação (só leitura) de um mapa de 13 máquinas de estado implícitas, feito por outro agente e tratado como hipótese. O graphify localizou as funções, mas não modela variáveis (`path "vfx_seek" "paused"`: nó inexistente); toda costura foi confirmada lendo o arquivo. Nenhum código editado.
-- Lotes B, C, D, F, G (`e466dda`) e H (`3b3db03`) fechados; sem push. Próximo: após `/clear` e `/add` do usuário, perguntar qual pendência vira o próximo lote e apresentar a spec antes de despachar.
+- Lotes B, C, D, F, G (`e466dda`), H (`3b3db03`) e I (`5f62f8c`) fechados; sem push. Próximo: após `/clear` e `/add` do usuário, perguntar se o G0 (ou outra candidata da tabela abaixo) vira o próximo lote e apresentar a spec antes de despachar.
+
+### Comparação das candidatas ao próximo lote (2026-11-07, só leitura)
+- graphify `update .` (2206 nós, 89 comunidades). As 3 consultas não acham campos de estado (a DFS caiu em `tests/test_screen.c`); `efeitoDoPainel` não é nó, então `path` até os campos não fecha. Todo ponto abaixo foi confirmado lendo `web/app.js` (468 linhas) e `web/painel.js`.
+- Campos de estado de `app.js`: `efeito`/`salvo`/`ARQUIVO` (:5), `selecionada` (:6), `geracao` (:7), `emAbertura` (:8), `pendente`/`fechamento` (:9), `efeitoDoPainel` (:10), `filaDeEdicoes` (:90), `vivasEmVoo` (:93); em `painel.js`, `sec.open` × `selecionada` (:40-44).
+
+| Candidata | Máquinas (arquivo:linha) | `touches` | Risco | Depende de | Checker |
+|---|---|---|---|---|---|
+| H-LOW (remontagem dupla sem teste) | `remontarPainel` `app.js:65-70`, chamadas `:81`, `:124`, `:193` | 1 (`tests/test_fila_painel.js`, 434 L) | baixo; só teste | nada | checker |
+| G1: `novo()` sem checar `aplicar` | `app.js:296` × guarda `:98` (`efeitoDoPainel` fica no anterior: edições somem) | 2 (app.js + teste) | UI | G0 (app.js > 450) | checker |
+| G2: `aoMudarEmDisco` shaders sem `catch` | `app.js:343-347` (404 lança, `montarPainel` não roda) | 2 | UI + SSE | G0 | checker |
+| G3: `deslocar`/`remover` mudam `selecionada` antes | `app.js:391`, `:395` × guarda `:98` e restauro `:119`; `painel.js:40-44` | 2 | UI | G0 | checker |
+| G4: edição na fila muta o efeito de um `abrir` posterior | `mudar` checa a guarda ao enfileirar (`:98`), `mudarAgora` roda depois sem `geracao` (`:104-107`) | 2-3 | concorrente | G0 | checker (high) |
+| G5: `abrir(c)` sobre `abrir(b)` | `anterior.efeito = b` em `:241`; `emAbertura` `:252` | 2-3 | concorrente + persistido (`salvo`/`ARQUIVO`) | G0, junto de G4 | checker (high) |
+| D-item2 residual | `fecharNaFila` sem `.catch` (`:155`); `deslocar`/`remover` = G3; `mudarAgora` sem `geracao` = G4 | 1-2 | concorrente (fila envenenada só se `fecharEdicaoViva` lançar) | junto de G4 | checker |
+| M2b | já corrigida em `081015e` (`andarHistorico` na fila, `:200-218`) | 0 | — | — | nenhum lote |
+| M5 | `secaoDaCamada` `painel.js:37-47`: `ontoggle` com guarda `:43`; sem bug reproduzido. A divergência real de `selecionada` é G3 | 0 | — | — | nenhum lote |
+
+- G0 (pré-requisito): `app.js` com 468 linhas (limite de extração 450, teto 500): extrair um bloco coeso (ex.: histórico e fila, `:88-218`) para `web/edicao.js` antes de G1–G5. É mudança sem comportamento; o portão é a prova.
+- Ordem recomendada: (1) H-LOW, sem tocar em `app.js`; (2) G0, a extração; (3) G1+G2, caminhos de falha simples; (4) G3; (5) G4+G5+D-item2, o lote concorrente, por último e com o checker em high. M2b e M5 ficam fora.
+- Escolha do usuário (2026-11-07): **H-LOW primeiro**.
+
+### Lote I — H-LOW — FECHADO em `5f62f8c` — `rota: oraculo` descida um nível (regra 3: um arquivo, só teste): maker Sonnet high, checker Sonnet high
+- Resultado: C5 (`mudarAgora`) e C6 (`irPara`) no fim de `tests/test_fila_painel.js` (473 linhas). Checker: REJECT rodada 1 (MEDIUM dentro: com o restauro em 404 os testes também passavam, porque o fallback dá a mesma contagem; corrigido afirmando a contagem de `vfx_load_json`), APPROVE rodada 2. LOW aceito: os nomes C5/C6 repetem os do "painel defasado".
+- [reported] checker: node 26/26 no HEAD; restauro em 404 → `pass 24 / fail 2`; mutante A (`:124`) e B (`:193`) → `pass 25 / fail 1` cada. [measured] orquestrador: desktop 68/68, web 1/1, check_rules 0, exit 0.
+- Próximo ofertado (após `/clear` e `/add`): perguntar ao usuário se o próximo lote é o G0 (extração de `app.js`, 468 L); ordem recomendada depois: G1+G2, G3, G4+G5+D-item2.
+- Spec original:
+- touches: `tests/test_fila_painel.js` (só). Nenhuma mudança em `web/`.
+- C1: edição estrutural que falha (shader 404) com restauro que dá certo → `montarPainel` e `montarTimeline` rodam exatamente 1 vez desde o `editar`, e a última é do efeito restaurado (`mudarAgora`, `web/app.js:123-124`).
+- C2: desfazer que falha (404) com restauro que dá certo → exatamente 1 vez cada (`irPara`, `web/app.js:192-193`).
+- Vermelho exigido: mutante `remontarPainel()` incondicional em `:124` faz C1 falhar; o mesmo em `:193` faz C2 falhar; os dois revertidos (`git diff --quiet web/`). No HEAD C1 e C2 passam (teste de proteção, não de bug).
+- Fora da spec: `aplicar` que lança depois de `remontarPainel()` remonta 2x (inofensivo, sem correção).
+- Pronto: node do arquivo verde, check_rules 0, portão desktop + web exit 0; arquivo ≤ 500 linhas.
 
 ### Resultado da verificação (costuras)
 | Máquina | Costura | Situação | Classe |
@@ -42,7 +74,7 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 - [x] **Lote B — M1** fechado em `c9516d1` (2026-11-07): `andarHistorico` usa `emAbertura.efeito` como `atual` quando o desfazer supera um `abrir()` gravado; testes `#12 Lote B C1` (mata o mutante sem `atualizarMarcador` em `web/app.js:147`) e `C2` (vermelho no HEAD). Maker Sonnet high, checker Sonnet high, APPROVE na rodada 1. [reported] node 26/26, check_rules 0, portão desktop + web exit 0 (maker e checker).
 - [x] **Lote G — viva e painel defasado** fechado em `e466dda` (2026-11-07): `efeitoDoPainel` (gravado no `aplicar(true)`); `fecharEdicaoViva` compara com ele (antes comparava o `pendente` de `a` com `b`); painel defasado (`efeito !== efeitoDoPainel`, abrir/irPara em voo) faz `mudar`/`ajustar`/`enviarUniform` ignorarem a edição; restauros que falham em `mudarAgora`/`irPara` ressincronizam. Testes C1–C9 em `tests/test_fila_painel.js`. Maker Haiku high, checker Sonnet high: rodada 1 APPROVE com MEDIUM causado pela correção (restauro que falha travava edições), corrigido a pedido do usuário; rodada 2 APPROVE. [reported] node 52/52, check_rules 0, desktop 68/68, web 1/1 exit 0 (maker e checker). Não verificado em navegador real.
 - [x] **Lote H — restauro que falha remonta o painel** fechado em `3b3db03` (2026-11-07): `remontarPainel()` extraído de `aplicar` (`selecaoValida`, `montarPainel`, `montarTimeline`, `efeitoDoPainel`); `mudarAgora` e `irPara` o chamam quando o `aplicar(true)` de restauro falha (false ou exceção), para as closures do painel não seguirem no objeto antigo. Testes C1–C4 em `tests/test_fila_painel.js`. Maker Haiku high, checker Sonnet high, APPROVE na rodada 1. [reported] vermelho no HEAD 20 pass / 4 fail (C1–C4) e mutantes cobertos por site (checker). [measured] portão desktop 68/68, web 1/1, check_rules 0 (orquestrador). `app.js` 468 linhas, `test_fila_painel.js` 434.
-- [ ] LOWs do checker do Lote H (dentro da spec, sem correção): nenhum teste garante que o restauro que dá certo não remonta duas vezes (mutante com `remontarPainel()` incondicional passa 24/24); `aplicar` que lança depois de `remontarPainel()` remonta 2x (inofensivo).
+- [x] (fechado no Lote I, `5f62f8c`) LOWs do checker do Lote H (dentro da spec, sem correção): nenhum teste garante que o restauro que dá certo não remonta duas vezes (mutante com `remontarPainel()` incondicional passa 24/24); `aplicar` que lança depois de `remontarPainel()` remonta 2x (inofensivo).
 - [ ] Pendências do Lote G (fora da spec, sem correção): `novo()` não checa `aplicar(true)` (se recusar, `efeitoDoPainel` fica no anterior e `mudar` descarta edições em silêncio; lido, não reproduzido); `aoMudarEmDisco` ramo `shaders/` sem `catch` (404 vira rejeição não tratada e `montarPainel` não roda); `deslocar`/`remover` mudam `selecionada` mesmo com a edição ignorada; edição enfileirada antes do `abrir(b)` roda depois e muta `b`; `abrir(c)` superando `abrir(b)` captura `anterior.efeito = b`; `app.js` com 468 linhas (> 450).
 - [ ] LOWs do checker do Lote C (fora da spec, pré-existentes; decidir com o usuário): `contextmenu` apagar parada, ou `cor`/`alfa` mudar, no meio de um arrasto já chama `aoMudar`, e um cancel depois restaura `ed.antes` anterior (UI diverge do modelo) (`web/curva.js:68-74`, `web/gradiente.js:77-91`); um segundo `pointerdown` de botão 0 durante o arrasto sobrescreve `ed.antes` (multitoque); sem teste do cancel após clicar num ponto existente.
 - [ ] Gradiente com 16 paradas (`MAX` em `paradas.js`): clique longe dos marcadores faz `adicionar()` devolver a mesma lista, `findIndex` dar -1, `ed.sel = ed.i = -1` e `sincronizarGradiente` ler `ed.p[-1][1]` (TypeError). Lido no código, não reproduzido.
@@ -113,5 +145,8 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 - COMMIT: 3b3db03 (Lote H, remontarPainel); FILES: web/app.js, tests/test_fila_painel.js
 - COMMAND: cmake --workflow --preset desktop && cmake --workflow --preset web; RESULT (após 3b3db03, medido pelo orquestrador): "100% tests passed out of 68", "desktop exit 0", "100% tests passed out of 1", "web exit 0"; check_rules "0 violações, 0 exceções usadas"
 - RED (checker, app.js do HEAD): "pass 20", "fail 4" (C1, C2, C3, C4); C1 "o último montarPainel é do efeito restaurado"; C3 "0 !== 7"; C4 "1 !== -1"
+- COMMIT: 5f62f8c (Lote I, C5/C6 restauro que dá certo); FILES: tests/test_fila_painel.js
+- RESULT (após 5f62f8c, medido pelo orquestrador): "100% tests passed out of 68", "desktop exit=0", "100% tests passed out of 1", "web exit=0"; check_rules "0 violações, 0 exceções usadas"
+- RED (checker rodada 2): restauro em 404 "AssertionError: o restauro chegou ao runtime" actual 0 expected 1 (C5), actual 1 expected 2 (C6); mutantes A/B "actual: 2, expected: 1"
 - RED (maker, reportado): 4 falhas e 26 passam no HEAD (TypeError cv.onpointercancel is not a function); ampliação do sel: "cor: volta à da parada que estava selecionada antes do pointerdown" actual '#808080' expected '#000000'
 </verbatim_residue>
