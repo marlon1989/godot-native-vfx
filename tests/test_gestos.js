@@ -91,4 +91,3 @@ test("gradiente: pointercancel sem arrasto ativo não muda marcadores, não rede
   assert.deepEqual(marcadores(cv, 2), [0, 239]);
   assert.deepEqual(chamadas, []);
 });
-

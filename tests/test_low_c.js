@@ -398,7 +398,7 @@ test("M2: a falha de um mudar() depois de outro que deu certo não apaga a mudan
   const pa = h.ctx.editar(() => { h.ctx.efeito.layers.push({ type: "shader", start: 0, shader: "onda" }); });
   await esperar();                                                 // f[0]: shaders/onda.fs de A, pendente
   const pb = h.ctx.editarLeve(() => { h.ctx.efeito.duration = 90; }); await esperar();
-  f[0].ok(resposta("", false));                                    // A falha (404) depois de B já ter dado certo
+  f[0].ok(resposta("", false));                                    // A falha (404): volta a BASE; B só aplica depois, na vez dela
   await Promise.all([pa, pb]);
   assert.equal(h.ctx.efeito.duration, 90, "a mudança de B continua");
   assert.equal(h.ctx.efeito.layers.length, 0, "a camada de A, que falhou, saiu");
@@ -433,6 +433,42 @@ test("M2: dois mudar() que dão certo ficam os dois no efeito e na pilha, na ord
   assert.equal(h.ctx.efeito.layers.length, 1, "e a de A");
   // JSON: o array vem do contexto vm (outro realm) e deepStrictEqual compara protótipos.
   assert.equal(JSON.stringify(h.ctx.historico.desfazer.map((t) => JSON.parse(t).layers.length)), "[0,1]", "a pilha tem o antes de A, depois o antes de B");
+});
+
+test("M2 (editarLeve): o snapshot da edição viva é tirado na vez dela: não guarda a camada de A, que falhou", async () => {
+  const h = harness(BASE), f = h.fila;
+  const pa = h.ctx.editar(() => { h.ctx.efeito.layers.push({ type: "shader", start: 0, shader: "onda" }); });
+  await esperar();                                                 // f[0]: shader de A, pendente
+  const pb = h.ctx.editarLeve(() => { h.ctx.efeito.duration = 90; }); await esperar(); // B espera A na fila
+  f[0].ok(resposta("", false)); await Promise.all([pa, pb]);      // A falha e volta a BASE; B, ainda enfileirado, só aplica agora
+  h.ctx.fecharEdicaoViva();
+  const entrada = JSON.parse(h.ctx.historico.desfazer.at(-1));
+  assert.equal(entrada.layers.length, 0, "a entrada não tem a camada de A, que falhou");
+  assert.equal(entrada.duration, 60, "a entrada é o estado de antes da edição viva");
+});
+
+test("M2 (editarLeve + editar): a viva que espera uma edição em voo entra na pilha antes da estrutural que vem depois", async () => {
+  const h = harness(BASE), f = h.fila;
+  const pa = h.ctx.editar(() => { h.ctx.efeito.layers.push({ type: "shader", start: 0, shader: "onda" }); });
+  await esperar();                                                 // f[0]: shader de A, pendente
+  const pb = h.ctx.editarLeve(() => { h.ctx.efeito.duration = 90; }); // B (viva) atrás de A
+  const pc = h.ctx.editar(() => { h.ctx.efeito.layers.push({ type: "flash", start: 0 }); }); // C atrás de B
+  await esperar(); await esperar();
+  f[0].ok(resposta("fonte")); await esperar(); f[1].ok(resposta("fonte")); // f[1]: C refaz o shader de A ao aplicar
+  await Promise.all([pa, pb, pc]);
+  h.ctx.fecharEdicaoViva();
+  const pilha = Array.from(h.ctx.historico.desfazer, (t) => JSON.parse(t)); // Array.from: array do realm do teste
+  assert.deepEqual(pilha.map((e) => [e.layers.length, e.duration]), [[0, 60], [1, 60], [1, 90]], "antes de A, depois de A, depois de B");
+});
+
+test("M2b (desfazer): edição viva iniciada durante o desfazer espera ele; se o desfazer falha, a edição vale sobre o efeito de antes", async () => {
+  const h = harness(BASE), f = h.fila;
+  h.ctx.empilharEstado(h.ctx.historico, COM_SHADER);
+  const pu = h.ctx.andarHistorico("desfazer"); await esperar();   // f[0]: shader de COM_SHADER, pendente no irPara
+  const pe = h.ctx.editarLeve(() => { h.ctx.efeito.duration = 99; }); await esperar();
+  f[0].ok(resposta("", false)); await Promise.all([pu, pe]);       // o desfazer falha e volta a BASE
+  assert.equal(h.ctx.efeito.duration, 99, "a edição feita durante o desfazer vale");
+  assert.equal(h.carregados.at(-1), serializar(h.ctx.efeito), "o runtime tem o efeito que vale");
 });
 
 test("C-C13: ligarControles cria um único EventSource", () => {

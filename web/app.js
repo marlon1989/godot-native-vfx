@@ -106,16 +106,16 @@ async function mudarAgora(mudanca, completo, pilha) {
   mostrar(motivo);
 }
 
-// Edição estrutural: fecha a edição viva em curso e entra na pilha por si.
+// Edição estrutural: fecha a edição viva em curso e entra na pilha por si. O fechamento roda na vez da edição (na fila),
+// para a viva que a precede já ter sido aplicada e entrar na pilha antes desta.
 function editar(mudanca) {
-  fecharEdicaoViva();
-  return mudar(mudanca, true, true);
+  return mudar(function () { fecharEdicaoViva(); mudanca(); }, true, true);
 }
 
-// Edição que não refaz o painel (seed, curva, gradiente, cor): conta como edição viva.
+// Edição que não refaz o painel (seed, curva, gradiente, cor): conta como edição viva. O snapshot é tirado na vez
+// dela na fila: uma edição em voo antes dela ainda pode mudar ou reverter o objeto.
 function editarLeve(mudanca) {
-  antesDaEdicaoViva();
-  return mudar(mudanca, false, false);
+  return mudar(function () { antesDaEdicaoViva(); mudanca(); }, false, false);
 }
 
 // Edição viva (arrastar um slider, mexer numa cor): guarda o estado de antes da primeira mudança. A pausa de
@@ -165,19 +165,25 @@ async function irPara(texto) {
 }
 
 // Desfazer e refazer: o topo da pilha vira o efeito e só então sai dela (o atual vai para a outra pilha).
-// Uma por vez: enquanto uma aplica, a tecla seguinte é ignorada.
+// Uma por vez: enquanto uma aplica, a tecla seguinte é ignorada. Entra na fila de edições: nenhuma edição aplica no meio (M2b).
 async function andarHistorico(lado) {
   if (ocupadoHistorico) return;
   ocupadoHistorico = true;
   try {
-    await filaDeEdicoes; // uma edição em voo (pilha=true) põe a sua entrada na pilha antes de o desfazer lê-la (M2b)
-    fecharEdicaoViva();
-    var abrindo = emAbertura && emAbertura.minha === geracao ? emAbertura : null; // o desfazer supera este abrir: o "atual" é o de antes dele
-    var texto = proximoEstado(historico, lado), atual = JSON.stringify(abrindo ? abrindo.efeito : efeito);
-    if (texto !== null && await irPara(texto)) andarEstado(historico, lado, atual);
+    var vez = filaDeEdicoes.then(function () { return andarAgora(lado); });
+    filaDeEdicoes = vez.catch(function () {});
+    await vez;
   } finally {
     ocupadoHistorico = false;
   }
+}
+
+// Na vez do desfazer na fila: uma edição em voo (pilha=true) já pôs a sua entrada na pilha antes de a pilha ser lida.
+async function andarAgora(lado) {
+  fecharEdicaoViva();
+  var abrindo = emAbertura && emAbertura.minha === geracao ? emAbertura : null; // o desfazer supera este abrir: o "atual" é o de antes dele
+  var texto = proximoEstado(historico, lado), atual = JSON.stringify(abrindo ? abrindo.efeito : efeito);
+  if (texto !== null && await irPara(texto)) andarEstado(historico, lado, atual);
 }
 
 async function buscarJson(url) {
