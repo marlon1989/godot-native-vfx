@@ -11,9 +11,14 @@
 #include "cJSON.h"
 
 #define T 4 /* quadros de B depois da recarga */
-/* Quadros de A antes da recarga: 5 (o frame cai dentro dos efeitos curtos) e 30 (camadas com start alto, e o frame
- * passa da duração de B, o que faz vfx_load_json voltar ao frame 0). */
-static const int ANTES[] = {5, 30};
+/* Quadros de A antes da recarga, dois casos:
+ *   m = 5: A toca 5 quadros; o frame de B fica 5 se B dura mais que 5 (o frame cai dentro dos efeitos curtos).
+ *   m = 30: cobre camadas com start alto. O frame de A é 30 mod a duração de A. Quando esse frame é >= a duração de B,
+ *   o vfx_load_json volta ao frame 0 e esse B é pulado: o número do frame do reset já é conferido em check_frame_zerado,
+ *   e refazer H1 e a referência custava tempo (o teste reload caiu de ~57 s para ~27 s no CTest). Quando A dá a volta,
+ *   B começa do frame 0 e é comparado normalmente. */
+#define M_RESET 30
+static const int ANTES[] = {5, M_RESET};
 #define MAX_EFEITOS 64
 #define BYTES (WIDTH * HEIGHT * 4)
 
@@ -23,6 +28,7 @@ static char *efeitos[MAX_EFEITOS];
 static int n_efeitos;
 static int com_camadas[MAX_EFEITOS];
 static int ok = 1;
+static int pulos; /* B pulados pelo reset de M_RESET (ver main) */
 
 static void check(int cond, const char *what, const char *efeito)
 {
@@ -144,14 +150,18 @@ static int diff_pixels(Image a, Image b, const char *efeito)
     return n;
 }
 
-/* H2 com A por m quadros antes de B; devolve o quadro e, em *frame, o frame em que B ficou depois da recarga. */
-static Image historia_recarga(const char *a, const char *b, int m, int *frame)
+/* Frame de A logo antes do load de B (antes) e o frame em que B ficou depois dele (frame). */
+typedef struct { int antes, frame; } Recarga;
+
+/* H2 com A por m quadros antes de B; devolve o quadro e, em *r, os frames de A e de B na recarga. */
+static Image historia_recarga(const char *a, const char *b, int m, Recarga *r)
 {
     load(a);
     vfx_play(1);
     run_frames(m);
+    r->antes = vfx_frame();
     load(b);
-    *frame = vfx_frame();
+    r->frame = vfx_frame();
     run_frames(T);
     return capture();
 }
@@ -203,14 +213,21 @@ static void check_visivel(Image img, Image sem_camadas, const char *efeito)
 static void check_efeito(int i, int m)
 {
     const char *b = efeitos[i], *a = efeitos[(i + 1) % n_efeitos];
-    int frame;
-    Image h2 = historia_recarga(a, b, m, &frame);
-    Image h1 = historia_limpa(b, frame);
-    Image sem_camadas = historia_sem_camadas(b, frame);
+    Recarga r;
+    Image h2 = historia_recarga(a, b, m, &r);
+    if (r.antes > 0 && r.frame == 0 && m == M_RESET) {
+        pulos++;
+        printf("pulado: %s (o reset veio do vfx_load_json: frame de A era %d, >= duração de B; "
+               "o número do frame é conferido em check_frame_zerado)\n", b, r.antes);
+        UnloadImage(h2);
+        return;
+    }
+    Image h1 = historia_limpa(b, r.frame);
+    Image sem_camadas = historia_sem_camadas(b, r.frame);
     int n = diff_pixels(h2, h1, b);
     check(n == 0, "recarga sobre outro efeito muda o quadro", b);
     check_visivel(h1, sem_camadas, b);
-    printf("%s %s (A = %s, A tocou %d, frame %d): %d pixels diferentes\n", n ? "FAIL" : "ok", b, a, m, frame, n);
+    printf("%s %s (A = %s, A tocou %d, frame %d): %d pixels diferentes\n", n ? "FAIL" : "ok", b, a, m, r.frame, n);
     UnloadImage(h2);
     UnloadImage(h1);
     UnloadImage(sem_camadas);
@@ -224,6 +241,7 @@ static void check_frame_zerado(int m)
     load(longo);
     vfx_play(1);
     run_frames(m);
+    check(vfx_frame() >= 3, "pré-condição: o frame antes de carregar curto.json tem de ser >= 3", longo);
     load(curto);
     check(vfx_frame() == 0, "efeito mais curto que o frame atual não voltou ao frame 0", curto);
 }
@@ -254,8 +272,13 @@ int main(void)
         for (int i = 0; i < n_efeitos; i++) {
             if (com_camadas[i]) check_efeito(i, ANTES[k]);
         }
-        check_frame_zerado(ANTES[k]);
     }
+    /* Só projetil (A=teste, frame 30 >= duração 10) e curto (A=trail3d, frame 30 >= duração 3) têm o reset vindo do load;
+     * mudar o corpus muda esse número de propósito, como os mínimos por diretório. */
+    char msg[128];
+    snprintf(msg, sizeof msg, "%d B pulado(s) com M_RESET, esperado 2 (projetil e curto)", pulos);
+    check(pulos == 2, msg, "corpus");
+    check_frame_zerado(M_RESET);
     print_so_a();
     CloseWindow();
     printf("%s: %d efeitos\n", ok ? "PASS" : "FAIL", n_efeitos);
