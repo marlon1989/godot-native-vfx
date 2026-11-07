@@ -54,6 +54,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-07-08-lote-i-hlow.md`](.ai/sessions/2026-11-07-08-lote-i-hlow.md) — **L0:** Lote I em 5f62f8c: C5/C6 garantem uma remontagem no restauro que dá certo; checker APPROVE na rodada 2; portão medido 68/68 e 1/1.
 
+- [`sessions/2026-11-07-09-reflect-e-teto.md`](.ai/sessions/2026-11-07-09-reflect-e-teto.md) — **L0:** `/reflect` em `c7663bb`; teto do bastão aplicado ao `task.md`; arquivo dos Lotes D e F e da tabela M1–M13.
+
 - [`sessions/2026-11-04-04-exports-e-glob.md`](.ai/sessions/2026-11-04-04-exports-e-glob.md) — **L0:** Teste de exports wasm nos dois sentidos e registro por glob (`6dc013c`); portão 63/63 após `414424e`.
 
 ## Procedimentos (`procedures/`)
