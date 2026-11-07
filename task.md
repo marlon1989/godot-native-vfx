@@ -47,7 +47,8 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 - Nota: `node --test tests/test_low_c.js` só passa com `VFX_PARSE_CHECK=build/desktop/parse_check.exe` definido, como o ctest.
 - (spec original) **Lote B — M1, pendências do `abrir()` em voo** (`web/app.js`, `tests/test_low_c.js`; checker): teste de ordem oposta ao de `tests/test_low_c.js:352` (o `aplicar` do `abrir()` termina antes do do `irPara`; mata o mutante sem o `atualizarMarcador()` de `web/app.js:147`); desfazer que supera `abrir()` já gravado não empilha o efeito de `b` no refazer de `a` (`web/app.js:164-165`). Fora da spec até decisão: dois `abrir()` com desfazer no meio; `irPara` superado por `irPara` recusado; `importarGodot` recusado com `abrir()` dentro do `aplicar`; `salvar()` na janela transitória do `irPara`.
 - [x] **Lote C — gestos, M4** fechado em `5c735ce` (2026-11-07): `onpointercancel` encerra o arrasto sem `aoMudar` e devolve os pontos de antes do `pointerdown` (`ed.antes`); no gradiente também `ed.sel` (`ed.selAntes`) e os controles de cor/alfa (`sincronizarGradiente`), escopo extra aprovado pelo usuário. Maker Haiku high, checker Sonnet high, APPROVE na rodada 1. [measured] node 30/30 com `VFX_PARSE_CHECK`, check_rules 0, portão desktop 65/65 e web 1/1 exit 0 (rodado pelo orquestrador).
-- [ ] **Lote D — assíncrono web, M2** (`web/app.js`; checker): `mudar()` concorrente com outro `mudar()` ou com `andarHistorico()`. M3 fora (decisão do usuário).
+- [x] **Lote D — assíncrono web, M2/M2b** fechado em `081015e` (2026-11-07): `mudar()` enfileira edições (`filaDeEdicoes`) e `andarHistorico` espera a fila antes de ler a pilha. Testes C1–C3 em `tests/test_low_c.js`; pointercancel do Lote C movido para `tests/test_gestos.js` (linhas do arquivo: 444 e 94) para respeitar o limite de 500. Checker APPROVE na rodada 1; [measured] portão desktop 66/66 e web 1/1 exit 0, check_rules 0. M3 fora (decisão do usuário).
+- [ ] LOWs do checker do Lote D (fora da spec, decidir com o usuário): comentário do teste C1 descreve a ordem errada (B fica enfileirado, não aplicado antes da falha de A); `editarLeve` tira o snapshot `pendente` fora da fila; `irPara` (desfazer) não passa pela fila.
 - [ ] **Lote F — erro visível do runtime, M9** (`src/vfx_screen.c`, `src/vfx_glow.c`, erro via `vfx_last_error`; checker-critical): fallback de 8 bits e glow desligado aparecem na barra de erro. M7 fora (decisão do usuário).
 - Lote E (transporte do runtime: M6, M11) removido: nenhuma costura confirmada como bug.
 
@@ -94,6 +95,9 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 - RESULT (após c9516d1, reportado pelo checker): node --test tests/test_low_c.js "26 pass, 0 fail"; check_rules 0 violações; portão desktop + web exit 0
 - RED (maker): C1 com mutante "actual: [ 'a.json', 'b.json *' ]"; C2 no HEAD "actual: efeito de b.json (duration 90, layers [shader onda])"
 - GRAPHIFY: explain localiza funções; path não acha variáveis (`No node matching 'paused' found.`)
+- COMMIT: 081015e (Lote D, M2/M2b, fila em mudar()); FILES: web/app.js, tests/test_low_c.js, tests/test_gestos.js (novo)
+- RESULT (após 081015e, medido pelo orquestrador): "100% tests passed out of 66" (desktop), "out of 1" (web), exit 0 nos dois; check_rules 0 violações
+- RED (checker, HEAD de app.js): C1 actual 60 expected 90; C2 actual 60 expected 30; C3 actual '[1,0]' expected '[0,1]'
 - COMMIT: 5c735ce (Lote C, M4, pointercancel); FILES: web/curva.js, web/gradiente.js, tests/test_low_c.js
 - COMMAND: VFX_PARSE_CHECK=build/desktop/parse_check.exe node --test tests/test_low_c.js; RESULT (medido, orquestrador): "tests 30", "pass 30", "fail 0"; check_rules "0 violações, 0 exceções usadas"
 - RESULT (após 5c735ce, medido): cmake --workflow --preset desktop "100% tests passed out of 65"; --preset web "100% tests passed out of 1"; exit 0 nos dois
