@@ -80,6 +80,9 @@ async function aplicar(completo) {
 // Edições (mudar) rodam uma por vez, na ordem em que começaram: a falha de uma (que volta ao objeto de antes)
 // não apaga a que já deu certo (M2), e um desfazer em voo só lê a pilha depois da entrada da edição (M2b).
 var filaDeEdicoes = Promise.resolve();
+// Vivas feitas enquanto uma edição está em voo (de mudarAgora até o resultado). Se ela falha e o objeto volta ao de
+// antes, essas vivas são refeitas nele. null fora de uma edição em voo.
+var vivasEmVoo = null;
 
 // Muda o objeto e aplica; se o runtime recusar, volta ao objeto de antes e mostra o motivo.
 // `pilha`: a edição entra no histórico agora (as vivas entram por antesDaEdicaoViva).
@@ -91,10 +94,13 @@ function mudar(mudanca, completo, pilha) {
 
 async function mudarAgora(mudanca, completo, pilha) {
   var antes = JSON.stringify(efeito), motivo;
+  vivasEmVoo = [];
   mudanca();
+  var base = pendente; // depois de mudanca(), que fecha a viva anterior: só uma viva que começa em voo muda `pendente` daqui em diante
   try {
     if (await aplicar(completo)) {
       if (pilha) empilharEstado(historico, antes);
+      vivasEmVoo = null;
       return;
     }
     motivo = barraDeErro.textContent;
@@ -102,6 +108,9 @@ async function mudarAgora(mudanca, completo, pilha) {
     motivo = e.message;
   }
   efeito = JSON.parse(antes);
+  if (pendente !== base) pendente = antes; // a viva que começou em voo tem o estado de A: o de antes de A entra no seu lugar
+  vivasEmVoo.forEach(function (refazer) { refazer(efeito); });
+  vivasEmVoo = null;
   await aplicar(true).catch(function () {}); // o painel e a timeline voltam a apontar para o objeto que vale
   mostrar(motivo);
 }
@@ -123,7 +132,17 @@ function editarLeve(mudanca) {
 function antesDaEdicaoViva() {
   if (pendente === null) pendente = JSON.stringify(efeito);
   clearTimeout(fechamento);
-  fechamento = setTimeout(fecharEdicaoViva, PAUSA_DA_EDICAO_VIVA);
+  fechamento = setTimeout(fecharNaFila, PAUSA_DA_EDICAO_VIVA);
+}
+
+// Edição viva no objeto (camada i): `mudanca` é refeita no objeto que volta, se a edição em voo falhar (mudarAgora).
+function guardarViva(i, mudanca) {
+  if (vivasEmVoo) vivasEmVoo.push(function (obj) { if (obj.layers[i]) mudanca(obj.layers[i]); });
+}
+
+// A pausa fecha a viva na fila: com uma edição em voo, espera por ela (que pode falhar e refazer a viva).
+function fecharNaFila() {
+  filaDeEdicoes = filaDeEdicoes.then(fecharEdicaoViva);
 }
 
 function fecharEdicaoViva() {

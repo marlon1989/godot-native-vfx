@@ -215,6 +215,7 @@ function ajustar(camada_i, camada, caminho, v) {
   if (erro) return;
   antesDaEdicaoViva();
   definirCaminho(camada, caminho, v);
+  guardarViva(camada_i, function (c) { definirCaminho(c, caminho, v); });
   atualizarMarcador();
 }
 
@@ -351,10 +352,14 @@ function enviarUniform(camada_i, nome, v) {
   mostrar(erro);
   if (erro) return;
   antesDaEdicaoViva();
-  var camada = efeito.layers[camada_i];
+  definirUniform(efeito.layers[camada_i], nome, v);
+  guardarViva(camada_i, function (c) { definirUniform(c, nome, v); });
+  atualizarMarcador();
+}
+
+function definirUniform(camada, nome, v) {
   camada.uniforms = camada.uniforms || {};
   camada.uniforms[nome] = v.length === 1 ? v[0] : v;
-  atualizarMarcador();
 }
 
 // Marca o campo que a mensagem do runtime cita (borda vermelha e a mensagem no título). Sem campo, desmarca tudo.

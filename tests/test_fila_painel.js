@@ -11,9 +11,12 @@ const esperar = () => new Promise((r) => setImmediate(r));
 const resposta = (texto, ok = true) => ({ ok, status: ok ? 200 : 404, text: async () => texto });
 const efeitoJson = (layers = []) => JSON.stringify({ id: "a", duration: 60, seed: 1, layers });
 const SHADER = { type: "shader", start: 0, shader: "onda" };
+const FLASH = { type: "flash", start: 0, frames: 2 };
+const PAUSA_VIVA = 400; // PAUSA_DA_EDICAO_VIVA de app.js
+const ultimoCarregado = (h) => JSON.parse(h.chamadas.filter((c) => c.nome === "vfx_load_json").at(-1).args[0]);
 
 function harness(texto) {
-  const h = { fila: [] }, elementos = {};
+  const h = { fila: [], chamadas: [] }, elementos = {};
   const el = () => ({ style: {}, options: [], hidden: false, value: "", textContent: "", append(o) { this.options.push(o); } });
   h.ctx = {
     setTimeout, clearTimeout, requestAnimationFrame: (cb) => cb(),
@@ -21,13 +24,13 @@ function harness(texto) {
     document: { getElementById: (id) => (elementos[id] ||= el()), querySelectorAll: () => [], addEventListener() {} },
     window: {}, EventSource: class {},
     Option: class { constructor(t, v) { this.textContent = t; this.value = v; } },
-    Module: { ccall: (nome) => (nome === "vfx_last_error" ? "" : 0) },
+    Module: { ccall: (nome, _tipo, _tipos, args) => { h.chamadas.push({ nome, args }); return nome === "vfx_last_error" ? "" : 0; } },
   };
   vm.createContext(h.ctx);
-  for (const f of ["efeito.js", "timeline.js", "app.js"]) {
+  for (const f of ["efeito.js", "timeline.js", "app.js", "painel.js"]) {
     vm.runInContext(fs.readFileSync(path.join(RAIZ, "web", f), "utf8"), h.ctx, { filename: f });
   }
-  h.ctx.montarPainel = () => {}; // painel.js (que define estas e marcarCampo) não entra no contexto
+  h.ctx.montarPainel = () => {}; // o painel é carregado (ajustar e enviarUniform), mas não desenha: as seções não entram aqui
   h.ctx.marcarCampo = () => {};
   h.ctx.montarTimeline = () => {};
   h.ctx.abrirSecoes = () => {};
@@ -64,4 +67,63 @@ test("adicionar numa timeline vazia: a única camada fica selecionada", async ()
   await drenar(h);
   assert.equal(h.ctx.efeito.layers.length, 1);
   assert.equal(h.ctx.selecionada, 0);
+});
+
+// Viva (ajustar) em voo de uma edição estrutural que falha: o objeto volta ao de antes, mas a viva é do usuário e fica.
+test("viva em voo de uma edição estrutural que falha: fica no objeto, no runtime e fora da entrada do desfazer", async () => {
+  const h = harness(efeitoJson([FLASH]));
+  h.ctx.editar(() => { h.ctx.efeito.layers.push(SHADER); }); // A: o shader espera o fetch
+  await esperar();
+  h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", 5);     // viva em voo, sobre o objeto que A já mudou
+  await new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));  // a pausa da viva passa com A ainda em voo
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false))); // A falha (404 do shader)
+  await h.ctx.filaDeEdicoes;
+  assert.equal(h.ctx.efeito.layers.length, 1, "o shader que falhou sai do objeto");
+  assert.equal(h.ctx.efeito.layers[0].frames, 5, "a viva fica no objeto");
+  assert.equal(ultimoCarregado(h).layers[0].frames, 5, "o runtime recebeu o mesmo estado");
+  const entrada = JSON.parse(h.ctx.historico.desfazer.at(-1)); // antes do desfazer: se a entrada guarda A, o desfazer pediria o shader
+  assert.equal(entrada.layers.length, 1, "a entrada do desfazer não tem a camada que falhou");
+  assert.equal(entrada.layers[0].frames, 2, "a entrada é o estado de antes da viva");
+  await h.ctx.andarHistorico("desfazer");
+  assert.equal(h.ctx.efeito.layers[0].frames, 2, "desfazer volta ao estado de antes da viva");
+});
+
+// Mesma sequência, com A dando certo: a pilha é antes de A e depois de A (a viva fica de fora). No HEAD o fechamento
+// pela pausa roda com A ainda em voo e empilha o estado de A antes do próprio A (ordem trocada).
+test("viva em voo de uma edição estrutural que dá certo: a pilha é antes de A e depois de A, sem duplicar", async () => {
+  const h = harness(efeitoJson([FLASH]));
+  h.ctx.editar(() => { h.ctx.efeito.layers.push(SHADER); });
+  await esperar();
+  h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", 5);
+  await new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));
+  h.fila.splice(0).forEach((p) => p.ok(resposta("fonte")));
+  await h.ctx.filaDeEdicoes;
+  const pilha = Array.from(h.ctx.historico.desfazer, (t) => JSON.parse(t));
+  assert.deepEqual(pilha.map((e) => [e.layers.length, e.layers[0].frames]), [[1, 2], [2, 2]], "antes de A, depois de A (a viva fica de fora)");
+  assert.equal(h.ctx.efeito.layers[0].frames, 5, "o efeito atual tem a viva");
+});
+
+// Viva antes de A e viva em voo de A, que falha: o estado de A não entra na pilha, e o desfazer seguinte volta à viva
+// de antes sem buscar o shader de A (que deu 404).
+test("viva antes e em voo de uma edição estrutural que falha: a pilha não tem o estado de A e o desfazer não fica preso", async () => {
+  const h = harness(efeitoJson([FLASH]));
+  const pedidos = [], buscar = h.ctx.fetch;
+  h.ctx.fetch = (url) => { pedidos.push(url); return buscar(url); };
+  h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", 3);       // viva pendente antes de A (estado de antes: frames 2)
+  h.ctx.editar(() => { h.ctx.efeito.layers.push(SHADER); });   // A: fecha a viva (frames 2 vai à pilha) e espera o shader
+  await esperar();
+  h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", 5);       // viva em voo, sobre o objeto que A já mudou
+  await new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));    // a pausa passa com A ainda em voo
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));  // A falha (404 do shader)
+  await h.ctx.filaDeEdicoes;
+  const pilha = Array.from(h.ctx.historico.desfazer, (t) => JSON.parse(t));
+  assert.equal(pilha.some((e) => e.layers.length === 2), false, "o estado de A não entra na pilha");
+  assert.deepEqual(pilha.map((e) => e.layers[0].frames), [2, 3], "antes da viva de 3 e antes da viva de 5");
+  const pedidosAntes = pedidos.length;
+  const desfazer = h.ctx.andarHistorico("desfazer");
+  await drenar(h);
+  await desfazer;
+  assert.equal(h.ctx.efeito.layers.length, 1, "o desfazer não traz a camada que falhou");
+  assert.equal(h.ctx.efeito.layers[0].frames, 3, "o desfazer volta à viva de 3");
+  assert.deepEqual(pedidos.slice(pedidosAntes), [], "o desfazer não busca o shader de A");
 });
