@@ -38,6 +38,10 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-07-01-lows-lote-a.md`](.ai/sessions/2026-11-07-01-lows-lote-a.md) — **L0:** Auditoria de `b71423a` fechada (`eadd3d4`, `df6d9ed`, `7319f66`), Passo 0 dos LOWs de C Lote A (contrato `u_hdr`, `fa37d68`) Lote B (`tem_camadas` com `vfx_parse`, `af5e3bc`) Lote C (consertos na paridade e corte do `reload`, `c703c5f`) Lote D (espelho do shell, `build/web` limpo, `git_check` sem autocrlf, `f827abe`) e Lote E (`geracao` em `app.js`, `ad0fb3e`); portão 64/64 e 1/1.
 
+- [`sessions/2026-11-07-02-faiscas-3d.md`](.ai/sessions/2026-11-07-02-faiscas-3d.md) — **L0:** Lote A (faíscas 3D) em 437df5a: oráculo revisão 4 com 24 seeds espaçadas (q25 0,934, q33 1,100), mipmap trilinear em TEX_PLAIN, baselines 6h regravadas à mão; checker APPROVE.
+
+- [`sessions/2026-11-07-03-lote-b-abrir.md`](.ai/sessions/2026-11-07-03-lote-b-abrir.md) — **L0:** Lote B (`abrir()` em voo) em bafc0b2: `irPara` sincroniza o seletor e devolve `ARQUIVO`/`salvo` via `emAbertura`; checker-critical BLOCK por prova, APPROVE na rodada 2.
+
 - [`sessions/2026-11-04-04-exports-e-glob.md`](.ai/sessions/2026-11-04-04-exports-e-glob.md) — **L0:** Teste de exports wasm nos dois sentidos e registro por glob (`6dc013c`); portão 63/63 após `414424e`.
 
 ## Procedimentos (`procedures/`)

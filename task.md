@@ -1,14 +1,15 @@
 ---
 workstream_id: pendencias-pos-lows
-terminal_state: in_progress
+terminal_state: completed
 from_agent: claude-opus-5-5
+consolidated_by: agent (claude-haiku-5-5, /compact)
 updated_at: 2026-11-07
 claim_policy: offer_not_claim
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="pendencias-pos-lows" policy="offer_not_claim" terminal_state="in_progress">
+<handoff_baton workstream="pendencias-pos-lows" policy="offer_not_claim" terminal_state="completed">
 Notice (`offer_not_claim`): bastão da workstream `pendencias-pos-lows`. Sessões paralelas, perguntas rápidas e subagentes NÃO o reivindicam nem sobrescrevem sem confirmação do usuário.
 </handoff_baton>
 
@@ -17,7 +18,7 @@ Notice (`offer_not_claim`): bastão da workstream `pendencias-pos-lows`. Sessõe
 - [measured] Portão após `ad0fb3e`: desktop 64/64 exit 0, web 1/1 exit 0; `check_rules` 0 violações.
 
 ## 2. Trabalho In-Flight & Métricas
-- Passo 0 respondido pelo usuário (2026-11-07). Lote A em andamento.
+- Nada em andamento. Lotes A (`437df5a`) e B (`bafc0b2`) fechados em 2026-11-07; sem push. Restam as pendências listadas abaixo (SHOULD-FIX do Lote B, cenários fora da spec, resíduo das faíscas, remoto e licença).
 
 ## 3. Próximos Passos & Instruções Condicionais
 ### Lotes (status)
@@ -76,4 +77,8 @@ Notice (`offer_not_claim`): bastão da workstream `pendencias-pos-lows`. Sessõe
 - COMMIT: fa37d68 (Lote A), af5e3bc (Lote B), c703c5f (Lote C), f827abe (Lote D), ad0fb3e (Lote E), b41dd20 (/compact)
 - COMMAND: cmake --workflow --preset desktop && cmake --workflow --preset web
 - RESULT (após ad0fb3e, medido): desktop "100% tests passed out of 64", exit 0; web "100% tests passed out of 1", exit 0
+- COMMIT: 437df5a (Lote A, faíscas 3D), bafc0b2 (Lote B, abrir() em voo)
+- RESULT (após 437df5a, medido): desktop "100% tests passed out of 65", exit 0; web exit 0; check_rules "0 violações, 0 exceções usadas"
+- RESULT (após bafc0b2, reportado pelo checker): desktop "100% tests passed out of 65"; web "100% tests passed out of 1"; node --test tests/test_low_c.js 24/24
+- FILES (Lote B): web/app.js, tests/test_low_c.js
 </verbatim_residue>
