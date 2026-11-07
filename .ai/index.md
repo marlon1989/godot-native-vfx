@@ -48,6 +48,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-07-06-lote-g-painel-defasado.md`](.ai/sessions/2026-11-07-06-lote-g-painel-defasado.md) — **L0:** Lote G em e466dda: `efeitoDoPainel`; viva fecha contra o efeito do painel; painel defasado ignora edições; checker APPROVE na rodada 2.
 
+- [`sessions/2026-11-07-07-lote-h-restauro-painel.md`](.ai/sessions/2026-11-07-07-lote-h-restauro-painel.md) — **L0:** Lote H em 3b3db03: restauro que falha remonta o painel (`remontarPainel`); checker APPROVE na rodada 1; portão medido 68/68 e 1/1.
+
 - [`sessions/2026-11-04-04-exports-e-glob.md`](.ai/sessions/2026-11-04-04-exports-e-glob.md) — **L0:** Teste de exports wasm nos dois sentidos e registro por glob (`6dc013c`); portão 63/63 após `414424e`.
 
 ## Procedimentos (`procedures/`)
