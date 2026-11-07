@@ -58,6 +58,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-07-10-lote-g0-shaders.md`](.ai/sessions/2026-11-07-10-lote-g0-shaders.md) — **L0:** Lote G0 em f461840: `geracaoShaders` → `web/carga_shaders.js`; C1 MS T1–T5; checker APPROVE na rodada 1; portão 69/69 e 1/1.
 
+- [`sessions/2026-11-07-11-lote-g0b-edicao-viva.md`](.ai/sessions/2026-11-07-11-lote-g0b-edicao-viva.md) — **L0:** Lote G0b em 8120cb2: MV (`pendente`, `fechamento`, `antesDaEdicaoViva`, `fecharEdicaoViva`) → `web/edicao_viva.js`; C1 de caracterização verde no HEAD; checker APPROVE na rodada 1; portão 70/70 e 1/1.
+
 - [`sessions/2026-11-04-04-exports-e-glob.md`](.ai/sessions/2026-11-04-04-exports-e-glob.md) — **L0:** Teste de exports wasm nos dois sentidos e registro por glob (`6dc013c`); portão 63/63 após `414424e`.
 
 ## Procedimentos (`procedures/`)
