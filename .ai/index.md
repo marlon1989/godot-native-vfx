@@ -22,6 +22,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 ## Armadilhas (`gotchas/`)
 - [`gotchas/preview-reuses-stale-server.md`](.ai/gotchas/preview-reuses-stale-server.md) — **L0:** preview_start reaproveita servidor antigo; após mudar serve.py, preview_stop + preview_start. (`evidence_count: 1`)
 - [`gotchas/bash-heredoc-corrompe-escapes.md`](.ai/gotchas/bash-heredoc-corrompe-escapes.md) — **L0:** Bash tool perde `\n`, `\0` e `\\` em heredoc; editar com Edit/Write. (`evidence_count: 1`)
+- [`gotchas/edit-write-cortam-espaco-final.md`](.ai/gotchas/edit-write-cortam-espaco-final.md) — **L0:** Edit/Write aparam espaço no fim da linha; mutante de espaço sobrando usa `printf` com append e confere os bytes. (`evidence_count: 1`)
 - [`gotchas/load-json-mantem-frame.md`](.ai/gotchas/load-json-mantem-frame.md) — **L0:** vfx_load_json não volta ao frame 0; testes de GPU dependentes do tempo chamam vfx_seek(0) depois do load. (`evidence_count: 1`)
 
 ## Sessões (`sessions/`)
@@ -35,7 +36,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-04-03-testes-e-roteamento.md`](.ai/sessions/2026-11-04-03-testes-e-roteamento.md) — **L0:** T1–T4 (`2243fb5`), check_rules corrigido (`81730d0`), split de testes (`39bcb42`), roteamento por rota (`0164ac0`); portão 60/60.
 
-- [`sessions/2026-11-07-01-lows-lote-a.md`](.ai/sessions/2026-11-07-01-lows-lote-a.md) — **L0:** Auditoria de `b71423a` fechada (`eadd3d4`, `df6d9ed`, `7319f66`), Passo 0 dos LOWs de C Lote A (contrato `u_hdr`, `fa37d68`) Lote B (`tem_camadas` com `vfx_parse`, `af5e3bc`) e Lote C (consertos na paridade e corte do `reload`, `c703c5f`); portão 64/64 e 1/1.
+- [`sessions/2026-11-07-01-lows-lote-a.md`](.ai/sessions/2026-11-07-01-lows-lote-a.md) — **L0:** Auditoria de `b71423a` fechada (`eadd3d4`, `df6d9ed`, `7319f66`), Passo 0 dos LOWs de C Lote A (contrato `u_hdr`, `fa37d68`) Lote B (`tem_camadas` com `vfx_parse`, `af5e3bc`) Lote C (consertos na paridade e corte do `reload`, `c703c5f`) e Lote D (espelho do shell, `build/web` limpo, `git_check` sem autocrlf, `f827abe`); portão 64/64 e 1/1.
 
 - [`sessions/2026-11-04-04-exports-e-glob.md`](.ai/sessions/2026-11-04-04-exports-e-glob.md) — **L0:** Teste de exports wasm nos dois sentidos e registro por glob (`6dc013c`); portão 63/63 após `414424e`.
 
