@@ -354,3 +354,81 @@ test("C9 restauro do desfazer que falha: com o desfazer e o restauro em 404, edi
   assert.equal(h.ctx.efeito.duration, 77, "editar muda o efeito atual");
   assert.equal(ultimoCarregado(h).duration, 77, "o runtime recebe a duração nova");
 });
+
+// Spies de montarPainel e montarTimeline (no lugar do no-op): cada montarPainel guarda o efeito e a camada 0, que o painel captura.
+function espiarPainel(h) {
+  h.painel = [];
+  h.timeline = [];
+  h.ctx.montarPainel = () => { h.painel.push({ efeito: h.ctx.efeito, camada0: h.ctx.efeito.layers[0] }); };
+  h.ctx.montarTimeline = (efeito) => { h.timeline.push(efeito); };
+}
+
+// Edição que falha (o shader "quebrado" dá 404) e cujo restauro também falha (o "onda" dá 404), como em C8.
+// O painel do efeito inicial fica registrado, como o abrir o deixaria: o restauro tem que refazê-lo.
+async function restauroQueFalha(h) {
+  espiarPainel(h);
+  h.ctx.montarPainel();
+  h.ctx.montarTimeline(h.ctx.efeito);
+  const pe = h.ctx.editar(() => { h.ctx.efeito.layers[0].shader = "quebrado"; });
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));   // a edição: o shader "quebrado" dá 404
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));   // o restauro: o shader "onda" dá 404 também
+  await pe;
+}
+
+// C1: o último painel e a última timeline são os do efeito restaurado (o do antes não fica para trás).
+test("C1 restauro que falha: depois de uma edição estrutural e do seu restauro que falham, o painel e a timeline são do efeito restaurado", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  await restauroQueFalha(h);
+  assert.strictEqual(h.painel.at(-1).efeito, h.ctx.efeito, "o último montarPainel é do efeito restaurado");
+  assert.strictEqual(h.timeline.at(-1), h.ctx.efeito, "a última montarTimeline é do efeito restaurado");
+});
+
+// C2: o desfazer que falha e o restauro que falha deixam o painel no efeito atual.
+test("C2 restauro do desfazer que falha: depois do desfazer e do restauro em 404, o último painel e a última timeline são do efeito atual", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  espiarPainel(h);
+  const pe = h.ctx.editar(() => { h.ctx.efeito.layers[0].shader = "quebrado"; });
+  await drenar(h);
+  await pe;                                                      // a pilha tem "onda"
+  const d = h.ctx.andarHistorico("desfazer");
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));   // o desfazer: o shader "onda" dá 404
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));   // o restauro: o shader "quebrado" dá 404 também
+  await d;
+  assert.equal(h.ctx.efeito.layers[0].shader, "quebrado", "o desfazer não passou");
+  assert.strictEqual(h.painel.at(-1).efeito, h.ctx.efeito, "o último montarPainel é do efeito atual");
+  assert.strictEqual(h.timeline.at(-1), h.ctx.efeito, "a última montarTimeline é do efeito atual");
+});
+
+// C3: a camada que o painel refeito captura é a do efeito restaurado: ajustar nela muda o efeito e a viva entra na pilha.
+test("C3 restauro que falha: a camada que o painel refeito captura é a do efeito restaurado, e a viva dela entra na pilha", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  await restauroQueFalha(h);
+  const camada = h.painel.at(-1).camada0;
+  h.ctx.ajustar(0, camada, "start", 7);
+  assert.equal(h.ctx.efeito.layers[0].start, 7, "a edição muda o efeito atual");
+  await new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));
+  await h.ctx.filaDeEdicoes;
+  assert.equal(h.ctx.historico.desfazer.length, 1, "a viva entra na pilha");
+  const desfazer = h.ctx.andarHistorico("desfazer");
+  await drenar(h);
+  await desfazer;
+  assert.equal(h.ctx.efeito.layers[0].start, 0, "o desfazer volta ao start de antes");
+});
+
+// C4: a selecionada que sai da faixa com a edição que falha (adicionar seleciona a camada nova) fica válida no restauro.
+test("C4 restauro que falha: a selecionada que sai da faixa do efeito restaurado fica válida", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  espiarPainel(h);
+  const pe = h.ctx.editar(() => { h.ctx.efeito.layers.push(FLASH); h.ctx.efeito.layers[0].shader = "quebrado"; h.ctx.selecionada = 1; });
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));   // a edição: o shader "quebrado" dá 404
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));   // o restauro: o shader "onda" dá 404 também
+  await pe;
+  assert.equal(h.ctx.efeito.layers.length, 1, "o restaurado tem uma camada");
+  assert.equal(h.ctx.selecionada, -1, "a selecionada que sai da faixa não fica apontando para o vazio");
+});

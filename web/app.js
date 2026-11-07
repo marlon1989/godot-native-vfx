@@ -60,6 +60,15 @@ async function carregarShaders() {
   }
 }
 
+// Refaz o painel e a timeline para o efeito atual. aplicar(true) chama quando o runtime aceita; se o restauro de uma
+// edição que falhou não chega lá, mudarAgora e irPara chamam: o painel de antes tem closures sobre o objeto que já saiu.
+function remontarPainel() {
+  selecionada = selecaoValida(selecionada, efeito.layers.length);
+  montarPainel();
+  montarTimeline(efeito, acoesDaTimeline);
+  efeitoDoPainel = efeito;
+}
+
 // Entrega o objeto ao runtime. completo = refaz também o painel e a timeline. false = o runtime recusou
 // (o erro fica na barra e o runtime segue com o efeito anterior).
 async function aplicar(completo) {
@@ -69,10 +78,7 @@ async function aplicar(completo) {
   if (rc) return false;
   atualizarMarcador();
   if (!completo) return true;
-  selecionada = selecaoValida(selecionada, efeito.layers.length);
-  montarPainel();
-  montarTimeline(efeito, acoesDaTimeline);
-  efeitoDoPainel = efeito;
+  remontarPainel();
   // shortcut: o shader compila no próximo desenho e dois quadros bastam (heurística; aba oculta só mostra o erro ao voltar). Melhorar com um sinal do runtime.
   await doisQuadros();
   mostrar(erroDoRuntime());
@@ -114,8 +120,8 @@ async function mudarAgora(mudanca, completo, pilha) {
   if (pendente !== base) pendente = antes; // a viva que começou em voo tem o estado de A: o de antes de A entra no seu lugar
   vivasEmVoo.forEach(function (refazer) { refazer(efeito); });
   vivasEmVoo = null;
-  await aplicar(true).catch(function () {}); // o painel e a timeline voltam a apontar para o objeto que vale
-  efeitoDoPainel = efeito; // mesmo se o restauro falhou: o painel de antes já não vale, a guarda não pode travar as edições
+  var restaurou = await aplicar(true).catch(function () { return false; }); // se deu certo, aplicar já refez o painel
+  if (!restaurou) remontarPainel(); // o painel de antes já não vale (mesmo se o restauro falhou): a guarda não pode travar as edições
   mostrar(motivo);
 }
 
@@ -183,8 +189,8 @@ async function irPara(texto) {
   if (ok) return true;
   var motivo = barraDeErro.textContent;
   efeito = JSON.parse(atual);
-  await aplicar(true).catch(function () {});
-  efeitoDoPainel = efeito; // mesmo se o restauro falhou: o painel de antes já não vale, a guarda não pode travar as edições
+  var restaurou = await aplicar(true).catch(function () { return false; }); // se deu certo, aplicar já refez o painel
+  if (!restaurou) remontarPainel(); // o painel de antes já não vale (mesmo se o restauro falhou): a guarda não pode travar as edições
   mostrar(motivo);
   return false;
 }
