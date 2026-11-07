@@ -5,6 +5,7 @@
 var efeito = null, salvo = "", ARQUIVO = null, tocando = true, folhas = [], shaders = [];
 var selecionada = -1; // camada selecionada (índice) ou -1
 var geracao = 0, geracaoShaders = 0; // #12: só a última recarga (de abrir, ou de shaders) entrega o resultado
+var emAbertura = null; // o abrir() que já gravou ARQUIVO e salvo e ainda não terminou: guarda os de antes (anterior)
 var historico = novoHistorico(), pendente = null, fechamento = null, ocupadoHistorico = false;
 var barraDeErro = document.getElementById("erro");
 var PAUSA_DA_EDICAO_VIVA = 400; // ms sem mexer para a edição viva virar uma entrada da pilha
@@ -24,7 +25,7 @@ function atualizarMarcador() {
   var sujo = naoSalvo();
   document.getElementById("naosalvo").hidden = !sujo;
   Array.from(document.getElementById("efeitos").options).forEach(function (o) {
-    if (o.value === ARQUIVO) o.textContent = ARQUIVO + (sujo ? " *" : "");
+    o.textContent = o.value + (o.value === ARQUIVO && sujo ? " *" : ""); // todas: o arquivo de antes perde o "*"
   });
 }
 
@@ -132,10 +133,19 @@ function limparHistorico() {
 
 // Aplica um texto de efeito; se o runtime recusar, volta ao efeito de antes e mostra o motivo.
 async function irPara(texto) {
-  ++geracao; // #12: um abrir() ainda em voo não pode terminar depois e sobrescrever este efeito (vale p/ importar e desfazer)
+  var abrindo = emAbertura && emAbertura.minha === geracao ? emAbertura : null; // um abrir() que já gravou ARQUIVO e salvo
+  var minha = ++geracao; // #12: um abrir() ainda em voo não pode terminar depois e sobrescrever este efeito (vale p/ importar e desfazer)
+  document.getElementById("efeitos").value = ARQUIVO; // o abrir superado já não vai ressincronizar o seletor
   var atual = JSON.stringify(efeito);
   efeito = JSON.parse(texto);
   var ok = await aplicar(true).catch(function (e) { mostrar(e.message); return false; });
+  if (ok && abrindo && minha === geracao) { // o abrir foi superado: o arquivo e o salvo voltam a ser os de antes dele
+    ARQUIVO = abrindo.arquivo;
+    salvo = abrindo.salvo;
+    emAbertura = null;
+    document.getElementById("efeitos").value = ARQUIVO;
+    atualizarMarcador();
+  }
   if (ok) return true;
   var motivo = barraDeErro.textContent;
   efeito = JSON.parse(atual);
@@ -179,7 +189,7 @@ async function listarEfeitos() {
 // JSON inválido (ou recusado pelo runtime) mantém o efeito anterior e mostra o erro. Só a última requisição vale (#12):
 // uma recarga superada não entrega texto, não mostra erro e não restaura o estado de antes.
 async function abrir(nome) {
-  var minha = ++geracao, anterior = { efeito: efeito, salvo: salvo, arquivo: ARQUIVO, selecionada: selecionada };
+  var minha = ++geracao, anterior = { minha: minha, efeito: efeito, salvo: salvo, arquivo: ARQUIVO, selecionada: selecionada };
   try {
     var resp = await fetch("/vfx/" + nome, { cache: "no-store" });
     if (minha !== geracao) return;
@@ -190,8 +200,9 @@ async function abrir(nome) {
     salvo = canonico(texto);
     ARQUIVO = nome;
     selecionada = -1;
+    emAbertura = anterior; // até terminar: um irPara que superar este abrir devolve ARQUIVO e salvo de antes
     if (await aplicar(true)) {
-      if (minha === geracao) limparHistorico();
+      if (minha === geracao) { limparHistorico(); emAbertura = null; }
       return;
     }
   } catch (e) {
@@ -203,6 +214,7 @@ async function abrir(nome) {
   ARQUIVO = anterior.arquivo;
   selecionada = anterior.selecionada;
   document.getElementById("efeitos").value = ARQUIVO;
+  emAbertura = null;
 }
 
 async function salvar() {

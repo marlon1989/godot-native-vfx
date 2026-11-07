@@ -99,7 +99,7 @@ const BASE = efeitoJson(60), VELHO = efeitoJson(30), NOVO = efeitoJson(90);
 const COM_SHADER = efeitoJson(30, [{ type: "shader", start: 0, shader: "onda" }]);
 
 function harness(textoInicial) {
-  const h = { fila: [], shaders: [], carregados: [], eventSources: 0 };
+  const h = { fila: [], shaders: [], carregados: [], eventSources: 0, recusar: () => false, erro: "" };
   const elementos = {};
   const el = () => ({ style: {}, options: [], hidden: false, value: "", textContent: "", append(o) { this.options.push(o); } });
   h.ctx = {
@@ -110,9 +110,9 @@ function harness(textoInicial) {
     Option: class { constructor(texto, valor) { this.textContent = texto; this.value = valor; } },
     montarPainel() {}, marcarCampo() {}, abrirSecoes() {}, rolarAte() {},
     Module: { ccall(nome, _tipo, _args, v) {
-      if (nome === "vfx_load_json") h.carregados.push(v[0]);
+      if (nome === "vfx_load_json") { h.carregados.push(v[0]); if (h.recusar(v[0])) return 1; }
       if (nome === "vfx_load_shader") h.shaders.push([v[0], v[1]]);
-      return nome === "vfx_last_error" ? "" : 0;
+      return nome === "vfx_last_error" ? h.erro : 0;
     } },
   };
   vm.createContext(h.ctx);
@@ -250,6 +250,53 @@ test("#12: desfazer e refazer (andarHistorico -> irPara): o abrir() atrasado nã
   }
 });
 
+const B_SHADER = efeitoJson(90, [{ type: "shader", start: 0, shader: "onda" }]);
+const seletor = (h) => h.ctx.document.getElementById("efeitos");
+
+test("#12 D1: desfazer com um abrir(b) pendente no fetch: efeito, ARQUIVO e seletor ficam os do arquivo a", async () => {
+  const h = harness(BASE), f = h.fila;
+  h.ctx.empilharEstado(h.ctx.historico, VELHO);
+  const pa = h.ctx.abrir("b.json"); await esperar(); // f[0]: fetch de b.json, pendente
+  seletor(h).value = "b.json";                        // o usuário acabou de escolher b.json no seletor
+  await h.ctx.andarHistorico("desfazer");             // irPara(VELHO): supera o abrir
+  f[0].ok(resposta(NOVO)); await pa;
+  assert.equal(serializar(h.ctx.efeito), canonico(VELHO), "o efeito é o do histórico");
+  assert.equal(h.ctx.ARQUIVO, "a.json");
+  assert.equal(seletor(h).value, "a.json", "o seletor mostra o arquivo que vale");
+});
+
+test("#12 D1: importarGodot recusado pelo runtime com um abrir(b) pendente: ARQUIVO e seletor continuam a.json", async () => {
+  const h = harness(BASE), f = h.fila;
+  h.ctx.GodotImport = { importarTscn: () => ({ id: "imp", duration: 45, seed: 1, layers: [] }) };
+  h.ctx.Module.FS = { readFile: () => "" };
+  h.recusar = (texto) => JSON.parse(texto).id === "imp";
+  h.erro = "recusado";
+  const pa = h.ctx.abrir("b.json"); await esperar();                          // f[0]: fetch de b.json, pendente
+  seletor(h).value = "b.json";
+  const pi = h.ctx.importarGodot("/sprites/demo/Prefabs/imp.tscn"); await esperar(); // f[1]: listarEfeitos
+  f[1].ok(resposta("[]")); await pi;                                          // irPara recusado: volta ao efeito de antes
+  f[0].ok(resposta(NOVO)); await pa;
+  assert.equal(serializar(h.ctx.efeito), canonico(BASE), "o efeito é o de antes");
+  assert.equal(h.ctx.ARQUIVO, "a.json");
+  assert.equal(seletor(h).value, "a.json");
+});
+
+test("#12 D2: desfazer com o abrir(b) já dentro do aplicar (esperando shader): efeito, ARQUIVO, salvo e seletor são do histórico", async () => {
+  const h = harness(BASE), f = h.fila;
+  h.ctx.empilharEstado(h.ctx.historico, VELHO);
+  const pa = h.ctx.abrir("b.json"); await esperar(); // f[0]: fetch de b.json
+  seletor(h).value = "b.json";
+  f[0].ok(resposta(B_SHADER)); await esperar();      // f[1]: shaders/onda.fs do abrir, pendente dentro do aplicar
+  assert.match(f[1].url, /shaders\/onda\.fs/);
+  await h.ctx.andarHistorico("desfazer");             // irPara(VELHO): supera o abrir
+  f[1].ok(resposta("fonte")); await pa;
+  assert.equal(serializar(h.ctx.efeito), canonico(VELHO), "o efeito é o do histórico");
+  assert.equal(h.ctx.ARQUIVO, "a.json");
+  assert.equal(h.ctx.salvo, canonico(BASE));
+  assert.equal(seletor(h).value, "a.json");
+  assert.equal(h.carregados.at(-1), serializar(h.ctx.efeito), "o runtime tem o efeito do histórico");
+});
+
 test("#12 (guarda): um abrir() que termina sem recarga superada continua valendo", async () => {
   const h = harness(BASE), f = h.fila;
   const pa = h.ctx.abrir("a.json"); await esperar(); // f[0]: abrir da a.json
@@ -257,6 +304,62 @@ test("#12 (guarda): um abrir() que termina sem recarga superada continua valendo
   assert.equal(h.ctx.efeito.duration, 30);
   assert.equal(h.ctx.ARQUIVO, "a.json");
   assert.equal(h.ctx.salvo, canonico(VELHO));
+});
+
+test("#12 (guarda): um abrir(b) não superado grava ARQUIVO e salvo e limpa o histórico", async () => {
+  const h = harness(BASE), f = h.fila;
+  h.ctx.empilharEstado(h.ctx.historico, VELHO);
+  const pa = h.ctx.abrir("b.json"); await esperar();
+  f[0].ok(resposta(NOVO)); await pa;
+  assert.equal(h.ctx.ARQUIVO, "b.json");
+  assert.equal(h.ctx.salvo, canonico(NOVO));
+  assert.equal(h.ctx.historico.desfazer.length, 0, "o histórico recomeça vazio");
+  assert.equal(h.carregados.at(-1), serializar(h.ctx.efeito));
+});
+
+test("#12 D2 (guarda): um abrir(b) terminado não é desfeito por um desfazer posterior", async () => {
+  const h = harness(BASE), f = h.fila;
+  const pa = h.ctx.abrir("b.json"); await esperar();
+  f[0].ok(resposta(NOVO)); await pa;                                      // b aberto por inteiro
+  await h.ctx.mudar(() => { h.ctx.efeito.duration = 99; }, true, true);   // edição estrutural: entra na pilha
+  await h.ctx.andarHistorico("desfazer");                                 // volta ao b recém-aberto
+  assert.equal(serializar(h.ctx.efeito), canonico(NOVO), "o efeito é o de b");
+  assert.equal(h.ctx.ARQUIVO, "b.json", "o desfazer não devolve o ARQUIVO de antes do abrir");
+  assert.equal(h.ctx.salvo, canonico(NOVO));
+});
+
+test("#12 D2: novo() completo depois do abrir(b) preso: nenhum desfazer devolve o ARQUIVO de a", async () => {
+  const h = harness(BASE), f = h.fila;
+  h.ctx.confirm = () => true;
+  h.ctx.prompt = () => "novo";
+  h.ctx.empilharEstado(h.ctx.historico, COM_SHADER);
+  const pa = h.ctx.abrir("b.json"); await esperar();
+  f[0].ok(resposta(B_SHADER)); await esperar();                 // f[1]: shaders/onda.fs do abrir, preso no aplicar
+  const pu = h.ctx.andarHistorico("desfazer"); await esperar(); // irPara(COM_SHADER) preso: f[2] = shaders/onda.fs
+  assert.match(f[1].url + f[2].url, /shaders\/onda\.fs.*shaders\/onda\.fs/);
+  const pn = h.ctx.novo(); await esperar();                     // f[3]: listarEfeitos antes de criar
+  f[3].ok(resposta("[]")); await esperar();                     // f[4]: listarEfeitos depois de criar
+  f[4].ok(resposta("[]")); await pn;                            // novo() completo (a geração avançou)
+  f[2].ok(resposta("fonte")); await pu;                         // o irPara superado termina depois do novo()
+  assert.equal(h.ctx.ARQUIVO, "novo.json", "o irPara superado não devolve o ARQUIVO de a");
+  f[1].ok(resposta("fonte")); await pa;
+  await h.ctx.mudar(() => { h.ctx.efeito.duration = 99; }, true, true);
+  await h.ctx.andarHistorico("desfazer");                       // outro irPara: o abrir velho não é mais o em voo
+  assert.equal(h.ctx.ARQUIVO, "novo.json", "um desfazer posterior não devolve o ARQUIVO de a");
+  assert.equal(h.ctx.salvo, "");
+});
+
+test("#12 D2: o seletor povoado uma vez marca o '*' só no documento que vale depois do desfazer", async () => {
+  const h = harness(BASE), f = h.fila;
+  const pl = h.ctx.listarEfeitos(); await esperar();               // f[0]: povoa o seletor uma única vez
+  f[0].ok(resposta('["a.json","b.json"]')); await pl;
+  h.ctx.empilharEstado(h.ctx.historico, VELHO);
+  const pa = h.ctx.abrir("b.json"); await esperar();               // f[1]
+  f[1].ok(resposta(B_SHADER)); await esperar();                    // f[2]: shaders/onda.fs, abrir preso no aplicar
+  await h.ctx.andarHistorico("desfazer");                          // o aplicar do irPara marca b.json "*" (ARQUIVO ainda é b)
+  f[2].ok(resposta("fonte")); await pa;
+  assert.equal(h.ctx.ARQUIVO, "a.json");
+  assert.deepEqual(seletor(h).options.map((o) => o.textContent), ["a.json *", "b.json"], "o '*' só em a.json (VELHO difere do salvo)");
 });
 
 test("C-C13: ligarControles cria um único EventSource", () => {
