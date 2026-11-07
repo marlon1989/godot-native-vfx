@@ -3,3 +3,5 @@ build/
 .tokensave/
 graphify-out/
 sprites/demo/.godot/
+__pycache__/
+*.pyc
