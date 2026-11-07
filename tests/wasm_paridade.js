@@ -155,3 +155,11 @@ test("paridade desktop × wasm", async (t) => {
     assert.ok(corpus().some((rel) => desktop([path.join(RAIZ, rel)]).rc === 0));
   });
 });
+
+// build/web não pode guardar .js velho: só a cópia de web/*.js e o index.js do Emscripten.
+test("build/web tem só os web/*.js e o index.js", () => {
+  assert.ok(WASM_DIR && fs.existsSync(WASM_DIR), `sem VFX_WASM_DIR: ${WASM_DIR}`);
+  const js = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith(".js")).sort();
+  const esperado = [...js(path.join(RAIZ, "web")), "index.js"].sort();
+  assert.deepStrictEqual(js(WASM_DIR), esperado, "build/web tem .js que não é de web/ nem o index.js");
+});

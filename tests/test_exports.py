@@ -15,6 +15,10 @@ def chamados(textos):
     return {n for t in textos for n in re.findall(r"ccall\(\s*[\"'](\w+)[\"']", t)}
 
 
+def scripts_carregados(html):
+    return re.findall(r"<script\b[^>]*\ssrc=[\"']([^\"']+)[\"']", html)
+
+
 class ExportsTest(unittest.TestCase):
     def setUp(self):
         self.exp = exportados((RAIZ / "CMakeLists.txt").read_text(encoding="utf-8"))
@@ -28,7 +32,7 @@ class ExportsTest(unittest.TestCase):
 
     def test_shell_carrega_todo_js(self):
         shell = (RAIZ / "web" / "shell.html").read_text(encoding="utf-8")
-        carregados = set(re.findall(r"<script\s+src=[\"']([^\"']+)[\"']", shell))
+        carregados = set(scripts_carregados(shell))
         arquivos = {p.name for p in (RAIZ / "web").glob("*.js")}
         self.assertEqual(sorted(arquivos - carregados), [], "web/*.js copiado mas nunca carregado")
         self.assertEqual(sorted(carregados - arquivos), [], "<script src> sem arquivo em web/")
@@ -36,6 +40,13 @@ class ExportsTest(unittest.TestCase):
     def test_extrator_le_nomes(self):
         self.assertEqual(exportados('"-sEXPORTED_FUNCTIONS=_main,_a,_b"'), {"a", "b"})
         self.assertEqual(chamados(['Module.ccall("x", null, [], []); ccall( \'y\''] ), {"x", "y"})
+
+    def test_extrator_le_script_com_atributos(self):
+        html = ('<script type="module" src="a.js"></script>\n'
+                '<script defer src="b.js"></script>\n'
+                '<script src="c.js" defer></script>\n'
+                '<script>var x = 1;</script>\n')
+        self.assertEqual(scripts_carregados(html), ["a.js", "b.js", "c.js"])
 
 
 if __name__ == "__main__":
