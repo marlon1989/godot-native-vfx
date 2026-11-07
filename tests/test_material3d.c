@@ -2,6 +2,7 @@
  * sem ela o teste sai com SKIP. As texturas de teste são PNGs de 1 ou 4 pixels criados em sprites/ e apagados no fim.
  * Os valores esperados seguem as fórmulas dos Visual Shaders do Godot, calculadas à mão nos comentários. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "harness.h"
 
@@ -337,6 +338,69 @@ static int test_cull_frente(void)
     return ok & same_rgb(quadro_sobre((int)o.x, (int)o.y, BLACK), WHITE, "cull back: a face de frente aparece");
 }
 
+/* Shaders de usuário com o cabeçalho dos godot_*.fs (texture0 e fragColor; sem #version, o runtime acrescenta). S_SEM é
+ * textura × fragColor; S_COM é o mesmo × u_hdr. */
+#define FONTE_SEM "in vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\nuniform sampler2D texture0;\n" \
+                  "void main() { finalColor = texture(texture0, fragTexCoord) * fragColor; }\n"
+#define FONTE_COM "in vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\nuniform sampler2D texture0;\n" \
+                  "uniform vec3 u_hdr;\n" \
+                  "void main() { vec4 c = texture(texture0, fragTexCoord) * fragColor; finalColor = vec4(c.rgb * u_hdr, c.a); }\n"
+#define TOL_CANAL 1 /* ±1 nível de 8 bits, fixado antes de medir: o vértice (÷8) e o ×8 arredondam em 8 bits */
+
+/* Quad de cor (0,5; 0,25; 0,125) com o shader dado (NULL = material padrão), centro sobre preto. A cor não satura depois
+ * do ×8: o vértice leva 16, 8 e 4 bytes (cor/8), e o ×8 volta a 128, 64 e 32. */
+static int desenhar_cor(const char *shader, Color *out)
+{
+    char c[700], m[200];
+    Vector2 o = projetar(camera_padrao(), (Vector3){0, 0, 0});
+    if (shader) snprintf(m, sizeof m, "\"shader\":\"%s\"", shader);
+    else m[0] = '\0';
+    quad(c, sizeof c, "\"color\":[0.5,0.25,0.125,1],", m);
+    int ok = ck(carregar(NULL, c), "carregar quad de cor");
+    vfx_seek(0);
+    *out = quadro_sobre((int)o.x, (int)o.y, BLACK);
+    return ok;
+}
+
+static int perto(int obtido, int esperado, const char *what)
+{
+    if (abs(obtido - esperado) <= TOL_CANAL) return 1;
+    printf("FAIL %s: esperado %d (±%d), obtido %d\n", what, esperado, TOL_CANAL, obtido);
+    return 0;
+}
+
+/* S_SEM = round(S_COM / 8) em cada canal. Para inteiros >= 0, (x + 4) / 8 é round(x / 8). */
+static int sem_e_com_8x_menos(Color sem, Color com)
+{
+    int ok = perto(sem.r, (com.r + 4) / 8, "S_SEM r = round(S_COM r / 8)");
+    ok &= perto(sem.g, (com.g + 4) / 8, "S_SEM g = round(S_COM g / 8)");
+    return ok & perto(sem.b, (com.b + 4) / 8, "S_SEM b = round(S_COM b / 8)");
+}
+
+static int igual_ao_padrao(Color com, Color padrao)
+{
+    int ok = perto(com.r, padrao.r, "S_COM r = padrão r");
+    ok &= perto(com.g, padrao.g, "S_COM g = padrão g");
+    return ok & perto(com.b, padrao.b, "S_COM b = padrão b");
+}
+
+/* Contrato do u_hdr (PLANO_VFX.md, "Cor HDR (6F)"): um shader de usuário recebe a cor dividida por 8 e precisa do × u_hdr.
+ * Sem ele, o quad sai 8× mais escuro; com ele, bate com o material padrão, que faz o mesmo ×8.
+ * Este teste cobre só srgb: em linear o vértice leva a rampa e o u_hdr é lin(cor), então a razão 1/8 não vale ali. */
+static int test_usuario_hdr(void)
+{
+    Color sem, com, padrao;
+    int ok = ck(vfx_load_shader("s_sem", FONTE_SEM) == 0 && vfx_load_shader("s_com", FONTE_COM) == 0,
+                "carregar shaders de usuário com e sem u_hdr");
+    ok &= desenhar_cor("s_sem", &sem);
+    ok &= desenhar_cor("s_com", &com);
+    ok &= desenhar_cor(NULL, &padrao);
+    printf("medido: S_SEM (%d,%d,%d), S_COM (%d,%d,%d), padrão (%d,%d,%d)\n", sem.r, sem.g, sem.b, com.r, com.g, com.b,
+           padrao.r, padrao.g, padrao.b);
+    ok &= sem_e_com_8x_menos(sem, com);
+    return ok & igual_ao_padrao(com, padrao);
+}
+
 int main(void)
 {
     if (!gpu_open("test_material3d")) return SKIP_CODE;
@@ -358,6 +422,7 @@ int main(void)
     ok &= test_tint_quad();
     ok &= test_malha_tingida();
     ok &= test_cull_frente();
+    ok &= test_usuario_hdr();
     vfx_load_json("{\"id\":\"vazio\",\"duration\":1,\"seed\":1,\"layers\":[]}");
     apagar_texturas();
     CloseWindow();

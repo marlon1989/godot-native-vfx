@@ -10,6 +10,7 @@ uniform sampler2D MainTex;
 uniform sampler2D Mask;
 uniform vec4 colDiffuse;
 uniform vec3 u_hdr; // cor-base do runtime: 8 em srgb; lin(cor) em linear (o vértice leva só a rampa)
+// Shader 3D de usuário sem * u_hdr: em srgb sai 8× mais escuro; em linear perde a cor-base (PLANO_VFX.md, "Cor HDR (6F)").
 
 void main()
 {
