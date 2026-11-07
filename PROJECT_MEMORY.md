@@ -6,8 +6,8 @@
 ## 1. Estado Atual do Produto (v0.1.0)
 - **Fase Vigente:** Fases 0–5 e Fase 6 (6A–6G, demo do Godot em 3D) entregues; 6H (fidelidade de cor ao Godot 4.7.2, H1–H3), lotes LOW A–D e plano de testes T1–T4 concluídos. Não há 6H no `PLANO_VFX.md`.
 - **Stack:** C99 + raylib 6.2 (desktop GL 3.3 com GCC 16.2 do w64devkit; web WebGL2 com emsdk 6.0.12), cJSON vendorizado, CMake + Ninja, página HTML com módulos JS globais (`web/*.js`), servidor Python stdlib (SSE, `PUT /vfx/<nome>.json`).
-- **Portão:** `cmake --workflow --preset desktop && cmake --workflow --preset web`; [measured] desktop 64/64 exit 0 e web 1/1 (`wasm_paridade`) exit 0 após `fa37d68`. Regras de código: `python tools/check_rules.py` (0 violações).
-- **Repositório:** branch `gemini` (o trabalho de 2026-11-05 em diante está nele; `master` ficou para trás), sem remoto. Último commit de código `fa37d68` (Lote A dos LOWs).
+- **Portão:** `cmake --workflow --preset desktop && cmake --workflow --preset web`; [measured] desktop 64/64 exit 0 e web 1/1 (`wasm_paridade`) exit 0 após `ad0fb3e`. Regras de código: `python tools/check_rules.py` (0 violações).
+- **Repositório:** branch `gemini` (o trabalho de 2026-11-05 em diante está nele; `master` ficou para trás), sem remoto. Último commit de código `ad0fb3e` (Lote E dos LOWs; lotes A–E fechados em 2026-11-07).
 
 ## 2. Histórico de Marcos Entregues
 - Fases 0–5 (2026-11-02/03), Fase 6A–6G (2026-11-03), LOW A–D e 6H (2026-11-04), T1–T4 e regras (2026-11-04). Detalhes, rodadas do checker e commits em `.ai/concepts/historico-e-decisoes.md` e em `.ai/sessions/`.

@@ -1,6 +1,6 @@
 ---
 workstream_id: lows-lotes-a-e
-terminal_state: ended (mid_task)
+terminal_state: completed
 from_agent: claude-opus-5-5
 updated_at: 2026-11-07
 consolidated_by: agent (claude-haiku-5-5, /compact)
@@ -24,10 +24,11 @@ Notice (`offer_not_claim`): bastão da workstream `fase-6-demo-godot-3d`. Sessõ
 - Lote B dos LOWs fechado em `af5e3bc` (checker APPROVE na rodada 1): `tem_camadas` usa `vfx_parse`.
 - Lote C dos LOWs fechado em `c703c5f` (REJECT na rodada 1, APPROVE nas rodadas 2 e 3): conserto por fixture na paridade, pré-condição e corte de custo no `reload`.
 - Lote D dos LOWs fechado em `f827abe` (checker-critical APPROVE na rodada 1): espelho do shell com atributos, `build/web` sem JS velho, `git_check` sem depender de `core.autocrlf`.
-- [measured] Portão após `f827abe`: desktop 64/64 exit 0, web 1/1 (`wasm_paridade`) exit 0; `check_rules` 0 violações.
+- Lote E dos LOWs fechado em `ad0fb3e` (checker APPROVE na rodada 1): `novo()` e `irPara()` incrementam `geracao`.
+- [measured] Portão após `ad0fb3e`: desktop 64/64 exit 0, web 1/1 (`wasm_paridade`) exit 0; `check_rules` 0 violações.
 
 ## 2. Trabalho In-Flight & Métricas
-- Lotes de LOW em andamento: A, B, C e D fechados; próximo é o Lote E (`geracao` em `app.js`, rota js). Lição do Lote C: maker roda tudo em primeiro plano; o manager confere processos vivos antes do portão.
+- Nada em andamento. Lotes de LOW A–E fechados (2026-11-07). Lição do Lote C: maker roda tudo em primeiro plano; o manager confere processos vivos antes do portão. Push só com o usuário (sem remoto).
 
 ## 3. Próximos Passos & Instruções Condicionais
 Nenhuma instrução condicional ditada pelo usuário.
@@ -42,7 +43,10 @@ Nenhuma instrução condicional ditada pelo usuário.
   - [x] [inferred] Rastro do projétil corta em seco no quadro 90: fiel ao Godot, não é defeito. `TrailBright`/`TrailDark` são filhos da raiz em `Prefabs/vfx_Projectile01.tscn:823,843` e `Scripts/ProjectileMove.gd` chama `queue_free()` no contato, então no Godot o rastro também some na hora. Nosso corte (`src/vfx_layer.h:8-11`) já é travado por `test_trail_end` (`tests/test_layer_end_draw.c:174-200`). Não medido no Godot. Usuário decidiu em 2026-11-07: fechar como fiel.
   - [x] [measured] Shader de usuário sem `×8` sai escuro: contrato mantido (`PLANO_VFX.md:149`, "Cor HDR (6F)"); o shader de usuário multiplica por `u_hdr`. Lote A, commit `fa37d68`: `test_usuario_hdr` em `tests/test_material3d.c` (S_SEM 16,8,4; S_COM 128,64,32; padrão 128,64,32; só srgb) e aviso nos `godot_*.fs`. Mutante sem a divisão por 8 no vértice derrubou o teste. Checker APPROVE na rodada 2.
 - [x] [measured] `start + life > 1e6` é regra do parser desde `e4aee74` (`check_layer_timing` em `src/vfx_json_layer.c`; fixture `paridade/start_mais_life.json`, `test_layer_end.c`, `test_vfx_json.c:117`). Usuário decidiu em 2026-11-07: fica como regra.
-- [ ] shortcut: `novo()`/`importarGodot()`/`irPara` não incrementam `geracao` (app.js). Usuário decidiu em 2026-11-07: corrigir num Lote E (rota js), depois do Lote D.
+- [x] [measured] `novo()`/`importarGodot()`/`irPara` não incrementavam `geracao` (app.js): corrigido no Lote E (`ad0fb3e`), com 3 testes vermelhos em `tests/test_low_c.js`.
+- [ ] LOW `fora` do Lote E: quando desfazer/refazer ou importação recusada descarta um `abrir()` em voo, o `<select id="efeitos">` mostra o arquivo escolhido e `ARQUIVO` segue o antigo (só visual; o Salvar usa `ARQUIVO`). Usuário decidiu registrar (2026-11-07).
+- [ ] LOW `fora` do Lote E (já existia): se o `abrir()` já passou do fetch e está em `aplicar` quando chega um desfazer, `ARQUIVO`/`salvo` ficam do arquivo aberto com o efeito do histórico. Janela de concorrência real; pede lote próprio com teste.
+- [ ] LOWs `dentro` do Lote E: os testes do #12 conferem o estado JS e não o que foi carregado no runtime (`h.carregados`); `json: async () => JSON.parse(await texto)` tem um `await` inútil em `tests/test_low_c.js`.
 - [x] [measured] Teste `reload` com ~57 s: corte feito no Lote C (`c703c5f`); 25,16 s no CTest; mutante da linha 114 de `vfx.c` continua falhando.
 - [ ] `test_reload.c`: nenhum teste afirma que `vfx_load_json` MANTÉM o frame quando B é mais longo que o frame atual; um load que zerasse sempre passaria (H1 segue o frame reportado). Achado LOW `fora` do checker no Lote C, rodada 2; usuário decidiu em 2026-11-07 deixar para depois, fora do Lote C.
 - [ ] Rode a ampliação quando o link web passar a gerar outro `.js` de runtime (ex.: `-sPTHREADS` gera `index.worker.js`): a limpeza do `CMakeLists.txt` (ramo EMSCRIPTEN) só poupa `index.js` e apagaria o novo; ampliar o regex para `/index(\.[a-z]+)?\.js$` e o subteste de `tests/wasm_paridade.js`. LOW `fora` do Lote D; usuário decidiu em 2026-11-07 só registrar.
@@ -62,7 +66,7 @@ Nenhuma instrução condicional ditada pelo usuário.
 - COMMAND: cmake --workflow --preset desktop && cmake --workflow --preset web
 - RESULT (após 414424e, medido): 100% tests passed out of 63; desktop exit 0; web exit 0
 - RESULT (R1–R3 e V1): concluídos com sucesso; portão 100% verde.
-- COMMIT: eadd3d4 (pycache), df6d9ed (guarda do reload), 7319f66 (SF3–SF6), fa37d68 (Lote A), af5e3bc (Lote B), c703c5f (Lote C), f827abe (Lote D)
-- RESULT (após f827abe, medido): desktop "100% tests passed out of 64", exit 0; web "100% tests passed out of 1", exit 0
+- COMMIT: eadd3d4 (pycache), df6d9ed (guarda do reload), 7319f66 (SF3–SF6), fa37d68 (Lote A), af5e3bc (Lote B), c703c5f (Lote C), f827abe (Lote D), ad0fb3e (Lote E)
+- RESULT (após ad0fb3e, medido): desktop "100% tests passed out of 64", exit 0; web "100% tests passed out of 1", exit 0
 - COMMAND (Passo 0): ctest --test-dir build/desktop -R "^(shader_header|hdr_dissolve|shader|layer_end|vfx_json)$" → 5/5, exit 0
 </verbatim_residue>
