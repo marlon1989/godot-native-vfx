@@ -432,3 +432,42 @@ test("C4 restauro que falha: a selecionada que sai da faixa do efeito restaurado
   assert.equal(h.ctx.efeito.layers.length, 1, "o restaurado tem uma camada");
   assert.equal(h.ctx.selecionada, -1, "a selecionada que sai da faixa não fica apontando para o vazio");
 });
+
+// C5: a edição que falha e cujo restauro dá certo remonta o painel e a timeline uma vez só (a do aplicar de restauro).
+test("C5 restauro que dá certo: depois da edição em 404 e do restauro em 200, o painel e a timeline são remontados exatamente uma vez", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  espiarPainel(h);
+  const pe = h.ctx.editar(() => { h.ctx.efeito.layers[0].shader = "quebrado"; });
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));    // a edição: o shader "quebrado" dá 404
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("fonte")));      // o restauro: o shader "onda" dá certo
+  await pe;
+  assert.equal(h.chamadas.filter((c) => c.nome === "vfx_load_json").length, 1, "o restauro chegou ao runtime"); // a edição em 404 não carrega
+  assert.equal(h.painel.length, 1, "um montarPainel só");
+  assert.equal(h.timeline.length, 1, "uma montarTimeline só");
+  assert.strictEqual(h.painel.at(-1).efeito, h.ctx.efeito, "o painel é do efeito restaurado");
+});
+
+// C6: o desfazer que falha e cujo restauro dá certo também remonta uma vez só (irPara), e o painel é do efeito atual.
+test("C6 restauro do desfazer que dá certo: depois do desfazer em 404 e do restauro em 200, o painel e a timeline são remontados exatamente uma vez", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  espiarPainel(h);
+  const pe = h.ctx.editar(() => { h.ctx.efeito.layers[0].shader = "quebrado"; });
+  await drenar(h);
+  await pe;                                                      // a pilha tem "onda"
+  h.painel.length = 0;
+  h.timeline.length = 0;
+  const cargas = h.chamadas.filter((c) => c.nome === "vfx_load_json").length;
+  const d = h.ctx.andarHistorico("desfazer");
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));    // o desfazer: o shader "onda" dá 404
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("fonte")));      // o restauro: o shader "quebrado" dá certo
+  await d;
+  assert.equal(h.ctx.efeito.layers[0].shader, "quebrado", "o desfazer não passou");
+  assert.equal(h.chamadas.filter((c) => c.nome === "vfx_load_json").length, cargas + 1, "o restauro chegou ao runtime");
+  assert.equal(h.painel.length, 1, "um montarPainel só durante o desfazer");
+  assert.equal(h.timeline.length, 1, "uma montarTimeline só durante o desfazer");
+  assert.strictEqual(h.painel.at(-1).efeito, h.ctx.efeito, "o painel é do efeito atual");
+});
