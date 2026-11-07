@@ -116,7 +116,7 @@ function harness(textoInicial) {
     } },
   };
   vm.createContext(h.ctx);
-  for (const f of ["efeito.js", "timeline.js", "carga_shaders.js", "app.js"]) {
+  for (const f of ["efeito.js", "timeline.js", "carga_shaders.js", "edicao_viva.js", "app.js"]) {
     vm.runInContext(fs.readFileSync(path.join(RAIZ, "web", f), "utf8"), h.ctx, { filename: f });
   }
   h.ctx.montarTimeline = () => {}; // timeline.js define a sua; o teste não desenha a timeline

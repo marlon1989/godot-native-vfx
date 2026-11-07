@@ -12,7 +12,7 @@ const resposta = (texto, ok = true) => ({ ok, status: ok ? 200 : 404, text: asyn
 const efeitoJson = (layers = []) => JSON.stringify({ id: "a", duration: 60, seed: 1, layers });
 const SHADER = { type: "shader", start: 0, shader: "onda" };
 const FLASH = { type: "flash", start: 0, frames: 2 };
-const PAUSA_VIVA = 400; // PAUSA_DA_EDICAO_VIVA de app.js
+const PAUSA_VIVA = 400; // PAUSA_DA_EDICAO_VIVA de edicao_viva.js
 const ultimoCarregado = (h) => JSON.parse(h.chamadas.filter((c) => c.nome === "vfx_load_json").at(-1).args[0]);
 
 function harness(texto) {
@@ -27,7 +27,7 @@ function harness(texto) {
     Module: { ccall: (nome, _tipo, _tipos, args) => { h.chamadas.push({ nome, args }); return nome === "vfx_last_error" ? "" : 0; } },
   };
   vm.createContext(h.ctx);
-  for (const f of ["efeito.js", "timeline.js", "carga_shaders.js", "app.js", "painel.js"]) {
+  for (const f of ["efeito.js", "timeline.js", "carga_shaders.js", "edicao_viva.js", "app.js", "painel.js"]) {
     vm.runInContext(fs.readFileSync(path.join(RAIZ, "web", f), "utf8"), h.ctx, { filename: f });
   }
   h.ctx.montarPainel = () => {}; // o painel é carregado (ajustar e enviarUniform), mas não desenha: as seções não entram aqui

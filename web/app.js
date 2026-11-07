@@ -6,10 +6,9 @@ var efeito = null, salvo = "", ARQUIVO = null, tocando = true, folhas = [], shad
 var selecionada = -1; // camada selecionada (índice) ou -1
 var geracao = 0; // #12: só a última recarga de abrir entrega o resultado (a de shaders usa geracaoShaders, em carga_shaders.js)
 var emAbertura = null; // o abrir() que já gravou ARQUIVO e salvo e ainda não terminou: guarda os de antes (anterior)
-var historico = novoHistorico(), pendente = null, fechamento = null, ocupadoHistorico = false;
+var historico = novoHistorico(), ocupadoHistorico = false;
 var efeitoDoPainel = null; // o efeito que o painel e a timeline mostram; null antes do primeiro aplicar completo
 var barraDeErro = document.getElementById("erro");
-var PAUSA_DA_EDICAO_VIVA = 400; // ms sem mexer para a edição viva virar uma entrada da pilha
 // Mesmo nome que o servidor aceita: minúsculas (o NTFS ignora a caixa) e fora dos nomes de dispositivo do Windows.
 var NOME_VALIDO = /^(?!(con|nul|aux|prn|com[1-9]|lpt[1-9])$)[a-z_][a-z0-9_]{0,62}$/;
 
@@ -113,14 +112,6 @@ function editarLeve(mudanca) {
   return mudar(function () { antesDaEdicaoViva(); mudanca(); }, false, false);
 }
 
-// Edição viva (arrastar um slider, mexer numa cor): guarda o estado de antes da primeira mudança. A pausa de
-// PAUSA_DA_EDICAO_VIVA ms depois da última fecha a edição, que então vira uma entrada da pilha.
-function antesDaEdicaoViva() {
-  if (pendente === null) pendente = JSON.stringify(efeito);
-  clearTimeout(fechamento);
-  fechamento = setTimeout(fecharNaFila, PAUSA_DA_EDICAO_VIVA);
-}
-
 // Edição viva no objeto (camada i): `mudanca` é refeita no objeto que volta, se a edição em voo falhar (mudarAgora).
 function guardarViva(i, mudanca) {
   if (vivasEmVoo) vivasEmVoo.push(function (obj) { if (obj.layers[i]) mudanca(obj.layers[i]); });
@@ -129,14 +120,6 @@ function guardarViva(i, mudanca) {
 // A pausa fecha a viva na fila: com uma edição em voo, espera por ela (que pode falhar e refazer a viva).
 function fecharNaFila() {
   filaDeEdicoes = filaDeEdicoes.then(fecharEdicaoViva);
-}
-
-function fecharEdicaoViva() {
-  clearTimeout(fechamento);
-  fechamento = null;
-  // a viva é comparada com o que o painel mostra (o de antes, se um abrir está em voo)
-  if (pendente !== null && pendente !== JSON.stringify(efeitoDoPainel || efeito)) empilharEstado(historico, pendente);
-  pendente = null;
 }
 
 // Efeito novo ou carregado: a pilha começa vazia.
