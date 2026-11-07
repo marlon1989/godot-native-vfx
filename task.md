@@ -20,7 +20,7 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 
 ## 2. Trabalho In-Flight & Métricas
 - 2026-11-07: verificação (só leitura) de um mapa de 13 máquinas de estado implícitas, feito por outro agente e tratado como hipótese. O graphify localizou as funções, mas não modela variáveis (`path "vfx_seek" "paused"`: nó inexistente); toda costura foi confirmada lendo o arquivo. Nenhum código editado.
-- Lotes B (`c9516d1`) e C (`5c735ce`) fechados; sem push. Próximo: após `/clear` e `/add` do usuário, apresentar a spec do Lote D (M2) e esperar aprovação.
+- Lotes B, C, D, F e G (`e466dda`) fechados; sem push. Próximo: após `/clear` e `/add` do usuário, perguntar qual pendência vira o próximo lote e apresentar a spec antes de despachar.
 
 ### Resultado da verificação (costuras)
 | Máquina | Costura | Situação | Classe |
@@ -40,7 +40,8 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 ## 3. Próximos Passos & Instruções Condicionais
 ### Lotes (um por vez, na ordem)
 - [x] **Lote B — M1** fechado em `c9516d1` (2026-11-07): `andarHistorico` usa `emAbertura.efeito` como `atual` quando o desfazer supera um `abrir()` gravado; testes `#12 Lote B C1` (mata o mutante sem `atualizarMarcador` em `web/app.js:147`) e `C2` (vermelho no HEAD). Maker Sonnet high, checker Sonnet high, APPROVE na rodada 1. [reported] node 26/26, check_rules 0, portão desktop + web exit 0 (maker e checker).
-- [ ] Pendência nova (LOW do checker, fora da spec, já existia): `fecharEdicaoViva()` no início de `andarHistorico` (`web/app.js:119-123`), com `pendente` de `a` e um `abrir()` em voo, compara com o `efeito` de `b` e pode empilhar o estado de `a`; o `abrir()` não fecha a edição viva. Candidato ao Lote D.
+- [x] **Lote G — viva e painel defasado** fechado em `e466dda` (2026-11-07): `efeitoDoPainel` (gravado no `aplicar(true)`); `fecharEdicaoViva` compara com ele (antes comparava o `pendente` de `a` com `b`); painel defasado (`efeito !== efeitoDoPainel`, abrir/irPara em voo) faz `mudar`/`ajustar`/`enviarUniform` ignorarem a edição; restauros que falham em `mudarAgora`/`irPara` ressincronizam. Testes C1–C9 em `tests/test_fila_painel.js`. Maker Haiku high, checker Sonnet high: rodada 1 APPROVE com MEDIUM causado pela correção (restauro que falha travava edições), corrigido a pedido do usuário; rodada 2 APPROVE. [reported] node 52/52, check_rules 0, desktop 68/68, web 1/1 exit 0 (maker e checker). Não verificado em navegador real.
+- [ ] Pendências do Lote G (fora da spec, sem correção): restauro que falha não remonta o painel e os closures seguem no objeto antigo (`ajustar` se perde; pré-existente no HEAD); `novo()` não checa `aplicar(true)` (inalcançável com `novoEfeito` fixo); `deslocar`/`remover` mudam `selecionada` mesmo com a edição ignorada; edição enfileirada antes do `abrir(b)` roda depois e muta `b`; `abrir(c)` superando `abrir(b)` captura `anterior.efeito = b`; `app.js` com 462 linhas (> 450).
 - [ ] LOWs do checker do Lote C (fora da spec, pré-existentes; decidir com o usuário): `contextmenu` apagar parada, ou `cor`/`alfa` mudar, no meio de um arrasto já chama `aoMudar`, e um cancel depois restaura `ed.antes` anterior (UI diverge do modelo) (`web/curva.js:68-74`, `web/gradiente.js:77-91`); um segundo `pointerdown` de botão 0 durante o arrasto sobrescreve `ed.antes` (multitoque); sem teste do cancel após clicar num ponto existente.
 - [ ] Gradiente com 16 paradas (`MAX` em `paradas.js`): clique longe dos marcadores faz `adicionar()` devolver a mesma lista, `findIndex` dar -1, `ed.sel = ed.i = -1` e `sincronizarGradiente` ler `ed.p[-1][1]` (TypeError). Lido no código, não reproduzido.
 - [ ] `tests/test_low_c.js` com 486 linhas (> 450 da regra): a próxima adição extrai os testes de `pointercancel` e seus helpers para `tests/test_gestos.js` e registra no CMake.
@@ -104,5 +105,8 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 - COMMIT: 5c735ce (Lote C, M4, pointercancel); FILES: web/curva.js, web/gradiente.js, tests/test_low_c.js
 - COMMAND: VFX_PARSE_CHECK=build/desktop/parse_check.exe node --test tests/test_low_c.js; RESULT (medido, orquestrador): "tests 30", "pass 30", "fail 0"; check_rules "0 violações, 0 exceções usadas"
 - RESULT (após 5c735ce, medido): cmake --workflow --preset desktop "100% tests passed out of 65"; --preset web "100% tests passed out of 1"; exit 0 nos dois
+- COMMIT: e466dda (Lote G, efeitoDoPainel); FILES: web/app.js, web/painel.js, tests/test_fila_painel.js
+- RESULT (após e466dda, reportado pelo checker rodada 2): node "tests 52", "pass 52", "fail 0"; check_rules "0 violações, 0 exceções usadas"; desktop "100% tests passed out of 68"; web "100% tests passed out of 1"
+- RED (maker, reportado): C8 e C9 "AssertionError [ERR_ASSERTION]: editar muda o efeito de antes" / "60 !== 77"; C1 "o desfazer não tem o que desfazer"; C4 "o runtime não recebe o parâmetro"; C6 "b intacto"
 - RED (maker, reportado): 4 falhas e 26 passam no HEAD (TypeError cv.onpointercancel is not a function); ampliação do sel: "cor: volta à da parada que estava selecionada antes do pointerdown" actual '#808080' expected '#000000'
 </verbatim_residue>
