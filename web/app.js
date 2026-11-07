@@ -132,6 +132,7 @@ function limparHistorico() {
 
 // Aplica um texto de efeito; se o runtime recusar, volta ao efeito de antes e mostra o motivo.
 async function irPara(texto) {
+  ++geracao; // #12: um abrir() ainda em voo não pode terminar depois e sobrescrever este efeito (vale p/ importar e desfazer)
   var atual = JSON.stringify(efeito);
   efeito = JSON.parse(texto);
   var ok = await aplicar(true).catch(function (e) { mostrar(e.message); return false; });
@@ -226,6 +227,7 @@ async function novo() {
   if (nome === null) return;
   var nomes = await listarEfeitos();
   if (!NOME_VALIDO.test(nome) || nomes.indexOf(nome + ".json") >= 0) return mostrar("nome inválido (minúsculas, números e _) ou já existe: " + nome);
+  ++geracao; // #12: um abrir() ainda em voo não pode terminar depois e sobrescrever este efeito
   efeito = novoEfeito(nome);
   ARQUIVO = nome + ".json";
   salvo = "";

@@ -93,7 +93,7 @@ test("vfx/*.json: mexer no vazio do painel não muda o objeto (nenhuma chave nov
 // --- #12: recargas concorrentes em app.js. Contexto vm; o fetch só responde quando o teste manda ----------------
 const esperar = () => new Promise((r) => setImmediate(r));
 // texto pode ser uma promessa: text() só devolve o corpo quando ela resolve (corpo adiado).
-const resposta = (texto, ok = true) => ({ ok, status: ok ? 200 : 404, text: async () => texto });
+const resposta = (texto, ok = true) => ({ ok, status: ok ? 200 : 404, text: async () => texto, json: async () => JSON.parse(await texto) });
 const efeitoJson = (duration, layers = []) => JSON.stringify({ id: "a", duration, seed: 1, layers });
 const BASE = efeitoJson(60), VELHO = efeitoJson(30), NOVO = efeitoJson(90);
 const COM_SHADER = efeitoJson(30, [{ type: "shader", start: 0, shader: "onda" }]);
@@ -101,12 +101,13 @@ const COM_SHADER = efeitoJson(30, [{ type: "shader", start: 0, shader: "onda" }]
 function harness(textoInicial) {
   const h = { fila: [], shaders: [], carregados: [], eventSources: 0 };
   const elementos = {};
-  const el = () => ({ style: {}, options: [], hidden: false, value: "", textContent: "" });
+  const el = () => ({ style: {}, options: [], hidden: false, value: "", textContent: "", append(o) { this.options.push(o); } });
   h.ctx = {
     setTimeout, clearTimeout, requestAnimationFrame: (cb) => cb(),
     fetch: (url) => new Promise((ok) => h.fila.push({ url, ok })),
     document: { getElementById: (id) => (elementos[id] ||= el()), querySelectorAll: () => [], addEventListener() {} },
     window: {}, EventSource: class { constructor() { h.eventSources++; } },
+    Option: class { constructor(texto, valor) { this.textContent = texto; this.value = valor; } },
     montarPainel() {}, marcarCampo() {}, abrirSecoes() {}, rolarAte() {},
     Module: { ccall(nome, _tipo, _args, v) {
       if (nome === "vfx_load_json") h.carregados.push(v[0]);
@@ -206,6 +207,56 @@ test("#12: shaders: a resposta velha de uma chamada superada não vence a nova",
   f[0].ok(resposta("velha")); await esperar();
   await Promise.all([p1, p2]);
   assert.deepEqual(h.shaders, [["onda", "nova"]], "só a fonte da chamada mais nova chega ao runtime");
+});
+
+test("#12: novo() com um abrir() em voo: o abrir atrasado não sobrescreve o efeito novo", async () => {
+  const h = harness(BASE), f = h.fila;
+  h.ctx.confirm = () => true;
+  h.ctx.prompt = () => "novo";
+  const pa = h.ctx.abrir("a.json"); await esperar();   // f[0]: abrir da a.json, pendente
+  const pn = h.ctx.novo(); await esperar();             // f[1]: listarEfeitos antes de criar
+  f[1].ok(resposta("[]")); await esperar();             // f[2]: listarEfeitos depois de criar
+  f[2].ok(resposta("[]")); await pn;
+  f[0].ok(resposta(VELHO)); await pa;
+  assert.equal(h.ctx.efeito.id, "novo", "o efeito é o do novo(), não o de a.json");
+  assert.equal(h.ctx.ARQUIVO, "novo.json");
+  assert.equal(h.elementos.erro.textContent, "", "o abrir superado não mostra erro");
+});
+
+test("#12: importarGodot() com um abrir() em voo: o abrir atrasado não sobrescreve o importado", async () => {
+  const h = harness(BASE), f = h.fila;
+  h.ctx.GodotImport = { importarTscn: () => ({ id: "imp", duration: 45, seed: 1, layers: [] }) };
+  h.ctx.Module.FS = { readFile: () => "" };
+  const pa = h.ctx.abrir("a.json"); await esperar();                          // f[0]: abrir da a.json, pendente
+  const pi = h.ctx.importarGodot("/sprites/demo/Prefabs/imp.tscn"); await esperar(); // f[1]: listarEfeitos antes do irPara
+  f[1].ok(resposta("[]")); await esperar();                                   // f[2]: listarEfeitos depois de importar
+  f[2].ok(resposta("[]")); await pi;
+  f[0].ok(resposta(VELHO)); await pa;
+  assert.equal(h.ctx.efeito.duration, 45, "o efeito é o importado, não o de a.json");
+  assert.equal(h.ctx.ARQUIVO, "imp.json");
+  assert.equal(h.elementos.erro.textContent, "", "o abrir superado não mostra erro");
+});
+
+test("#12: desfazer e refazer (andarHistorico -> irPara): o abrir() atrasado não sobrescreve o efeito do histórico", async () => {
+  for (const lado of ["desfazer", "refazer"]) {
+    const h = harness(BASE), f = h.fila;
+    if (lado === "desfazer") h.ctx.empilharEstado(h.ctx.historico, VELHO);
+    else h.ctx.historico.refazer.push(VELHO);
+    const pa = h.ctx.abrir("a.json"); await esperar(); // f[0]: abrir da a.json, pendente
+    await h.ctx.andarHistorico(lado);                  // irPara(VELHO): não usa a rede
+    f[0].ok(resposta(NOVO)); await pa;
+    assert.equal(h.ctx.efeito.duration, 30, lado + ": o efeito é o do histórico, não o de a.json");
+    assert.equal(h.elementos.erro.textContent, "", lado);
+  }
+});
+
+test("#12 (guarda): um abrir() que termina sem recarga superada continua valendo", async () => {
+  const h = harness(BASE), f = h.fila;
+  const pa = h.ctx.abrir("a.json"); await esperar(); // f[0]: abrir da a.json
+  f[0].ok(resposta(VELHO)); await pa;
+  assert.equal(h.ctx.efeito.duration, 30);
+  assert.equal(h.ctx.ARQUIVO, "a.json");
+  assert.equal(h.ctx.salvo, canonico(VELHO));
 });
 
 test("C-C13: ligarControles cria um único EventSource", () => {
