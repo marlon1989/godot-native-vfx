@@ -22,10 +22,11 @@ Notice (`offer_not_claim`): bastão da workstream `fase-6-demo-godot-3d`. Sessõ
 - Auditoria de `b71423a`: BLOCKING 1–2 (`eadd3d4`, `df6d9ed`) e SF3–SF6 (`7319f66`) fechados; detalhes em `.ai/sessions/2026-11-07-01-lows-lote-a.md`.
 - Lote A dos LOWs fechado em `fa37d68` (checker APPROVE na rodada 2).
 - Lote B dos LOWs fechado em `af5e3bc` (checker APPROVE na rodada 1): `tem_camadas` usa `vfx_parse`.
-- [measured] Portão após `af5e3bc`: desktop 64/64 exit 0, web 1/1 (`wasm_paridade`) exit 0; `check_rules` 0 violações.
+- Lote C dos LOWs fechado em `c703c5f` (REJECT na rodada 1, APPROVE nas rodadas 2 e 3): conserto por fixture na paridade, pré-condição e corte de custo no `reload`.
+- [measured] Portão após `c703c5f`: desktop 64/64 exit 0 (`reload` 25,16 s no CTest), web 1/1 (`wasm_paridade`) exit 0; `check_rules` 0 violações.
 
 ## 2. Trabalho In-Flight & Métricas
-- Lotes de LOW em andamento: A e B fechados; próximo é o Lote C (testes dos SHOULD-FIX 3–6 + corte de custo do `reload`).
+- Lotes de LOW em andamento: A, B e C fechados; próximo é o Lote D (auditoria E1–E4: regex do shell, cópia velha em `build/web`, `git_check` sem `core.autocrlf`). Lição do Lote C: maker roda tudo em primeiro plano; o manager confere processos vivos antes do portão.
 
 ## 3. Próximos Passos & Instruções Condicionais
 Nenhuma instrução condicional ditada pelo usuário.
@@ -41,7 +42,8 @@ Nenhuma instrução condicional ditada pelo usuário.
   - [x] [measured] Shader de usuário sem `×8` sai escuro: contrato mantido (`PLANO_VFX.md:149`, "Cor HDR (6F)"); o shader de usuário multiplica por `u_hdr`. Lote A, commit `fa37d68`: `test_usuario_hdr` em `tests/test_material3d.c` (S_SEM 16,8,4; S_COM 128,64,32; padrão 128,64,32; só srgb) e aviso nos `godot_*.fs`. Mutante sem a divisão por 8 no vértice derrubou o teste. Checker APPROVE na rodada 2.
 - [x] [measured] `start + life > 1e6` é regra do parser desde `e4aee74` (`check_layer_timing` em `src/vfx_json_layer.c`; fixture `paridade/start_mais_life.json`, `test_layer_end.c`, `test_vfx_json.c:117`). Usuário decidiu em 2026-11-07: fica como regra.
 - [ ] shortcut: `novo()`/`importarGodot()`/`irPara` não incrementam `geracao` (app.js). Usuário decidiu em 2026-11-07: corrigir num Lote E (rota js), depois do Lote D.
-- [ ] Teste `reload` com ~57 s. Usuário decidiu em 2026-11-07: cortar a redundância no Lote C (m=30 só quando o frame de B > 0; `check_frame_zerado` uma vez; o mutante da linha 114 de `vfx.c` tem de continuar falhando).
+- [x] [measured] Teste `reload` com ~57 s: corte feito no Lote C (`c703c5f`); 25,16 s no CTest; mutante da linha 114 de `vfx.c` continua falhando.
+- [ ] `test_reload.c`: nenhum teste afirma que `vfx_load_json` MANTÉM o frame quando B é mais longo que o frame atual; um load que zerasse sempre passaria (H1 segue o frame reportado). Achado LOW `fora` do checker no Lote C, rodada 2; usuário decidiu em 2026-11-07 deixar para depois, fora do Lote C.
 - Ordem dos lotes de LOW (instrução do usuário, 2026-11-07): A (VFX), B (test_reload), C (SHOULD-FIX 3–6 + custo), D (E1–E4), E (`geracao`). Um lote por vez; commit só após APPROVE; push só com o usuário; teto de 3 rodadas por lote; achado fora da spec ou causado pela correção anterior: parar e perguntar; `/compact` ao fim de cada lote.
 - [ ] Remoto: configurar e enviar quando o usuário indicar o destino.
 - [ ] Licença dos assets GAP_VFX_BeginnerCourse e GPUTrail não verificada.
@@ -57,7 +59,7 @@ Nenhuma instrução condicional ditada pelo usuário.
 - COMMAND: cmake --workflow --preset desktop && cmake --workflow --preset web
 - RESULT (após 414424e, medido): 100% tests passed out of 63; desktop exit 0; web exit 0
 - RESULT (R1–R3 e V1): concluídos com sucesso; portão 100% verde.
-- COMMIT: eadd3d4 (pycache), df6d9ed (guarda do reload), 7319f66 (SF3–SF6), fa37d68 (Lote A), af5e3bc (Lote B)
-- RESULT (após af5e3bc, medido): desktop "100% tests passed out of 64", exit 0; web "100% tests passed out of 1", exit 0
+- COMMIT: eadd3d4 (pycache), df6d9ed (guarda do reload), 7319f66 (SF3–SF6), fa37d68 (Lote A), af5e3bc (Lote B), c703c5f (Lote C)
+- RESULT (após c703c5f, medido): desktop "100% tests passed out of 64", exit 0 ("Test #30: reload ... Passed 25.16 sec"); web "100% tests passed out of 1", exit 0
 - COMMAND (Passo 0): ctest --test-dir build/desktop -R "^(shader_header|hdr_dissolve|shader|layer_end|vfx_json)$" → 5/5, exit 0
 </verbatim_residue>
