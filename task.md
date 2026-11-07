@@ -21,10 +21,11 @@ Notice (`offer_not_claim`): bastão da workstream `fase-6-demo-godot-3d`. Sessõ
 - Passos R1–R3 e V1 concluídos com sucesso; portão 100% verde nos workflows desktop e web.
 - Auditoria de `b71423a`: BLOCKING 1–2 (`eadd3d4`, `df6d9ed`) e SF3–SF6 (`7319f66`) fechados; detalhes em `.ai/sessions/2026-11-07-01-lows-lote-a.md`.
 - Lote A dos LOWs fechado em `fa37d68` (checker APPROVE na rodada 2).
-- [measured] Portão após `fa37d68`: desktop 64/64 exit 0, web 1/1 (`wasm_paridade`) exit 0; `check_rules` 0 violações.
+- Lote B dos LOWs fechado em `af5e3bc` (checker APPROVE na rodada 1): `tem_camadas` usa `vfx_parse`.
+- [measured] Portão após `af5e3bc`: desktop 64/64 exit 0, web 1/1 (`wasm_paridade`) exit 0; `check_rules` 0 violações.
 
 ## 2. Trabalho In-Flight & Métricas
-- Lotes de LOW em andamento: A fechado; próximo é o Lote B (`test_reload`). Memória de 2026-11-07 sem commit.
+- Lotes de LOW em andamento: A e B fechados; próximo é o Lote C (testes dos SHOULD-FIX 3–6 + corte de custo do `reload`).
 
 ## 3. Próximos Passos & Instruções Condicionais
 Nenhuma instrução condicional ditada pelo usuário.
@@ -56,7 +57,7 @@ Nenhuma instrução condicional ditada pelo usuário.
 - COMMAND: cmake --workflow --preset desktop && cmake --workflow --preset web
 - RESULT (após 414424e, medido): 100% tests passed out of 63; desktop exit 0; web exit 0
 - RESULT (R1–R3 e V1): concluídos com sucesso; portão 100% verde.
-- COMMIT: eadd3d4 (pycache), df6d9ed (guarda do reload), 7319f66 (SF3–SF6), fa37d68 (Lote A)
-- RESULT (após fa37d68, medido): desktop "100% tests passed out of 64", exit 0; web "100% tests passed out of 1", exit 0
+- COMMIT: eadd3d4 (pycache), df6d9ed (guarda do reload), 7319f66 (SF3–SF6), fa37d68 (Lote A), af5e3bc (Lote B)
+- RESULT (após af5e3bc, medido): desktop "100% tests passed out of 64", exit 0; web "100% tests passed out of 1", exit 0
 - COMMAND (Passo 0): ctest --test-dir build/desktop -R "^(shader_header|hdr_dissolve|shader|layer_end|vfx_json)$" → 5/5, exit 0
 </verbatim_residue>
