@@ -1,5 +1,5 @@
 /* R1: recarga não herda estado (test-policy, regra 3), num contrato só para todas as camadas.
- * Para cada efeito B do corpus, duas histórias têm de dar o mesmo quadro, byte a byte, pelo caminho do main.c:
+ * Para cada efeito B com camadas do corpus (sem camadas, só serve de A), duas histórias têm de dar o mesmo quadro, byte a byte, pelo caminho do main.c:
  *   H2: carrega A (outro efeito), toca e desenha M quadros, carrega B sem seek (o frame fica) e desenha T quadros;
  *   H1: carrega B, toca, vai ao mesmo frame por seek e desenha T quadros.
  * O oráculo é o determinismo por seed: nenhuma fixture gravada. Usa GPU (SKIP só com VFX_ALLOW_GL_SKIP). */
@@ -7,6 +7,7 @@
 #include <string.h>
 #include "harness.h"
 #include "rlgl.h"
+#include "cJSON.h"
 
 #define M 5 /* quadros de A antes da recarga */
 #define T 4 /* quadros de B depois dela */
@@ -17,6 +18,7 @@ static Texture2D sprite;
 static RenderTexture2D scene, shown, final_rt;
 static char *efeitos[MAX_EFEITOS];
 static int n_efeitos;
+static int com_camadas[MAX_EFEITOS];
 static int ok = 1;
 
 static void check(int cond, const char *what, const char *efeito)
@@ -57,16 +59,55 @@ static int load(const char *path)
     return rc == 0;
 }
 
-static void add_dir(const char *dir, const char *prefix)
+/* 1 se o JSON tem "layers" como array não vazio; falha (ok = 0) se o arquivo não ler ou não parsear. */
+static int tem_camadas(const char *path)
+{
+    char *text = LoadFileText(path);
+    cJSON *root = text ? cJSON_Parse(text) : NULL;
+    UnloadFileText(text);
+    check(root != NULL, "JSON do corpus não lê ou não parseia", path);
+    if (!root) return 0;
+    cJSON *layers = cJSON_GetObjectItemCaseSensitive(root, "layers");
+    int n = cJSON_IsArray(layers) ? cJSON_GetArraySize(layers) : 0;
+    cJSON_Delete(root);
+    return n > 0;
+}
+
+/* Põe no corpus os JSON do diretório com o prefixo; devolve quantos deles têm camadas. */
+static int add_dir(const char *dir, const char *prefix)
 {
     FilePathList files = LoadDirectoryFilesEx(dir, ".json", false);
+    int com = 0;
     for (unsigned i = 0; i < files.count && n_efeitos < MAX_EFEITOS; i++) {
         if (strncmp(GetFileName(files.paths[i]), prefix, strlen(prefix)) != 0) continue;
         size_t len = strlen(files.paths[i]) + 1;
         efeitos[n_efeitos] = malloc(len);
-        memcpy(efeitos[n_efeitos++], files.paths[i], len);
+        memcpy(efeitos[n_efeitos], files.paths[i], len);
+        com_camadas[n_efeitos] = tem_camadas(files.paths[i]);
+        com += com_camadas[n_efeitos++];
     }
     UnloadDirectoryFiles(files);
+    return com;
+}
+
+/* Falha se o diretório tem menos efeitos com camadas que o mínimo (diretório vazio ou quebrado conta aqui). */
+static void check_minimo(const char *dir, int com, int minimo)
+{
+    if (com >= minimo) return;
+    printf("FAIL %s: %d efeitos com camadas, mínimo %d\n", dir, com, minimo);
+    ok = 0;
+}
+
+/* Linha final: quantos efeitos ficaram só como A (sem camadas) e quais são. */
+static void print_so_a(void)
+{
+    int n = 0;
+    for (int i = 0; i < n_efeitos; i++) n += !com_camadas[i];
+    printf("%d efeito(s) só como A (sem camadas):", n);
+    for (int i = 0; i < n_efeitos; i++) {
+        if (!com_camadas[i]) printf(" %s", GetFileName(efeitos[i]));
+    }
+    printf("\n");
 }
 
 static void load_shaders(void)
@@ -122,32 +163,55 @@ static Image historia_limpa(const char *b, int frame)
     return capture();
 }
 
-/* Um efeito que não muda o quadro deixaria o contrato vazio para ele. */
-static void check_visivel(Image img, Image palco, const char *efeito)
+/* Texto de B sem "motion" e com "layers" vazio (vfx_load_json exige o array); NULL se o arquivo ou o cJSON falhar. */
+static char *json_sem_camadas(const char *path)
 {
-    check(diff_pixels(img, palco, NULL) > 0, "efeito não aparece no quadro comparado", efeito);
+    char *text = LoadFileText(path);
+    cJSON *root = text ? cJSON_Parse(text) : NULL;
+    UnloadFileText(text);
+    char *out = NULL;
+    if (root) {
+        cJSON_DeleteItemFromObjectCaseSensitive(root, "motion");
+        cJSON_DeleteItemFromObjectCaseSensitive(root, "layers");
+        if (cJSON_AddArrayToObject(root, "layers")) out = cJSON_PrintUnformatted(root);
+        cJSON_Delete(root);
+    }
+    return out;
 }
 
-static void check_efeito(int i, Image palco)
+/* Mesmo palco e mesma linha do tempo de B, sem camadas nem movimento: o quadro que B teria se nada fosse desenhado. */
+static Image historia_sem_camadas(const char *b, int frame)
+{
+    char *json = json_sem_camadas(b);
+    int rc = json ? vfx_load_json(json) : -1;
+    check(rc == 0, json ? vfx_last_error() : "JSON de B sem texto ou cJSON falhou", b);
+    cJSON_free(json);
+    vfx_play(1);
+    vfx_seek(frame);
+    run_frames(T);
+    return capture();
+}
+
+/* Um efeito que não muda o quadro deixaria o contrato vazio para ele: o de B tem de diferir da referência sem camadas. */
+static void check_visivel(Image img, Image sem_camadas, const char *efeito)
+{
+    check(diff_pixels(img, sem_camadas, NULL) > 0, "efeito não aparece no quadro comparado", efeito);
+}
+
+static void check_efeito(int i)
 {
     const char *b = efeitos[i], *a = efeitos[(i + 1) % n_efeitos];
     int frame;
     Image h2 = historia_recarga(a, b, &frame);
     Image h1 = historia_limpa(b, frame);
+    Image sem_camadas = historia_sem_camadas(b, frame);
     int n = diff_pixels(h2, h1, b);
     check(n == 0, "recarga sobre outro efeito muda o quadro", b);
-    check_visivel(h1, palco, b);
+    check_visivel(h1, sem_camadas, b);
     printf("%s %s (A = %s, frame %d): %d pixels diferentes\n", n ? "FAIL" : "ok", b, a, frame, n);
     UnloadImage(h2);
     UnloadImage(h1);
-}
-
-static Image quadro_do_palco(void)
-{
-    vfx_load_json("{\"id\":\"vazio\",\"duration\":60,\"seed\":1,\"layers\":[]}");
-    check(vfx_last_error()[0] == 0, vfx_last_error(), "vazio");
-    vfx_play(1);
-    return capture();
+    UnloadImage(sem_camadas);
 }
 
 static void open_targets(void)
@@ -164,13 +228,15 @@ int main(void)
     if (!gpu_open("test_reload")) return SKIP_CODE;
     open_targets();
     load_shaders();
-    add_dir("vfx", "");
-    add_dir("tests/fixtures/6g", "import_");
-    add_dir("tests/fixtures/recarga", "");
+    check_minimo("vfx", add_dir("vfx", ""), 4);
+    check_minimo("tests/fixtures/6g", add_dir("tests/fixtures/6g", "import_"), 7);
+    check_minimo("tests/fixtures/recarga", add_dir("tests/fixtures/recarga", ""), 1);
+    check(n_efeitos < MAX_EFEITOS, "corpus atingiu MAX_EFEITOS e foi truncado", "corpus");
     check(n_efeitos >= 2, "corpus com menos de 2 efeitos", "corpus");
-    Image palco = quadro_do_palco();
-    for (int i = 0; i < n_efeitos; i++) check_efeito(i, palco);
-    UnloadImage(palco);
+    for (int i = 0; i < n_efeitos; i++) {
+        if (com_camadas[i]) check_efeito(i);
+    }
+    print_so_a();
     CloseWindow();
     printf("%s: %d efeitos\n", ok ? "PASS" : "FAIL", n_efeitos);
     return ok ? 0 : 1;
