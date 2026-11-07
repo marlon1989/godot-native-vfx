@@ -57,8 +57,13 @@ static Texture2D load_3d(const char *name, int mode)
         red_as_alpha(&img);
     }
     Texture2D tex = LoadTextureFromImage(img);
-    SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR); /* o Godot filtra em linear */
-    if (mode != TEX_PLAIN) SetTextureWrap(tex, TEXTURE_WRAP_REPEAT);
+    if (mode == TEX_PLAIN) {
+        GenTextureMipmaps(&tex); /* partícula: o Godot gera mipmaps (Beam01.png.import) e filtra em trilinear */
+        SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR);
+    } else {
+        SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR); /* rastro: sem mipmap, repete (a rolagem sai de 0..1) */
+        SetTextureWrap(tex, TEXTURE_WRAP_REPEAT);
+    }
     UnloadImage(img);
     return tex;
 }

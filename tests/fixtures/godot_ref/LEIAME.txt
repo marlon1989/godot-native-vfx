@@ -13,3 +13,47 @@ Regerar (só quando a referência mudar; nunca para fazer o teste passar):
      (no Windows, PYTHONIOENCODING=utf-8)
 Ruído do Godot entre duas execuções (partículas de GPU sem seed fixa) [measured 2026-11-04]: centroide até 1,0 px,
 pico até 2 níveis. As tolerâncias do teste (±6 por canal, ±2 px) foram fixadas antes de rodar o nosso lado.
+
+faiscas.json = área do traço das faíscas do AoE01 (AnticipationParticles) no Godot 4.7.2 real, 24 seeds espaçadas,
+que tests/test_godot_faiscas.c compara com o runtime. Mesma cena do RunRef, com os outros filhos do prefab liberados
+(segundo argumento do RunRef.gd) e a seed das GPUParticles3D no terceiro argumento (sem ele, seed 1); quadros 25 e 33.
+Métrica, limiar (60) e escolha dos quadros: ver o cabeçalho de tools/godot_ref/medir_faiscas.py.
+Revisão 4 (2026-11-07), parâmetros fixados antes de medir e não alterados depois: seeds s_k = 100000 k + 7, k = 1..24
+(100007, 200007, ..., 2400007), dos dois lados (Godot: use_fixed_seed = true, seed = s; nosso: "seed": s no efeito);
+quadros 25 e 33; A = pixels com luma >= luma(24,24,32) + 60; por quadro, Ā = média das 24 áreas de cada lado;
+critério |Ā_nossa/Ā_godot - 1| <= 0,15 em cada quadro; pré-condição: erro-padrão relativo do Godot
+(DP amostral / sqrt(24) / Ā_godot) <= 5% (o script falha e o teste não é escrito se passar).
+Motivo: no Godot 4.7.2 seeds vizinhas não são independentes. O start() do shader de partículas usa
+hash(NUMBER + 1 + RANDOM_SEED), então a partícula n com seed s+1 sorteia o mesmo que a partícula n+1 com seed s, e
+as 12 seeds da revisão 3 valiam uma amostra só. Investigação [measured 2026-11-07, números fora do oráculo]: IoU
+entre seeds vizinhas do Godot 0,68-0,72 contra 0,05-0,18 com seeds espaçadas (máscara dilatada 2 px; com máscara crua,
+0,53-0,64 contra 0,04-0,05); DP da área do Godot no q25 15 com
+seeds 1-12 e 62 com seeds espaçadas.
+Regerar (só quando a referência mudar; nunca para fazer o teste passar):
+  1. copie tools/godot_ref/RunRef.gd, RunRef.tscn e override.cfg para sprites/demo
+  2. para k de 1 a 24, s = 100000 k + 7, com <pasta_s> no diretório temporário (fora do repo):
+       Godot_v4.7.2-stable_win64_console.exe --path sprites/demo --fixed-fps 60 --quit-after 60 \
+         --write-movie <pasta_s>/f.png res://RunRef.tscn -- AoE01 AnticipationParticles s
+  3. apague os três arquivos copiados de sprites/demo e confira git status sprites/demo limpo
+  4. python tools/godot_ref/medir_faiscas.py <pasta_100007> ... <pasta_2400007> > tests/fixtures/godot_ref/faiscas.json
+     (no Windows, PYTHONIOENCODING=utf-8 e fim de linha LF; o script falha se o SE do Godot passar de 5%)
+Godot, 24 seeds [measured 2026-11-07, captura de 55 s]: q25 Ā = 444,67, DP 67,97, SE 3,12% (áreas 312 a 577);
+q33 Ā = 242,08, DP 58,73, SE 4,95% (áreas 135 a 383). Nosso lado na mesma data: q25 Ā = 415,25 (razão 0,934);
+q33 Ā = 266,33 (razão 1,100).
+Resíduo conhecido (não coberto pelo critério) [measured 2026-11-07, nosso lado por cópia do teste na scratchpad]:
+razão nossa/Godot por quadro, com a média das 24 seeds do Godot: q10 0,97; q15 0,97; q20 0,96; q25 0,93; q29 1,00;
+q33 1,10; q37 1,43; q40 2,00; q45 nossa 1,04 px contra Godot 0. Sem o mipmap, a razão era ~0,55 de q5 a q33. O q33 passa
+com margem pequena: juntando 48 seeds independentes dos dois lados (24 do diagnóstico, 24 da revisão 4), a razão fica
+perto de 1,13, a meio desvio do limite. A cauda q37-q40 e o tamanho no pico com Beam01 ficam como pendência separada.
+Halo do glow maior no Godot também não explicado (o limiar 60 o exclui por construção).
+Histórico:
+Revisão 3 (2026-11-07), substituída pela 4: seeds 1 a 12 dos dois lados, Ā = média das 12 áreas, mesmo critério
+(0,15), pré-condição SE (com sqrt(12)) <= 5%. Godot, 12 seeds [measured 2026-11-07]: q25 Ā = 556,58, DP 14,94,
+SE 0,78%; q33 Ā = 304,00, DP 16,99, SE 1,61% (SE subestimado, porque as seeds não eram independentes). A seed 1
+reproduzia as áreas da revisão 2 (533 e 330). Motivo da revisão 3: com uma seed só a razão de área ia de 0,58 a 1,08
+só trocando a seed.
+Revisão 2 (2026-11-07), fixada antes de remedir o nosso lado: o critério do teste era a área com a seed 1 só,
+|A_nossa/A_godot - 1| <= 20% em cada quadro, com ruído de A <= 5% entre duas execuções; a largura 2A/P ficava só
+como informação (dá 2,0 tanto para traço de 1 px quanto de 2 px). Ruído do Godot entre duas execuções
+[measured 2026-11-07]: 0% em A e na largura (os PNGs dos quadros 25 e 33 saíam idênticos byte a byte, pela seed
+fixa). Revisão 1: o critério era a largura, com 20% de tolerância.
