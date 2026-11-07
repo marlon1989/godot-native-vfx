@@ -7,6 +7,7 @@ var selecionada = -1; // camada selecionada (índice) ou -1
 var geracao = 0, geracaoShaders = 0; // #12: só a última recarga (de abrir, ou de shaders) entrega o resultado
 var emAbertura = null; // o abrir() que já gravou ARQUIVO e salvo e ainda não terminou: guarda os de antes (anterior)
 var historico = novoHistorico(), pendente = null, fechamento = null, ocupadoHistorico = false;
+var efeitoDoPainel = null; // o efeito que o painel e a timeline mostram; null antes do primeiro aplicar completo
 var barraDeErro = document.getElementById("erro");
 var PAUSA_DA_EDICAO_VIVA = 400; // ms sem mexer para a edição viva virar uma entrada da pilha
 // Mesmo nome que o servidor aceita: minúsculas (o NTFS ignora a caixa) e fora dos nomes de dispositivo do Windows.
@@ -71,6 +72,7 @@ async function aplicar(completo) {
   selecionada = selecaoValida(selecionada, efeito.layers.length);
   montarPainel();
   montarTimeline(efeito, acoesDaTimeline);
+  efeitoDoPainel = efeito;
   // shortcut: o shader compila no próximo desenho e dois quadros bastam (heurística; aba oculta só mostra o erro ao voltar). Melhorar com um sinal do runtime.
   await doisQuadros();
   mostrar(erroDoRuntime());
@@ -87,6 +89,7 @@ var vivasEmVoo = null;
 // Muda o objeto e aplica; se o runtime recusar, volta ao objeto de antes e mostra o motivo.
 // `pilha`: a edição entra no histórico agora (as vivas entram por antesDaEdicaoViva).
 function mudar(mudanca, completo, pilha) {
+  if (efeitoDoPainel && efeito !== efeitoDoPainel) return Promise.resolve(); // abrir em voo: o painel ainda é do efeito de antes
   var vez = filaDeEdicoes.then(function () { return mudarAgora(mudanca, completo, pilha); });
   filaDeEdicoes = vez.catch(function () {});
   return vez;
@@ -112,6 +115,7 @@ async function mudarAgora(mudanca, completo, pilha) {
   vivasEmVoo.forEach(function (refazer) { refazer(efeito); });
   vivasEmVoo = null;
   await aplicar(true).catch(function () {}); // o painel e a timeline voltam a apontar para o objeto que vale
+  efeitoDoPainel = efeito; // mesmo se o restauro falhou: o painel de antes já não vale, a guarda não pode travar as edições
   mostrar(motivo);
 }
 
@@ -148,7 +152,8 @@ function fecharNaFila() {
 function fecharEdicaoViva() {
   clearTimeout(fechamento);
   fechamento = null;
-  if (pendente !== null && pendente !== JSON.stringify(efeito)) empilharEstado(historico, pendente);
+  // a viva é comparada com o que o painel mostra (o de antes, se um abrir está em voo)
+  if (pendente !== null && pendente !== JSON.stringify(efeitoDoPainel || efeito)) empilharEstado(historico, pendente);
   pendente = null;
 }
 
@@ -179,6 +184,7 @@ async function irPara(texto) {
   var motivo = barraDeErro.textContent;
   efeito = JSON.parse(atual);
   await aplicar(true).catch(function () {});
+  efeitoDoPainel = efeito; // mesmo se o restauro falhou: o painel de antes já não vale, a guarda não pode travar as edições
   mostrar(motivo);
   return false;
 }

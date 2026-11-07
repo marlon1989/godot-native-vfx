@@ -36,6 +36,7 @@ function harness(texto) {
   h.ctx.abrirSecoes = () => {};
   h.ctx.rolarAte = () => {};
   h.ctx.efeito = JSON.parse(texto);
+  h.ctx.efeitoDoPainel = h.ctx.efeito; // o painel foi montado para o efeito inicial (aplicar(true) faz isso)
   h.ctx.salvo = "";
   h.ctx.ARQUIVO = "a.json";
   return h;
@@ -187,4 +188,169 @@ test("painel com aviso de degradação: depois de uma recusa, a aceita volta a m
   assert.equal(h.ctx.barraDeErro.textContent, AVISO, "sem a recusa, só o aviso");
   h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", -1);   // nova recusa: o objeto fica no 5
   assert.equal(h.ctx.efeito.layers[0].frames, 5, "a recusa seguinte não muda o objeto");
+});
+
+// Painel defasado: um abrir(b) em voo já trocou `efeito`, e o painel ainda mostra a (efeitoDoPainel). Nesse meio-tempo
+// as edições do painel não valem para b, e a viva de a não entra na pilha nem cancela o abrir.
+const B_COM_SHADER = efeitoJson([SHADER]);
+const BDOIS = efeitoJson([SHADER, FLASH]);
+
+// abrir(nome) em voo, parado no fetch do shader de b. Devolve { abertura }: a promessa do abrir (não é `return` direto,
+// que a faria esperar o abrir dentro de abrirPreso).
+async function abrirPreso(h, nome, texto) {
+  const abertura = h.ctx.abrir(nome);
+  await esperar();                                  // fetch de /vfx/<nome>
+  h.fila.splice(0).forEach((p) => p.ok(resposta(texto)));
+  await esperar();                                  // o aplicar do abrir pede o shader e fica nele
+  return { abertura };
+}
+
+// Responde os fetches pendentes (shader ok, ou 404) e espera o abrir terminar.
+async function liberar(h, p, ok = true) {
+  h.fila.splice(0).forEach((f) => f.ok(ok ? resposta("fonte") : resposta("", false)));
+  await p.abertura;
+}
+
+// C1: viva sem mudança antes do abrir: o desfazer não empilha nada e não cancela o abrir.
+test("C1 painel defasado: viva sem mudança antes do abrir(b) não entra na pilha, e o desfazer não cancela o abrir", async () => {
+  const h = harness(efeitoJson());
+  h.ctx.antesDaEdicaoViva();                        // viva sem mudança: o slider foi e voltou
+  const p = await abrirPreso(h, "b.json", B_COM_SHADER);
+  await h.ctx.andarHistorico("desfazer");
+  assert.equal(h.ctx.historico.desfazer.length, 0, "nenhuma entrada na pilha de desfazer");
+  assert.equal(h.ctx.historico.refazer.length, 0, "o desfazer não tem o que desfazer");
+  await liberar(h, p);
+  assert.equal(h.ctx.ARQUIVO, "b.json", "o abrir termina");
+  assert.equal(JSON.stringify(h.ctx.efeito), B_COM_SHADER, "o efeito é b");
+});
+
+// C2: a pausa da viva passa com b já no efeito; o abrir falha e volta a a sem nada na pilha.
+test("C2 painel defasado: viva sem mudança, abrir(b) em voo e a pausa passa: o abrir que falha volta a a com a pilha vazia", async () => {
+  const h = harness(efeitoJson([FLASH]));
+  h.ctx.antesDaEdicaoViva();
+  const p = await abrirPreso(h, "b.json", B_COM_SHADER);
+  await new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));   // o fechamento da viva roda com b no efeito
+  await liberar(h, p, false);                                  // o shader de b dá 404
+  assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson([FLASH]), "volta a a");
+  assert.equal(h.ctx.ARQUIVO, "a.json");
+  assert.equal(h.ctx.historico.desfazer.length, 0, "a viva sem mudança não entrou na pilha");
+});
+
+// C3 (guarda): a viva de seed fica pendente e entra na pilha pelo desfazer, que volta a a com a seed de antes.
+test("C3 painel defasado (guarda): viva na seed antes do abrir(b) entra na pilha, e o desfazer volta a a com a seed antiga", async () => {
+  const h = harness(efeitoJson([FLASH]));
+  await h.ctx.editarLeve(() => { h.ctx.efeito.seed = 2; });   // viva de a: a seed muda, ainda pendente
+  const p = await abrirPreso(h, "b.json", B_COM_SHADER);
+  await h.ctx.andarHistorico("desfazer");
+  assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson([FLASH]), "volta a a com a seed de antes");
+  assert.equal(h.ctx.ARQUIVO, "a.json", "o desfazer supera o abrir");
+  assert.equal(JSON.parse(h.ctx.historico.refazer.at(-1)).seed, 2, "refazer tem a com a seed nova");
+  await liberar(h, p);
+});
+
+// C4: ajustar numa camada de a com o abrir(b) em voo não chega ao runtime e não muda a nem b.
+test("C4 painel defasado: ajustar numa camada de a com o abrir(b) em voo não chega ao runtime e não muda a nem b", async () => {
+  const h = harness(efeitoJson([FLASH]));
+  const camadaDeA = h.ctx.efeito.layers[0];
+  const p = await abrirPreso(h, "b.json", B_COM_SHADER);
+  h.ctx.ajustar(0, camadaDeA, "frames", 5);
+  assert.equal(h.chamadas.filter((c) => c.nome === "vfx_set_param").length, 0, "o runtime não recebe o parâmetro");
+  assert.equal(h.ctx.pendente, null, "não há viva pendente");
+  assert.equal(camadaDeA.frames, 2, "a não muda");
+  assert.equal(JSON.stringify(h.ctx.efeito), B_COM_SHADER, "b não muda");
+  await liberar(h, p);
+});
+
+// C5: enviarUniform numa camada de a com o abrir(b) em voo não manda o uniform e não muda b.
+test("C5 painel defasado: enviarUniform numa camada de a com o abrir(b) em voo não manda o uniform e não muda b", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  const p = await abrirPreso(h, "b.json", B_COM_SHADER);
+  h.ctx.enviarUniform(0, "u_k", [0.5]);
+  assert.equal(h.chamadas.filter((c) => c.nome === "vfx_set_uniform").length, 0, "o runtime não recebe o uniform");
+  assert.equal(h.ctx.efeito.layers[0].uniforms, undefined, "b não ganha o uniform");
+  assert.equal(h.ctx.pendente, null, "não há viva pendente");
+  await liberar(h, p);
+});
+
+// C6: seed (editarLeve) e duração (editar), como o painel as faz, com o abrir(b) em voo: b intacto, sem carga, pilha vazia.
+test("C6 painel defasado: seed (editarLeve) e duração (editar) do painel não mexem em b, não carregam nem entram na pilha", async () => {
+  const h = harness(efeitoJson([FLASH]));
+  const p = await abrirPreso(h, "b.json", B_COM_SHADER);
+  const cargas = () => h.chamadas.filter((c) => c.nome === "vfx_load_json").length;
+  const antes = cargas();
+  h.ctx.editarLeve(() => { h.ctx.efeito.seed = 9; });
+  h.ctx.editar(() => { h.ctx.efeito.duration = 90; });
+  await esperar();
+  assert.equal(JSON.stringify(h.ctx.efeito), B_COM_SHADER, "b intacto");
+  assert.equal(cargas(), antes, "nenhum vfx_load_json a mais");
+  assert.equal(h.ctx.historico.desfazer.length, 0, "pilha vazia");
+  await liberar(h, p);
+});
+
+// C7 (guarda): com o abrir de b terminado, as edições do painel valem para b.
+test("C7 guarda: depois de um abrir(b) que termina, ajustar, enviarUniform e editar valem para b", async () => {
+  const h = harness(efeitoJson([FLASH]));
+  const p = await abrirPreso(h, "b.json", BDOIS);
+  await liberar(h, p);
+  h.ctx.ajustar(1, h.ctx.efeito.layers[1], "frames", 5);
+  h.ctx.enviarUniform(0, "u_k", [0.5]);
+  const pe = h.ctx.editar(() => { h.ctx.efeito.duration = 90; });
+  await drenar(h);
+  await pe;
+  assert.equal(h.ctx.efeito.layers[1].frames, 5, "ajustar muda b");
+  assert.equal(h.ctx.efeito.layers[0].uniforms.u_k, 0.5, "enviarUniform muda b");
+  assert.equal(h.ctx.efeito.duration, 90, "editar muda b");
+});
+
+// C7 (guarda): com o abrir de b que falhou, as edições do painel valem para a.
+test("C7 guarda: depois de um abrir(b) que falha, ajustar, enviarUniform e editar valem para a", async () => {
+  const h = harness(efeitoJson([SHADER, FLASH]));
+  const p = await abrirPreso(h, "b.json", B_COM_SHADER);
+  await liberar(h, p, false);
+  h.ctx.ajustar(1, h.ctx.efeito.layers[1], "frames", 5);
+  h.ctx.enviarUniform(0, "u_k", [0.5]);
+  const pe = h.ctx.editar(() => { h.ctx.efeito.duration = 90; });
+  await drenar(h);
+  await pe;
+  assert.equal(h.ctx.efeito.layers[1].frames, 5, "ajustar muda a");
+  assert.equal(h.ctx.efeito.layers[0].uniforms.u_k, 0.5, "enviarUniform muda a");
+  assert.equal(h.ctx.efeito.duration, 90, "editar muda a");
+});
+
+// C8: a edição estrutural falha e o restauro também (o shader de antes dá 404 no restauro). Com o servidor de volta,
+// editar(duration) tem que valer para o efeito de antes: a guarda não pode ignorar as edições do painel.
+test("C8 restauro que falha: depois de uma edição estrutural e do seu restauro que falham, editar(duration) vale de novo", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  const pe = h.ctx.editar(() => { h.ctx.efeito.layers[0].shader = "quebrado"; });
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));   // a edição: o shader "quebrado" dá 404
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));   // o restauro: o shader "onda" dá 404 também
+  await pe;
+  const pe2 = h.ctx.editar(() => { h.ctx.efeito.duration = 77; });   // o servidor voltou
+  await drenar(h);
+  await pe2;
+  assert.equal(h.ctx.efeito.duration, 77, "editar muda o efeito de antes");
+  assert.equal(ultimoCarregado(h).duration, 77, "o runtime recebe a duração nova");
+});
+
+// C9: desfazer para um efeito cujo shader dá 404, e o restauro (de volta ao atual) também. Com o servidor de volta,
+// editar(duration) tem que valer para o efeito atual.
+test("C9 restauro do desfazer que falha: com o desfazer e o restauro em 404, editar(duration) vale de novo", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  const pe = h.ctx.editar(() => { h.ctx.efeito.layers[0].shader = "quebrado"; });
+  await drenar(h);
+  await pe;                                                       // a pilha tem "onda"
+  const d = h.ctx.andarHistorico("desfazer");
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));   // o desfazer: o shader "onda" dá 404
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));   // o restauro: o shader "quebrado" dá 404 também
+  await d;
+  assert.equal(h.ctx.efeito.layers[0].shader, "quebrado", "o desfazer não passou");
+  const pe2 = h.ctx.editar(() => { h.ctx.efeito.duration = 77; });   // o servidor voltou
+  await drenar(h);
+  await pe2;
+  assert.equal(h.ctx.efeito.duration, 77, "editar muda o efeito atual");
+  assert.equal(ultimoCarregado(h).duration, 77, "o runtime recebe a duração nova");
 });

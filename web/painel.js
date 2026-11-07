@@ -218,6 +218,7 @@ function recusouRuntime() {
 
 // Manda um parâmetro ao runtime. Se ele recusar, a mensagem fica na barra e o objeto não muda.
 function ajustar(camada_i, camada, caminho, v) {
+  if (efeitoDoPainel && efeito !== efeitoDoPainel) return; // abrir em voo: a camada é do efeito de antes
   Module.ccall("vfx_set_param", null, ["number", "string", "number"], [camada_i, caminho, v]);
   if (recusouRuntime()) return;
   antesDaEdicaoViva();
@@ -353,6 +354,7 @@ function deHex(hex) {
 
 // Os floats vão como bytes (ccall "array" copia para a pilha do wasm); aceito pelo runtime, o objeto acompanha.
 function enviarUniform(camada_i, nome, v) {
+  if (efeitoDoPainel && efeito !== efeitoDoPainel) return; // abrir em voo: a camada é do efeito de antes
   var bytes = new Uint8Array(new Float32Array(v).buffer);
   Module.ccall("vfx_set_uniform", null, ["number", "string", "array", "number"], [camada_i, nome, bytes, v.length]);
   if (recusouRuntime()) return;
