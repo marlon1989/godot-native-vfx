@@ -8,7 +8,8 @@ paths: ["tests/**/*", "src/**/*", "web/**/*", "server/**/*", "tools/**/*"]
 enforced_by: test-gate
 abstract: "TDD com evidência obrigatória de saída vermelha, portão estrito desktop+web sem skips silenciosos, recarga limpa e ciclo atômico de servidores."
 summary: "Portão único desktop e web via CMake (ambos com ctest). Exige prova de saída vermelha (mutante ou reversão) antes de aceitar o verde."
-evidence_count: 10
+evidence_count: 14
+supporting_sessions: [2026-11-04-01, 2026-11-04-03, 2026-11-04-04, 2026-11-07-01]
 generated:
   by: human:architect
   at: 2026-11-04T00:00:00Z

@@ -1,0 +1,31 @@
+---
+type: Procedure
+title: "Ciclo de Lote TDD, Mutante Cirúrgico e Oráculo Godot"
+tier: procedural
+applies_to: ["*"]
+paths: ["tests/**/*", "src/**/*", "web/**/*"]
+enforced_by: none
+abstract: "Sequência padrão por lote: saída vermelha provada por mutante ou reversão, portão em primeiro plano e aferição de oráculo Godot sem cenário."
+summary: "Workflow extraído das sessões 6H, T1-T4, exports e Lotes A-E. Garante evidência vermelha real sem corrupção de bytes por heredoc/Edit, execução síncrona do portão CMake e revisão pelo checker dentro do teto de 3 rodadas."
+evidence_count: 4
+supporting_sessions: [2026-11-04-01, 2026-11-04-03, 2026-11-04-04, 2026-11-07-01]
+valid_from: 2026-11-07T00:00:00Z
+valid_to: null
+cites:
+  - _rules/test-policy.md
+  - _rules/model-routing.md
+  - gotchas/bash-heredoc-corrompe-escapes.md
+  - gotchas/edit-write-cortam-espaco-final.md
+  - gotchas/load-json-mantem-frame.md
+cited_by: []
+---
+
+# Ciclo de Lote TDD, Mutante Cirúrgico e Oráculo Godot
+
+## Passos de Execução por Lote
+
+1. **Fixar Contrato e Tolerância:** Antes de medir ou codificar, declare a `rota:` conforme `.ai/_rules/model-routing.md` e, em testes visuais/numéricos contra o Godot 4.7.2, fixe a tolerância (ex.: ±6 por canal, ±2 px) antes de colher a medição, sempre em render sem cenário.
+2. **Provar a Saída Vermelha:** Escreva o teste ou aplique um mutante cirúrgico na linha protegida e capture a falha literal (`FAIL` ou `AssertionError` com `exit != 0`). Em testes de GPU que dependem do quadro, chame `vfx_seek(0)` após `vfx_load_json`. Não use heredoc do Bash e, se o mutante depender de espaço no fim da linha, use `printf ... >>` e confira com `od -c`.
+3. **Implementar e Limpar Mutantes:** Aplique a correção mínima respeitando os limites de `tools/check_rules.py` (funções ≤ 30L, arquivos ≤ 500L, ≤ 4 parâmetros) e reverta qualquer mutante ou fixture temporária confirmando com `git diff --quiet` nos alvos de teste.
+4. **Rodar o Portão em Primeiro Plano:** Execute `cmake --workflow --preset desktop && cmake --workflow --preset web` e `python tools/check_rules.py` de forma síncrona (nunca em segundo plano dentro do `@maker`, evitando concorrência de processos no `build/`).
+5. **Submeter ao `@checker` (Teto de 3 Rodadas):** Despache para o `@checker` no modelo/esforço da rota; classifique achados em `dentro` ou `fora` da spec. Só faça commit após `APPROVE`.

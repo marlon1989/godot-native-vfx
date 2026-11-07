@@ -1,5 +1,3 @@
-# Sessão 2026-11-04-04: teste de exports e registro por glob
-
 ---
 consolidated_by: agent
 model: claude-haiku-5-5

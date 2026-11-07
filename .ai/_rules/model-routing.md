@@ -7,8 +7,9 @@ applies_to: ["*"]
 paths: ["task.md", "PLANO_VFX.md", ".ai/**/*"]
 enforced_by: none
 abstract: "Cada passo do plano leva um rótulo `rota:`; o manager passa model e effort na chamada do maker e do checker conforme a tabela, e o oráculo fica um nível acima do implementador."
-summary: "Tabela rota -> modelo/esforço do maker e do checker, critérios para subir ou descer e registro de rodadas até APPROVE para o /reflect. Recomendação baseada no histórico das Fases 6A-6H, ainda não medida."
-evidence_count: 1
+summary: "Tabela rota -> modelo/esforço do maker e do checker. Medida em 2026-11-04-04 e 2026-11-07-01 (6 lotes: média de 1,5 rodada até APPROVE com maker Haiku high e checker Sonnet high/xhigh)."
+evidence_count: 3
+supporting_sessions: [2026-11-04-03, 2026-11-04-04, 2026-11-07-01]
 generated:
   by: agent:claude-sonnet-5-5
   at: 2026-11-04T00:00:00Z

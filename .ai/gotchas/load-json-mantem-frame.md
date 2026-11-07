@@ -2,7 +2,8 @@
 type: Gotcha
 title: "vfx_load_json mantém o frame atual"
 abstract: "vfx_load_json não volta ao frame 0; testes de GPU que dependem do tempo precisam de vfx_seek(0) depois do load."
-evidence_count: 1
+evidence_count: 3
+supporting_sessions: [2026-11-03-02, 2026-11-04-01, 2026-11-07-01]
 valid_from: 2026-11-03T18:00:00Z
 cites: []
 cited_by: []
