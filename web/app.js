@@ -161,7 +161,8 @@ async function andarHistorico(lado) {
   ocupadoHistorico = true;
   try {
     fecharEdicaoViva();
-    var texto = proximoEstado(historico, lado), atual = JSON.stringify(efeito);
+    var abrindo = emAbertura && emAbertura.minha === geracao ? emAbertura : null; // o desfazer supera este abrir: o "atual" é o de antes dele
+    var texto = proximoEstado(historico, lado), atual = JSON.stringify(abrindo ? abrindo.efeito : efeito);
     if (texto !== null && await irPara(texto)) andarEstado(historico, lado, atual);
   } finally {
     ocupadoHistorico = false;
