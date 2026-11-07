@@ -10,6 +10,8 @@
 
 static RenderTexture2D pp[2]; /* alvos alternados da cadeia, do tamanho da cena */
 static int pp_w, pp_h, pp_linear;
+static int pp_degraded; /* a cadeia linear pedida caiu para 8 bits (vfx_screen_warning) */
+static int force_incomplete; /* só testes: finge alvo float incompleto */
 
 float vfx_screen_amplitude(const VfxScreen *s, int elapsed)
 {
@@ -46,15 +48,22 @@ static void load_pingpong(int w, int h, int linear)
         pp[i] = linear ? LoadRenderTextureEx(w, h, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16) : LoadRenderTexture(w, h);
 }
 
+static int pp_complete(void)
+{
+    return !force_incomplete && rlFramebufferComplete(pp[0].id) && rlFramebufferComplete(pp[1].id);
+}
+
 /* Alvos do tamanho da cena; recriados se ela mudar de tamanho ou de formato (H1: float em linear). Sem float completo
- * (WebGL2 sem EXT_color_buffer_float), a cadeia linear cai para 8 bits: o degrau escuro some, mas nada fica sem desenho. */
+ * (WebGL2 sem EXT_color_buffer_float), a cadeia linear cai para 8 bits: o degrau escuro some, mas nada fica sem desenho,
+ * e o aviso fica em pp_degraded (vfx_last_error). */
 static void ensure_pingpong(int w, int h, int linear)
 {
     if (pp_w == w && pp_h == h && pp_linear == linear) return;
     for (int i = 0; i < 2; i++)
         if (pp[i].id) UnloadRenderTexture(pp[i]);
     load_pingpong(w, h, linear);
-    if (linear && !(rlFramebufferComplete(pp[0].id) && rlFramebufferComplete(pp[1].id))) {
+    pp_degraded = linear && !pp_complete();
+    if (pp_degraded) {
         TraceLog(LOG_ERROR, "vfx: alvo float da cadeia linear incompleto; cai para 8 bits");
         for (int i = 0; i < 2; i++) UnloadRenderTexture(pp[i]);
         load_pingpong(w, h, 0);
@@ -178,7 +187,7 @@ void vfx_screen_draw(const VfxEffect *e, int frame, RenderTexture2D scene, Rende
     ensure_pingpong(scene.texture.width, scene.texture.height, linear);
     int k = 0;
     RenderTexture2D src = scene;
-    if (e && e->has_glow && vfx_glow_apply(&e->glow, scene, pp[k])) {
+    if (vfx_glow_apply(e && e->has_glow ? &e->glow : NULL, scene, pp[k])) {
         src = pp[k];
         k ^= 1;
     }
@@ -190,3 +199,10 @@ void vfx_present(RenderTexture2D fx)
 {
     copy_rt(fx, (Vector2){0, 0});
 }
+
+const char *vfx_screen_warning(void)
+{
+    return pp_degraded ? "cadeia linear sem float completo: desenha em 8 bits" : "";
+}
+
+void vfx_screen_test_force_incomplete(int on) { force_incomplete = on; }

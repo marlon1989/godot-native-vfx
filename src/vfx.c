@@ -4,6 +4,7 @@
 #include <string.h>
 #include "stage.h"
 #include "vfx_3d.h"
+#include "vfx_glow.h"
 #include "vfx_layer.h"
 #include "vfx_material3d.h"
 #include "vfx_particles.h"
@@ -116,8 +117,15 @@ int vfx_load_json(const char *json)
     return 0;
 }
 
-/* Erro de carga ou de parâmetro; na falta dele, o do shader (compilação ou uniform). */
-const char *vfx_last_error(void) { return last_error[0] ? last_error : vfx_shader_error(has_effect ? &effect : NULL); }
+/* Erro de carga ou de parâmetro; na falta dele, o do shader (compilação ou uniform) e, por último, o aviso de alvo float
+ * incompleto (cadeia linear ou glow), que não some com set_param nem set_uniform. */
+const char *vfx_last_error(void)
+{
+    const char *e = last_error[0] ? last_error : vfx_shader_error(has_effect ? &effect : NULL);
+    if (e[0]) return e;
+    e = vfx_screen_warning();
+    return e[0] ? e : vfx_glow_warning();
+}
 
 int vfx_load_shader(const char *name, const char *source)
 {

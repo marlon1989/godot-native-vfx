@@ -13,6 +13,8 @@
 /* Alvos do tamanho da cena: lvl (nível i, cena >> (i+1), mínimo 1), tmp (passe horizontal do nível), acc (acumulador). */
 static RenderTexture2D lvl[NLV], tmp[NLV], acc;
 static int tw, th, ok_targets;
+static int force_incomplete; /* só testes: finge alvo float incompleto */
+static int glow_degraded; /* glow pedido ficou desligado por alvo incompleto (vfx_glow_warning) */
 
 /* Tamanho do nível i de um lado n: n >> (i+1), no mínimo 1 px (C-H2-01). */
 static int lado(int n, int i)
@@ -54,6 +56,7 @@ static void free_targets(void)
 
 static int complete(void)
 {
+    if (force_incomplete) return 0;
     for (int i = 0; i < NLV; i++)
         if (!rlFramebufferComplete(lvl[i].id) || !rlFramebufferComplete(tmp[i].id)) return 0;
     return rlFramebufferComplete(acc.id);
@@ -213,12 +216,21 @@ static int maior_nivel(const VfxGlow *g)
     return m;
 }
 
+/* Glow pedido (g não NULL, intensity > 0, com nível) e alvo incompleto: o aviso fica em glow_degraded (vfx_glow_warning). */
 int vfx_glow_apply(const VfxGlow *g, RenderTexture2D scene, RenderTexture2D dst)
 {
     int w = scene.texture.width, h = scene.texture.height;
-    int maxi = maior_nivel(g), np, top;
-    if (g->intensity <= 0 || maxi < 0) return 0;
-    if (!store_shaders() || !ensure_targets(w, h)) return 0;
+    int maxi = g ? maior_nivel(g) : -1, np, top;
+    if (!g || g->intensity <= 0 || maxi < 0) {
+        glow_degraded = 0;
+        return 0;
+    }
+    if (!store_shaders()) return 0;
+    if (!ensure_targets(w, h)) {
+        glow_degraded = 1;
+        return 0;
+    }
+    glow_degraded = 0;
     if (!usa(BLUR_SLOT) || !usa(UP_SLOT) || !usa(ADD_SLOT)) return 0;
     np = nmips(w, h);
     top = maxi < np - 1 ? maxi : np - 1;
@@ -227,3 +239,10 @@ int vfx_glow_apply(const VfxGlow *g, RenderTexture2D scene, RenderTexture2D dst)
     soma_final(scene, dst, g->intensity);
     return 1;
 }
+
+const char *vfx_glow_warning(void)
+{
+    return glow_degraded ? "glow sem float completo: glow desligado" : "";
+}
+
+void vfx_glow_test_force_incomplete(int on) { force_incomplete = on; }

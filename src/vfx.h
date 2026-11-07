@@ -216,7 +216,9 @@ const char *vfx_param_apply(VfxLayer *l, const char *path, float v);
 
 /* API chamada pela página via Emscripten. */
 int  vfx_load_json(const char *json);           /* 0 = ok; JSON inválido mantém o efeito anterior */
-const char *vfx_last_error(void);               /* "" depois de um carregamento ok */
+/* "" depois de um carregamento ok. O aviso de degradação (alvo float incompleto: cadeia linear ou glow) reflete o último
+ * draw: ao carregar outro efeito, o aviso do anterior fica até o primeiro draw dele (vfx_post_draw). */
+const char *vfx_last_error(void);
 void vfx_set_param(int layer, const char *path, float value);
 void vfx_set_uniform(int layer, const char *name, const float *v, int n); /* n em 1..4; erro em vfx_last_error */
 int  vfx_load_shader(const char *name, const char *source); /* 0 = ok; guarda o fonte e compila no próximo desenho */

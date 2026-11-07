@@ -11,5 +11,9 @@ Vector2 vfx_screen_shake(const VfxScreen *s, unsigned int effect_seed, int layer
 /* Cena -> out: shaders de pós-processamento das camadas screen ativas, na ordem das camadas, e o shake somado
  * (arredondado para pixel). Usa duas render textures internas; não pode haver alvo de textura ativo na chamada. */
 void vfx_screen_draw(const VfxEffect *e, int frame, RenderTexture2D scene, RenderTexture2D out);
+/* Aviso da cadeia linear em 8 bits (alvo float incompleto) enquanto ela estiver assim; "" se não. */
+const char *vfx_screen_warning(void);
+/* Só testes: 1 = o alvo float da cadeia é tratado como incompleto (o desktop tem float completo). */
+void vfx_screen_test_force_incomplete(int on);
 
 #endif

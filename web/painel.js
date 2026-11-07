@@ -207,12 +207,19 @@ function definirCaminho(camada, caminho, valor) {
   camada[partes[0]][partes[1]] = valor;
 }
 
+// Depois de set_param/set_uniform: recusa é a mensagem que o runtime dá ao recusar (começa com o nome da chamada).
+// Aviso de degradação (alvo float incompleto) fica na barra sem contar como recusa, e uma recusa repetida conta.
+// Comparar com a barra de antes não serve: uma recusa antiga que ainda está lá pareceria o aviso que volta.
+function recusouRuntime() {
+  var msg = erroDoRuntime(), recusou = /^set_(param|uniform)\(/.test(msg);
+  mostrar(msg);
+  return recusou;
+}
+
 // Manda um parâmetro ao runtime. Se ele recusar, a mensagem fica na barra e o objeto não muda.
 function ajustar(camada_i, camada, caminho, v) {
   Module.ccall("vfx_set_param", null, ["number", "string", "number"], [camada_i, caminho, v]);
-  var erro = erroDoRuntime();
-  mostrar(erro);
-  if (erro) return;
+  if (recusouRuntime()) return;
   antesDaEdicaoViva();
   definirCaminho(camada, caminho, v);
   guardarViva(camada_i, function (c) { definirCaminho(c, caminho, v); });
@@ -348,9 +355,7 @@ function deHex(hex) {
 function enviarUniform(camada_i, nome, v) {
   var bytes = new Uint8Array(new Float32Array(v).buffer);
   Module.ccall("vfx_set_uniform", null, ["number", "string", "array", "number"], [camada_i, nome, bytes, v.length]);
-  var erro = erroDoRuntime();
-  mostrar(erro);
-  if (erro) return;
+  if (recusouRuntime()) return;
   antesDaEdicaoViva();
   definirUniform(efeito.layers[camada_i], nome, v);
   guardarViva(camada_i, function (c) { definirUniform(c, nome, v); });

@@ -127,3 +127,64 @@ test("viva antes e em voo de uma edição estrutural que falha: a pilha não tem
   assert.equal(h.ctx.efeito.layers[0].frames, 3, "o desfazer volta à viva de 3");
   assert.deepEqual(pedidos.slice(pedidosAntes), [], "o desfazer não busca o shader de A");
 });
+
+// Aviso de degradação ativo (alvo float incompleto): vfx_last_error devolve a recusa, se houver, senão o aviso.
+// Recusa falsa: set_param e set_uniform com valor negativo. Sem recusa, o runtime limpa a mensagem, como o C.
+const AVISO = "cadeia linear sem float completo: desenha em 8 bits";
+function comAviso(h) {
+  let recusa = "";
+  h.ctx.Module.ccall = (nome, _tipo, _tipos, args) => {
+    if (nome === "vfx_last_error") return recusa || AVISO;
+    if (nome === "vfx_set_param") recusa = args[2] < 0 ? `set_param(${args[0]}, "${args[1]}"): valor fora de faixa` : "";
+    if (nome === "vfx_set_uniform") {
+      const v = new Float32Array(new Uint8Array(args[2]).buffer)[0];
+      recusa = v < 0 ? `set_uniform(${args[0]}, "${args[1]}"): valor fora de faixa` : "";
+    }
+    return 0;
+  };
+}
+
+test("painel com aviso de degradação: set_param aceito muda o objeto e o aviso fica na barra", () => {
+  const h = harness(efeitoJson([FLASH]));
+  comAviso(h);
+  h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", 5);
+  assert.equal(h.ctx.efeito.layers[0].frames, 5, "o objeto acompanha o runtime");
+  assert.equal(h.ctx.barraDeErro.textContent, AVISO, "o aviso continua na barra");
+});
+
+test("painel com aviso de degradação: set_param recusado não muda o objeto, mesmo repetido", () => {
+  const h = harness(efeitoJson([FLASH]));
+  comAviso(h);
+  h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", -1);
+  h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", -1);   // mesma mensagem da vez anterior: ainda é recusa
+  assert.equal(h.ctx.efeito.layers[0].frames, 2, "a recusa não entra no objeto");
+  assert.match(h.ctx.barraDeErro.textContent, /fora de faixa/, "a barra mostra a recusa");
+});
+
+test("painel com aviso de degradação: set_uniform aceito muda o objeto e o aviso fica na barra", () => {
+  const h = harness(efeitoJson([SHADER]));
+  comAviso(h);
+  h.ctx.enviarUniform(0, "u_k", [0.5]);
+  assert.equal(h.ctx.efeito.layers[0].uniforms.u_k, 0.5, "o objeto acompanha o runtime");
+  assert.equal(h.ctx.barraDeErro.textContent, AVISO, "o aviso continua na barra");
+});
+
+test("painel com aviso de degradação: set_uniform recusado não muda o objeto, mesmo repetido", () => {
+  const h = harness(efeitoJson([SHADER]));
+  comAviso(h);
+  h.ctx.enviarUniform(0, "u_k", [-1]);
+  h.ctx.enviarUniform(0, "u_k", [-1]);
+  assert.equal(h.ctx.efeito.layers[0].uniforms, undefined, "a recusa não entra no objeto");
+  assert.match(h.ctx.barraDeErro.textContent, /fora de faixa/, "a barra mostra a recusa");
+});
+
+test("painel com aviso de degradação: depois de uma recusa, a aceita volta a mostrar só o aviso", () => {
+  const h = harness(efeitoJson([FLASH]));
+  comAviso(h);
+  h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", -1);   // recusa
+  h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", 5);    // aceita: a recusa sai da barra
+  assert.equal(h.ctx.efeito.layers[0].frames, 5);
+  assert.equal(h.ctx.barraDeErro.textContent, AVISO, "sem a recusa, só o aviso");
+  h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", -1);   // nova recusa: o objeto fica no 5
+  assert.equal(h.ctx.efeito.layers[0].frames, 5, "a recusa seguinte não muda o objeto");
+});
