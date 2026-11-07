@@ -60,6 +60,8 @@ function comecarArrastoGradiente(ed, e) {
     ed.p = Paradas.adicionar(antes, m.t, deRgba(gradienteEm(antes, m.t)));
     m.perto = ed.p.findIndex(function (p) { return antes.indexOf(p) < 0; });
   }
+  ed.antes = antes;
+  ed.selAntes = ed.sel;
   ed.sel = ed.i = m.perto;
   ed.cv.setPointerCapture(e.pointerId);
   sincronizarGradiente(ed);
@@ -103,6 +105,12 @@ function montarGradiente(paradas, aoMudar) {
   ed.cv.onpointerdown = function (e) { comecarArrastoGradiente(ed, e); };
   ed.cv.onpointermove = function (e) { if (ed.i >= 0) arrastarGradiente(ed, e); };
   ed.cv.onpointerup = function () { if (ed.i >= 0) { ed.i = -1; aoMudar(ed.p); } };
+  ed.cv.onpointercancel = function () {
+    if (ed.i < 0) return;
+    ed.i = -1; ed.p = ed.antes; ed.sel = ed.selAntes;
+    sincronizarGradiente(ed);
+    desenharGradiente(ed);
+  };
   ed.cv.oncontextmenu = function (e) { e.preventDefault(); apagarParadaGradiente(ed, e); };
   ed.cor.oninput = ed.alfa.oninput = function () { trocarCorGradiente(ed); };
   raiz.append(ed.cv, ed.cor, ed.alfa);

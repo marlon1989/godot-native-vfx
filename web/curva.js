@@ -53,6 +53,7 @@ function comecarArrastoCurva(ed, e) {
     ed.p = Paradas.adicionar(antes, m.t, m.v);
     m.perto = ed.p.findIndex(function (p) { return antes.indexOf(p) < 0; });
   }
+  ed.antes = antes;
   ed.i = m.perto;
   ed.cv.setPointerCapture(e.pointerId);
   desenharCurva(ed);
@@ -82,6 +83,7 @@ function montarCurva(pontos, aoMudar) {
   cv.onpointerdown = function (e) { comecarArrastoCurva(ed, e); };
   cv.onpointermove = function (e) { if (ed.i >= 0) arrastarCurva(ed, e); };
   cv.onpointerup = function () { if (ed.i >= 0) { ed.i = -1; aoMudar(ed.p); } };
+  cv.onpointercancel = function () { if (ed.i >= 0) { ed.i = -1; ed.p = ed.antes; desenharCurva(ed); } };
   cv.oncontextmenu = function (e) { e.preventDefault(); apagarPontoCurva(ed, e); };
   desenharCurva(ed);
   return cv;
