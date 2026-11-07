@@ -365,8 +365,11 @@ var acoesDaTimeline = {
     editar(function () { efeito.layers.splice(i, 1); });
   },
   adicionar: function (tipo) {
-    editar(function () { efeito.layers.push(camadaPadrao(tipo, folhas[0], shaders[0])); });
-    selecionada = efeito.layers.length - 1;
+    // Dentro da vez da fila: o índice é lido depois do push, e uma edição em voo antes dela já está no efeito.
+    editar(function () {
+      efeito.layers.push(camadaPadrao(tipo, folhas[0], shaders[0]));
+      selecionada = efeito.layers.length - 1;
+    });
   },
   selecionar: function (i) { selecionar(i, true); },
 };
