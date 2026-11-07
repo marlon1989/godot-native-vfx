@@ -77,9 +77,19 @@ async function aplicar(completo) {
   return true;
 }
 
+// Edições (mudar) rodam uma por vez, na ordem em que começaram: a falha de uma (que volta ao objeto de antes)
+// não apaga a que já deu certo (M2), e um desfazer em voo só lê a pilha depois da entrada da edição (M2b).
+var filaDeEdicoes = Promise.resolve();
+
 // Muda o objeto e aplica; se o runtime recusar, volta ao objeto de antes e mostra o motivo.
 // `pilha`: a edição entra no histórico agora (as vivas entram por antesDaEdicaoViva).
-async function mudar(mudanca, completo, pilha) {
+function mudar(mudanca, completo, pilha) {
+  var vez = filaDeEdicoes.then(function () { return mudarAgora(mudanca, completo, pilha); });
+  filaDeEdicoes = vez.catch(function () {});
+  return vez;
+}
+
+async function mudarAgora(mudanca, completo, pilha) {
   var antes = JSON.stringify(efeito), motivo;
   mudanca();
   try {
@@ -160,6 +170,7 @@ async function andarHistorico(lado) {
   if (ocupadoHistorico) return;
   ocupadoHistorico = true;
   try {
+    await filaDeEdicoes; // uma edição em voo (pilha=true) põe a sua entrada na pilha antes de o desfazer lê-la (M2b)
     fecharEdicaoViva();
     var abrindo = emAbertura && emAbertura.minha === geracao ? emAbertura : null; // o desfazer supera este abrir: o "atual" é o de antes dele
     var texto = proximoEstado(historico, lado), atual = JSON.stringify(abrindo ? abrindo.efeito : efeito);
