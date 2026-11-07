@@ -44,6 +44,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-07-04-costuras-lote-b.md`](.ai/sessions/2026-11-07-04-costuras-lote-b.md) — **L0:** Mapa de 13 máquinas implícitas verificado (bugs: M1, M2, M4, M9); Lote B/M1 em c9516d1, checker APPROVE na rodada 1.
 
+- [`sessions/2026-11-07-05-costuras-lote-c.md`](.ai/sessions/2026-11-07-05-costuras-lote-c.md) — **L0:** Lote C (M4) em 5c735ce: `pointercancel` restaura o estado de antes do `pointerdown` na curva e no gradiente (inclui `ed.sel`); checker APPROVE na rodada 1.
+
 - [`sessions/2026-11-04-04-exports-e-glob.md`](.ai/sessions/2026-11-04-04-exports-e-glob.md) — **L0:** Teste de exports wasm nos dois sentidos e registro por glob (`6dc013c`); portão 63/63 após `414424e`.
 
 ## Procedimentos (`procedures/`)

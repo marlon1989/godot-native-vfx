@@ -16,10 +16,11 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 ## 1. Estado Terminal & Conquistas Reais
 - Workstream anterior `pendencias-pos-lows` `completed`: Lotes A (`437df5a`, faíscas 3D) e B (`bafc0b2`, `abrir()` em voo); memória em `69f3a08`. Detalhes em `.ai/sessions/2026-11-07-02-faiscas-3d.md` e `.ai/sessions/2026-11-07-03-lote-b-abrir.md`.
 - [reported] Portão após `bafc0b2`: desktop 65/65, web 1/1, check_rules 0 (rodado pelo maker e pelo checker-critical).
+- Lote C (M4) fechado em `5c735ce`: `pointercancel` encerra o arrasto da curva e do gradiente. Detalhes em `.ai/sessions/2026-11-07-05-costuras-lote-c.md`.
 
 ## 2. Trabalho In-Flight & Métricas
 - 2026-11-07: verificação (só leitura) de um mapa de 13 máquinas de estado implícitas, feito por outro agente e tratado como hipótese. O graphify localizou as funções, mas não modela variáveis (`path "vfx_seek" "paused"`: nó inexistente); toda costura foi confirmada lendo o arquivo. Nenhum código editado.
-- Lote B (M1) fechado em `c9516d1`; sem push. Próximo: após `/clear` e `/add` do usuário, apresentar a spec do Lote C (M4) e esperar aprovação.
+- Lotes B (`c9516d1`) e C (`5c735ce`) fechados; sem push. Próximo: após `/clear` e `/add` do usuário, apresentar a spec do Lote D (M2) e esperar aprovação.
 
 ### Resultado da verificação (costuras)
 | Máquina | Costura | Situação | Classe |
@@ -27,7 +28,7 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 | M1 | `abrir()` atropelado em `aplicar` | original corrigida em `bafc0b2` (`irPara`, `web/app.js:136-148`); restam as pendências do Lote B (abaixo) | bug (pendências) |
 | M2 | `mudar()` sem mutex | `web/app.js:82-97`: `editar` durante o `await carregarShaders()` de outro; o rollback `efeito = JSON.parse(antes)` apaga a segunda mudança; desfazer no meio lê a pilha antes do `empilharEstado` | bug |
 | M3 | `doisQuadros` com aba oculta | não trava: o rAF volta com a aba visível; atalho documentado em `web/app.js:74` | intencional (decisão do usuário) |
-| M4 | sem `onpointercancel` | `web/curva.js:82-84`, `web/gradiente.js:103-105` (timeline trata em `web/timeline.js:141`); na curva o ponto criado no `pointerdown` também fica | bug |
+| M4 | sem `onpointercancel` | `web/curva.js:82-84`, `web/gradiente.js:103-105` (timeline trata em `web/timeline.js:141`); na curva o ponto criado no `pointerdown` também fica | corrigido em `5c735ce` (Lote C) |
 | M6 | `vfx_seek` × `paused`, `tocando` sem fim, play antes do load | não reproduz: pause→seek→play continua do frame buscado (contrato de `src/vfx.h:224`); web e desktop só chamam `vfx_play(1)` (loop), o fim não é alcançável; sem efeito, `duration` 0 e o loop zera o frame | intencional / inalcançável |
 | M7 | shader antigo desenha com o erro do novo | `src/vfx_shader.c:207-226`, documentado | intencional (decisão do usuário) |
 | M8 | `cerr` de usuário persiste após `vfx_load_json` | `src/vfx_shader.c:127-146` e `:173-178`: descreve o fonte que segue no slot; só aparece se o efeito novo usa o shader | intencional |
@@ -40,8 +41,12 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 ### Lotes (um por vez, na ordem)
 - [x] **Lote B — M1** fechado em `c9516d1` (2026-11-07): `andarHistorico` usa `emAbertura.efeito` como `atual` quando o desfazer supera um `abrir()` gravado; testes `#12 Lote B C1` (mata o mutante sem `atualizarMarcador` em `web/app.js:147`) e `C2` (vermelho no HEAD). Maker Sonnet high, checker Sonnet high, APPROVE na rodada 1. [reported] node 26/26, check_rules 0, portão desktop + web exit 0 (maker e checker).
 - [ ] Pendência nova (LOW do checker, fora da spec, já existia): `fecharEdicaoViva()` no início de `andarHistorico` (`web/app.js:119-123`), com `pendente` de `a` e um `abrir()` em voo, compara com o `efeito` de `b` e pode empilhar o estado de `a`; o `abrir()` não fecha a edição viva. Candidato ao Lote D.
+- [ ] LOWs do checker do Lote C (fora da spec, pré-existentes; decidir com o usuário): `contextmenu` apagar parada, ou `cor`/`alfa` mudar, no meio de um arrasto já chama `aoMudar`, e um cancel depois restaura `ed.antes` anterior (UI diverge do modelo) (`web/curva.js:68-74`, `web/gradiente.js:77-91`); um segundo `pointerdown` de botão 0 durante o arrasto sobrescreve `ed.antes` (multitoque); sem teste do cancel após clicar num ponto existente.
+- [ ] Gradiente com 16 paradas (`MAX` em `paradas.js`): clique longe dos marcadores faz `adicionar()` devolver a mesma lista, `findIndex` dar -1, `ed.sel = ed.i = -1` e `sincronizarGradiente` ler `ed.p[-1][1]` (TypeError). Lido no código, não reproduzido.
+- [ ] `tests/test_low_c.js` com 486 linhas (> 450 da regra): a próxima adição extrai os testes de `pointercancel` e seus helpers para `tests/test_gestos.js` e registra no CMake.
+- Nota: `node --test tests/test_low_c.js` só passa com `VFX_PARSE_CHECK=build/desktop/parse_check.exe` definido, como o ctest.
 - (spec original) **Lote B — M1, pendências do `abrir()` em voo** (`web/app.js`, `tests/test_low_c.js`; checker): teste de ordem oposta ao de `tests/test_low_c.js:352` (o `aplicar` do `abrir()` termina antes do do `irPara`; mata o mutante sem o `atualizarMarcador()` de `web/app.js:147`); desfazer que supera `abrir()` já gravado não empilha o efeito de `b` no refazer de `a` (`web/app.js:164-165`). Fora da spec até decisão: dois `abrir()` com desfazer no meio; `irPara` superado por `irPara` recusado; `importarGodot` recusado com `abrir()` dentro do `aplicar`; `salvar()` na janela transitória do `irPara`.
-- [ ] **Lote C — gestos, M4** (`web/curva.js`, `web/gradiente.js`; checker): `onpointercancel` encerra o arrasto sem `aoMudar` e devolve os pontos de antes do `pointerdown`.
+- [x] **Lote C — gestos, M4** fechado em `5c735ce` (2026-11-07): `onpointercancel` encerra o arrasto sem `aoMudar` e devolve os pontos de antes do `pointerdown` (`ed.antes`); no gradiente também `ed.sel` (`ed.selAntes`) e os controles de cor/alfa (`sincronizarGradiente`), escopo extra aprovado pelo usuário. Maker Haiku high, checker Sonnet high, APPROVE na rodada 1. [measured] node 30/30 com `VFX_PARSE_CHECK`, check_rules 0, portão desktop 65/65 e web 1/1 exit 0 (rodado pelo orquestrador).
 - [ ] **Lote D — assíncrono web, M2** (`web/app.js`; checker): `mudar()` concorrente com outro `mudar()` ou com `andarHistorico()`. M3 fora (decisão do usuário).
 - [ ] **Lote F — erro visível do runtime, M9** (`src/vfx_screen.c`, `src/vfx_glow.c`, erro via `vfx_last_error`; checker-critical): fallback de 8 bits e glow desligado aparecem na barra de erro. M7 fora (decisão do usuário).
 - Lote E (transporte do runtime: M6, M11) removido: nenhuma costura confirmada como bug.
@@ -89,4 +94,8 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 - RESULT (após c9516d1, reportado pelo checker): node --test tests/test_low_c.js "26 pass, 0 fail"; check_rules 0 violações; portão desktop + web exit 0
 - RED (maker): C1 com mutante "actual: [ 'a.json', 'b.json *' ]"; C2 no HEAD "actual: efeito de b.json (duration 90, layers [shader onda])"
 - GRAPHIFY: explain localiza funções; path não acha variáveis (`No node matching 'paused' found.`)
+- COMMIT: 5c735ce (Lote C, M4, pointercancel); FILES: web/curva.js, web/gradiente.js, tests/test_low_c.js
+- COMMAND: VFX_PARSE_CHECK=build/desktop/parse_check.exe node --test tests/test_low_c.js; RESULT (medido, orquestrador): "tests 30", "pass 30", "fail 0"; check_rules "0 violações, 0 exceções usadas"
+- RESULT (após 5c735ce, medido): cmake --workflow --preset desktop "100% tests passed out of 65"; --preset web "100% tests passed out of 1"; exit 0 nos dois
+- RED (maker, reportado): 4 falhas e 26 passam no HEAD (TypeError cv.onpointercancel is not a function); ampliação do sel: "cor: volta à da parada que estava selecionada antes do pointerdown" actual '#808080' expected '#000000'
 </verbatim_residue>
