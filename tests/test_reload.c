@@ -1,5 +1,6 @@
 /* R1: recarga não herda estado (test-policy, regra 3), num contrato só para todas as camadas.
- * Para cada efeito B com camadas do corpus (sem camadas, só serve de A), duas histórias têm de dar o mesmo quadro, byte a byte, pelo caminho do main.c:
+ * Para cada efeito B com camadas do corpus (efeito sem camadas só serve de A), duas histórias
+ * têm de dar o mesmo quadro, byte a byte, pelo caminho do main.c:
  *   H2: carrega A (outro efeito), toca e desenha m quadros, carrega B sem seek (o frame fica) e desenha T quadros;
  *   H1: carrega B, toca, vai ao mesmo frame por seek e desenha T quadros.
  * O oráculo é o determinismo por seed: nenhuma fixture gravada. Usa GPU (SKIP só com VFX_ALLOW_GL_SKIP). */
@@ -61,18 +62,17 @@ static int load(const char *path)
     return rc == 0;
 }
 
-/* 1 se o JSON tem "layers" como array não vazio; falha (ok = 0) se o arquivo não ler ou não parsear. */
+/* 1 se o efeito tem camadas (layer_count > 0) pelo parser do produto; falha (ok = 0) com a mensagem do parser
+ * se o arquivo não ler ou não parsear. */
 static int tem_camadas(const char *path)
 {
+    static VfxEffect efeito;
+    char err[VFX_ERR_LEN] = "arquivo não lê";
     char *text = LoadFileText(path);
-    cJSON *root = text ? cJSON_Parse(text) : NULL;
+    int rc = text ? vfx_parse(text, &efeito, err, sizeof err) : -1;
     UnloadFileText(text);
-    check(root != NULL, "JSON do corpus não lê ou não parseia", path);
-    if (!root) return 0;
-    cJSON *layers = cJSON_GetObjectItemCaseSensitive(root, "layers");
-    int n = cJSON_IsArray(layers) ? cJSON_GetArraySize(layers) : 0;
-    cJSON_Delete(root);
-    return n > 0;
+    check(rc == 0, err, path);
+    return rc == 0 && efeito.layer_count > 0;
 }
 
 /* Põe no corpus os JSON do diretório com o prefixo; devolve quantos deles têm camadas. */
@@ -242,6 +242,9 @@ int main(void)
     if (!gpu_open("test_reload")) return SKIP_CODE;
     open_targets();
     load_shaders();
+    /* Mínimos de efeitos com camadas: vfx/ tem 4 (todos com camadas); 6g tem 9 imports, mas AoE e Projectile
+     * (import_Scenes_VFX_*) ficam sem camadas por fidelidade ao Godot, então 7. recarga tem trail3d.json e
+     * curto.json. Mudar a contagem exige mudar o mínimo de propósito. */
     check_minimo("vfx", add_dir("vfx", ""), 4);
     check_minimo("tests/fixtures/6g", add_dir("tests/fixtures/6g", "import_"), 7);
     check_minimo("tests/fixtures/recarga", add_dir("tests/fixtures/recarga", ""), 2); /* trail3d.json e curto.json */
