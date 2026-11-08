@@ -1,6 +1,6 @@
 /* Fase 6H-H1/H3, albedo e vértice em linear (GPU): a tabela de N1 conferida contra um oráculo do próprio teste (pow do
- * libm sobre os texels de bandas_h3.png, 256 px, sem redução pelo runtime), o teto do tint (1024, depois da 2a conversão: C-H3-07) e a igualdade do srgb com
- * e sem vertex_srgb. Em linear, H3 (dupla conversão). Sem GPU, SKIP. A tolerância da tabela é ±2 (TOL) e não aumenta; o
+ * libm sobre os texels de bandas_h3.png, 256 px, sem redução pelo runtime), o teto do tint (65504, o máximo do half float,
+ * depois da 2a conversão: C-H3-07), a faísca [5.5,3,2] vermelha (T-K1) e a igualdade do srgb com e sem vertex_srgb. Em linear, H3 (dupla conversão). Sem GPU, SKIP. A tolerância da tabela é ±2 (TOL) e não aumenta; o
  * oráculo e a tabela batem em ±0,5. */
 #include <math.h>
 #include <stdio.h>
@@ -23,14 +23,15 @@
 #define COR_DO_TESTE_8 "\"color\":[8,8,8,1],\"material\":{\"texture\":\"testes/bandas_h3.png\",\"blend\":\"add\",\"cull\":\"disabled\",\"vertex_srgb\":true}"
 #define COR_DO_TESTE_16 "\"color\":[16,16,16,1],\"material\":{\"texture\":\"testes/bandas_h3.png\",\"blend\":\"add\",\"cull\":\"disabled\",\"vertex_srgb\":true}"
 #define COR_PRETA "\"color\":[0,0,0,1],\"material\":{\"texture\":\"testes/bandas_h3.png\",\"blend\":\"add\",\"cull\":\"disabled\",\"vertex_srgb\":true}"
+#define COR_FAISCA "\"color\":[5.5,3,2,1],\"material\":{\"texture\":\"testes/bandas_h3.png\",\"blend\":\"add\",\"cull\":\"disabled\",\"vertex_srgb\":true}"
 
 /* Posições (x, y = centro) de quatro faixas de bandas_h3.png (256 px, esticada no quad de 1024): 255, 120, 31 e 12. */
 static const int RAIOS[RADIOS] = {128, 384, 640, 896};
 /* Tabela: (R, G, B) por raio e modo. O cinza dos raios é o RGB = alfa da textura (faixa de bandas_h3.png; a Beam01 é reduzida a 512 px pelo load_3d e não serve de oráculo). srgb é o do H1; os dois
- * linear são o H3 (C-H3-04: s2l(rgb) × base × alfa, com teto 1024 no vertex_srgb), calculados por canal_ref deste teste. */
+ * linear são o H3 (C-H3-04: s2l(rgb) × base × alfa, com teto 65504 no vertex_srgb), calculados por canal_ref deste teste. */
 static const int TABELA[MODOS][RADIOS][3] = {
     {{255, 255, 255}, {253, 170, 113}, {17, 11, 8}, {3, 2, 1}},
-    {{255, 255, 255}, {255, 255, 255}, {255, 215, 75}, {117, 75, 21}},
+    {{255, 255, 255}, {255, 255, 255}, {255, 215, 75}, {217, 75, 21}},
     {{255, 255, 255}, {255, 255, 177}, {67, 40, 22}, {17, 7, 3}},
 };
 static const double COR[3] = {4.5, 3, 2}; /* cor de MAT_BEAM */
@@ -73,15 +74,18 @@ static double tint_ref(double cor)
 static double base_ref(double cor) { return s2l_ref(cor > 0 ? (cor > 8 ? 8 : cor) : 0); }
 
 /* Canal em [0, 1] com albedo rgb, alfa a e cor da camada. srgb: rgb × tint × a. Linear (C-H3-04): s2l(rgb) × tint × a, com
- * tint = base (vertex_srgb false) ou min(s2l(base), 1024) (vertex_srgb true, C-H3-07). */
+ * tint = base (vertex_srgb false) ou min(s2l(base), 65504) (vertex_srgb true, C-H3-07: o máximo do half float). */
 static double canal_ref(double rgb, double a, double cor, int modo)
 {
     double tint;
     if (modo == 0) return clamp01(rgb * tint_ref(cor) * a);
     tint = base_ref(cor);
-    if (modo == 1) tint = fmin(s2l_ref(tint), 1024.0);
+    if (modo == 1) tint = fmin(s2l_ref(tint), 65504.0);
     return l2s_ref(s2l_ref(rgb) * tint * a);
 }
+
+/* T-K1, oráculo sem teto (como o Godot): o valor linear antes do encode, s2l(rgb) × s2l(base) × alfa. */
+static double lin_sem_teto(double rgb, double a, double cor) { return s2l_ref(rgb) * s2l_ref(base_ref(cor)) * a; }
 
 /* Cena de um JSON com a câmera de N1: o efeito no frame 0 sobre preto, pós para 8 bits, na ordem da tela. */
 static Image render(const char *json)
@@ -145,9 +149,10 @@ static int test_tabela(void)
     return ok_modo;
 }
 
-/* Teto (C-H1-03, H3): a cor-base linear é s2l(8) = 131,4 e o tint vertex_srgb é min(s2l(131,4), 1024) = 1024, não 8 nem
- * 107 061: no raio 430 (alfa 12/255), [8,8,8] dá o valor de 1024 e não o de 8. [16,16,16] tem o mesmo pixel de [8,8,8]
- * (o teto da cor da camada), e [0,0,0] dá preto. */
+/* Teto (C-H1-03, H3): a cor-base linear é s2l(8) = 131,4 e o tint vertex_srgb é min(s2l(131,4), 65504) = 65504. No raio 896
+ * (alfa 12/255) o oráculo dá 255: um teto de 1024 daria 117 e o tint 131,4 (sem a 2a conversão), 42. Com bandas_h3.png o 65504
+ * não se separa de 107 061 (os dois saturam): quem separa é R7 em test_linear_color (alfa 3/255). [16,16,16] tem o pixel de
+ * [8,8,8] (o teto da cor da camada; o caso sem saturar é R5/R6), e [0,0,0] dá preto. */
 static int test_teto(void)
 {
     char json[1200];
@@ -165,7 +170,7 @@ static int test_teto(void)
     p16 = px(b, RAIOS[3], CENTRO);
     p0 = px(z, RAIOS[3], CENTRO);
     ok_teto = fabs(p8.r - ref8) <= TOL && fabs(p8.g - ref8) <= TOL && fabs(p8.b - ref8) <= TOL;
-    ck(ok_teto, "T-H1-N2 [8,8,8] no raio 430 segue o tint de H3 (teto 1024), não 8");
+    ck(ok_teto, "T-H1-N2 [8,8,8] no raio 896 segue o tint de H3 (teto 65504), não 1024 nem 8");
     if (!ok_teto) printf("  obtido (%d,%d,%d), oráculo %.2f\n", p8.r, p8.g, p8.b, ref8);
     ck(p16.r == p8.r && p16.g == p8.g && p16.b == p8.b, "T-H1-N2 [16,16,16] tem o pixel de [8,8,8] (teto do byte)");
     ck(p0.r == 0 && p0.g == 0 && p0.b == 0, "T-H1-N2 cor [0,0,0] dá preto");
@@ -174,6 +179,40 @@ static int test_teto(void)
     UnloadImage(b);
     UnloadImage(z);
     return ok_teto;
+}
+
+/* T-K1: R/G linear do pixel (decodificado com s2l) numa faixa de ±TOL bytes por canal; 1 = contém a razão do oráculo. */
+static int razao_casa(Color p, double razao_ref)
+{
+    double lo = s2l_ref((p.r - TOL) / 255.0) / s2l_ref((p.g + TOL) / 255.0);
+    double hi = s2l_ref(fmin(p.r + TOL, 255) / 255.0) / s2l_ref((p.g - TOL) / 255.0);
+    if (lo <= razao_ref && razao_ref <= hi) return 1;
+    printf("  R/G linear do pixel em [%.2f, %.2f], oráculo %.2f\n", lo, hi, razao_ref);
+    return 0;
+}
+
+/* T-K1 (C-H3-07, teto 65504): a faísca [5.5,3,2] com vertex_srgb fica vermelha como no Godot. Sem teto, o tint é
+ * s2l(s2l(5,5)) = 12 610 e s2l(s2l(3)) = 405,9 (R/G = 31); um teto de 1024 deixa R/G = 2,5 (amarela). Em bandas_h3.png o R
+ * satura em todas as faixas (12 610 × s2l(12/255) × 12/255 = 2,18 > 1), então o ponto é o de alfa mais baixo (raio 896): o
+ * R é 255 e o G, 75; a razão do pixel é a do oráculo com a saturação do encode, min(R lin, 1) / G lin = 14,2. */
+static int test_faisca(void)
+{
+    char json[1200];
+    Image img;
+    Color p, t = texel(RAIOS[3]);
+    double lr = lin_sem_teto(t.r / 255.0, t.a / 255.0, 5.5), lg = lin_sem_teto(t.g / 255.0, t.a / 255.0, 3.0);
+    double r = 255.0 * l2s_ref(lr), g = 255.0 * l2s_ref(lg);
+    int ok_px, ok_razao;
+    snprintf(json, sizeof json, CABECA, LINEAR, COR_FAISCA);
+    img = render(json);
+    p = px(img, RAIOS[3], CENTRO);
+    UnloadImage(img);
+    ok_px = fabs(p.r - r) <= TOL && fabs(p.g - g) <= TOL;
+    if (!ok_px) printf("  obtido (%d,%d), oráculo (%.2f,%.2f)\n", p.r, p.g, r, g);
+    ck(ok_px, "T-K1 faísca [5.5,3,2] vertex_srgb no raio 896: R e G do oráculo sem teto (±2)");
+    ok_razao = razao_casa(p, fmin(lr, 1.0) / fmin(lg, 1.0));
+    ck(ok_razao, "T-K1 faísca [5.5,3,2]: R/G linear do pixel é a do oráculo sem teto (com a saturação do encode)");
+    return ok_px && ok_razao;
 }
 
 /* Tira de 640x360 de um JSON (frames 0 e 12, ..., 48), em PNG; o buffer é copiado porque a tira seguinte o troca. */
@@ -226,6 +265,7 @@ int main(void)
     ck(beam.data != NULL && beam.width == 256 && beam.height == 256, "bandas_h3.png 256x256 para o oráculo");
     test_tabela();
     test_teto();
+    test_faisca();
     test_srgb_sem_efeito();
     ck(!carga_falhou, "todas as cargas do teste foram aceitas");
     UnloadImage(beam);

@@ -23,5 +23,5 @@ R6 padrao_vtx_true 131 131 131
 R6 padrao_vtx_false 190 190 190
 R6 portado_vtx_true 190 190 190
 R6 portado_vtx_false 190 190 190
-R7 padrao_vtx_true 207 207 207
-R7 padrao_vtx_false 80 80 80
+R7 padrao_vtx_true 182 182 182
+R7 padrao_vtx_false 3 3 3

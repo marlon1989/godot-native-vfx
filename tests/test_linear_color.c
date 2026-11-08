@@ -37,7 +37,7 @@ static const Linha LINHAS_IN[LINHAS] = {
     {"R4", {1.7, 2.3, 3.4}, {255, 255, 255}, 255, 255},
     {"R5", {8, 8, 8}, {1, 1, 1}, 255, 255},
     {"R6", {16, 16, 16}, {1, 1, 1}, 255, 255},
-    {"R7", {8, 8, 8}, {255, 255, 255}, 255, 2},
+    {"R7", {8, 8, 8}, {255, 255, 255}, 3, 2}, /* tint 107 061 > 65504; 65504 x s2l(2/255) x 3/255 < 1: o teto aparece */
 };
 static const char *const MODO_NOME[MODOS] = {"padrao_vtx_true", "padrao_vtx_false", "portado_vtx_true", "portado_vtx_false"};
 
@@ -77,7 +77,7 @@ static float pixel_ref(const Linha *l, int c, int modo)
 {
     float tint = s2l_c(clamp8((float)l->cor[c])) * (l->rampa[c] / 255.0f);
     float alb = s2l_c(l->tex / 255.0f), a = l->alfa / 255.0f;
-    if (modo == PADRAO_TRUE) tint = fminf(s2l_c(tint), 1024.0f);
+    if (modo == PADRAO_TRUE) tint = fminf(s2l_c(tint), 65504.0f); /* C-H3-07: máximo do half float */
     return 255.0f * l2s_c(alb * tint * a);
 }
 

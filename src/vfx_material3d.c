@@ -25,8 +25,8 @@ static const char *HDR_SRC =
 "}\n";
 #define HDR_LIN_SLOT "__vfx_hdr_lin" /* o mesmo material em linear (H1): outro fonte, mesmo papel */
 /* Linear (H3, C-H3-04): o tint é u_hdr (cor-base, s2l da cor da camada) × colDiffuse × fragColor (rampa no vértice). Com
- * vertex_srgb (u_vtx), a 2a conversão entra e o tint tem teto VFX_TINT_MAX (C-H3-07: s2l(131,4) = 107 061 > 65504, que o
- * half float não guarda). O albedo (textura sRGB) vai para linear. O alfa nunca converte. */
+ * vertex_srgb (u_vtx), a 2a conversão entra e o tint tem teto VFX_TINT_MAX = 65504, o máximo do half float (C-H3-07:
+ * s2l(131,4) = 107 061 > 65504, que o half float não guarda). O albedo (textura sRGB) vai para linear. O alfa nunca converte. */
 static const char *HDR_LIN_SRC =
 "precision highp float;\n"
 "in vec2 fragTexCoord;\n"
@@ -36,7 +36,7 @@ static const char *HDR_LIN_SRC =
 "uniform vec4 colDiffuse;\n"
 "uniform float u_vtx;\n"
 "uniform vec3 u_hdr;\n"
-"const float VFX_TINT_MAX = 1024.0;\n"
+"const float VFX_TINT_MAX = 65504.0;\n"
 "float s2l1(float x) {\n"
 "  x = x > 0.0 ? x : 0.0;\n"
 "  return x < 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4);\n"

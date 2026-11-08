@@ -11,7 +11,7 @@ Uso: python gen_h3.py > h3_tabela.txt
 import sys
 
 HDR_SCALE = 8.0       # teto da cor da camada (canal sRGB), VFX_HDR_SCALE
-TINT_MAX = 1024.0     # teto do tint do shader padrao linear (apos a 2a conversao)
+TINT_MAX = 65504.0    # teto do tint do shader padrao linear (apos a 2a conversao): maximo do half float
 
 def s2l(x):
     x = max(x, 0.0)
@@ -54,7 +54,8 @@ ROWS = [  # (nome, cor, rampa bytes, alfa byte)
     ("R4", (1.7, 2.3, 3.4), (255, 255, 255), 255), # GroundMarkBright perto do pico da rampa: tudo satura
     ("R5", (8.0, 8.0, 8.0), (1, 1, 1), 255),       # teto 8 + rampa minima
     ("R6", (16.0, 16.0, 16.0), (1, 1, 1), 255),    # 16 == 8 (teto da cor da camada)
-    ("R7", (8.0, 8.0, 8.0), (255, 255, 255), 255), # textura cinza 2/255 (sprites/testes/hdr_quase_preto.png): so o TINT_MAX aparece
+    ("R7", (8.0, 8.0, 8.0), (255, 255, 255), 3),   # textura cinza 2/255 (sprites/testes/hdr_quase_preto.png) e alfa 3: tint de
+                                                    # s2l(131,4) = 107 061 > TINT_MAX, e 65504 x 2/255 lin x 3/255 < 1 (nao satura)
 ]
 TEX_B = {"R7": 2}                                  # byte sRGB do albedo (quad branco = 255)
 MODES = [("padrao_vtx_true", True, "padrao"), ("padrao_vtx_false", False, "padrao"),
