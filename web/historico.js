@@ -1,0 +1,36 @@
+// Histórico de desfazer e refazer (máquina MH): a pilha `historico`, a trava `ocupadoHistorico`, limparHistorico,
+// andarHistorico e andarAgora. Carregado antes de app.js (script clássico: as variáveis `var` são globais, como em
+// edicao_viva.js). Quem chama: app.js (abrir, novo, importarGodot e as teclas). andarAgora usa irPara (app.js) e
+// fecharEdicaoViva (edicao_viva.js); limparHistorico zera fechamento e pendente, que são globais de edicao_viva.js.
+
+var historico = novoHistorico(), ocupadoHistorico = false;
+
+// Efeito novo ou carregado: a pilha começa vazia.
+function limparHistorico() {
+  clearTimeout(fechamento);
+  fechamento = null;
+  pendente = null;
+  historico = novoHistorico();
+}
+
+// Desfazer e refazer: o topo da pilha vira o efeito e só então sai dela (o atual vai para a outra pilha).
+// Uma por vez: enquanto uma aplica, a tecla seguinte é ignorada. Entra na fila de edições: nenhuma edição aplica no meio (M2b).
+async function andarHistorico(lado) {
+  if (ocupadoHistorico) return;
+  ocupadoHistorico = true;
+  try {
+    var vez = filaDeEdicoes.then(function () { return andarAgora(lado); });
+    filaDeEdicoes = vez.catch(function () {});
+    await vez;
+  } finally {
+    ocupadoHistorico = false;
+  }
+}
+
+// Na vez do desfazer na fila: uma edição em voo (pilha=true) já pôs a sua entrada na pilha antes de a pilha ser lida.
+async function andarAgora(lado) {
+  fecharEdicaoViva();
+  var abrindo = emAbertura && emAbertura.minha === geracao ? emAbertura : null; // o desfazer supera este abrir: o "atual" é o de antes dele
+  var texto = proximoEstado(historico, lado), atual = JSON.stringify(abrindo ? abrindo.efeito : efeito);
+  if (texto !== null && await irPara(texto)) andarEstado(historico, lado, atual);
+}

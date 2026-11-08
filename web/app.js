@@ -6,7 +6,6 @@ var efeito = null, salvo = "", ARQUIVO = null, tocando = true, folhas = [], shad
 var selecionada = -1; // camada selecionada (índice) ou -1
 var geracao = 0; // #12: só a última recarga de abrir entrega o resultado (a de shaders usa geracaoShaders, em carga_shaders.js)
 var emAbertura = null; // o abrir() que já gravou ARQUIVO e salvo e ainda não terminou: guarda os de antes (anterior)
-var historico = novoHistorico(), ocupadoHistorico = false;
 var efeitoDoPainel = null; // o efeito que o painel e a timeline mostram; null antes do primeiro aplicar completo
 var barraDeErro = document.getElementById("erro");
 // Mesmo nome que o servidor aceita: minúsculas (o NTFS ignora a caixa) e fora dos nomes de dispositivo do Windows.
@@ -122,14 +121,6 @@ function fecharNaFila() {
   filaDeEdicoes = filaDeEdicoes.then(fecharEdicaoViva);
 }
 
-// Efeito novo ou carregado: a pilha começa vazia.
-function limparHistorico() {
-  clearTimeout(fechamento);
-  fechamento = null;
-  pendente = null;
-  historico = novoHistorico();
-}
-
 // Aplica um texto de efeito; se o runtime recusar, volta ao efeito de antes e mostra o motivo.
 async function irPara(texto) {
   var abrindo = emAbertura && emAbertura.minha === geracao ? emAbertura : null; // um abrir() que já gravou ARQUIVO e salvo
@@ -152,28 +143,6 @@ async function irPara(texto) {
   if (!restaurou) remontarPainel(); // o painel de antes já não vale (mesmo se o restauro falhou): a guarda não pode travar as edições
   mostrar(motivo);
   return false;
-}
-
-// Desfazer e refazer: o topo da pilha vira o efeito e só então sai dela (o atual vai para a outra pilha).
-// Uma por vez: enquanto uma aplica, a tecla seguinte é ignorada. Entra na fila de edições: nenhuma edição aplica no meio (M2b).
-async function andarHistorico(lado) {
-  if (ocupadoHistorico) return;
-  ocupadoHistorico = true;
-  try {
-    var vez = filaDeEdicoes.then(function () { return andarAgora(lado); });
-    filaDeEdicoes = vez.catch(function () {});
-    await vez;
-  } finally {
-    ocupadoHistorico = false;
-  }
-}
-
-// Na vez do desfazer na fila: uma edição em voo (pilha=true) já pôs a sua entrada na pilha antes de a pilha ser lida.
-async function andarAgora(lado) {
-  fecharEdicaoViva();
-  var abrindo = emAbertura && emAbertura.minha === geracao ? emAbertura : null; // o desfazer supera este abrir: o "atual" é o de antes dele
-  var texto = proximoEstado(historico, lado), atual = JSON.stringify(abrindo ? abrindo.efeito : efeito);
-  if (texto !== null && await irPara(texto)) andarEstado(historico, lado, atual);
 }
 
 async function buscarJson(url) {
