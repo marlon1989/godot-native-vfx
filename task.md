@@ -5,7 +5,7 @@ from_agent: claude-haiku-5-5
 consolidated_by: agent (claude-haiku-5-5, /compact)
 updated_at: 2026-11-08
 claim_policy: offer_not_claim
-last_commit: 84bf0d6
+last_commit: e88543d
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -39,13 +39,14 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [x] Lote S1 (instrumentação de `tests/test_strip.c`: relatório com tamanhos, IHDR, pixels, count e hash de `sim(0)` e PNGs em `build/desktop`; asserção de bytes intacta) — `f13c66f` — checker APPROVE rodada 1 — `.ai/sessions/2026-11-08-03-lote-s1-strip.md`
 - [measured] portão após `f13c66f`: desktop exit 0 (ctest 73/73); web exit 0; check_rules "0 violações, 0 exceções usadas" (orquestrador).
 - [x] Lote G1 (`novo()` volta ao estado de antes quando o runtime recusa; testes em `tests/test_novo_restaura.js`) — `84bf0d6` — checker APPROVE rodada 1 — `.ai/sessions/2026-11-08-04-lote-g1-novo.md`
+- [x] Lote G2 (SSE de shader com 404: `aoMudarEmDisco` remonta o painel e mostra o erro; teste `G2:` em `tests/test_low_c.js`) — `e88543d` — checker APPROVE rodada 1 — `.ai/sessions/2026-11-08-05-lote-g2-sse-shader.md`
 - [reported] portão após `84bf0d6` (maker e checker; não rodado pelo orquestrador no `/compact`): desktop 74/74 exit 0; web exit 0; check_rules 0 violações.
 - Lote E removido (nenhuma costura confirmada). M2b corrigida em `081015e`; M5 sem bug.
 - Branch: `gemini` apagada (já mesclada); trabalho agora em `master` (fast-forward até `fc8940b`).
 - Memória: `/reflect` em `c7663bb`; `/compact` anterior em `fc8940b`; este `/compact` (commit de memória a seguir, não commitado ainda).
 
 ## 2. Trabalho In-Flight & Métricas
-- Nenhum lote em voo. Lote G1 fechado em `84bf0d6`. Pendente aprovado: G2 (`aoMudarEmDisco` sem `catch` no `carregarShaders`, `web/app.js:187-193`): spec APROVADA, NÃO iniciada (sem maker, sem código); ordem aprovada G1 depois G2; checker (`checker`). Só com `/clear` e `/add` antes.
+- Nenhum lote em voo. Lote G2 fechado em `e88543d`. Próximo aprovado na ordem: G3 (`deslocar`/`remover` mudam `selecionada` antes), spec ainda não escrita; checker (`checker`). Só com `/clear` e `/add` antes.
 - Extrações G0 (MS, MV, MH, MF, MA) fechadas; MP e MT ficam em `app.js`. Regra de checker: `checker` ou `checker-critical` conforme o risco. Molde: C1 caracterização antes (rota `oraculo`), C2 extração (rota `js`), harnesses só ganham o arquivo na lista.
 - Linhas do inventário abaixo são do `app.js` de `5ed5b23`; depois de `f461840` e `8120cb2` o arquivo tem ~427 linhas. Reconferir antes de cada spec.
 - Inventário pelo graphify só achou funções (gotcha confirmado); estado lido em `web/app.js` completo.
@@ -84,7 +85,7 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 
 ## 3. Próximos Passos & Instruções Condicionais
 ### Próxima ação (condicional)
-- [ ] Lote G2 (`aoMudarEmDisco` sem `catch` em `carregarShaders`, `web/app.js:187-193`): spec aprovada, não iniciada. Só depois de `/clear` e `/add`.
+- [ ] Lote G3 (`deslocar`/`remover` mudam `selecionada` antes): spec não escrita. Só depois de `/clear` e `/add`.
 - Fim de cada lote: `/compact`, depois parar e pedir `/clear` e `/add`.
 
 ### Fidelidade AoE × Godot (2026-11-08, depois do Lote K)
@@ -168,6 +169,7 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - RESULT (medido pelo orquestrador): "[ok] Command completed successfully (no errors)" + "desktop exit=0"; web "exit=0" (aviso de GRAPHICS_API do raylib, não erro); check_rules "0 violações, 0 exceções usadas"
 - RESULT (reportado, maker): "ℹ tests 8 / ℹ pass 8 / ℹ fail 0" no C1 antes e depois da extração; mutantes mortos: remover `emAbertura = anterior`; remover a guarda de restauração (caso e3)
 - PRÉ-EXISTENTE (não regressão): `node --test tests/*.js` solto dá 12 falhas por `parse_check` ausente e `build/web` velho (test_godot_*, test_web.js, wasm_paridade, 2 casos de test_low_c.js); o mesmo 2 casos falham no HEAD antes do lote
+- COMMIT: e88543d (Lote G2, SSE de shader com 404; FILES: web/app.js, tests/test_low_c.js); RESULT (reportado, checker): APPROVE rodada 1; RESULT (medido pelo orquestrador): desktop exit=0, web exit=0, check_rules "0 violações, 0 exceções usadas"; JS 92/92 nos módulos afetados
 - COMMIT: 84bf0d6 (Lote G1, `novo()` volta ao estado de antes quando o runtime recusa); FILES: web/app.js, tests/test_novo_restaura.js
 - [measured pelo orquestrador] git status antes do commit: "M web/app.js", "?? tests/test_novo_restaura.js"; git log -1 --oneline: 84bf0d6
 - RESULT (reportado, maker): RED no HEAD "pass 1 / fail 3" (shaders/onda.fs 404 no efeito de antes); GREEN test_novo_restaura "pass 4/4"; mutante sem restauração "pass 1 / fail 3"

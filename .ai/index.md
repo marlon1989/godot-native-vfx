@@ -73,6 +73,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-08-04-lote-g1-novo.md`](.ai/sessions/2026-11-08-04-lote-g1-novo.md) — **L0:** Lote G1 (`novo()` restaura quando o runtime recusa) em `84bf0d6`; test_novo_restaura 4 casos; checker APPROVE rodada 1; G2 pendente.
 
+- [`sessions/2026-11-08-05-lote-g2-sse-shader.md`](.ai/sessions/2026-11-08-05-lote-g2-sse-shader.md) — **L0:** Lote G2 em `e88543d`: `aoMudarEmDisco` remonta o painel e mostra o erro de um 404 de shader; teste `G2:` em `test_low_c.js`; checker APPROVE rodada 1; G3 pendente.
+
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
 
