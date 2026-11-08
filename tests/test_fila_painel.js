@@ -423,6 +423,7 @@ test("C3 restauro que falha: a camada que o painel refeito captura é a do efeit
 test("C4 restauro que falha: a selecionada que sai da faixa do efeito restaurado fica válida", async () => {
   const h = harness(efeitoJson([SHADER]));
   espiarPainel(h);
+  h.ctx.selecionada = 5; // fora da faixa já antes da edição: o restauro devolve 5 e o clamp de remontarPainel leva a -1
   const pe = h.ctx.editar(() => { h.ctx.efeito.layers.push(FLASH); h.ctx.efeito.layers[0].shader = "quebrado"; h.ctx.selecionada = 1; });
   await esperar();
   h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));   // a edição: o shader "quebrado" dá 404

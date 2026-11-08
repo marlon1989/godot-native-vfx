@@ -23,7 +23,7 @@ function mudar(mudanca, completo, pilha) {
 // mudanca fechou (editar) já entrou na pilha, então pendente é null; a que mudanca abriu (editarLeve) guarda o estado de
 // antes dela. Vivas não começam no meio de mudanca (é síncrona), então nenhuma começou em voo que precise ser ajustada.
 async function mudarAgora(mudanca, completo, pilha) {
-  var antes = JSON.stringify(efeito), motivo, base;
+  var antes = JSON.stringify(efeito), selAntes = selecionada, motivo, base;
   vivasEmVoo = [];
   try {
     mudanca();
@@ -38,6 +38,7 @@ async function mudarAgora(mudanca, completo, pilha) {
     motivo = e.message;
   }
   efeito = JSON.parse(antes);
+  selecionada = selAntes; // a seleção que a edição mexeu volta junto com o objeto
   if (base !== undefined && pendente !== base) pendente = antes; // a viva que começou em voo tem o estado de A: o de antes de A entra no seu lugar
   vivasEmVoo.forEach(function (refazer) { refazer(efeito); });
   vivasEmVoo = null;

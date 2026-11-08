@@ -116,3 +116,36 @@ test("viva em curso quando uma mudança lança: a viva fecha com a seed de antes
   assert.equal(h.ctx.efeito.seed, 5, "a mudança que falhou volta à seed 5, que a viva A deixou");
   assert.equal(h.ctx.barraDeErro.textContent, "falha na mudança", "a barra mostra o motivo");
 });
+
+// G3: deslocar/remover mexem na selecionada junto com a edição; se a guarda ignora ou o runtime recusa, ela não sai do lugar.
+test("G3 deslocar com edição que dá certo: a selecionada acompanha a camada movida", async () => {
+  const h = harness(efeitoJson([SHADER, FLASH]));
+  h.ctx.selecionada = 0;
+  h.ctx.acoesDaTimeline.deslocar(0, 1);
+  await drenar(h);
+  assert.equal(h.ctx.efeito.layers[1].type, "shader", "a camada foi movida");
+  assert.equal(h.ctx.selecionada, 1, "a selecionada acompanha a camada movida");
+});
+
+test("G3 deslocar com abrir em voo (a guarda ignora a edição): a selecionada não muda", async () => {
+  const h = harness(efeitoJson([SHADER, FLASH]));
+  h.ctx.selecionada = 0;
+  h.ctx.efeitoDoPainel = {}; // o painel ainda é de outro efeito: mudar() não aplica
+  h.ctx.acoesDaTimeline.deslocar(0, 1);
+  await drenar(h);
+  assert.equal(h.ctx.efeito.layers[0].type, "shader", "o efeito não mudou");
+  assert.equal(h.ctx.selecionada, 0, "a seleção fica: a edição não foi aplicada");
+});
+
+test("G3 remover com o runtime recusando: a selecionada volta à camada de antes", async () => {
+  const h = harness(efeitoJson([FLASH, SHADER]));
+  h.ctx.selecionada = 1;
+  const pe = h.ctx.acoesDaTimeline.remover(0);
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));   // a edição: o shader "onda" dá 404
+  await esperar();
+  h.fila.splice(0).forEach((p) => p.ok(resposta("fonte")));     // o restauro: "onda" carrega
+  await h.ctx.filaDeEdicoes; // remover não retorna a promessa: espera a fila, com o restauro
+  assert.equal(h.ctx.efeito.layers.length, 2, "o efeito de antes tem as duas camadas");
+  assert.equal(h.ctx.selecionada, 1, "a seleção volta à camada de antes, não à que subiu de posição");
+});

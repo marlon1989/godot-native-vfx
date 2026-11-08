@@ -247,13 +247,18 @@ var acoesDaTimeline = {
   },
   buscar: buscar,
   mover: function (i, start) { editar(function () { efeito.layers[i].start = start; }); },
+  // A seleção muda dentro da edição: se a guarda ignorar a edição ou o runtime recusar, ela não sai do lugar.
   deslocar: function (i, delta) {
-    selecionada = selecaoAposDeslocar(selecionada, i, delta);
-    editar(function () { efeito.layers.splice(i + delta, 0, efeito.layers.splice(i, 1)[0]); });
+    editar(function () {
+      selecionada = selecaoAposDeslocar(selecionada, i, delta);
+      efeito.layers.splice(i + delta, 0, efeito.layers.splice(i, 1)[0]);
+    });
   },
   remover: function (i) {
-    selecionada = selecaoAposRemover(selecionada, i);
-    editar(function () { efeito.layers.splice(i, 1); });
+    editar(function () {
+      selecionada = selecaoAposRemover(selecionada, i);
+      efeito.layers.splice(i, 1);
+    });
   },
   adicionar: function (tipo) {
     // Dentro da vez da fila: o índice é lido depois do push, e uma edição em voo antes dela já está no efeito.
