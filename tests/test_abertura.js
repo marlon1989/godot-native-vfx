@@ -1,0 +1,202 @@
+// Caracterização de abrir() (a máquina de abertura de arquivo): o que uma abertura bem-sucedida, recusada pelo servidor,
+// com JSON inválido, recusada pelo runtime ou superada por outra deixa no estado. Carrega os scripts de web/ na ordem das
+// tags <script src> do shell.html (lido aqui), para seguir valendo quando a função mudar de arquivo sem mudar este teste.
+// Os textos esperados de `salvo` e do runtime são literais (formato canônico de serializar), não a saída de canonico().
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const WEB = path.join(__dirname, "..", "web");
+const esperar = () => new Promise((r) => setImmediate(r));
+
+function scriptsDoShell() {
+  const html = fs.readFileSync(path.join(WEB, "shell.html"), "utf8");
+  const lista = [...html.matchAll(/<script\s+src="([^"]+)"\s*>\s*<\/script>/g)].map((m) => m[1]);
+  assert.ok(lista.length > 0, "shell.html sem <script src>");
+  return lista;
+}
+
+// Textos de efeito como o servidor os entrega (compactos, fora do formato canônico).
+const JSON_A = JSON.stringify({ id: "a", duration: 30, seed: 1, layers: [] });
+const JSON_B = JSON.stringify({ id: "b", duration: 90, seed: 1, layers: [] });
+const JSON_C = JSON.stringify({ id: "c", duration: 45, seed: 1, layers: [] });
+const JSON_B_SHADER = JSON.stringify({ id: "b", duration: 90, seed: 1, layers: [{ type: "shader", start: 0, shader: "onda" }] });
+// Formato canônico (serializar): o que `salvo` e o runtime recebem.
+const SALVO_A = '{\n  "id": "a",\n  "duration": 30,\n  "seed": 1,\n  "layers": []\n}';
+const SALVO_B = '{\n  "id": "b",\n  "duration": 90,\n  "seed": 1,\n  "layers": []\n}';
+const SALVO_C = '{\n  "id": "c",\n  "duration": 45,\n  "seed": 1,\n  "layers": []\n}';
+const SALVO_B_SHADER = '{\n  "id": "b",\n  "duration": 90,\n  "seed": 1,\n  "layers": [\n    {\n      "type": "shader",\n      "start": 0,\n      "shader": "onda"\n    }\n  ]\n}';
+
+// fetch só responde quando o teste manda (h.fila). vfx_load_json recusa se h.recusar disser; erro = motivo do runtime.
+function harness() {
+  const h = { fila: [], carregados: [], shaders: [], limpezas: 0, erro: "", recusar: () => false, elementos: {} };
+  const el = () => ({ style: {}, options: [], hidden: false, value: "", textContent: "", append(o) { this.options.push(o); } });
+  h.ctx = {
+    setTimeout, clearTimeout, requestAnimationFrame: (cb) => cb(),
+    fetch: (url) => new Promise((ok) => h.fila.push({ url, ok })),
+    document: { getElementById: (id) => (h.elementos[id] ||= el()), querySelectorAll: () => [], addEventListener() {} },
+    window: {}, EventSource: class {}, Option: class { constructor(t, v) { this.textContent = t; this.value = v; } },
+    Module: { ccall(nome, _tipo, _args, v) {
+      if (nome === "vfx_load_json") { h.carregados.push(v[0]); if (h.recusar(v[0])) return 1; }
+      if (nome === "vfx_load_shader") h.shaders.push([v[0], v[1]]);
+      return nome === "vfx_last_error" ? h.erro : 0;
+    } },
+  };
+  vm.createContext(h.ctx);
+  for (const f of scriptsDoShell()) vm.runInContext(fs.readFileSync(path.join(WEB, f), "utf8"), h.ctx, { filename: f });
+  // Stubs da página (painel e timeline desenham no DOM; o teste não os exercita). Depois da carga: os scripts os definem.
+  Object.assign(h.ctx, { montarPainel() {}, montarTimeline() {}, marcarCampo() {}, abrirSecoes() {}, rolarAte() {} });
+  h.ctx.limparHistorico = () => { h.limpezas++; };
+  return h;
+}
+
+// Estado de partida: efeito A aberto como a.json, salvo = A, seleção na camada 1.
+function comA(h) {
+  h.ctx.efeito = JSON.parse(JSON_A);
+  h.ctx.salvo = SALVO_A;
+  h.ctx.ARQUIVO = "a.json";
+  h.ctx.selecionada = 1;
+  return h;
+}
+
+const resposta = (texto, status = 200) => ({ ok: status >= 200 && status < 300, status, text: async () => texto });
+const erroDe = (h) => h.elementos.erro.textContent;
+
+function confereAntes(h, antes) {
+  assert.equal(h.ctx.efeito, antes, "efeito de antes (mesmo objeto)");
+  assert.equal(h.ctx.salvo, SALVO_A, "salvo de antes");
+  assert.equal(h.ctx.ARQUIVO, "a.json", "ARQUIVO de antes");
+  assert.equal(h.ctx.selecionada, 1, "seleção de antes");
+  assert.equal(h.ctx.emAbertura, null, "emAbertura limpo");
+  assert.equal(h.elementos.efeitos.value, "a.json", "seletor de arquivos de volta a a.json");
+}
+
+test("a) sucesso: efeito, salvo e ARQUIVO são os do arquivo; seleção -1; limparHistorico uma vez; emAbertura null", async () => {
+  const h = comA(harness());
+  const p = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta(JSON_B));
+  await p;
+  assert.equal(h.ctx.efeito.id, "b");
+  assert.equal(h.ctx.efeito.duration, 90);
+  assert.equal(h.ctx.salvo, SALVO_B, "salvo = texto canônico do arquivo");
+  assert.equal(h.ctx.ARQUIVO, "b.json");
+  assert.equal(h.ctx.selecionada, -1);
+  assert.equal(h.ctx.emAbertura, null);
+  assert.equal(h.limpezas, 1, "limparHistorico uma vez");
+  assert.deepEqual(h.carregados, [SALVO_B], "o runtime recebe o canônico, uma vez");
+  assert.equal(erroDe(h), "");
+});
+
+// Servidor (server/serve.py), verificado em 2026-11-08: GET de vfx/<nome>.json com leitura negada (PermissionError)
+// responde 404 "File not found" (send_head de http.server, Python 3.12.10, trata o OSError do open()); sem a negação
+// responde 200. Por isso o arquivo sem permissão chega a abrir() como HTTP 404, igual ao inexistente.
+test("b) HTTP 404: mantém efeito, salvo, ARQUIVO e seleção de antes e mostra 'vfx/b.json: HTTP 404'", async () => {
+  const h = comA(harness());
+  const antes = h.ctx.efeito;
+  const p = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta("corpo de erro", 404));
+  await p;
+  confereAntes(h, antes);
+  assert.equal(h.limpezas, 0);
+  assert.deepEqual(h.carregados, [], "o runtime não é chamado");
+  assert.equal(erroDe(h), "vfx/b.json: HTTP 404");
+});
+
+test("c) JSON inválido: mantém efeito, salvo, ARQUIVO e seleção de antes e mostra 'vfx/b.json: <erro do parser>'", async () => {
+  const h = comA(harness());
+  const antes = h.ctx.efeito;
+  const p = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta("{ isto nao e json"));
+  await p;
+  confereAntes(h, antes);
+  assert.equal(h.limpezas, 0);
+  assert.deepEqual(h.carregados, []);
+  assert.ok(erroDe(h).startsWith("vfx/b.json: "), erroDe(h));
+  assert.ok(erroDe(h).length > "vfx/b.json: ".length, "a mensagem do parser não fica vazia");
+});
+
+test("d) runtime recusa (vfx_load_json != 0): restaura efeito, salvo, ARQUIVO e seleção de antes; mostra o motivo", async () => {
+  const h = comA(harness());
+  h.recusar = () => true;
+  h.erro = "motivo do runtime";
+  const antes = h.ctx.efeito;
+  const p = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta(JSON_B));
+  await p;
+  confereAntes(h, antes);
+  assert.equal(h.limpezas, 0, "sem limparHistorico na recusa");
+  assert.deepEqual(h.carregados, [SALVO_B], "o runtime foi chamado uma vez, com B");
+  assert.equal(erroDe(h), "motivo do runtime");
+});
+
+test("e1) dois abrir(): b superada responde 404 depois de c; b não mostra erro nem restaura; vale c", async () => {
+  const h = comA(harness());
+  const pb = h.ctx.abrir("b.json"); await esperar();   // fila[0]: b
+  const pc = h.ctx.abrir("c.json"); await esperar();   // fila[1]: c
+  h.fila[1].ok(resposta(JSON_C)); await pc;
+  h.fila[0].ok(resposta("nao lido", 404)); await pb;
+  assert.equal(erroDe(h), "", "a superada não mostra erro");
+  assert.equal(h.ctx.efeito.id, "c");
+  assert.equal(h.ctx.salvo, SALVO_C);
+  assert.equal(h.ctx.ARQUIVO, "c.json");
+  assert.equal(h.ctx.selecionada, -1);
+  assert.equal(h.ctx.emAbertura, null);
+  assert.equal(h.limpezas, 1);
+  assert.deepEqual(h.carregados, [SALVO_C], "o runtime só recebe c");
+});
+
+test("e2) dois abrir(): b superada chega com texto válido antes de c; b não chega ao runtime; vale c", async () => {
+  const h = comA(harness());
+  const pb = h.ctx.abrir("b.json"); await esperar();
+  const pc = h.ctx.abrir("c.json"); await esperar();
+  h.fila[0].ok(resposta(JSON_B)); await pb;
+  h.fila[1].ok(resposta(JSON_C)); await pc;
+  assert.equal(erroDe(h), "");
+  assert.equal(h.ctx.ARQUIVO, "c.json");
+  assert.equal(h.ctx.salvo, SALVO_C);
+  assert.equal(h.ctx.emAbertura, null);
+  assert.equal(h.limpezas, 1);
+  assert.deepEqual(h.carregados, [SALVO_C]);
+});
+
+test("e3) abrir(b) superada enquanto aplicar espera o shader: b é recusada pelo runtime e não restaura; vale c", async () => {
+  const h = comA(harness());
+  let chamadas = 0;
+  h.recusar = () => ++chamadas === 2; // 1ª chamada do runtime (c) aceita; a 2ª (b, já superada) é recusada
+  const pb = h.ctx.abrir("b.json"); await esperar();          // fila[0]: b
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
+  const pc = h.ctx.abrir("c.json"); await esperar();          // fila[2]: c
+  h.fila[2].ok(resposta(JSON_C)); await pc;
+  h.fila[1].ok(resposta("fonte da onda")); await pb;
+  assert.equal(h.ctx.efeito.id, "c", "a superada não restaura o efeito de antes");
+  assert.equal(h.ctx.ARQUIVO, "c.json", "a superada não restaura ARQUIVO");
+  assert.equal(h.ctx.salvo, SALVO_C);
+  assert.equal(h.ctx.selecionada, -1);
+  assert.equal(h.ctx.emAbertura, null);
+  assert.equal(h.limpezas, 1, "só c limpa o histórico");
+});
+
+test("f) com aplicar em voo (espera o shader), emAbertura guarda o estado de antes; ao terminar volta a null", async () => {
+  const h = comA(harness());
+  const antes = h.ctx.efeito;
+  const p = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();   // aplicar espera carregarShaders: fila[1] é o shader
+  assert.equal(h.fila[1].url, "/shaders/onda.fs");
+  const em = h.ctx.emAbertura;
+  assert.equal(em.minha, 1);
+  assert.equal(em.efeito, antes, "snapshot: efeito de antes");
+  assert.equal(em.arquivo, "a.json", "snapshot: ARQUIVO de antes");
+  assert.equal(em.salvo, SALVO_A, "snapshot: salvo de antes");
+  assert.equal(em.selecionada, 1, "snapshot: seleção de antes");
+  assert.equal(h.ctx.ARQUIVO, "b.json", "ARQUIVO já é o de b enquanto aplicar está em voo");
+  assert.equal(h.limpezas, 0);
+  h.fila[1].ok(resposta("fonte da onda")); await p;
+  assert.equal(h.ctx.emAbertura, null);
+  assert.equal(h.ctx.ARQUIVO, "b.json");
+  assert.equal(h.ctx.salvo, SALVO_B_SHADER);
+  assert.equal(h.limpezas, 1);
+  assert.deepEqual(h.shaders, [["onda", "fonte da onda"]]);
+  assert.deepEqual(h.carregados, [SALVO_B_SHADER]);
+});
