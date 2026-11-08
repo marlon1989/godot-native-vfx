@@ -71,6 +71,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-08-03-lote-s1-strip.md`](.ai/sessions/2026-11-08-03-lote-s1-strip.md) — **L0:** Lote S1 em `f13c66f`: `test_strip` imprime relatório na divergência; ~410 rodadas sem reprodução; causa aberta, S2 espera evidência.
 
+- [`sessions/2026-11-08-04-lote-g1-novo.md`](.ai/sessions/2026-11-08-04-lote-g1-novo.md) — **L0:** Lote G1 (`novo()` restaura quando o runtime recusa) em `84bf0d6`; test_novo_restaura 4 casos; checker APPROVE rodada 1; G2 pendente.
+
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
 
