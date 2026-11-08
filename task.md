@@ -3,9 +3,9 @@ workstream_id: costuras-maquinas-estado
 terminal_state: ended (unanswered_question)
 from_agent: claude-haiku-5-5
 consolidated_by: agent (claude-haiku-5-5, /compact)
-updated_at: 2026-11-07
+updated_at: 2026-11-08
 claim_policy: offer_not_claim
-last_commit: db020f9
+last_commit: 05799d2
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -30,6 +30,8 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [x] Lote G0d (MF) — `filaDeEdicoes`, `vivasEmVoo`, `mudar`, `mudarAgora`, `guardarViva`, `fecharNaFila` → `web/fila.js` — `f07fbe4` — checker APPROVE rodada 1 — mesma sessão
 - [x] Lote J (A1 `.catch` em `fecharNaFila`; A2 `mudanca()` dentro do `try` em `mudarAgora`) — `01b19c4` — checker BLOCK rodada 1 (guarda de `pendente` sem teste), APPROVE rodada 2 — `tests/test_fila_correcoes.js` — mesma sessão
 - [x] Lote K (fidelidade de cor, não é costura) — `VFX_TINT_MAX` 1024 → 65504 no shader padrão linear (C-H3-07); T-K1 novo e R7 com alfa 3 — `db020f9` — checker-critical APPROVE rodada 1 — `.ai/sessions/2026-11-08-01-lote-k-teto-tint.md`
+- [x] Lote G0e (MA abertura: `geracao`, `emAbertura`, `abrir` → `web/abertura.js`; só movimento) — `05799d2` — checker-critical APPROVE rodada 1 — C1 `tests/test_abertura.js` (8 casos) verde no HEAD antes da extração, hash inalterado depois — `.ai/sessions/2026-11-08-02-lote-g0e-abertura.md`
+- [measured] portão após `05799d2` (orquestrador, exit do `rtk err` e do `check_rules`): desktop exit 0; web exit 0; `python tools/check_rules.py` "0 violações, 0 exceções usadas".
 - [measured] portão após `db020f9`: `rtk err cmake --workflow --preset desktop` exit 0 e `--preset web` exit 0 (orquestrador); `python tools/check_rules.py` "0 violações, 0 exceções usadas". Aceite: AoE02 quadros 20 e 45 a ±5 do Godot na cor média das faíscas; AoE01 quadro 45 a 9-10.
 - [reported] portão após `01b19c4`: desktop 72/72 exit 0; web 1/1 exit 0; check_rules 0 violações. Medido pelo maker e pelo checker; não rodado de novo no `/compact`.
 - [reported] portão após `f07fbe4` (G0d): desktop 71/71 exit 0; web 1/1 exit 0; check_rules 0 violações.
@@ -39,7 +41,7 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - Memória: `/reflect` em `c7663bb`; `/compact` anterior em `fc8940b`; este `/compact` (commit de memória a seguir, não commitado ainda).
 
 ## 2. Trabalho In-Flight & Métricas
-- Nenhum lote em voo. Próximo: G0e (MA abertura: `geracao`, `emAbertura`, `abrir`, fluxo de arquivo), checker-critical. Apresentar a spec e esperar aprovação. Molde: C1 caracterização antes (rota `oraculo`), C2 extração (rota `js`), harnesses só ganham o arquivo na lista.
+- Nenhum lote em voo. Extrações G0 (MS, MV, MH, MF, MA) fechadas; MP e MT ficam em `app.js`. Próximo: correções G1+G2 (ordem 3), só com spec apresentada e aprovada; `checker` ou `checker-critical` conforme o risco. Molde: C1 caracterização antes (rota `oraculo`), C2 extração (rota `js`), harnesses só ganham o arquivo na lista.
 - Linhas do inventário abaixo são do `app.js` de `5ed5b23`; depois de `f461840` e `8120cb2` o arquivo tem ~427 linhas. Reconferir antes de cada spec.
 - Inventário pelo graphify só achou funções (gotcha confirmado); estado lido em `web/app.js` completo.
 
@@ -59,7 +61,7 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - G0b = MV → `web/edicao_viva.js`: FECHADO em `8120cb2`.
 - G0c = MH: FECHADO em `ef22da0` (testes em `0236cda`).
 - G0d = MF: FECHADO em `f07fbe4`.
-- G0e = MA (fluxo de arquivo: checker-critical): pendente. MP e MT ficam em `app.js` (pequenas, lidas por painel/timeline).
+- G0e = MA (fluxo de arquivo: checker-critical): FECHADO em `05799d2` (C1 em `tests/test_abertura.js`). MP e MT ficam em `app.js` (pequenas, lidas por painel/timeline).
 - Lote J (A1/A2 da fila, antes "D-item2" residual): FECHADO em `01b19c4`.
 - Correções G1–G5 só depois da extração da máquina que tocam.
 
@@ -92,6 +94,8 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [ ] LOWs do checker do Lote C (pré-existentes; decidir com o usuário): `contextmenu` apagar parada, ou `cor`/`alfa` mudar, no meio de um arrasto já chama `aoMudar`, e um cancel depois restaura `ed.antes` anterior (`web/curva.js`, `web/gradiente.js`); segundo `pointerdown` de botão 0 durante o arrasto sobrescreve `ed.antes` (multitoque); sem teste do cancel após clicar num ponto existente.
 - [ ] Gradiente com 16 paradas (`MAX` em `paradas.js`): clique longe dos marcadores faz `adicionar()` devolver a mesma lista, `findIndex` dar -1, `ed.sel = ed.i = -1` e `sincronizarGradiente` ler `ed.p[-1][1]` (TypeError). Lido no código, não reproduzido.
 - [ ] Lote F: não verificado em WebGL2 real sem `EXT_color_buffer_float` (só gancho forçado no desktop). Lote G: não verificado em navegador real.
+- [ ] Lote G0e (achado do checker, fora do escopo): `abrir()` superada que chega até `aplicar` ainda chama `vfx_load_json` com o `efeito` global mais novo (`web/app.js`, `web/carga_shaders.js`); se o runtime recusar, `aplicar` mostra erro sem guarda de geração. Candidato a lote próprio junto de `aplicar` (G4/G5).
+- [ ] Lote G0e (LOW de cobertura do C1, opcional): nenhum teste mata o mutante que remove `limparHistorico` no caminho de `abrir()` superada aceita pelo runtime (teste de 9 linhas proposto pelo checker); `selecionada = -1` sobrevive a mutante.
 - [ ] Lote G0b: CRLF avisado pelo git nos arquivos commitados; política de fim de linha do repo não verificada.
 - Nota: `node --test tests/test_low_c.js` só passa com `VFX_PARSE_CHECK=build/desktop/parse_check.exe` definido, como o ctest.
 
@@ -146,4 +150,8 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - RED (HEAD, teto 1024, relatado pelo oráculo): "obtido (117,75), oráculo (255.00,74.93)"; "S1 R7 padrao_vtx_true: obtido (21,21,21), esperado (182,182,182)"; sha256 (reportado): test_linear_hdr.c b64b196aaa6b0d72fe44b9c51669618c5abcfc18dba705f3980a6253310c81aa, test_linear_color.c d7f99ddcf650ed6c4b7c424269474b46c94b5bf069eb53fef6f961058ab5130d
 - FAIL (intermitente, `strip`): "FAIL seed 1 de novo difere da primeira captura" (tests/test_strip.c:100)
 - HASH test_edicao_viva.js (após a lista de harness de G0c): 4e0717384c5464a6a8cce67d7571f3bf3b91d8bdc329d055aba3a071a9d043cc (o hash 979620d8… acima ficou desatualizado)
+- COMMIT: 05799d2 (Lote G0e, MA → web/abertura.js); FILES: web/abertura.js, web/app.js, web/shell.html, tests/test_abertura.js, tests/test_edicao_viva.js, tests/test_fila_correcoes.js, tests/test_fila_painel.js, tests/test_low_c.js; HASH C1: e32f237d9d25c163ee22bdefb93275a39b7516e040df644e7be5208cb2022b79 tests/test_abertura.js (antes e depois)
+- RESULT (medido pelo orquestrador): "[ok] Command completed successfully (no errors)" + "desktop exit=0"; web "exit=0" (aviso de GRAPHICS_API do raylib, não erro); check_rules "0 violações, 0 exceções usadas"
+- RESULT (reportado, maker): "ℹ tests 8 / ℹ pass 8 / ℹ fail 0" no C1 antes e depois da extração; mutantes mortos: remover `emAbertura = anterior`; remover a guarda de restauração (caso e3)
+- PRÉ-EXISTENTE (não regressão): `node --test tests/*.js` solto dá 12 falhas por `parse_check` ausente e `build/web` velho (test_godot_*, test_web.js, wasm_paridade, 2 casos de test_low_c.js); o mesmo 2 casos falham no HEAD antes do lote
 </verbatim_residue>
