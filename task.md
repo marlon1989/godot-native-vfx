@@ -1,16 +1,16 @@
 ---
 workstream_id: costuras-maquinas-estado
-terminal_state: ended (unanswered_question)
+terminal_state: completed
 from_agent: claude-haiku-5-5
 consolidated_by: agent (claude-haiku-5-5, /compact)
 updated_at: 2026-11-08
 claim_policy: offer_not_claim
-last_commit: e88543d
+last_commit: efac1e5
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="costuras-maquinas-estado" policy="offer_not_claim" terminal_state="ended (unanswered_question)">
+<handoff_baton workstream="costuras-maquinas-estado" policy="offer_not_claim" terminal_state="completed">
 Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Sessões paralelas, perguntas rápidas e subagentes NÃO o reivindicam nem sobrescrevem sem confirmação do usuário.
 </handoff_baton>
 
@@ -40,13 +40,16 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [measured] portão após `f13c66f`: desktop exit 0 (ctest 73/73); web exit 0; check_rules "0 violações, 0 exceções usadas" (orquestrador).
 - [x] Lote G1 (`novo()` volta ao estado de antes quando o runtime recusa; testes em `tests/test_novo_restaura.js`) — `84bf0d6` — checker APPROVE rodada 1 — `.ai/sessions/2026-11-08-04-lote-g1-novo.md`
 - [x] Lote G2 (SSE de shader com 404: `aoMudarEmDisco` remonta o painel e mostra o erro; teste `G2:` em `tests/test_low_c.js`) — `e88543d` — checker APPROVE rodada 1 — `.ai/sessions/2026-11-08-05-lote-g2-sse-shader.md`
+- [x] Lote G3 (`deslocar`/`remover` mudam `selecionada` junto com a edição; `mudarAgora` restaura a seleção de antes) — `6a7ca17` — checker-critical APPROVE rodada 1 (MEDIUM do C4 corrigido) — `.ai/sessions/2026-11-08-06-lote-g3-selecionada.md`
+- [x] Lote G4+G5+D-item2 (G4: edição na fila descartada se um abrir trocou o efeito, `documento`; G5: abrir(c) sobre abrir(b) em voo volta ao a e reaplica) — `efac1e5` — checker-critical APPROVE rodada 1 — `.ai/sessions/2026-11-08-07-lote-g4-g5-fila-abertura.md`
+- [measured] portão após `6a7ca17` (orquestrador, árvore final): desktop 74/74 exit 0; web 1/1 exit 0; check_rules "0 violações, 0 exceções usadas".
 - [reported] portão após `84bf0d6` (maker e checker; não rodado pelo orquestrador no `/compact`): desktop 74/74 exit 0; web exit 0; check_rules 0 violações.
 - Lote E removido (nenhuma costura confirmada). M2b corrigida em `081015e`; M5 sem bug.
 - Branch: `gemini` apagada (já mesclada); trabalho agora em `master` (fast-forward até `fc8940b`).
 - Memória: `/reflect` em `c7663bb`; `/compact` anterior em `fc8940b`; este `/compact` (commit de memória a seguir, não commitado ainda).
 
 ## 2. Trabalho In-Flight & Métricas
-- Nenhum lote em voo. Lote G2 fechado em `e88543d`. Próximo aprovado na ordem: G3 (`deslocar`/`remover` mudam `selecionada` antes), spec ainda não escrita; checker (`checker`). Só com `/clear` e `/add` antes.
+- Nenhum lote em voo. Lote G4+G5+D-item2 fechado em `efac1e5`. Próximo passo: decisão do usuário sobre as pendências abaixo (nenhuma é obrigatória).
 - Extrações G0 (MS, MV, MH, MF, MA) fechadas; MP e MT ficam em `app.js`. Regra de checker: `checker` ou `checker-critical` conforme o risco. Molde: C1 caracterização antes (rota `oraculo`), C2 extração (rota `js`), harnesses só ganham o arquivo na lista.
 - Linhas do inventário abaixo são do `app.js` de `5ed5b23`; depois de `f461840` e `8120cb2` o arquivo tem ~427 linhas. Reconferir antes de cada spec.
 - Inventário pelo graphify só achou funções (gotcha confirmado); estado lido em `web/app.js` completo.
@@ -85,7 +88,7 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 
 ## 3. Próximos Passos & Instruções Condicionais
 ### Próxima ação (condicional)
-- [ ] Lote G3 (`deslocar`/`remover` mudam `selecionada` antes): spec não escrita. Só depois de `/clear` e `/add`.
+- [x] Lote G4+G5+D-item2 fechado em `efac1e5`. Próxima ação: escolher com o usuário entre as pendências G4/G5 abaixo e `novo()`/`importarGodot()` (mesma brecha do G4, fora da spec).
 - Fim de cada lote: `/compact`, depois parar e pedir `/clear` e `/add`.
 
 ### Fidelidade AoE × Godot (2026-11-08, depois do Lote K)
@@ -97,7 +100,8 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 ### Pendências abertas (fora da spec, sem correção)
 - [ ] LOWs do checker do Lote G1 (`.ai/sessions/2026-11-08-04-lote-g1-novo.md`): (1) ramo `!restaurou` (`web/app.js:156`) sem teste, opcional; (2) `novo()` não zera `emAbertura` nem devolve `ARQUIVO`/`salvo` de `abrir` superado, fora do escopo, candidato a lote futuro (junto de G4/G5); (3) `montarPainel` stub em `tests/test_novo_restaura.js:52`, aceitável.
 - [ ] Grafo `graphify-out` não atualizado: scout anterior viu 77 arquivos mudados; docs e imagens exigem extração semântica; `/graphify . --update` pendente.
-- [ ] Do item 2 do Lote D: painel defasado em edição estrutural em voo (o resto está em G3 e G4).
+- [ ] Do item 2 do Lote D: painel defasado em edição estrutural em voo (o resto está em G4).
+- [ ] LOWs do checker-critical do G3: (1) clique de seleção feito durante uma edição em voo que falha é desfeito pelo restauro (`web/fila.js:41`), aceito; (2) falta teste espelho de `deslocar` com falha do runtime (opcional).
 - [ ] Fila (Lote J, fechado): `.catch` em `fecharNaFila` e `mudanca()` no `try` resolvidos em `01b19c4`. Restam LOW: `e.message` undefined quando `mudanca` lança algo que não é Error (já existia); a viva fechada por `editar` antes de um throw fica na pilha (já existia).
 - [ ] Limpeza LOW (fora de spec): comentários desatualizados em `web/edicao_viva.js:2-3` (cita `app.js` para `fecharNaFila`), `tests/test_fila_painel.js:1` (cita `app.js`), `tests/test_edicao_viva.js:10` (cita `app.js` para `PAUSA_DA_EDICAO_VIVA`). Harness de `tests/test_fila_correcoes.js` duplica o de `test_fila_painel.js` (extrair helper num lote futuro).
 - [ ] Fim de linha: `tests/test_fila_correcoes.js` em LF; `web/*.js` e os outros testes em CRLF (`core.autocrlf=true`). Decidir se normaliza. Lote G1: `tests/test_novo_restaura.js` no índice em LF (working tree CRLF; git avisa conversão no próximo toque).
@@ -110,6 +114,9 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [ ] Lote G0e (LOW de cobertura do C1, opcional): nenhum teste mata o mutante que remove `limparHistorico` no caminho de `abrir()` superada aceita pelo runtime (teste de 9 linhas proposto pelo checker); `selecionada = -1` sobrevive a mutante.
 - [ ] Lote G0b: CRLF avisado pelo git nos arquivos commitados; política de fim de linha do repo não verificada.
 - Nota: `node --test tests/test_low_c.js` só passa com `VFX_PARSE_CHECK=build/desktop/parse_check.exe` definido, como o ctest.
+
+- [ ] LOWs do checker-critical do G4+G5 (`.ai/sessions/2026-11-08-07-lote-g4-g5-fila-abertura.md`): (1) teste para `irPara` recusado que deixa `emAbertura` velho (`web/abertura.js:10`, guarda `minha === geracao` sem teste); (2) teste do ramo `remontarPainel` do restauro recusado (`web/abertura.js:48`); (3) cadeia de 3 aberturas (b, c, d recusado) deixa o estado em b (FORA da spec); (4) `restaurarAbertura` sem checar `geracao` depois do `await` (FORA, igual ao `irPara`); (5) `novo()` e `importarGodot()` com a brecha do G4 (FORA, decidir).
+- [ ] Edição em voo (não na fila) durante `abrir` empilha no histórico de `b` o estado de `a` (FORA da spec, medido pelo checker).
 
 ### Decisões do usuário (2026-11-07)
 - M7: manter o shader antigo desenhando enquanto o novo tem erro.
@@ -176,4 +183,11 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - RESULT (reportado, maker): G0 afetados test_low_c 32/32, test_abertura 8/8, test_fila_painel 26/26, test_edicao_viva 3/3, test_historico 9/9, test_maquina_shaders 5/5
 - RESULT (reportado, maker): desktop exit=0 "100% tests passed out of 74"; web exit=0; check_rules "0 violações, 0 exceções usadas"
 - RESULT (reportado, checker aa2bb3ab897887d4c): APPROVE rodada 1; G0 83/83 com VFX_PARSE_CHECK; RED pass 1 / fail 3 e mutante pass 1 / fail 3 confirmados
+- COMMIT: 6a7ca17 (Lote G3: deslocar/remover mudam selecionada dentro da edição; mudarAgora restaura selecionada de antes); FILES: web/app.js, web/fila.js, tests/test_fila_correcoes.js, tests/test_fila_painel.js
+- RED (medido, antes da correção): "G3 deslocar com abrir em voo (a guarda ignora a edição): a selecionada não muda" falhou com "1 !== 0"; "G3 remover com o runtime recusando: a selecionada volta à camada de antes" falhou com "0 !== 1"
+- RESULT (medido pelo orquestrador): "100% tests passed out of 74" e "desktop exit=0"; "100% tests passed out of 1" e "web exit=0"; check_rules "0 violações, 0 exceções usadas"
+- RESULT (medido): mutante sem `selecaoValida` em `remontarPainel` (web/app.js) faz o C4 de tests/test_fila_painel.js falhar (fail 1); com a linha restaurada, 33/33 em test_fila_painel + test_fila_correcoes e 58/58 em fila, novo, abertura e editor
+- RESULT (reportado, checker-critical a23ba3f563d47a975): APPROVE, sem HIGH; MEDIUM (C4 sem clamp, tests/test_fila_painel.js:423) corrigido com `selecionada = 5` antes da edição; LOW (`await pe` em teste de remover) corrigido para `await h.ctx.filaDeEdicoes`
+- JS: `VFX_PARSE_CHECK=build/desktop/parse_check.exe node --test tests/test_low_c.js ...` precisa da variável; sem ela 2 casos de test_low_c.js falham (condição conhecida, não regressão)
+- COMMIT: efac1e5 (Lote G4+G5+D-item2); FILES: web/abertura.js, web/fila.js, tests/test_abertura.js, tests/test_fila_correcoes.js; RESULT (medido pelo orquestrador, antes do ajuste de G5-b): desktop exit=0 (ctest 74/74), web exit=0 (wasm_paridade 1/1), check_rules "0 violações, 0 exceções usadas"; RESULT (medido, após o ajuste de G5-b em test_abertura.js): test_abertura + test_fila_correcoes + test_historico + test_fila_painel + test_low_c + test_novo_restaura = 92/92; RED (medido no HEAD): G4-a, G4-b, G5-a, G5-b falharam (pass 16 / fail 4); G4-c verde nos dois lados; RESULT (reportado, checker-critical APPROVE rodada 1): mutantes mortos (remover ++documento, remover o guard de doc, doc=geracao, remover reaplicar, abrindo=null); sobreviventes na rodada: remover remontarPainel e o guard de minha===geracao; o ajuste de G5-b fez o mutante sem mostrar(motivo) morrer (medido: G5-b falha)
 </verbatim_residue>

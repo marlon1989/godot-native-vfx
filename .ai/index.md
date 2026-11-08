@@ -75,6 +75,10 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-08-05-lote-g2-sse-shader.md`](.ai/sessions/2026-11-08-05-lote-g2-sse-shader.md) — **L0:** Lote G2 em `e88543d`: `aoMudarEmDisco` remonta o painel e mostra o erro de um 404 de shader; teste `G2:` em `test_low_c.js`; checker APPROVE rodada 1; G3 pendente.
 
+- [`sessions/2026-11-08-06-lote-g3-selecionada.md`](.ai/sessions/2026-11-08-06-lote-g3-selecionada.md) — **L0:** Lote G3 em 6a7ca17: deslocar/remover mudam selecionada junto com a edição; mudarAgora restaura a seleção de antes; checker-critical APPROVE rodada 1; portão 74/74 e 1/1.
+
+- [`sessions/2026-11-08-07-lote-g4-g5-fila-abertura.md`](.ai/sessions/2026-11-08-07-lote-g4-g5-fila-abertura.md) — **L0:** Lote G4+G5 em efac1e5: `documento` descarta edição na fila após abrir; abrir(c) sobre abrir(b) volta ao a; checker-critical APPROVE rodada 1; 92/92 JS e portão medido antes do ajuste de teste.
+
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
 
