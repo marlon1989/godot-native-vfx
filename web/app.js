@@ -59,46 +59,6 @@ async function aplicar(completo) {
   return true;
 }
 
-// Edições (mudar) rodam uma por vez, na ordem em que começaram: a falha de uma (que volta ao objeto de antes)
-// não apaga a que já deu certo (M2), e um desfazer em voo só lê a pilha depois da entrada da edição (M2b).
-var filaDeEdicoes = Promise.resolve();
-// Vivas feitas enquanto uma edição está em voo (de mudarAgora até o resultado). Se ela falha e o objeto volta ao de
-// antes, essas vivas são refeitas nele. null fora de uma edição em voo.
-var vivasEmVoo = null;
-
-// Muda o objeto e aplica; se o runtime recusar, volta ao objeto de antes e mostra o motivo.
-// `pilha`: a edição entra no histórico agora (as vivas entram por antesDaEdicaoViva).
-function mudar(mudanca, completo, pilha) {
-  if (efeitoDoPainel && efeito !== efeitoDoPainel) return Promise.resolve(); // abrir em voo: o painel ainda é do efeito de antes
-  var vez = filaDeEdicoes.then(function () { return mudarAgora(mudanca, completo, pilha); });
-  filaDeEdicoes = vez.catch(function () {});
-  return vez;
-}
-
-async function mudarAgora(mudanca, completo, pilha) {
-  var antes = JSON.stringify(efeito), motivo;
-  vivasEmVoo = [];
-  mudanca();
-  var base = pendente; // depois de mudanca(), que fecha a viva anterior: só uma viva que começa em voo muda `pendente` daqui em diante
-  try {
-    if (await aplicar(completo)) {
-      if (pilha) empilharEstado(historico, antes);
-      vivasEmVoo = null;
-      return;
-    }
-    motivo = barraDeErro.textContent;
-  } catch (e) {
-    motivo = e.message;
-  }
-  efeito = JSON.parse(antes);
-  if (pendente !== base) pendente = antes; // a viva que começou em voo tem o estado de A: o de antes de A entra no seu lugar
-  vivasEmVoo.forEach(function (refazer) { refazer(efeito); });
-  vivasEmVoo = null;
-  var restaurou = await aplicar(true).catch(function () { return false; }); // se deu certo, aplicar já refez o painel
-  if (!restaurou) remontarPainel(); // o painel de antes já não vale (mesmo se o restauro falhou): a guarda não pode travar as edições
-  mostrar(motivo);
-}
-
 // Edição estrutural: fecha a edição viva em curso e entra na pilha por si. O fechamento roda na vez da edição (na fila),
 // para a viva que a precede já ter sido aplicada e entrar na pilha antes desta.
 function editar(mudanca) {
@@ -109,16 +69,6 @@ function editar(mudanca) {
 // dela na fila: uma edição em voo antes dela ainda pode mudar ou reverter o objeto.
 function editarLeve(mudanca) {
   return mudar(function () { antesDaEdicaoViva(); mudanca(); }, false, false);
-}
-
-// Edição viva no objeto (camada i): `mudanca` é refeita no objeto que volta, se a edição em voo falhar (mudarAgora).
-function guardarViva(i, mudanca) {
-  if (vivasEmVoo) vivasEmVoo.push(function (obj) { if (obj.layers[i]) mudanca(obj.layers[i]); });
-}
-
-// A pausa fecha a viva na fila: com uma edição em voo, espera por ela (que pode falhar e refazer a viva).
-function fecharNaFila() {
-  filaDeEdicoes = filaDeEdicoes.then(fecharEdicaoViva);
 }
 
 // Aplica um texto de efeito; se o runtime recusar, volta ao efeito de antes e mostra o motivo.
