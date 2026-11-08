@@ -1,8 +1,10 @@
 /* Fase 2: a tira de PNG é determinística (mesma seed = mesmos bytes) e tem um quadro por captura. */
 #include <string.h>
 #include "harness.h"
+#include "vfx_particles.h"
 
 #define EVERY 12
+#define DUMP_DIR "build/desktop"
 
 static const char *EFFECT_A =
     "{\"id\":\"s\",\"duration\":48,\"seed\":%d,\"layers\":["
@@ -12,6 +14,29 @@ static const char *EFFECT_A =
 
 static unsigned char copy[1 << 20];
 
+/* Estado da camada 0 logo após uma captura: evidência para a falha intermitente "seed 1 de novo" (Lote S1). */
+typedef struct { int frame, count; unsigned int hash; } SimSnap;
+
+static SimSnap last_snap;
+
+static unsigned int fnv1a(unsigned int h, const void *data, size_t n)
+{
+    const unsigned char *b = data;
+    for (size_t i = 0; i < n; i++) h = (h ^ b[i]) * 16777619u;
+    return h;
+}
+
+static SimSnap sim_snap(void)
+{
+    const VfxSim *s = vfx_layer_sim(0);
+    SimSnap r = {vfx_frame(), -1, 0};
+    if (!s) return r;
+    r.count = s->count;
+    r.hash = fnv1a(2166136261u, &s->count, sizeof s->count);
+    if (s->count > 0 && s->count <= VFX_MAX_PARTICLES) r.hash = fnv1a(r.hash, s->p, (size_t)s->count * sizeof s->p[0]);
+    return r;
+}
+
 static int load_seed(int seed)
 {
     char json[600];
@@ -19,18 +44,24 @@ static int load_seed(int seed)
     return vfx_load_json(json) == 0;
 }
 
-/* Captura e guarda uma cópia dos bytes; devolve o tamanho. */
+/* Captura e guarda uma cópia dos bytes e o estado da simulação; devolve o tamanho. */
 static int capture(void)
 {
     int n = vfx_capture_strip(EVERY, 0);
+    last_snap = sim_snap();
     if (n > 0 && n <= (int)sizeof copy) memcpy(copy, vfx_strip_png(), (size_t)n);
     return n;
 }
 
-/* Largura no cabeçalho IHDR do PNG (bytes 16..19, big-endian). */
+/* Inteiro big-endian de 4 bytes no cabeçalho IHDR: largura em 16, altura em 20. */
+static int be32(const unsigned char *p, int at)
+{
+    return (p[at] << 24) | (p[at + 1] << 16) | (p[at + 2] << 8) | p[at + 3];
+}
+
 static int png_width(const unsigned char *p)
 {
-    return (p[16] << 24) | (p[17] << 16) | (p[18] << 8) | p[19];
+    return be32(p, 16);
 }
 
 static int has_opaque_pixel(const unsigned char *png, int n)
@@ -77,6 +108,67 @@ static int same_as(const unsigned char *ref, int n)
     return capture() == n && memcmp(ref, copy, (size_t)n) == 0;
 }
 
+static void print_pixel_diff(const Color *ca, const Color *cb, int w, int total)
+{
+    int diffs = 0, first = -1;
+    for (int i = 0; i < total; i++) {
+        if (memcmp(&ca[i], &cb[i], sizeof(Color)) == 0) continue;
+        if (first < 0) first = i;
+        diffs++;
+    }
+    printf("  pixels RGBA diferentes: %d de %d\n", diffs, total);
+    if (first < 0) return;
+    Color x = ca[first], y = cb[first];
+    printf("  primeira diferença em (%d,%d): primeira (%d,%d,%d,%d), segunda (%d,%d,%d,%d)\n", first % w, first / w,
+           x.r, x.g, x.b, x.a, y.r, y.g, y.b, y.a);
+}
+
+static void report_pixels(const unsigned char *a, int na, const unsigned char *b, int nb)
+{
+    Image ia = LoadImageFromMemory(".png", a, na), ib = LoadImageFromMemory(".png", b, nb);
+    if (ia.data && ib.data && ia.width == ib.width && ia.height == ib.height) {
+        Color *ca = LoadImageColors(ia), *cb = LoadImageColors(ib);
+        print_pixel_diff(ca, cb, ia.width, ia.width * ia.height);
+        UnloadImageColors(ca);
+        UnloadImageColors(cb);
+    } else {
+        printf("  decodificação: primeira %dx%d, segunda %dx%d\n", ia.width, ia.height, ib.width, ib.height);
+    }
+    UnloadImage(ia);
+    UnloadImage(ib);
+}
+
+static void save_pair(const unsigned char *a, int na, const unsigned char *b, int nb)
+{
+    if (!DirectoryExists(DUMP_DIR)) MakeDirectory(DUMP_DIR);
+    int sa = SaveFileData(DUMP_DIR "/strip_primeira.png", a, na);
+    int sb = SaveFileData(DUMP_DIR "/strip_segunda.png", b, nb);
+    printf("  PNGs salvos em %s/strip_primeira.png (%s) e strip_segunda.png (%s)\n", DUMP_DIR, sa ? "ok" : "falhou",
+           sb ? "ok" : "falhou");
+}
+
+/* Relatório da segunda captura (em copy, tamanho m) contra a primeira; a causa da falha não foi reproduzida. */
+static void report_diff(const unsigned char *ref, int n, SimSnap ref_snap, int m)
+{
+    printf("  tamanho: primeira %d bytes, segunda %d bytes\n", n, m);
+    printf("  sim(0): primeira frame=%d count=%d hash=%08x; segunda frame=%d count=%d hash=%08x\n", ref_snap.frame,
+           ref_snap.count, ref_snap.hash, last_snap.frame, last_snap.count, last_snap.hash);
+    if (m < 24 || m > (int)sizeof copy) return; /* copy não tem a segunda captura */
+    printf("  IHDR: primeira %dx%d, segunda %dx%d\n", be32(ref, 16), be32(ref, 20), be32(copy, 16), be32(copy, 20));
+    report_pixels(ref, n, copy, m);
+    save_pair(ref, n, copy, m);
+}
+
+/* Igual a same_as, mas com relatório quando os bytes diferem. */
+static int check_same(const unsigned char *ref, int n, SimSnap ref_snap, const char *what)
+{
+    int m = capture();
+    if (m == n && memcmp(ref, copy, (size_t)n) == 0) return 1;
+    printf("FAIL %s\n", what);
+    report_diff(ref, n, ref_snap, m);
+    return 0;
+}
+
 /* Mesma seed = mesmos bytes (também depois de outra seed); seed diferente = bytes diferentes. */
 static int test_determinism(Texture2D sprite)
 {
@@ -86,9 +178,10 @@ static int test_determinism(Texture2D sprite)
     ticks(5);
     center_pixel(sprite); /* um vfx_draw: informa o tamanho do alvo */
     int a = capture();
+    SimSnap first_snap = last_snap;
     if (!ck(a > 0 && a <= (int)sizeof first, "captura falhou")) return 0;
     memcpy(first, copy, (size_t)a);
-    ok &= ck(same_as(first, a), "duas capturas diferem");
+    ok &= check_same(first, a, first_snap, "duas capturas diferem");
     ok &= ck(png_width(first) == 4 * WIDTH, "largura = 4 quadros");
     ok &= ck(has_opaque_pixel(first, a), "tira vazia");
     ok &= ck(vfx_frame() == 5, "frame não restaurado");
@@ -97,7 +190,7 @@ static int test_determinism(Texture2D sprite)
     ok &= load_seed(2);
     ok &= ck(!same_as(first, a), "seed diferente, mesmos bytes");
     ok &= load_seed(1);
-    ok &= ck(same_as(first, a), "seed 1 de novo difere da primeira captura");
+    ok &= check_same(first, a, first_snap, "seed 1 de novo difere da primeira captura");
     return ok;
 }
 
