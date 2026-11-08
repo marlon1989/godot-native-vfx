@@ -200,3 +200,45 @@ test("f) com aplicar em voo (espera o shader), emAbertura guarda o estado de ant
   assert.deepEqual(h.shaders, [["onda", "fonte da onda"]]);
   assert.deepEqual(h.carregados, [SALVO_B_SHADER]);
 });
+
+// G5: abrir(c) sobre abrir(b) em voo (b já gravou efeito, ARQUIVO e salvo). Se c falha, volta ao a (o de antes de b), não ao b,
+// e entrega o a de novo ao runtime (que pode estar com o b). A seleção não é conferida: o restauro a ajusta ao efeito (sem camadas).
+function confereVoltaAoA(h, antes, erro) {
+  assert.equal(h.ctx.efeito, antes, "efeito volta ao a (mesmo objeto), não ao b");
+  assert.equal(h.ctx.ARQUIVO, "a.json", "ARQUIVO volta ao de antes de b");
+  assert.equal(h.ctx.salvo, SALVO_A, "salvo volta ao de antes de b");
+  assert.equal(h.ctx.emAbertura, null, "emAbertura limpo");
+  assert.equal(h.elementos.efeitos.value, "a.json", "seletor de volta a a.json");
+  assert.equal(h.carregados.at(-1), SALVO_A, "o runtime recebe o a de novo");
+  assert.equal(h.limpezas, 0, "sem limparHistorico: o histórico ainda é o do a");
+  assert.equal(erroDe(h), erro);
+}
+
+test("G5-a: abrir(c) com HTTP 404 sobre abrir(b) parado no shader: volta ao a", async () => {
+  const h = comA(harness());
+  const antes = h.ctx.efeito;
+  const pb = h.ctx.abrir("b.json"); await esperar();          // fila[0]: b
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
+  const pc = h.ctx.abrir("c.json"); await esperar();          // fila[2]: c
+  h.fila[2].ok(resposta("nao lido", 404)); await pc;
+  confereVoltaAoA(h, antes, "vfx/c.json: HTTP 404");
+  h.fila[1].ok(resposta("fonte da onda")); await pb;          // b superada termina: não restaura nada
+  assert.equal(h.ctx.efeito, antes);
+  assert.equal(h.ctx.ARQUIVO, "a.json");
+  assert.equal(h.ctx.salvo, SALVO_A);
+});
+
+test("G5-b: abrir(c) recusado pelo runtime sobre abrir(b) parado no shader: volta ao a e mostra o motivo", async () => {
+  const h = comA(harness());
+  // o erro do runtime vale só para a carga recusada: o restauro aceito o apaga, e só mostrar(motivo) o devolve à barra
+  h.recusar = (texto) => { h.erro = texto === SALVO_C ? "motivo do runtime" : ""; return texto === SALVO_C; };
+  const antes = h.ctx.efeito;
+  const pb = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();
+  const pc = h.ctx.abrir("c.json"); await esperar();
+  h.fila[2].ok(resposta(JSON_C)); await pc;
+  confereVoltaAoA(h, antes, "motivo do runtime");
+  h.fila[1].ok(resposta("fonte da onda")); await pb;
+  assert.equal(h.ctx.efeito, antes);
+  assert.equal(h.ctx.ARQUIVO, "a.json");
+});

@@ -149,3 +149,53 @@ test("G3 remover com o runtime recusando: a selecionada volta à camada de antes
   assert.equal(h.ctx.efeito.layers.length, 2, "o efeito de antes tem as duas camadas");
   assert.equal(h.ctx.selecionada, 1, "a seleção volta à camada de antes, não à que subiu de posição");
 });
+
+// G4: uma edição entra na fila com o efeito de a; antes da vez dela, um abrir(b) troca o efeito. Ela não pode mexer no b.
+const JSON_B = (layers) => JSON.stringify({ id: "b", duration: 90, seed: 1, layers });
+const carregouBMexido = (h) => h.chamadas.some((c) => c.nome === "vfx_load_json" && JSON.parse(c.args[0]).id === "b" && JSON.parse(c.args[0]).layers[0].start === 5);
+
+test("G4-a: edição na fila quando um abrir(b) está em voo (parado no shader): o b não muda", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });          // edição 1: em voo, parada no shader do a
+  await esperar();
+  h.ctx.editar(() => { h.ctx.efeito.layers[0].start = 5; });    // edição 2: entra na fila (a guarda passa: o painel é do a)
+  const pa = h.ctx.abrir("b.json");
+  await esperar();
+  h.fila.find((p) => p.url === "/vfx/b.json").ok(resposta(JSON_B([SHADER])));
+  await drenar(h);
+  await pa;
+  assert.equal(h.ctx.efeito.id, "b");
+  assert.equal(h.ctx.efeito.layers[0].start, 0, "a edição feita para o a não mexe no b");
+  assert.ok(!carregouBMexido(h), "o runtime nunca recebe o b mexido");
+  assert.equal(h.ctx.naoSalvo(), false, "o b aberto não fica marcado como não salvo");
+});
+
+test("G4-b: abrir(b) termina entre a entrada da edição na fila e a vez dela: a edição é descartada", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });          // edição 1: em voo, parada no shader do a
+  await esperar();
+  h.ctx.editar(() => { h.ctx.efeito.layers[0].start = 5; });    // edição 2: na fila
+  const pa = h.ctx.abrir("b.json");
+  await esperar();
+  h.fila.find((p) => p.url === "/vfx/b.json").ok(resposta(JSON_B([FLASH]))); // b sem shader: o abrir termina sozinho
+  await pa;
+  assert.equal(h.ctx.emAbertura, null, "o abrir terminou antes da vez da edição 2");
+  await drenar(h);
+  assert.equal(h.ctx.efeito.id, "b");
+  assert.equal(h.ctx.efeito.layers[0].start, 0, "a edição feita para o a não mexe no b");
+  assert.ok(!carregouBMexido(h), "o runtime nunca recebe o b mexido");
+  assert.equal(h.ctx.naoSalvo(), false, "o b aberto não fica marcado como não salvo");
+});
+
+// not_against do G4: o desfazer troca o efeito (irPara), mas uma edição feita depois dele na fila continua valendo.
+test("G4-c: edição na fila atrás de um desfazer continua valendo", async () => {
+  const h = harness(efeitoJson([FLASH]));
+  await h.ctx.editar(() => { h.ctx.efeito.duration = 77; });
+  const pd = h.ctx.andarHistorico("desfazer");
+  const pe = h.ctx.editar(() => { h.ctx.efeito.seed = 9; });
+  await drenar(h);
+  await pd; await pe;
+  assert.equal(h.ctx.efeito.duration, 60, "o desfazer voltou à duração de antes");
+  assert.equal(h.ctx.efeito.seed, 9, "a edição seguinte valeu sobre o efeito desfeito");
+  assert.equal(ultimoCarregado(h).seed, 9);
+});

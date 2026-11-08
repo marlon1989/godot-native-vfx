@@ -14,7 +14,8 @@ var vivasEmVoo = null;
 // `pilha`: a edição entra no histórico agora (as vivas entram por antesDaEdicaoViva).
 function mudar(mudanca, completo, pilha) {
   if (efeitoDoPainel && efeito !== efeitoDoPainel) return Promise.resolve(); // abrir em voo: o painel ainda é do efeito de antes
-  var vez = filaDeEdicoes.then(function () { return mudarAgora(mudanca, completo, pilha); });
+  var doc = documento; // lido agora: um abrir que troque o efeito até a vez desta edição a torna obsoleta
+  var vez = filaDeEdicoes.then(function () { return mudarAgora(mudanca, completo, pilha, doc); });
   filaDeEdicoes = vez.catch(function () {});
   return vez;
 }
@@ -22,7 +23,8 @@ function mudar(mudanca, completo, pilha) {
 // Se `mudanca` lança, `base` fica undefined e `pendente` fica como ela deixou (não se grava `antes` nele): a viva que
 // mudanca fechou (editar) já entrou na pilha, então pendente é null; a que mudanca abriu (editarLeve) guarda o estado de
 // antes dela. Vivas não começam no meio de mudanca (é síncrona), então nenhuma começou em voo que precise ser ajustada.
-async function mudarAgora(mudanca, completo, pilha) {
+async function mudarAgora(mudanca, completo, pilha, doc) {
+  if (doc !== documento) return; // um abrir trocou o efeito depois que a edição entrou na fila
   var antes = JSON.stringify(efeito), selAntes = selecionada, motivo, base;
   vivasEmVoo = [];
   try {
