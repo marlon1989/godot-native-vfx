@@ -477,4 +477,17 @@ test("C-C13: ligarControles cria um único EventSource", () => {
   assert.equal(h.eventSources, 1);
 });
 
+// G2: um 404 de shader no SSE não pode impedir o painel nem a barra de erro (carregarShaders continua lançando).
+test("G2: SSE de shader com 404 remonta o painel e mostra o erro; o shader que falhou não vai ao runtime", async () => {
+  const h = harness(COM_SHADER);
+  let montou = 0;
+  h.ctx.montarPainel = () => { montou++; };
+  const p = h.ctx.aoMudarEmDisco("shaders/onda.fs"); await esperar();
+  h.fila[0].ok(resposta("", false)); // shaders/onda.fs: 404
+  await assert.doesNotReject(p, "o 404 não vira rejeição no SSE");
+  assert.equal(montou, 1, "montarPainel roda mesmo com o 404");
+  assert.match(h.ctx.barraDeErro.textContent, /shaders\/onda\.fs: HTTP 404/);
+  assert.deepEqual(h.shaders, [], "nada chega ao runtime");
+});
+
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));

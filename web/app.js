@@ -200,10 +200,11 @@ async function importarGodot(caminho) {
 // SSE: o servidor avisa cada arquivo que mudou em disco.
 async function aoMudarEmDisco(nome) {
   if (nome.indexOf("shaders/") === 0) {
-    await carregarShaders();
+    var falhou = null;
+    await carregarShaders().catch(function (e) { falhou = e.message; }); // 404: o runtime segue com o shader de antes
     montarPainel();
     await doisQuadros();
-    return mostrar(erroDoRuntime());
+    return mostrar(falhou || erroDoRuntime());
   }
   if (nome !== ARQUIVO) return;
   try {
