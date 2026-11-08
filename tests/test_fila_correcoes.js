@@ -1,0 +1,118 @@
+// Correções A1 e A2 da fila de edições (web/fila.js), vistas pela timeline: a fila não fica rejeitada quando o fechamento
+// da viva lança (A1), e uma mudança que lança volta ao efeito de antes, com o motivo na barra (A2).
+// Harness como em test_fila_painel.js (mesmos arquivos e stubs); em arquivo próprio porque aquele está perto de 500 linhas.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const RAIZ = path.join(__dirname, "..");
+const esperar = () => new Promise((r) => setImmediate(r));
+const resposta = (texto, ok = true) => ({ ok, status: ok ? 200 : 404, text: async () => texto });
+const efeitoJson = (layers = []) => JSON.stringify({ id: "a", duration: 60, seed: 1, layers });
+const SHADER = { type: "shader", start: 0, shader: "onda" };
+const FLASH = { type: "flash", start: 0, frames: 2 };
+const PAUSA_VIVA = 400; // PAUSA_DA_EDICAO_VIVA de edicao_viva.js
+const ultimoCarregado = (h) => JSON.parse(h.chamadas.filter((c) => c.nome === "vfx_load_json").at(-1).args[0]);
+
+function harness(texto) {
+  const h = { fila: [], chamadas: [] }, elementos = {};
+  const el = () => ({ style: {}, options: [], hidden: false, value: "", textContent: "", append(o) { this.options.push(o); } });
+  h.ctx = {
+    setTimeout, clearTimeout, requestAnimationFrame: (cb) => cb(),
+    fetch: (url) => new Promise((ok) => h.fila.push({ url, ok })),
+    document: { getElementById: (id) => (elementos[id] ||= el()), querySelectorAll: () => [], addEventListener() {} },
+    window: {}, EventSource: class {},
+    Option: class { constructor(t, v) { this.textContent = t; this.value = v; } },
+    Module: { ccall: (nome, _tipo, _tipos, args) => { h.chamadas.push({ nome, args }); return nome === "vfx_last_error" ? "" : 0; } },
+  };
+  vm.createContext(h.ctx);
+  for (const f of ["efeito.js", "timeline.js", "carga_shaders.js", "edicao_viva.js", "historico.js", "fila.js", "app.js", "painel.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(RAIZ, "web", f), "utf8"), h.ctx, { filename: f });
+  }
+  h.ctx.montarPainel = () => {};
+  h.ctx.marcarCampo = () => {};
+  h.ctx.montarTimeline = () => {};
+  h.ctx.abrirSecoes = () => {};
+  h.ctx.rolarAte = () => {};
+  h.ctx.efeito = JSON.parse(texto);
+  h.ctx.efeitoDoPainel = h.ctx.efeito;
+  h.ctx.salvo = "";
+  h.ctx.ARQUIVO = "a.json";
+  return h;
+}
+
+// Espera a fila de edições andar até o fim, respondendo cada fetch de shader com um fonte qualquer.
+async function drenar(h) {
+  for (let i = 0; i < 20; i++) {
+    await esperar();
+    h.fila.splice(0).forEach((p) => p.ok(resposta("fonte")));
+  }
+  await h.ctx.filaDeEdicoes;
+}
+
+// A1: o fechamento da viva lança na fila (uma vez). A fila não pode ficar rejeitada: a edição seguinte roda e conclui.
+test("A1: fecharEdicaoViva que lança na fila não pula a edição seguinte", async () => {
+  const h = harness(efeitoJson([FLASH]));
+  const fechar = h.ctx.fecharEdicaoViva;
+  let lancou = false;
+  h.ctx.fecharEdicaoViva = function () {
+    if (lancou) return fechar();
+    lancou = true;
+    throw new Error("falha injetada no fechamento");
+  };
+  h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", 5);      // viva: a pausa agendaria o fechamento (fecharNaFila pelo timer)
+  clearTimeout(h.ctx.fechamento);                             // o timer não é o assunto: o fechamento que ele faria roda agora, na fila
+  h.ctx.fecharNaFila();                                       // lança na fila
+  h.ctx.filaDeEdicoes.catch(() => {});                        // no HEAD a fila fica rejeitada: sem isso o erro vira "unhandled" e
+                                                              // o teste cai antes da asserção (a edição pulada); no código novo não há erro
+  const pe = h.ctx.editar(() => { h.ctx.efeito.duration = 77; }).catch((e) => e);
+  await drenar(h);
+  assert.equal(h.ctx.efeito.duration, 77, "a edição seguinte roda");
+  assert.equal(ultimoCarregado(h).duration, 77, "o runtime recebe a duração nova");
+  assert.equal(await pe, undefined, "a edição seguinte não rejeita");
+});
+
+// A2: a mudança lança depois de alterar o efeito. O efeito volta ao de antes, a barra mostra o motivo e a pilha fica como estava.
+test("A2: mudança que lança depois de alterar o efeito volta ao de antes, mostra o motivo, e a edição seguinte roda", async () => {
+  const h = harness(efeitoJson([FLASH]));
+  const pe = h.ctx.editar(() => { h.ctx.efeito.layers.push(SHADER); throw new Error("falha na mudança"); }).catch((e) => e);
+  await drenar(h);
+  assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson([FLASH]), "o efeito volta ao de antes, sem a camada da mudança");
+  assert.equal(h.ctx.barraDeErro.textContent, "falha na mudança", "a barra mostra o motivo");
+  assert.equal(h.ctx.historico.desfazer.length, 0, "a edição que falhou não entra na pilha");
+  const pe2 = h.ctx.editar(() => { h.ctx.efeito.duration = 77; });
+  await drenar(h);
+  await pe2;
+  assert.equal(h.ctx.efeito.duration, 77, "a edição seguinte roda");
+  assert.equal(await pe, undefined, "a edição que falhou não rejeita");
+});
+
+// A2 (viva): editarLeve que lança depois de mexer na seed. A viva fica sem mudança líquida: a seed volta, nada entra na pilha
+// e o fechamento que a pausa agenda não empilha o estado de antes.
+test("A2 viva: editarLeve que lança depois de alterar a seed volta à seed de antes e não entra na pilha", async () => {
+  const h = harness(efeitoJson([FLASH]));
+  const pe = h.ctx.editarLeve(() => { h.ctx.efeito.seed = 9; throw new Error("falha na viva"); }).catch((e) => e);
+  await new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));   // a pausa passa: o fechamento da viva roda na fila
+  await h.ctx.filaDeEdicoes;
+  assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson([FLASH]), "a seed volta à de antes");
+  assert.equal(h.ctx.barraDeErro.textContent, "falha na viva", "a barra mostra o motivo");
+  assert.equal(h.ctx.historico.desfazer.length, 0, "a viva sem mudança líquida não entra na pilha");
+  assert.equal(await pe, undefined, "a viva que falhou não rejeita");
+});
+
+// Viva A em curso quando a mudança lança: a guarda não sobrescreve o pendente de A (sem ela, a entrada seed 1 se perde).
+test("viva em curso quando uma mudança lança: a viva fecha com a seed de antes dela, e a mudança volta à seed da viva", async () => {
+  const h = harness(efeitoJson([FLASH]));
+  const pa = h.ctx.editarLeve(() => { h.ctx.efeito.seed = 5; });                                                       // passo 1: abre a viva A (pendente = seed 1)
+  const pb = h.ctx.editarLeve(() => { h.ctx.efeito.seed = 9; throw new Error("falha na mudança"); }).catch((e) => e);  // passo 2: lança depois de mexer
+  await pa;
+  assert.equal(await pb, undefined, "a mudança que falhou não rejeita");
+  await new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));                                                            // passo 3: a pausa passa e a viva A fecha na fila
+  await h.ctx.filaDeEdicoes;
+  assert.equal(h.ctx.historico.desfazer.length, 1, "a viva A entra na pilha");
+  assert.equal(JSON.parse(h.ctx.historico.desfazer[0]).seed, 1, "a entrada da viva A tem a seed de antes dela (1)");
+  assert.equal(h.ctx.efeito.seed, 5, "a mudança que falhou volta à seed 5, que a viva A deixou");
+  assert.equal(h.ctx.barraDeErro.textContent, "falha na mudança", "a barra mostra o motivo");
+});

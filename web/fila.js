@@ -10,7 +10,7 @@ var filaDeEdicoes = Promise.resolve();
 // antes, essas vivas são refeitas nele. null fora de uma edição em voo.
 var vivasEmVoo = null;
 
-// Muda o objeto e aplica; se o runtime recusar, volta ao objeto de antes e mostra o motivo.
+// Muda o objeto e aplica; se a mudança lançar ou o runtime recusar, volta ao objeto de antes e mostra o motivo.
 // `pilha`: a edição entra no histórico agora (as vivas entram por antesDaEdicaoViva).
 function mudar(mudanca, completo, pilha) {
   if (efeitoDoPainel && efeito !== efeitoDoPainel) return Promise.resolve(); // abrir em voo: o painel ainda é do efeito de antes
@@ -19,12 +19,15 @@ function mudar(mudanca, completo, pilha) {
   return vez;
 }
 
+// Se `mudanca` lança, `base` fica undefined e `pendente` fica como ela deixou (não se grava `antes` nele): a viva que
+// mudanca fechou (editar) já entrou na pilha, então pendente é null; a que mudanca abriu (editarLeve) guarda o estado de
+// antes dela. Vivas não começam no meio de mudanca (é síncrona), então nenhuma começou em voo que precise ser ajustada.
 async function mudarAgora(mudanca, completo, pilha) {
-  var antes = JSON.stringify(efeito), motivo;
+  var antes = JSON.stringify(efeito), motivo, base;
   vivasEmVoo = [];
-  mudanca();
-  var base = pendente; // depois de mudanca(), que fecha a viva anterior: só uma viva que começa em voo muda `pendente` daqui em diante
   try {
+    mudanca();
+    base = pendente; // depois de mudanca(), que fecha a viva anterior: só uma viva que começa em voo muda `pendente` daqui em diante
     if (await aplicar(completo)) {
       if (pilha) empilharEstado(historico, antes);
       vivasEmVoo = null;
@@ -35,7 +38,7 @@ async function mudarAgora(mudanca, completo, pilha) {
     motivo = e.message;
   }
   efeito = JSON.parse(antes);
-  if (pendente !== base) pendente = antes; // a viva que começou em voo tem o estado de A: o de antes de A entra no seu lugar
+  if (base !== undefined && pendente !== base) pendente = antes; // a viva que começou em voo tem o estado de A: o de antes de A entra no seu lugar
   vivasEmVoo.forEach(function (refazer) { refazer(efeito); });
   vivasEmVoo = null;
   var restaurou = await aplicar(true).catch(function () { return false; }); // se deu certo, aplicar já refez o painel
@@ -49,6 +52,7 @@ function guardarViva(i, mudanca) {
 }
 
 // A pausa fecha a viva na fila: com uma edição em voo, espera por ela (que pode falhar e refazer a viva).
+// Um fechamento que lança não pode deixar a fila rejeitada (as edições seguintes seriam puladas): o erro não passa daqui.
 function fecharNaFila() {
-  filaDeEdicoes = filaDeEdicoes.then(fecharEdicaoViva);
+  filaDeEdicoes = filaDeEdicoes.then(fecharEdicaoViva).catch(function () {});
 }
