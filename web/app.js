@@ -126,7 +126,8 @@ async function salvar() {
   atualizarMarcador();
 }
 
-// Efeito vazio; só vai para o disco no Salvar.
+// Efeito vazio; só vai para o disco no Salvar. Se o runtime recusa (ou o aplicar lança), volta ao estado de antes
+// (como irPara) e mostra o motivo: o painel segue no efeito de antes e as edições continuam valendo.
 async function novo() {
   if (naoSalvo() && !confirm("Descartar as alterações não salvas?")) return;
   var nome = prompt("Nome do novo efeito (minúsculas, números e _):");
@@ -134,13 +135,26 @@ async function novo() {
   var nomes = await listarEfeitos();
   if (!NOME_VALIDO.test(nome) || nomes.indexOf(nome + ".json") >= 0) return mostrar("nome inválido (minúsculas, números e _) ou já existe: " + nome);
   ++geracao; // #12: um abrir() ainda em voo não pode terminar depois e sobrescrever este efeito
+  var antes = { efeito: efeito, arquivo: ARQUIVO, salvo: salvo, selecionada: selecionada };
   efeito = novoEfeito(nome);
   ARQUIVO = nome + ".json";
   salvo = "";
   selecionada = -1;
-  await aplicar(true);
-  limparHistorico();
-  await listarEfeitos();
+  var ok = await aplicar(true).catch(function (e) { mostrar(e.message); return false; });
+  if (ok) {
+    limparHistorico();
+    await listarEfeitos();
+    return;
+  }
+  var motivo = barraDeErro.textContent;
+  efeito = antes.efeito;
+  ARQUIVO = antes.arquivo;
+  salvo = antes.salvo;
+  selecionada = antes.selecionada;
+  document.getElementById("efeitos").value = ARQUIVO;
+  var restaurou = await aplicar(true).catch(function () { return false; }); // se deu certo, aplicar já refez o painel
+  if (!restaurou) remontarPainel(); // o painel pode não ser o de antes (um abrir em voo): refaz para o efeito restaurado
+  mostrar(motivo);
 }
 
 // Seletor "Importar Godot": os .tscn de sprites/demo (os prefabs e a cena do VFX_Sparks).
