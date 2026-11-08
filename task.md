@@ -5,7 +5,7 @@ from_agent: claude-haiku-5-5
 consolidated_by: agent (claude-haiku-5-5, /compact)
 updated_at: 2026-11-08
 claim_policy: offer_not_claim
-last_commit: 05799d2
+last_commit: f13c66f
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -36,6 +36,8 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [reported] portão após `01b19c4`: desktop 72/72 exit 0; web 1/1 exit 0; check_rules 0 violações. Medido pelo maker e pelo checker; não rodado de novo no `/compact`.
 - [reported] portão após `f07fbe4` (G0d): desktop 71/71 exit 0; web 1/1 exit 0; check_rules 0 violações.
 - [measured] portão após `8120cb2`: desktop 70/70 exit 0; web 1/1 exit 0; check_rules 0 violações. Medido antes dos ajustes de comentário; MV 61/61 depois deles (com `VFX_PARSE_CHECK`).
+- [x] Lote S1 (instrumentação de `tests/test_strip.c`: relatório com tamanhos, IHDR, pixels, count e hash de `sim(0)` e PNGs em `build/desktop`; asserção de bytes intacta) — `f13c66f` — checker APPROVE rodada 1 — `.ai/sessions/2026-11-08-03-lote-s1-strip.md`
+- [measured] portão após `f13c66f`: desktop exit 0 (ctest 73/73); web exit 0; check_rules "0 violações, 0 exceções usadas" (orquestrador).
 - Lote E removido (nenhuma costura confirmada). M2b corrigida em `081015e`; M5 sem bug.
 - Branch: `gemini` apagada (já mesclada); trabalho agora em `master` (fast-forward até `fc8940b`).
 - Memória: `/reflect` em `c7663bb`; `/compact` anterior em `fc8940b`; este `/compact` (commit de memória a seguir, não commitado ainda).
@@ -79,7 +81,7 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 
 ## 3. Próximos Passos & Instruções Condicionais
 ### Fidelidade AoE × Godot (2026-11-08, depois do Lote K)
-- [ ] Teste `strip` instável (invariante de determinismo): 1 falha no portão do maker e 1 em 6 rodadas; 0 em 20 com HEAD e 0 em 20 com o Lote K. Investigar em lote próprio.
+- [ ] Teste `strip` instável (invariante de determinismo): [measured] 0 falhas em cerca de 410 rodadas após o Lote K; causa não achada (descartados: parse, simulação, alvos). S1 (`f13c66f`) faz a próxima falha trazer relatório. S2 (correção) só com essa evidência: GPU ou leitura de pixel leva sincronização; CPU leva a correção do estado. Ver `.ai/sessions/2026-11-08-03-lote-s1-strip.md`.
 - [ ] Alcance das faíscas (pontos distantes na explosão): método de 24 seeds de `faiscas.json`.
 - [ ] Cilindro: anel duro na boca e vida curta (quadros 27 a 29 a 55-65% do Godot); temporização de ±1 quadro (delay 0,5 s começa no quadro 31 no Godot, 30 no nosso); halo e lâminas (quadros 35 a 60); AoE01 quadro 45 a 9-10 de diferença de cor.
 - [ ] LOWs do checker do Lote K: razão R/G do T-K1 e `[16]=[8]` redundantes (`tests/test_linear_hdr.c`); linha sobre Inf no acúmulo aditivo em `PLANO_VFX.md:179`; blend alfa sobre Inf sem cobertura em WebGL.
@@ -149,6 +151,8 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - COMMIT: db020f9 (Lote K, VFX_TINT_MAX 65504); FILES: src/vfx_material3d.c, PLANO_VFX.md, .ai/concepts/historico-e-decisoes.md, tests/test_linear_hdr.c, tests/test_linear_color.c, tests/fixtures/6h3/gen_h3.py, tests/fixtures/6h3/h3_tabela.txt; RESULT: "[ok] Command completed successfully (no errors)desktop exit=0", "web exit=0", check_rules "0 violações, 0 exceções usadas"
 - RED (HEAD, teto 1024, relatado pelo oráculo): "obtido (117,75), oráculo (255.00,74.93)"; "S1 R7 padrao_vtx_true: obtido (21,21,21), esperado (182,182,182)"; sha256 (reportado): test_linear_hdr.c b64b196aaa6b0d72fe44b9c51669618c5abcfc18dba705f3980a6253310c81aa, test_linear_color.c d7f99ddcf650ed6c4b7c424269474b46c94b5bf069eb53fef6f961058ab5130d
 - FAIL (intermitente, `strip`): "FAIL seed 1 de novo difere da primeira captura" (tests/test_strip.c:100)
+- COMMIT: f13c66f (Lote S1, só tests/test_strip.c); RESULT (medido pelo orquestrador): desktop exit=0 (ctest 73/73), web exit=0, check_rules "0 violações, 0 exceções usadas"; RESULT (reportado, checker): APPROVE rodada 1
+- RESULT (medido, investigação do strip): 0 FAIL em 40 execuções em série, 80 com 8 paralelas, 240 com 16 paralelas; ctest desktop `--repeat until-fail:6` 73/73
 - HASH test_edicao_viva.js (após a lista de harness de G0c): 4e0717384c5464a6a8cce67d7571f3bf3b91d8bdc329d055aba3a071a9d043cc (o hash 979620d8… acima ficou desatualizado)
 - COMMIT: 05799d2 (Lote G0e, MA → web/abertura.js); FILES: web/abertura.js, web/app.js, web/shell.html, tests/test_abertura.js, tests/test_edicao_viva.js, tests/test_fila_correcoes.js, tests/test_fila_painel.js, tests/test_low_c.js; HASH C1: e32f237d9d25c163ee22bdefb93275a39b7516e040df644e7be5208cb2022b79 tests/test_abertura.js (antes e depois)
 - RESULT (medido pelo orquestrador): "[ok] Command completed successfully (no errors)" + "desktop exit=0"; web "exit=0" (aviso de GRAPHICS_API do raylib, não erro); check_rules "0 violações, 0 exceções usadas"

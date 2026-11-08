@@ -26,6 +26,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/edit-write-cortam-espaco-final.md`](.ai/gotchas/edit-write-cortam-espaco-final.md) — **L0:** Edit/Write aparam espaço no fim da linha; mutante de espaço sobrando usa `printf` com append e confere os bytes. (`evidence_count: 1`)
 - [`gotchas/graphify-nao-modela-variaveis.md`](.ai/gotchas/graphify-nao-modela-variaveis.md) — **L0:** graphify acha funções, não variáveis nem campos de estado; costura de estado se confirma lendo o arquivo. (`evidence_count: 2`)
 - [`gotchas/load-json-mantem-frame.md`](.ai/gotchas/load-json-mantem-frame.md) — **L0:** vfx_load_json não volta ao frame 0; testes de GPU dependentes do tempo chamam vfx_seek(0) depois do load. (`evidence_count: 3`)
+- [`gotchas/restauro-mutante-copy-item-mtime.md`](.ai/gotchas/restauro-mutante-copy-item-mtime.md) — **L0:** Copy-Item mantém a data antiga do backup; o build pula a recompilação. Depois de restaurar `src/`, `touch` antes do teste. (`evidence_count: 1`)
 
 ## Sessões (`sessions/`)
 - [`sessions/2026-11-03-03-fase-6-demo-godot.md`](.ai/sessions/2026-11-03-03-fase-6-demo-godot.md) — **L0:** Fase 6 (6A a 6F) entregue; 6F corrigida após REJECT; falta a 6G.
@@ -67,6 +68,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`sessions/2026-11-08-02-lote-g0e-abertura.md`](.ai/sessions/2026-11-08-02-lote-g0e-abertura.md) — **L0:** Lote G0e (MA abertura) em `05799d2`: `abrir` → `web/abertura.js`, só movimento; C1 verde antes e depois; checker APPROVE rodada 1.
 
 - [`sessions/2026-11-08-01-lote-k-teto-tint.md`](.ai/sessions/2026-11-08-01-lote-k-teto-tint.md) — **L0:** AoE × Godot em 100 quadros e Lote K em `db020f9` (teto do tint 1024 → 65504); checker-critical APPROVE; `strip` instável pendente.
+
+- [`sessions/2026-11-08-03-lote-s1-strip.md`](.ai/sessions/2026-11-08-03-lote-s1-strip.md) — **L0:** Lote S1 em `f13c66f`: `test_strip` imprime relatório na divergência; ~410 rodadas sem reprodução; causa aberta, S2 espera evidência.
 
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
