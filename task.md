@@ -5,6 +5,7 @@ from_agent: claude-haiku-5-5
 consolidated_by: agent (claude-haiku-5-5, /compact)
 updated_at: 2026-11-07
 claim_policy: offer_not_claim
+last_commit: 01b19c4
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -24,12 +25,19 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [x] Lote I (H-LOW) — C5/C6, uma remontagem no restauro que dá certo — `5f62f8c` — `.ai/sessions/2026-11-07-08-lote-i-hlow.md`
 - [x] Lote G0 (MS) — `geracaoShaders` → `web/carga_shaders.js` — `f461840` — `.ai/sessions/2026-11-07-10-lote-g0-shaders.md`
 - [x] Lote G0b (MV) — `pendente`, `fechamento`, `antesDaEdicaoViva`, `fecharEdicaoViva` → `web/edicao_viva.js` — `8120cb2` — `.ai/sessions/2026-11-07-11-lote-g0b-edicao-viva.md`
+- [x] Lote G0c (MH) — `historico`, `ocupadoHistorico`, `limparHistorico`, `andarHistorico`, `andarAgora` → `web/historico.js` — `ef22da0` — checker APPROVE rodada 1 — `.ai/sessions/2026-11-07-12-lotes-g0c-g0d-j.md`
+- [x] Testes MH (lacunas do abrir em voo e do relógio falso) — `0236cda` — checker APPROVE rodada 1 — mesma sessão
+- [x] Lote G0d (MF) — `filaDeEdicoes`, `vivasEmVoo`, `mudar`, `mudarAgora`, `guardarViva`, `fecharNaFila` → `web/fila.js` — `f07fbe4` — checker APPROVE rodada 1 — mesma sessão
+- [x] Lote J (A1 `.catch` em `fecharNaFila`; A2 `mudanca()` dentro do `try` em `mudarAgora`) — `01b19c4` — checker BLOCK rodada 1 (guarda de `pendente` sem teste), APPROVE rodada 2 — `tests/test_fila_correcoes.js` — mesma sessão
+- [reported] portão após `01b19c4`: desktop 72/72 exit 0; web 1/1 exit 0; check_rules 0 violações. Medido pelo maker e pelo checker; não rodado de novo no `/compact`.
+- [reported] portão após `f07fbe4` (G0d): desktop 71/71 exit 0; web 1/1 exit 0; check_rules 0 violações.
 - [measured] portão após `8120cb2`: desktop 70/70 exit 0; web 1/1 exit 0; check_rules 0 violações. Medido antes dos ajustes de comentário; MV 61/61 depois deles (com `VFX_PARSE_CHECK`).
 - Lote E removido (nenhuma costura confirmada). M2b corrigida em `081015e`; M5 sem bug.
-- Memória: `/reflect` em `c7663bb`; `/compact` deste lote (commit de memória a seguir).
+- Branch: `gemini` apagada (já mesclada); trabalho agora em `master` (fast-forward até `fc8940b`).
+- Memória: `/reflect` em `c7663bb`; `/compact` anterior em `fc8940b`; este `/compact` (commit de memória a seguir, não commitado ainda).
 
 ## 2. Trabalho In-Flight & Métricas
-- Nenhum lote em voo. Próximo: G0c (MH, histórico), apresentar a spec no mesmo molde do G0b e esperar aprovação. Molde: C1 caracterização antes (rota `oraculo`), C2 extração (rota `js`, `checker` Sonnet high), harnesses só ganham o arquivo na lista.
+- Nenhum lote em voo. Próximo: G0e (MA abertura: `geracao`, `emAbertura`, `abrir`, fluxo de arquivo), checker-critical. Apresentar a spec e esperar aprovação. Molde: C1 caracterização antes (rota `oraculo`), C2 extração (rota `js`), harnesses só ganham o arquivo na lista.
 - Linhas do inventário abaixo são do `app.js` de `5ed5b23`; depois de `f461840` e `8120cb2` o arquivo tem ~427 linhas. Reconferir antes de cada spec.
 - Inventário pelo graphify só achou funções (gotcha confirmado); estado lido em `web/app.js` completo.
 
@@ -47,7 +55,10 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 ### Lotes de extração (uma máquina por lote; ordem proposta)
 - G0 = MS → `web/carga_shaders.js`: FECHADO em `f461840`.
 - G0b = MV → `web/edicao_viva.js`: FECHADO em `8120cb2`.
-- G0c = MH; G0d = MF; G0e = MA (fluxo de arquivo: checker-critical). MP e MT ficam em `app.js` (pequenas, lidas por painel/timeline).
+- G0c = MH: FECHADO em `ef22da0` (testes em `0236cda`).
+- G0d = MF: FECHADO em `f07fbe4`.
+- G0e = MA (fluxo de arquivo: checker-critical): pendente. MP e MT ficam em `app.js` (pequenas, lidas por painel/timeline).
+- Lote J (A1/A2 da fila, antes "D-item2" residual): FECHADO em `01b19c4`.
 - Correções G1–G5 só depois da extração da máquina que tocam.
 
 ### Candidatas de correção (2026-11-07, só leitura)
@@ -64,7 +75,11 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 
 ## 3. Próximos Passos & Instruções Condicionais
 ### Pendências abertas (fora da spec, sem correção)
-- [ ] Do item 2 do Lote D: painel defasado em edição estrutural em voo (o resto está em G3, G4 e D-item2).
+- [ ] Do item 2 do Lote D: painel defasado em edição estrutural em voo (o resto está em G3 e G4).
+- [ ] Fila (Lote J, fechado): `.catch` em `fecharNaFila` e `mudanca()` no `try` resolvidos em `01b19c4`. Restam LOW: `e.message` undefined quando `mudanca` lança algo que não é Error (já existia); a viva fechada por `editar` antes de um throw fica na pilha (já existia).
+- [ ] Limpeza LOW (fora de spec): comentários desatualizados em `web/edicao_viva.js:2-3` (cita `app.js` para `fecharNaFila`), `tests/test_fila_painel.js:1` (cita `app.js`), `tests/test_edicao_viva.js:10` (cita `app.js` para `PAUSA_DA_EDICAO_VIVA`). Harness de `tests/test_fila_correcoes.js` duplica o de `test_fila_painel.js` (extrair helper num lote futuro).
+- [ ] Fim de linha: `tests/test_fila_correcoes.js` em LF; `web/*.js` e os outros testes em CRLF (`core.autocrlf=true`). Decidir se normaliza.
+- [ ] `limparHistorico` (agora em `web/historico.js`) zera `fechamento` e `pendente` por globais de `edicao_viva.js`: candidato a reset exposto junto de G4.
 - [ ] Do Lote B (fora da spec até decisão): dois `abrir()` com desfazer no meio; `irPara` superado por `irPara` recusado; `importarGodot` recusado com `abrir()` dentro do `aplicar`; `salvar()` na janela transitória do `irPara`.
 - [ ] LOWs do checker do Lote C (pré-existentes; decidir com o usuário): `contextmenu` apagar parada, ou `cor`/`alfa` mudar, no meio de um arrasto já chama `aoMudar`, e um cancel depois restaura `ed.antes` anterior (`web/curva.js`, `web/gradiente.js`); segundo `pointerdown` de botão 0 durante o arrasto sobrescreve `ed.antes` (multitoque); sem teste do cancel após clicar num ponto existente.
 - [ ] Gradiente com 16 paradas (`MAX` em `paradas.js`): clique longe dos marcadores faz `adicionar()` devolver a mesma lista, `findIndex` dar -1, `ed.sel = ed.i = -1` e `sincronizarGradiente` ler `ed.p[-1][1]` (TypeError). Lido no código, não reproduzido.
@@ -115,4 +130,9 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - COMMIT: f461840 (Lote G0); HASH C1 de MS: 300430cc6ec7e6db271fc4a96bbd347533742a5d2e6d0bdd825dd2e160cf82f0 tests/test_maquina_shaders.js
 - COMMIT: 3b3db03 (Lote H); RESULT: desktop 68/68, web 1/1, exit 0
 - COMMIT: 5f62f8c (Lote I); RESULT: desktop 68/68, web 1/1, exit 0
+- COMMIT: ef22da0 (Lote G0c, MH → web/historico.js); FILES: web/historico.js, web/app.js, web/shell.html, tests/test_historico.js, tests/test_low_c.js, tests/test_fila_painel.js, tests/test_edicao_viva.js; RESULT (reportado): "100% tests passed out of 71", "100% tests passed out of 1", check_rules "0 violações, 0 exceções usadas"
+- COMMIT: 0236cda (testes MH: abrir em voo e relógio falso); HASH C1: 8a13547f07169257c9804169882d0872de54da1214112e7126f2feccc799c3dd tests/test_historico.js; HASH C1 anterior ao G0c: 34a86e1c388309b80701a52bf9de84f1574eca8e1750fdc5809646b96e6011f3
+- COMMIT: f07fbe4 (Lote G0d, MF → web/fila.js); RESULT (reportado): "100% tests passed out of 71", "100% tests passed out of 1", check_rules "0 violações"
+- COMMIT: 01b19c4 (Lote J, A1/A2 da fila); HASH: web/fila.js 41214144bbcf96eaf1f4b8de6eace8a0be06367b755ccad7ff2b6f0b79d45f19; tests/test_fila_correcoes.js b8c316c8a889b7d6ceb84fb4b8a1100fb041972f08ad9d8c7e1109d232270a72 (reportado; hash do teste final após a rodada 2); RESULT (reportado): "100% tests passed out of 72", "100% tests passed out of 1", check_rules "0 violações"
+- HASH test_edicao_viva.js (após a lista de harness de G0c): 4e0717384c5464a6a8cce67d7571f3bf3b91d8bdc329d055aba3a071a9d043cc (o hash 979620d8… acima ficou desatualizado)
 </verbatim_residue>

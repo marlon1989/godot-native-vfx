@@ -62,6 +62,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-04-04-exports-e-glob.md`](.ai/sessions/2026-11-04-04-exports-e-glob.md) — **L0:** Teste de exports wasm nos dois sentidos e registro por glob (`6dc013c`); portão 63/63 após `414424e`.
 
+- [`sessions/2026-11-07-12-lotes-g0c-g0d-j.md`](.ai/sessions/2026-11-07-12-lotes-g0c-g0d-j.md) — **L0:** Lotes G0c (MH, `ef22da0`), G0d (MF, `f07fbe4`) e J (A1/A2 da fila, `01b19c4`); checker APPROVE em todos; próximo G0e (MA).
+
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
 
