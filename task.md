@@ -5,7 +5,7 @@ from_agent: claude-haiku-5-5
 consolidated_by: agent (claude-haiku-5-5, /compact)
 updated_at: 2026-11-07
 claim_policy: offer_not_claim
-last_commit: 01b19c4
+last_commit: db020f9
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -29,6 +29,8 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [x] Testes MH (lacunas do abrir em voo e do relógio falso) — `0236cda` — checker APPROVE rodada 1 — mesma sessão
 - [x] Lote G0d (MF) — `filaDeEdicoes`, `vivasEmVoo`, `mudar`, `mudarAgora`, `guardarViva`, `fecharNaFila` → `web/fila.js` — `f07fbe4` — checker APPROVE rodada 1 — mesma sessão
 - [x] Lote J (A1 `.catch` em `fecharNaFila`; A2 `mudanca()` dentro do `try` em `mudarAgora`) — `01b19c4` — checker BLOCK rodada 1 (guarda de `pendente` sem teste), APPROVE rodada 2 — `tests/test_fila_correcoes.js` — mesma sessão
+- [x] Lote K (fidelidade de cor, não é costura) — `VFX_TINT_MAX` 1024 → 65504 no shader padrão linear (C-H3-07); T-K1 novo e R7 com alfa 3 — `db020f9` — checker-critical APPROVE rodada 1 — `.ai/sessions/2026-11-08-01-lote-k-teto-tint.md`
+- [measured] portão após `db020f9`: `rtk err cmake --workflow --preset desktop` exit 0 e `--preset web` exit 0 (orquestrador); `python tools/check_rules.py` "0 violações, 0 exceções usadas". Aceite: AoE02 quadros 20 e 45 a ±5 do Godot na cor média das faíscas; AoE01 quadro 45 a 9-10.
 - [reported] portão após `01b19c4`: desktop 72/72 exit 0; web 1/1 exit 0; check_rules 0 violações. Medido pelo maker e pelo checker; não rodado de novo no `/compact`.
 - [reported] portão após `f07fbe4` (G0d): desktop 71/71 exit 0; web 1/1 exit 0; check_rules 0 violações.
 - [measured] portão após `8120cb2`: desktop 70/70 exit 0; web 1/1 exit 0; check_rules 0 violações. Medido antes dos ajustes de comentário; MV 61/61 depois deles (com `VFX_PARSE_CHECK`).
@@ -74,6 +76,12 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - Nota (G0b, checker): `limparHistorico` muta `fechamento` e `pendente` por globais de outro arquivo; um reset exposto por `edicao_viva.js` seria mais limpo. Fora da spec "só mover"; candidato a correção junto de G4.
 
 ## 3. Próximos Passos & Instruções Condicionais
+### Fidelidade AoE × Godot (2026-11-08, depois do Lote K)
+- [ ] Teste `strip` instável (invariante de determinismo): 1 falha no portão do maker e 1 em 6 rodadas; 0 em 20 com HEAD e 0 em 20 com o Lote K. Investigar em lote próprio.
+- [ ] Alcance das faíscas (pontos distantes na explosão): método de 24 seeds de `faiscas.json`.
+- [ ] Cilindro: anel duro na boca e vida curta (quadros 27 a 29 a 55-65% do Godot); temporização de ±1 quadro (delay 0,5 s começa no quadro 31 no Godot, 30 no nosso); halo e lâminas (quadros 35 a 60); AoE01 quadro 45 a 9-10 de diferença de cor.
+- [ ] LOWs do checker do Lote K: razão R/G do T-K1 e `[16]=[8]` redundantes (`tests/test_linear_hdr.c`); linha sobre Inf no acúmulo aditivo em `PLANO_VFX.md:179`; blend alfa sobre Inf sem cobertura em WebGL.
+
 ### Pendências abertas (fora da spec, sem correção)
 - [ ] Do item 2 do Lote D: painel defasado em edição estrutural em voo (o resto está em G3 e G4).
 - [ ] Fila (Lote J, fechado): `.catch` em `fecharNaFila` e `mudanca()` no `try` resolvidos em `01b19c4`. Restam LOW: `e.message` undefined quando `mudanca` lança algo que não é Error (já existia); a viva fechada por `editar` antes de um throw fica na pilha (já existia).
@@ -116,7 +124,7 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [ ] Rode a ampliação quando `web/shell.html` usar `SRC=` maiúsculo, `src` sem aspas ou `<script>` em comentário: regex de `scripts_carregados` (`tests/test_exports.py`).
 
 ## 4. Acesso e Verificação
-- **Portão:** `cmake --workflow --preset desktop && cmake --workflow --preset web`; regras: `python tools/check_rules.py`.
+- **Portão:** `cmake --workflow --preset desktop && cmake --workflow --preset web`; regras: `python tools/check_rules.py`. Decisão do usuário (2026-11-08): prefixar o portão com `rtk err` (o hook não cobre cmake, ctest, python, node, PowerShell nem o painel Terminal).
 - **Preview web:** `.claude/launch.json`, configuração `vfx-web`.
 - **Testes de GPU:** `vfx_seek(0)` depois do load (`.ai/gotchas/load-json-mantem-frame.md`). **Credenciais:** nenhuma.
 
@@ -134,5 +142,8 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - COMMIT: 0236cda (testes MH: abrir em voo e relógio falso); HASH C1: 8a13547f07169257c9804169882d0872de54da1214112e7126f2feccc799c3dd tests/test_historico.js; HASH C1 anterior ao G0c: 34a86e1c388309b80701a52bf9de84f1574eca8e1750fdc5809646b96e6011f3
 - COMMIT: f07fbe4 (Lote G0d, MF → web/fila.js); RESULT (reportado): "100% tests passed out of 71", "100% tests passed out of 1", check_rules "0 violações"
 - COMMIT: 01b19c4 (Lote J, A1/A2 da fila); HASH: web/fila.js 41214144bbcf96eaf1f4b8de6eace8a0be06367b755ccad7ff2b6f0b79d45f19; tests/test_fila_correcoes.js b8c316c8a889b7d6ceb84fb4b8a1100fb041972f08ad9d8c7e1109d232270a72 (reportado; hash do teste final após a rodada 2); RESULT (reportado): "100% tests passed out of 72", "100% tests passed out of 1", check_rules "0 violações"
+- COMMIT: db020f9 (Lote K, VFX_TINT_MAX 65504); FILES: src/vfx_material3d.c, PLANO_VFX.md, .ai/concepts/historico-e-decisoes.md, tests/test_linear_hdr.c, tests/test_linear_color.c, tests/fixtures/6h3/gen_h3.py, tests/fixtures/6h3/h3_tabela.txt; RESULT: "[ok] Command completed successfully (no errors)desktop exit=0", "web exit=0", check_rules "0 violações, 0 exceções usadas"
+- RED (HEAD, teto 1024, relatado pelo oráculo): "obtido (117,75), oráculo (255.00,74.93)"; "S1 R7 padrao_vtx_true: obtido (21,21,21), esperado (182,182,182)"; sha256 (reportado): test_linear_hdr.c b64b196aaa6b0d72fe44b9c51669618c5abcfc18dba705f3980a6253310c81aa, test_linear_color.c d7f99ddcf650ed6c4b7c424269474b46c94b5bf069eb53fef6f961058ab5130d
+- FAIL (intermitente, `strip`): "FAIL seed 1 de novo difere da primeira captura" (tests/test_strip.c:100)
 - HASH test_edicao_viva.js (após a lista de harness de G0c): 4e0717384c5464a6a8cce67d7571f3bf3b91d8bdc329d055aba3a071a9d043cc (o hash 979620d8… acima ficou desatualizado)
 </verbatim_residue>

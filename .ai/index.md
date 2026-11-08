@@ -64,6 +64,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-07-12-lotes-g0c-g0d-j.md`](.ai/sessions/2026-11-07-12-lotes-g0c-g0d-j.md) — **L0:** Lotes G0c (MH, `ef22da0`), G0d (MF, `f07fbe4`) e J (A1/A2 da fila, `01b19c4`); checker APPROVE em todos; próximo G0e (MA).
 
+- [`sessions/2026-11-08-01-lote-k-teto-tint.md`](.ai/sessions/2026-11-08-01-lote-k-teto-tint.md) — **L0:** AoE × Godot em 100 quadros e Lote K em `db020f9` (teto do tint 1024 → 65504); checker-critical APPROVE; `strip` instável pendente.
+
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
 
