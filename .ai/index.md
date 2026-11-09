@@ -46,7 +46,9 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-08-08-lote-f1-f4-abrir-superado.md`](.ai/sessions/2026-11-08-08-lote-f1-f4-abrir-superado.md) — **L0:** Lote F1+F3+F4 em 83ffe7a e F1b-F1d em 7042396: abrir superado, novo/importar com edição enfileirada, irPara em voo; checker-critical APPROVE rodada 3 (BLOCK nas rodadas 1 e 2).
 
-- [`sessions/2026-11-09-04-lote-a2-curvas-interpoladas.md`](.ai/sessions/2026-11-09-04-lote-a2-curvas-interpoladas.md) — **L0:** Lote A2 em `4fee098`: curvas e rampa 3D interpoladas com meio texel; GroundMarkBright ímpares 31–39 de 0,05 a 0,40 (q37 fora de 0,3); portão vermelho por `baseline_srgb` pendente.
+- [`sessions/2026-11-09-04-lote-a2-curvas-interpoladas.md`](.ai/sessions/2026-11-09-04-lote-a2-curvas-interpoladas.md) — **L0:** Lote A2 em `4fee098`: curvas e rampa 3D interpoladas com meio texel; GroundMarkBright ímpares 31–39 de 0,05 a 0,40 (q37 fora de 0,3); superada pela sessão 05 (portão fechado).
+
+- [`sessions/2026-11-09-05-lote-a2-fechado.md`](.ai/sessions/2026-11-09-05-lote-a2-fechado.md) — **L0:** A2 fechado em `8bd9dae`: baseline regravada com aprovação; checker APPROVE rodada 2; q37 0,40 dispensado pelo usuário; portão 78/78 e 1/1.
 
 - [`sessions/2026-11-09-03-lote-a1-quadro-do-start.md`](.ai/sessions/2026-11-09-03-lote-a1-quadro-do-start.md) — **L0:** Lote A1 em `2ede389`: camada com start > 0 não desenha no quadro do start (Godot); AoE01 q30 MAD 2,74 → 1,41; `365e158` ajusta test_tempo3d para o q61; checker-critical APPROVE rodada 2; A2 em `4fee098`, portão vermelho.
 - [`sessions/2026-11-09-02-reflect-e-compact.md`](.ai/sessions/2026-11-09-02-reflect-e-compact.md) — **L0:** `/reflect` (Achado 0 poda e Propostas 1-6) e `/compact` em 2026-11-09; nada commitado; prefixo 22.799 chars, teto 10.000 estourado.

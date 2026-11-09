@@ -1,11 +1,11 @@
 ---
 workstream_id: costuras-maquinas-estado
-terminal_state: ended (mid_task)
+terminal_state: completed
 from_agent: claude-haiku-5-5
-consolidated_by: agent (claude-opus-5-5, reconciliação com o git em 2026-11-09, após 5c6d170)
+consolidated_by: agent (claude-haiku-5-5, /compact após 8bd9dae, 2026-11-09)
 updated_at: 2026-11-09
 claim_policy: offer_not_claim
-last_commit: 4fee098
+last_commit: 8bd9dae
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -15,7 +15,9 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 </handoff_baton>
 
 ## 1. Estado Terminal
-Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1) estão fechados. Último commit: `4fee098` (A2, portão vermelho, ver bullet abaixo). O A2 aguarda autorização para regravar a `baseline_srgb`; nenhum outro lote em voo. Árvore limpa em `master`.
+Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1, A1, A2) estão fechados. Último commit: `8bd9dae` (A2 fechado). Nenhum lote em voo. Árvore limpa em `master`.
+- `8bd9dae` Lote A2 fechado (runtime): baseline `tests/fixtures/6h/baseline_srgb.txt` regravada com aprovação do usuário; novo `tests/test_curvas3d_idade.c` (rampa com os quatro canais e `curve_xyz` não plano na idade 8); checker-critical APPROVE na rodada 2 (rodada 1 BLOCK: lacunas de teste, corrigidas). Dispensa do q37 (0,40) pelo usuário, registrada na seção de decisões. [measured] nesta sessão: desktop exit 0 (78/78), web exit 0 (1/1), check_rules 0 violações; mutantes de rampa G/B/A, `scale_y`, `scale_z` e meio texel morrem com o teste novo rodando sozinho. Não verificado: se o divisor 255 e o atraso de 0,5 texel batem com o Godot 4.7.2 (o checker só conferiu consistência interna).
+- [inferred] `step_one` (`src/vfx_particles3d.c:236`) segue usando a amostra mais próxima para `accelerate` e `damp`, sem teste. Registrado pelo checker como LOW; decidir se é intencional.
 - `2ede389` Lote A1 (runtime): camada `particles3d` com `start > 0` não desenha no quadro do start, como o Godot 4.7.2 (atraso do `PlayParticleSystems.gd`). Simulação inalterada. [measured] AoE01 inteiro contra o filme do Godot, harness fora do repo (`scratchpad/dump.c` e `comparar.py`, não versionado): MAD do q30 2,74 → 1,41; q28, q29, q31 e q32 iguais. Checker-critical rodada 1 BLOCK (teste fraco: mutantes `start > 1`, `layers[k]`, `layers[0]` sobreviviam), corrigido com `test_start_por_camada` (duas camadas); rodada 2 APPROVE, só LOWs. [measured] portão desktop 77/77 exit 0, web 1/1 exit 0, check_rules 0 violações.
 - `365e158` `test_tempo3d` mede o quadro 61 (o 60 é o start e não desenha). [measured] `ctest`/`cmake --workflow` desktop 77/77 exit 0, web 1/1 exit 0, check_rules 0; mutante do `u_time` pelo tempo da camada vermelho nos quadros 61 e 120 (r=255 e r=0).
 - `4fee098` Lote A2 (runtime): `look()` em `src/vfx_particles3d.c` interpola escala, rampa e alfa entre amostras e aplica meio texel (o Godot lê curva e rampa de textura de 256; [inferred] a causa do atraso). Física, 2D, trails e `gradient_color` seguem na amostra mais próxima. [measured] GroundMarkBright seed 1, MAD contra o Godot, quadros ímpares 31–39: q31 3,65 → 0,08; q33 1,50 → 0,05; q35 0,64 → 0,10; q37 0,21 → 0,40 (fora do critério 0,3). Testes: `test_curvas_e_cor` atualizado, novo `test_rampa_interpolada`, `test_nascimento3d` F1a recalculado. **Portão vermelho:** [measured] `ctest` desktop 76/77, só `baseline6g` falha (a `baseline_srgb` não foi regravada, sem aprovação); `check_rules` 0 violações; web não rodado.
@@ -35,7 +37,7 @@ Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1) estã
 
 ## 2. Próximos Passos (decisão do usuário)
 1. Fidelidade AoE × Godot. **Fechados (não reabrir):** alcance e cauda das faíscas (`1e4603b`, `5c6d170`), anel na boca do cilindro (`1a93d6c`), rolagem das camadas 3D com atraso (`827dc3a`), cilindro no quadro 0 (explicado em `5c6d170`), quadro do start das camadas atrasadas (`2ede389`, subitem a). **Abertos, sintomas do Lote K (2026-11-08), não medidos de novo depois de 3a/3b/F1. Primeiro passo: medir de novo cada um contra o Godot 4.7.2. Medição já dentro do critério fecha o subitem sem lote:**
-   - a. [fechado no A1] Camadas com start > 0 não desenham no quadro do start. **A2 feito em `4fee098` (portão vermelho):** curvas e rampa lidas pela amostra mais próxima (`VFX_CURVE_SAMPLES` 64, `src/vfx_particles.c:53`) geram degraus de 2 quadros no GroundMarkBright; critério: interpolação linear, MAD dos quadros ímpares 31–39 ≤ 0,3, tolerância fixada antes de medir; medido depois do commit: ímpares 31–39 entre 0,05 e 0,40, q37 em 0,40 (fora). Regravar `baseline_srgb` precisa de aprovação do usuário, ainda não dada.
+   - a. [fechado no A1] Camadas com start > 0 não desenham no quadro do start. **A2 fechado em `8bd9dae` (checker APPROVE rodada 2; q37 dispensado pelo usuário):** curvas e rampa lidas pela amostra mais próxima (`VFX_CURVE_SAMPLES` 64, `src/vfx_particles.c:53`) geram degraus de 2 quadros no GroundMarkBright; critério: interpolação linear, MAD dos quadros ímpares 31–39 ≤ 0,3, tolerância fixada antes de medir; medido depois do commit: ímpares 31–39 entre 0,05 e 0,40, q37 em 0,40 (fora). Baseline regravada em `8bd9dae` com aprovação do usuário.
    - b. Vida curta do cilindro nos quadros 27-29. Critério: erro de área ≤ 15% nesses quadros (24 seeds).
    - c. Halo e lâminas menores. Critério: erro de área ≤ 15%, tolerância fixada antes de medir.
    - d. AoE01 quadro 45: cor média a 9-10 por canal. Critério: ±6 por canal, como o aceite do Lote K.
@@ -45,7 +47,7 @@ Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1) estã
 - Fim de cada lote: `/compact`, depois parar e pedir `/clear` e `/add`.
 
 ### Pendências abertas (fora da spec, sem correção)
-- [ ] **Portão vermelho desde `4fee098`:** `test_baseline6g` (regravar `baseline_srgb` precisa de aprovação); web não rodado; q37 do A2 em 0,40 (critério 0,3).
+- [x] **Portão vermelho de `4fee098`:** fechado em `8bd9dae` (baseline regravada com aprovação; desktop 78/78 e web 1/1 com exit 0). q37 = 0,40 segue fora do critério 0,3 por dispensa do usuário.
 - [ ] `strip` instável: 0 falhas em ~410 rodadas; S2 só com evidência (`.ai/sessions/2026-11-08-03-lote-s1-strip.md`).
 - [ ] Fidelidade AoE: subitens a-d do item 1 de Próximos Passos (faíscas fechadas).
 - [ ] LOWs do Lote K: razão R/G do T-K1 e `[16]=[8]` redundantes (`tests/test_linear_hdr.c`); Inf no acúmulo aditivo em `PLANO_VFX.md:179`; blend alfa sobre Inf sem WebGL.
