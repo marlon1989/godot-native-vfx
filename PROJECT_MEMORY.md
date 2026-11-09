@@ -22,6 +22,7 @@
 - **Costuras são onde o checker mais bloqueia:** Windows (sockets, NTFS, `long` de 32 bits), estado global e memória do wasm.
 - **Máquinas de `web/app.js`:** extraídas uma por lote, só movimento, com teste de caracterização antes (`edicao_viva.js`, `historico.js`, `fila.js`, `abertura.js`, `carga_shaders.js`). Corrige-se a costura, sem transformar em máquina explícita.
 - **Abertura e fila:** `efeitoDoPainel` é o que o painel mostra; edição em voo é ignorada ou descartada (`documento`); restauro que falha remonta o painel; abertura encadeada recusada volta ao estado `a` (`.ai/decisions/0002-rollback-de-abertura-encadeada.md`).
+- **Atraso de camada 3D (Lote A1, `2ede389`):** camada `particles3d` com `start > 0` não desenha no quadro do start; a simulação nasce nele. Motivo: o Godot 4.7.2 não desenha a idade 0 de emissão atrasada (`PlayParticleSystems.gd`); [measured] AoE01 q30 MAD 2,74 → 1,41. Ver `.ai/sessions/2026-11-09-03-lote-a1-quadro-do-start.md`.
 - **Gestos de canvas:** `pointercancel` desfaz o arrasto; contextmenu, cor e alfa no meio do arrasto o confirmam; `pointerdown` com arrasto ativo é ignorado.
 
 ## Relations

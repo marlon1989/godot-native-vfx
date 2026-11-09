@@ -1,11 +1,11 @@
 ---
 workstream_id: costuras-maquinas-estado
-terminal_state: completed
+terminal_state: ended (mid_task)
 from_agent: claude-haiku-5-5
 consolidated_by: agent (claude-opus-5-5, reconciliação com o git em 2026-11-09, após 5c6d170)
 updated_at: 2026-11-09
 claim_policy: offer_not_claim
-last_commit: 5c6d170
+last_commit: 365e158
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -15,7 +15,9 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 </handoff_baton>
 
 ## 1. Estado Terminal
-Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1) estão fechados. Último commit: `5c6d170` (faíscas revisão 5). Nenhum lote em voo. Árvore limpa em `master`.
+Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1) estão fechados. Último commit: `365e158` (ajuste do `test_tempo3d` para o quadro 61). Nenhum lote em voo. Árvore limpa em `master`.
+- `2ede389` Lote A1 (runtime): camada `particles3d` com `start > 0` não desenha no quadro do start, como o Godot 4.7.2 (atraso do `PlayParticleSystems.gd`). Simulação inalterada. [measured] AoE01 inteiro contra o filme do Godot, harness fora do repo (`scratchpad/dump.c` e `comparar.py`, não versionado): MAD do q30 2,74 → 1,41; q28, q29, q31 e q32 iguais. Checker-critical rodada 1 BLOCK (teste fraco: mutantes `start > 1`, `layers[k]`, `layers[0]` sobreviviam), corrigido com `test_start_por_camada` (duas camadas); rodada 2 APPROVE, só LOWs. [measured] portão desktop 77/77 exit 0, web 1/1 exit 0, check_rules 0 violações.
+- `365e158` `test_tempo3d` mede o quadro 61 (o 60 é o start e não desenha). [measured] `ctest`/`cmake --workflow` desktop 77/77 exit 0, web 1/1 exit 0, check_rules 0; mutante do `u_time` pelo tempo da camada vermelho nos quadros 61 e 120 (r=255 e r=0).
 - Commits pós-workstream já no git, sem bastão próprio (commit messages como fonte; não re-medidos nesta reconciliação):
   - `55bea65` Lote N1: `salvar()` espera a troca de efeito em voo (`trocasEmVoo` em `web/app.js`); testes `tests/test_salvar_em_voo.js`. Sessão `.ai/sessions/2026-11-09-01-lotes-e1-n1-m1-c2.md`.
   - `3d10f70` `/reflect` + `/compact`: poda do bastão, propostas 1 a 6; reporta desktop 75/75, web 1/1, check_rules 0. Sessão `.ai/sessions/2026-11-09-02-reflect-e-compact.md`.
@@ -31,8 +33,8 @@ Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1) estã
 - [measured] prefixo de SessionStart após a poda (`3d10f70`): 22.799 caracteres (teto 10.000, estourado). Decisão pendente do usuário (cortar `CLAUDE.md` ou revisar o teto).
 
 ## 2. Próximos Passos (decisão do usuário)
-1. Fidelidade AoE × Godot. **Fechados (não reabrir):** alcance e cauda das faíscas (`1e4603b`, `5c6d170`), anel na boca do cilindro (`1a93d6c`), rolagem das camadas 3D com atraso (`827dc3a`), cilindro no quadro 0 (explicado em `5c6d170`). **Abertos, sintomas do Lote K (2026-11-08), não medidos de novo depois de 3a/3b/F1. Primeiro passo: medir de novo cada um contra o Godot 4.7.2. Medição já dentro do critério fecha o subitem sem lote:**
-   - a. Clarão das camadas com delay de 0,5 s começa 1 quadro antes (30 no nosso, 31 no Godot). Critério: mesmo quadro de início.
+1. Fidelidade AoE × Godot. **Fechados (não reabrir):** alcance e cauda das faíscas (`1e4603b`, `5c6d170`), anel na boca do cilindro (`1a93d6c`), rolagem das camadas 3D com atraso (`827dc3a`), cilindro no quadro 0 (explicado em `5c6d170`), quadro do start das camadas atrasadas (`2ede389`, subitem a). **Abertos, sintomas do Lote K (2026-11-08), não medidos de novo depois de 3a/3b/F1. Primeiro passo: medir de novo cada um contra o Godot 4.7.2. Medição já dentro do critério fecha o subitem sem lote:**
+   - a. [fechado no A1] Camadas com start > 0 não desenham no quadro do start. **A2 proposto, não iniciado, aguarda aprovação do usuário:** curvas e rampa lidas pela amostra mais próxima (`VFX_CURVE_SAMPLES` 64, `src/vfx_particles.c:53`) geram degraus de 2 quadros no GroundMarkBright; critério: interpolação linear, MAD dos quadros ímpares 31–39 ≤ 0,3, tolerância fixada antes de medir; pode pedir regravar `baseline_srgb` (precisa de aprovação).
    - b. Vida curta do cilindro nos quadros 27-29. Critério: erro de área ≤ 15% nesses quadros (24 seeds).
    - c. Halo e lâminas menores. Critério: erro de área ≤ 15%, tolerância fixada antes de medir.
    - d. AoE01 quadro 45: cor média a 9-10 por canal. Critério: ±6 por canal, como o aceite do Lote K.
@@ -73,10 +75,13 @@ Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1) estã
 - **Portão:** `cmake --workflow --preset desktop && cmake --workflow --preset web`; regras: `python tools/check_rules.py`. Prefixar o portão com `rtk err` (decisão de 2026-11-08).
 - **Preview web:** `.claude/launch.json`, configuração `vfx-web`. **Testes de GPU:** `vfx_seek(0)` depois do load (`.ai/gotchas/load-json-mantem-frame.md`). **Credenciais:** nenhuma.
 
+- Pendências do A1 (LOWs do checker, fora da spec, sem código): `PLANO_VFX.md:133` não registra a regra do quadro do start; comentário de `vfx_3d_draw` (`src/vfx_3d.h`, `src/vfx_3d.c`) sem a exceção do start; camada com `end == start + 1` nunca aparece; trail3d e start 0 ficam sem o skip (contrato); a medição do A1 vem de harness fora do repo e o LEIAME não tem o comando para refazê-la.
+
 ## 4. Verbatim Residue
 <verbatim_residue>
 - M1 (commit `7dded1f`): HASH tests/test_abertura.js d2dcbb3c9829a89153a870f7dacce8704ae2b454e48b3d3d92359b1072359107 (112 testes JS); RESULT (medido): desktop exit=0, web exit=0, check_rules "0 violações, 0 exceções usadas"; RED (reportado, checker): M1-b "pass 111 / fail 1" sem `selecionada = -1`, M1-c "pass 111 / fail 1" sem `limparHistorico()`, L3 vermelho sem `historico = novoHistorico();` em web/historico.js
 - C2 (commit `e098926`): HASH web/curva.js bb12a0f05484f2fac55d50de9c250a91da7251ab0c0d40eec96cf59ba099838a; web/gradiente.js fcad09ca54d2d6b57ad7b3f4e9491c635c33ff0c5fb3e254363f36d01990a3f3; tests/test_gestos.js 0f0e28a6bfb7b05857027992994273a88241e87f9436f03a55b46fafc5429661
 - RESULT (medido, C2): desktop exit=0, web exit=0, check_rules "0 violações, 0 exceções usadas", JS "ℹ tests 132 / ℹ pass 132 / ℹ fail 0"; RED (reportado, confirmado pelo checker com stash): C2-1..C2-5 falham no HEAD (TypeError em gradiente.js:74 no move após contextmenu; cancel desfazendo cor; segundo ponteiro sobrescrevendo ed.antes)
+- A1 (commit 2ede389): VERMELHO `test_draw3d` antes da correção: "FAIL quadro 10: o quadro do start (> 0) não desenha a idade 0: esperado (0,0,0), obtido (255,255,255)"; mutante `start >= 0`: 13 FAIL; `test_draw3d` exit 0 e `test_tempo3d` "medido: quadro 61 r=0, quadro 120 r=255" exit 0 (commit 365e158). Aviso não bloqueante: "WARNING: TEXTURE: [ID 6] No mipmaps available for TRILINEAR texture filtering". Hashes: `2ede389`, `365e158`.
 - Pós-workstream (reportado nas mensagens de commit, não re-medido): `3d10f70` portão desktop 75/75 exit 0, web 1/1 exit 0, check_rules 0; `827dc3a` ShockwaveRings erro de área 9,0%, HalfSphere 3,5% (24 seeds, Godot 4.7.2)
 </verbatim_residue>
