@@ -5,7 +5,7 @@ from_agent: claude-haiku-5-5
 consolidated_by: agent (claude-haiku-5-5, /compact)
 updated_at: 2026-11-09
 claim_policy: offer_not_claim
-last_commit: 0b2e655
+last_commit: 82e836a
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -91,7 +91,7 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 ### Próxima ação (condicional)
 - [x] Lote G4+G5+D-item2 fechado em `efac1e5`. Itens fora da spec resolvidos em F1+F3+F4 (`83ffe7a`, `7042396`).
 - [x] Pendências (a)–(d) após F1+F3+F4, mais `novo()` com abrir em voo (LOW 2 do G1), gradiente/curva com 16 paradas e comentários desatualizados — `0b2e655` (2026-11-09) — checker-critical BLOCK rodada 1 (pilha com irPara superado), APPROVE rodada 2 — [measured] portão desktop 74/74 exit 0, web 1/1 exit 0, check_rules 0 violações; JS 244/244. `andarAgora` anda a pilha pelo estado final; `carregarShaders` superada espera a mais nova (`cargaDeShaders`).
-- [ ] LOW residual do checker (`web/historico.js`, fim de `andarAgora`): abrir superador com conteúdo idêntico ao desfeito que já limpou o histórico faria `andarEstado` sobre pilha vazia. Blindagem: checar que `texto` segue no topo. Chance praticamente nula.
+- [x] LOW residual do checker (resolvido em `82e836a`, L3) (`web/historico.js`, fim de `andarAgora`): abrir superador com conteúdo idêntico ao desfeito que já limpou o histórico faria `andarEstado` sobre pilha vazia. Blindagem: checar que `texto` segue no topo. Chance praticamente nula.
 - Fim de cada lote: `/compact`, depois parar e pedir `/clear` e `/add`.
 
 ### Fidelidade AoE × Godot (2026-11-08, depois do Lote K)
@@ -101,10 +101,10 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [ ] LOWs do checker do Lote K: razão R/G do T-K1 e `[16]=[8]` redundantes (`tests/test_linear_hdr.c`); linha sobre Inf no acúmulo aditivo em `PLANO_VFX.md:179`; blend alfa sobre Inf sem cobertura em WebGL.
 
 ### Pendências abertas (fora da spec, sem correção)
-- [ ] LOWs do checker do Lote G1 (`.ai/sessions/2026-11-08-04-lote-g1-novo.md`): (1) ramo `!restaurou` (`web/app.js:156`) sem teste, opcional; (2) resolvido em `0b2e655`; (3) `montarPainel` stub em `tests/test_novo_restaura.js:52`, aceitável.
+- [ ] LOWs do checker do Lote G1 (`.ai/sessions/2026-11-08-04-lote-g1-novo.md`): (1) ramo `!restaurou` coberto em `82e836a`; (2) resolvido em `0b2e655`; (3) `montarPainel` stub em `tests/test_novo_restaura.js:52`, aceitável.
 - [ ] Grafo `graphify-out` não atualizado: scout anterior viu 77 arquivos mudados; docs e imagens exigem extração semântica; `/graphify . --update` pendente.
 - [ ] Do item 2 do Lote D: painel defasado em edição estrutural em voo (o resto está em G4).
-- [ ] LOWs do checker-critical do G3: (1) clique de seleção feito durante uma edição em voo que falha é desfeito pelo restauro (`web/fila.js:41`), aceito; (2) falta teste espelho de `deslocar` com falha do runtime (opcional).
+- [ ] LOWs do checker-critical do G3: (1) clique de seleção feito durante uma edição em voo que falha é desfeito pelo restauro (`web/fila.js:41`), aceito; (2) espelho de `deslocar`: nenhum mutante novo o pede (medido em `82e836a`), não feito.
 - [ ] Fila (Lote J, fechado): `.catch` em `fecharNaFila` e `mudanca()` no `try` resolvidos em `01b19c4`. Restam LOW: `e.message` undefined quando `mudanca` lança algo que não é Error (já existia); a viva fechada por `editar` antes de um throw fica na pilha (já existia).
 - [ ] Limpeza LOW: comentários resolvidos em `0b2e655`. Harness de `tests/test_fila_correcoes.js` duplica o de `test_fila_painel.js` (extrair helper num lote futuro).
 - [ ] Fim de linha: `tests/test_fila_correcoes.js` em LF; `web/*.js` e os outros testes em CRLF (`core.autocrlf=true`). Decidir se normaliza. Lote G1: `tests/test_novo_restaura.js` no índice em LF (working tree CRLF; git avisa conversão no próximo toque).
@@ -113,11 +113,12 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [ ] LOWs do checker do Lote C (pré-existentes; decidir com o usuário): `contextmenu` apagar parada, ou `cor`/`alfa` mudar, no meio de um arrasto já chama `aoMudar`, e um cancel depois restaura `ed.antes` anterior (`web/curva.js`, `web/gradiente.js`); segundo `pointerdown` de botão 0 durante o arrasto sobrescreve `ed.antes` (multitoque); sem teste do cancel após clicar num ponto existente.
 - [ ] Lote F: não verificado em WebGL2 real sem `EXT_color_buffer_float` (só gancho forçado no desktop). Lote G: não verificado em navegador real.
 - [ ] Lote G0e (achado do checker, fora do escopo): `abrir()` superada que chega até `aplicar` ainda chama `vfx_load_json` com o `efeito` global mais novo (`web/app.js`, `web/carga_shaders.js`); se o runtime recusar, `aplicar` mostra erro sem guarda de geração. Candidato a lote próprio junto de `aplicar` (G4/G5).
-- [ ] Lote G0e (LOW de cobertura do C1, opcional): nenhum teste mata o mutante que remove `limparHistorico` no caminho de `abrir()` superada aceita pelo runtime (teste de 9 linhas proposto pelo checker); `selecionada = -1` sobrevive a mutante.
+- [x] Lote G0e (LOW de cobertura do C1): `limparHistorico` já morria; `selecionada = -1` coberto por L1 em `82e836a`. Antes: nenhum teste mata o mutante que remove `limparHistorico` no caminho de `abrir()` superada aceita pelo runtime (teste de 9 linhas proposto pelo checker); `selecionada = -1` sobrevive a mutante.
 - [ ] Lote G0b: CRLF avisado pelo git nos arquivos commitados; política de fim de linha do repo não verificada.
 - Nota: `node --test tests/test_low_c.js` só passa com `VFX_PARSE_CHECK=build/desktop/parse_check.exe` definido, como o ctest.
 
-- [ ] LOWs do checker-critical do G4+G5 (`.ai/sessions/2026-11-08-07-lote-g4-g5-fila-abertura.md`): (1) teste para `irPara` recusado que deixa `emAbertura` velho (`web/abertura.js:10`, guarda `minha === geracao` sem teste); (2) teste do ramo `remontarPainel` do restauro recusado (`web/abertura.js:48`); (3) cadeia de 3 aberturas (b, c, d recusado) deixa o estado em b (FORA da spec); (4) `restaurarAbertura` sem checar `geracao` depois do `await` (FORA, igual ao `irPara`); (5) `novo()` e `importarGodot()` com a brecha do G4 (FORA, decidir).
+- [ ] LOWs do checker-critical do G4+G5 (`.ai/sessions/2026-11-08-07-lote-g4-g5-fila-abertura.md`): (1) teste para `irPara` recusado que deixa `emAbertura` velho (`web/abertura.js:10`, guarda `minha === geracao` sem teste); (2) coberto por L2 em `82e836a`; (3) cadeia de 3 aberturas (b, c, d recusado) deixa o estado em b (FORA da spec); (4) resolvido em `0b2e655`; (5) `novo()` e `importarGodot()` com a brecha do G4 (FORA, decidir).
+- [ ] LOWs do checker de `82e836a`: mutantes de `importarGodot` sem `selecionada = -1` e sem `limparHistorico` (`web/app.js`) sobrevivem; L3 usa stub de `limparHistorico` (não o real, que também zera `fechamento`/`pendente`). Cancel em ponto existente (Lote C): nenhum mutante novo o pede.
 - [ ] Edição em voo (não na fila) durante `abrir` empilha no histórico de `b` o estado de `a` (FORA da spec, medido pelo checker).
 
 ### Decisões do usuário (2026-11-07)
@@ -145,7 +146,7 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [ ] Importador não segue `instance=`.
 - [ ] Conferir a barra da timeline cortada em `end`.
 - [ ] LOWs do Lote E antigo: testes do #12 não conferem `h.carregados`; `await` inútil em `tests/test_low_c.js`.
-- [ ] `test_reload.c`: nenhum teste afirma que `vfx_load_json` MANTÉM o frame quando B é mais longo.
+- [x] `test_reload.c` (`check_frame_mantido`, `82e836a`): antes nenhum teste afirmava que `vfx_load_json` MANTÉM o frame quando B é mais longo.
 - [ ] Rode a ampliação quando o link web gerar outro `.js` de runtime: regex de limpeza do `CMakeLists.txt` para `/index(\.[a-z]+)?\.js$` e subteste em `tests/wasm_paridade.js`.
 - [ ] Rode a ampliação quando `web/shell.html` usar `SRC=` maiúsculo, `src` sem aspas ou `<script>` em comentário: regex de `scripts_carregados` (`tests/test_exports.py`).
 
