@@ -1,4 +1,24 @@
+# Política de fim de linha (E1, decisão do usuário em 2026-11-09): texto do projeto em CRLF no checkout.
+# O índice guarda LF (text=auto); o checkout converte para CRLF.
+* text=auto eol=crlf
+# Este arquivo é lido pelo git: LF.
+.gitattributes text eol=lf
 # Fixtures e oráculos são comparados byte a byte: LF em qualquer checkout (core.autocrlf não converte).
 tests/fixtures/** text eol=lf
 # PNG nunca passa por conversão de fim de linha nem por diff de texto.
 *.png binary
+# Código de terceiros e assets do curso: mantidos como vieram (LF), para não gerar ruído de diff.
+third_party/** text eol=lf
+sprites/** text eol=lf
+# Arquivos que o editor do Godot escreve em LF.
+*.gd text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.import text eol=lf
+*.uid text eol=lf
+*.gdshader text eol=lf
+*.gdshaderinc text eol=lf
+*.godot text eol=lf
+*.cfg text eol=lf
+# Efeitos que o servidor local grava (PUT /vfx/<nome>.json): LF, para o save não gerar diff de fim de linha.
+vfx/*.json text eol=lf
