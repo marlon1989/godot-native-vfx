@@ -24,8 +24,8 @@ Teto de SessionStart: soma inline <= 10.000 chars (~8.000 em PT-BR + código).
 <promoted_rules max_items="15" max_lines="40" policy="subtractive_promotion">
 <!-- ai-memory: promoted rules (managed) -->
 1. **[Invariante #1]:** Tudo que a ferramenta grava é texto no git; `vfx.c` é único para web e desktop; toda saída é determinística por seed. *(Fonte: `.ai/_rules/critical-constraint.md`)*
-2. **[Portão Verde]:** Nenhuma tarefa está concluída sem o comando de `.ai/_rules/test-policy.md` com `exit 0`: `cmake --workflow --preset desktop && cmake --workflow --preset web`. *(Fonte: `.ai/_rules/test-policy.md`)*
-3. **[Zero Falsos Positivos]:** Proibido return silencioso, oráculo circular e afrouxar tolerância. *(Fonte: `.ai/_rules/test-policy.md`)*
+2. **[Portão Verde]:** Nenhuma tarefa está concluída sem o comando de `.ai/_rules/test-policy.md` com `exit 0`: `cmake --workflow --preset desktop && cmake --workflow --preset web`. Editou depois do portão (ajuste do checker, até comentário)? Rode o portão de novo antes do commit. *(Fonte: `.ai/_rules/test-policy.md`)*
+3. **[Zero Falsos Positivos]:** Proibido return silencioso, oráculo circular e afrouxar tolerância; o mutante tem de morrer com o teste novo rodando sozinho. *(Fonte: `.ai/_rules/test-policy.md`)*
 4. **[Limites]:** Funções ≤ 30L, arquivos ≤ 500L, ≤ 4 parâmetros. *(Fonte: `.ai/_rules/coding-standards.md`)*
 5. **[Um Lote por Vez]:** Apresente a spec/contrato e espere aprovação antes de despachar cada lote. *(Fonte: `.ai/procedures/ciclo-lote-tdd-e-oraculo.md`)*
 6. **[Roteamento por Tarefa]:** Todo passo do plano leva `rota:`; o manager passa `model` e `effort` na chamada do maker e do checker pela tabela, com o oráculo um nível acima do implementador. *(Fonte: `.ai/_rules/model-routing.md`)*

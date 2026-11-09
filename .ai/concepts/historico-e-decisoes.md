@@ -79,3 +79,150 @@ cited_by: []
 - **`check_rules.py` sem exceções próprias:** `.vfx-check-waivers` é escrito só pelo usuário; a ferramenta nunca o cria.
 - **Oráculo do Godot é medido, não copiado do código:** `tests/fixtures/godot_ref/aoe.json` (Godot 4.7.2, 640×360, quadros 70 e 90); tolerâncias ±6 por canal e ±2 px fixadas antes de medir. Ruído entre execuções: centroide até 1 px, cor até 2 níveis.
 - **Roteamento por rota** (`.ai/_rules/model-routing.md`): o manager passa `model` e `effort` na chamada do subagente pela tabela; oráculo um nível acima do implementador. A tabela é recomendação, ainda não medida.
+
+## Arquivo do Bastao (retirado do task.md em 2026-11-09)
+
+Copia literal do task.md de e098926 (/reflect, Achado 0). Lotes fechados: ver tambem .ai/sessions/.
+
+### Estado Terminal e lotes fechados (task.md secao 1)
+
+- [x] Lote B/M1 — `andarHistorico` usa `emAbertura.efeito` — `c9516d1` — `.ai/sessions/2026-11-07-04-costuras-lote-b.md`
+- [x] Lote C/M4 — `pointercancel` na curva e no gradiente — `5c735ce` — `.ai/sessions/2026-11-07-05-costuras-lote-c.md`
+- [x] Lote D/M2 — fila em `mudar()` (`081015e`), LOWs (`a6d976a`), `adicionar` (`e7bd579`), viva em voo (`fde538d`) — `.ai/sessions/2026-11-07-09-reflect-e-teto.md`
+- [x] Lote F/M9 — alvo float degradado em `vfx_last_error` — `0661834` — `.ai/sessions/2026-11-07-09-reflect-e-teto.md`
+- [x] Lote G — `efeitoDoPainel`, painel defasado — `e466dda` — `.ai/sessions/2026-11-07-06-lote-g-painel-defasado.md`
+- [x] Lote H — `remontarPainel` no restauro que falha — `3b3db03` — `.ai/sessions/2026-11-07-07-lote-h-restauro-painel.md`
+- [x] Lote I (H-LOW) — C5/C6, uma remontagem no restauro que dá certo — `5f62f8c` — `.ai/sessions/2026-11-07-08-lote-i-hlow.md`
+- [x] Lote G0 (MS) — `geracaoShaders` → `web/carga_shaders.js` — `f461840` — `.ai/sessions/2026-11-07-10-lote-g0-shaders.md`
+- [x] Lote G0b (MV) — `pendente`, `fechamento`, `antesDaEdicaoViva`, `fecharEdicaoViva` → `web/edicao_viva.js` — `8120cb2` — `.ai/sessions/2026-11-07-11-lote-g0b-edicao-viva.md`
+- [x] Lote G0c (MH) — `historico`, `ocupadoHistorico`, `limparHistorico`, `andarHistorico`, `andarAgora` → `web/historico.js` — `ef22da0` — checker APPROVE rodada 1 — `.ai/sessions/2026-11-07-12-lotes-g0c-g0d-j.md`
+- [x] Testes MH (lacunas do abrir em voo e do relógio falso) — `0236cda` — checker APPROVE rodada 1 — mesma sessão
+- [x] Lote G0d (MF) — `filaDeEdicoes`, `vivasEmVoo`, `mudar`, `mudarAgora`, `guardarViva`, `fecharNaFila` → `web/fila.js` — `f07fbe4` — checker APPROVE rodada 1 — mesma sessão
+- [x] Lote J (A1 `.catch` em `fecharNaFila`; A2 `mudanca()` dentro do `try` em `mudarAgora`) — `01b19c4` — checker BLOCK rodada 1 (guarda de `pendente` sem teste), APPROVE rodada 2 — `tests/test_fila_correcoes.js` — mesma sessão
+- [x] Lote K (fidelidade de cor, não é costura) — `VFX_TINT_MAX` 1024 → 65504 no shader padrão linear (C-H3-07); T-K1 novo e R7 com alfa 3 — `db020f9` — checker-critical APPROVE rodada 1 — `.ai/sessions/2026-11-08-01-lote-k-teto-tint.md`
+- [x] Lote G0e (MA abertura: `geracao`, `emAbertura`, `abrir` → `web/abertura.js`; só movimento) — `05799d2` — checker-critical APPROVE rodada 1 — C1 `tests/test_abertura.js` (8 casos) verde no HEAD antes da extração, hash inalterado depois — `.ai/sessions/2026-11-08-02-lote-g0e-abertura.md`
+- [measured] portão após `05799d2` (orquestrador, exit do `rtk err` e do `check_rules`): desktop exit 0; web exit 0; `python tools/check_rules.py` "0 violações, 0 exceções usadas".
+- [measured] portão após `db020f9`: `rtk err cmake --workflow --preset desktop` exit 0 e `--preset web` exit 0 (orquestrador); `python tools/check_rules.py` "0 violações, 0 exceções usadas". Aceite: AoE02 quadros 20 e 45 a ±5 do Godot na cor média das faíscas; AoE01 quadro 45 a 9-10.
+- [reported] portão após `01b19c4`: desktop 72/72 exit 0; web 1/1 exit 0; check_rules 0 violações. Medido pelo maker e pelo checker; não rodado de novo no `/compact`.
+- [reported] portão após `f07fbe4` (G0d): desktop 71/71 exit 0; web 1/1 exit 0; check_rules 0 violações.
+- [measured] portão após `8120cb2`: desktop 70/70 exit 0; web 1/1 exit 0; check_rules 0 violações. Medido antes dos ajustes de comentário; MV 61/61 depois deles (com `VFX_PARSE_CHECK`).
+- [x] Lote S1 (instrumentação de `tests/test_strip.c`: relatório com tamanhos, IHDR, pixels, count e hash de `sim(0)` e PNGs em `build/desktop`; asserção de bytes intacta) — `f13c66f` — checker APPROVE rodada 1 — `.ai/sessions/2026-11-08-03-lote-s1-strip.md`
+- [measured] portão após `f13c66f`: desktop exit 0 (ctest 73/73); web exit 0; check_rules "0 violações, 0 exceções usadas" (orquestrador).
+- [x] Lote G1 (`novo()` volta ao estado de antes quando o runtime recusa; testes em `tests/test_novo_restaura.js`) — `84bf0d6` — checker APPROVE rodada 1 — `.ai/sessions/2026-11-08-04-lote-g1-novo.md`
+- [x] Lote G2 (SSE de shader com 404: `aoMudarEmDisco` remonta o painel e mostra o erro; teste `G2:` em `tests/test_low_c.js`) — `e88543d` — checker APPROVE rodada 1 — `.ai/sessions/2026-11-08-05-lote-g2-sse-shader.md`
+- [x] Lote G3 (`deslocar`/`remover` mudam `selecionada` junto com a edição; `mudarAgora` restaura a seleção de antes) — `6a7ca17` — checker-critical APPROVE rodada 1 (MEDIUM do C4 corrigido) — `.ai/sessions/2026-11-08-06-lote-g3-selecionada.md`
+- [x] Lote G4+G5+D-item2 (G4: edição na fila descartada se um abrir trocou o efeito, `documento`; G5: abrir(c) sobre abrir(b) em voo volta ao a e reaplica) — `efac1e5` — checker-critical APPROVE rodada 1 — `.ai/sessions/2026-11-08-07-lote-g4-g5-fila-abertura.md`
+- [x] Lote F1+F3+F4 (itens fora da spec do G4+G5: abrir superado em cadeia, novo/importarGodot com edição enfileirada, mudarAgora com abrir em voo; F1b-F1d: irPara em voo, abrir que falha volta ao de antes do abrir) — `83ffe7a` e `7042396` — checker-critical APPROVE rodada 3 (BLOCK nas rodadas 1 e 2, corrigidas) — `.ai/sessions/2026-11-08-08-lote-f1-f4-abrir-superado.md`
+- [x] Lote M1 (só testes, rota oraculo: M1-b e M1-c de `importarGodot` e L3 com o `limparHistorico` real, em `tests/test_abertura.js`; o mutante (a) já morria) — NÃO commitado — maker Opus high, checker Sonnet high APPROVE rodada 1 — LOWs: sobrevive `if (minha === geracao) limparHistorico(); emAbertura = null;` (`web/abertura.js:26`, candidato N1) e `M1-c` não isola a asserção do refazer.
+- [measured] portão após `6a7ca17` (orquestrador, árvore final): desktop 74/74 exit 0; web 1/1 exit 0; check_rules "0 violações, 0 exceções usadas".
+- [reported] portão após `84bf0d6` (maker e checker; não rodado pelo orquestrador no `/compact`): desktop 74/74 exit 0; web exit 0; check_rules 0 violações.
+- Lote E removido (nenhuma costura confirmada). M2b corrigida em `081015e`; M5 sem bug.
+- Branch: `gemini` apagada (já mesclada); trabalho agora em `master` (fast-forward até `fc8940b`).
+- Memória: `/reflect` em `c7663bb`; `/compact` anterior em `fc8940b`; este `/compact` (commit de memória a seguir, não commitado ainda).
+
+### Inventario das maquinas, lotes de extracao e candidatas (task.md secao 2)
+
+- Nenhum lote em voo. Lote F1+F3+F4 fechado em `7042396`. Próximo passo: decisão do usuário sobre as pendências abaixo (nenhuma é obrigatória).
+- Extrações G0 (MS, MV, MH, MF, MA) fechadas; MP e MT ficam em `app.js`. Regra de checker: `checker` ou `checker-critical` conforme o risco. Molde: C1 caracterização antes (rota `oraculo`), C2 extração (rota `js`), harnesses só ganham o arquivo na lista.
+- Linhas do inventário abaixo são do `app.js` de `5ed5b23`; depois de `f461840` e `8120cb2` o arquivo tem ~427 linhas. Reconferir antes de cada spec.
+- Inventário pelo graphify só achou funções (gotcha confirmado); estado lido em `web/app.js` completo.
+
+#### Inventário das máquinas de `app.js` (2026-11-07, só leitura)
+| Máq. | Estado e valores | Transições (gatilho :linha) | Lê | Testes que cobrem |
+|---|---|---|---|---|
+| MS shaders | `geracaoShaders` contador (movido para `carga_shaders.js`) | ++ `carregarShaders`, de `aplicar(true)`, `aoMudarEmDisco` | `carregarShaders` | `test_maquina_shaders.js`, `test_low_c.js` |
+| MA abertura | `geracao` (:7) contador; `emAbertura` (:8) null/{minha,efeito,salvo,arquivo,selecionada}; `ARQUIVO`/`salvo` (:5) | `geracao`++ `abrir`, `irPara`, `novo`; `emAbertura` null→anterior em `abrir`, →null em `abrir`/`irPara` | `abrir`, `irPara`, `andarAgora` | `test_low_c.js` (#12, D1, D2, Lote B) |
+| MV edição viva | `pendente`, `fechamento` (movidos para `web/edicao_viva.js`) | null→texto `antesDaEdicaoViva` (`editarLeve`, `painel.js`); →null `fecharEdicaoViva` (`editar`, `fecharNaFila`, `andarAgora`), `limparHistorico`; →antes `mudarAgora` | `mudarAgora`, `fecharEdicaoViva`, `painel.js` | `test_edicao_viva.js` (C1), `test_fila_painel.js`, `test_low_c.js` |
+| MF fila | `filaDeEdicoes` (:~66) promessa; `vivasEmVoo` (:~69) null/[] | fila += `mudar`, `fecharNaFila`, `andarHistorico`; vivas null→[] `mudarAgora`, push `guardarViva`, →null | `mudarAgora`, `guardarViva` | `test_low_c.js`; `test_fila_painel.js` |
+| MH histórico | `historico` (:9) pilhas; `ocupadoHistorico` (:9) bool | empilha `fecharEdicaoViva`, `editar`; anda `andarAgora`; zera `limparHistorico`; ocupado false→true/→false em `andarHistorico` | `andarAgora` | `test_editor.js`; `test_low_c.js`; `test_fila_painel.js` |
+| MP painel | `efeitoDoPainel` (:10) null/obj; `selecionada` (:6) -1/i | painel ← `remontarPainel`; seleção em várias funções | `mudar`, `fecharEdicaoViva`, `painel.js`, `timeline.js` | `test_fila_painel.js` C1-C9; `test_editor.js` |
+| MT reprodução | `tocando` (:5) bool | false `pausar`; true `alternar` | `acoesDaTimeline.tocando`, `acompanharQuadro` | nenhum encontrado |
+
+#### Lotes de extração (uma máquina por lote; ordem proposta)
+- G0 = MS → `web/carga_shaders.js`: FECHADO em `f461840`.
+- G0b = MV → `web/edicao_viva.js`: FECHADO em `8120cb2`.
+- G0c = MH: FECHADO em `ef22da0` (testes em `0236cda`).
+- G0d = MF: FECHADO em `f07fbe4`.
+- G0e = MA (fluxo de arquivo: checker-critical): FECHADO em `05799d2` (C1 em `tests/test_abertura.js`). MP e MT ficam em `app.js` (pequenas, lidas por painel/timeline).
+- Lote J (A1/A2 da fila, antes "D-item2" residual): FECHADO em `01b19c4`.
+- Correções G1–G5 só depois da extração da máquina que tocam.
+
+#### Candidatas de correção (2026-11-07, só leitura)
+| Candidata | Máquinas | `touches` | Risco | Depende de | Checker |
+|---|---|---|---|---|---|
+| G1 (FEITO `84bf0d6`): `novo()` sem checar `aplicar` | `app.js` `novo` × guarda de `mudar` (`efeitoDoPainel` fica no anterior: edições somem) | 2 | UI | G0 | checker |
+| G2: `aoMudarEmDisco` shaders sem `catch` | `app.js` `aoMudarEmDisco` (404 lança, `montarPainel` não roda) | 2 | UI + SSE | G0 | checker |
+| G3: `deslocar`/`remover` mudam `selecionada` antes | `app.js` `acoesDaTimeline`; `painel.js` | 2 | UI | G0 | checker |
+| G4: edição na fila muta o efeito de um `abrir` posterior | `mudar` checa a guarda ao enfileirar, `mudarAgora` roda depois sem `geracao` | 2-3 | concorrente | G0 | checker (high) |
+| G5: `abrir(c)` sobre `abrir(b)` | `anterior.efeito = b` em `abrir`; `emAbertura` | 2-3 | concorrente + persistido (`salvo`/`ARQUIVO`) | G0, junto de G4 | checker (high) |
+| D-item2 residual | `fecharNaFila` sem `.catch`; `deslocar`/`remover` = G3; `mudarAgora` sem `geracao` = G4 | 1-2 | concorrente | junto de G4 | checker |
+- Ordem recomendada: (1) G0 e G0b feitos; (2) G0c, G0d, G0e; (3) G1 feito (`84bf0d6`) e G2 pendente; (4) G3; (5) G4+G5+D-item2, por último e com o checker em high.
+- Nota (G0b, checker): `limparHistorico` muta `fechamento` e `pendente` por globais de outro arquivo; um reset exposto por `edicao_viva.js` seria mais limpo. Fora da spec "só mover"; candidato a correção junto de G4.
+
+### Verbatim Residue anterior a M1 e C2 (task.md secao 5)
+
+- COMMIT: 8120cb2 (Lote G0b, extração MV para web/edicao_viva.js); FILES: web/edicao_viva.js, web/app.js, web/shell.html, tests/test_edicao_viva.js, tests/test_fila_painel.js, tests/test_low_c.js
+- RESULT (após 8120cb2, medido pelo orquestrador): "100% tests passed out of 70", "desktop exit=0", "100% tests passed out of 1", "web exit=0"; check_rules "0 violações, 0 exceções usadas"
+- RESULT (MV após os ajustes de comentário): "ℹ tests 61", "ℹ pass 61", "ℹ fail 0" com VFX_PARSE_CHECK=build/desktop/parse_check.exe
+- HASH C1: 979620d84bf96eb3af996ac87017c7109bd5ef70956241e857e14f8f3b865cb1 tests/test_edicao_viva.js (após a inclusão na lista do harness e o ajuste do comentário de cabeçalho)
+- HASH C1 (anterior, pré-lista): 2cfb594e16db9ac976ac510e2dc3c201ea6a707627ee041177e0e71a8cbea376
+- COMMIT: f461840 (Lote G0); HASH C1 de MS: 300430cc6ec7e6db271fc4a96bbd347533742a5d2e6d0bdd825dd2e160cf82f0 tests/test_maquina_shaders.js
+- COMMIT: 3b3db03 (Lote H); RESULT: desktop 68/68, web 1/1, exit 0
+- COMMIT: 5f62f8c (Lote I); RESULT: desktop 68/68, web 1/1, exit 0
+- COMMIT: ef22da0 (Lote G0c, MH → web/historico.js); FILES: web/historico.js, web/app.js, web/shell.html, tests/test_historico.js, tests/test_low_c.js, tests/test_fila_painel.js, tests/test_edicao_viva.js; RESULT (reportado): "100% tests passed out of 71", "100% tests passed out of 1", check_rules "0 violações, 0 exceções usadas"
+- COMMIT: 0236cda (testes MH: abrir em voo e relógio falso); HASH C1: 8a13547f07169257c9804169882d0872de54da1214112e7126f2feccc799c3dd tests/test_historico.js; HASH C1 anterior ao G0c: 34a86e1c388309b80701a52bf9de84f1574eca8e1750fdc5809646b96e6011f3
+- COMMIT: f07fbe4 (Lote G0d, MF → web/fila.js); RESULT (reportado): "100% tests passed out of 71", "100% tests passed out of 1", check_rules "0 violações"
+- COMMIT: 01b19c4 (Lote J, A1/A2 da fila); HASH: web/fila.js 41214144bbcf96eaf1f4b8de6eace8a0be06367b755ccad7ff2b6f0b79d45f19; tests/test_fila_correcoes.js b8c316c8a889b7d6ceb84fb4b8a1100fb041972f08ad9d8c7e1109d232270a72 (reportado; hash do teste final após a rodada 2); RESULT (reportado): "100% tests passed out of 72", "100% tests passed out of 1", check_rules "0 violações"
+- COMMIT: db020f9 (Lote K, VFX_TINT_MAX 65504); FILES: src/vfx_material3d.c, PLANO_VFX.md, .ai/concepts/historico-e-decisoes.md, tests/test_linear_hdr.c, tests/test_linear_color.c, tests/fixtures/6h3/gen_h3.py, tests/fixtures/6h3/h3_tabela.txt; RESULT: "[ok] Command completed successfully (no errors)desktop exit=0", "web exit=0", check_rules "0 violações, 0 exceções usadas"
+- RED (HEAD, teto 1024, relatado pelo oráculo): "obtido (117,75), oráculo (255.00,74.93)"; "S1 R7 padrao_vtx_true: obtido (21,21,21), esperado (182,182,182)"; sha256 (reportado): test_linear_hdr.c b64b196aaa6b0d72fe44b9c51669618c5abcfc18dba705f3980a6253310c81aa, test_linear_color.c d7f99ddcf650ed6c4b7c424269474b46c94b5bf069eb53fef6f961058ab5130d
+- FAIL (intermitente, `strip`): "FAIL seed 1 de novo difere da primeira captura" (tests/test_strip.c:100)
+- COMMIT: f13c66f (Lote S1, só tests/test_strip.c); RESULT (medido pelo orquestrador): desktop exit=0 (ctest 73/73), web exit=0, check_rules "0 violações, 0 exceções usadas"; RESULT (reportado, checker): APPROVE rodada 1
+- RESULT (medido, investigação do strip): 0 FAIL em 40 execuções em série, 80 com 8 paralelas, 240 com 16 paralelas; ctest desktop `--repeat until-fail:6` 73/73
+- HASH test_edicao_viva.js (após a lista de harness de G0c): 4e0717384c5464a6a8cce67d7571f3bf3b91d8bdc329d055aba3a071a9d043cc (o hash 979620d8… acima ficou desatualizado)
+- COMMIT: 05799d2 (Lote G0e, MA → web/abertura.js); FILES: web/abertura.js, web/app.js, web/shell.html, tests/test_abertura.js, tests/test_edicao_viva.js, tests/test_fila_correcoes.js, tests/test_fila_painel.js, tests/test_low_c.js; HASH C1: e32f237d9d25c163ee22bdefb93275a39b7516e040df644e7be5208cb2022b79 tests/test_abertura.js (antes e depois)
+- RESULT (medido pelo orquestrador): "[ok] Command completed successfully (no errors)" + "desktop exit=0"; web "exit=0" (aviso de GRAPHICS_API do raylib, não erro); check_rules "0 violações, 0 exceções usadas"
+- RESULT (reportado, maker): "ℹ tests 8 / ℹ pass 8 / ℹ fail 0" no C1 antes e depois da extração; mutantes mortos: remover `emAbertura = anterior`; remover a guarda de restauração (caso e3)
+- PRÉ-EXISTENTE (não regressão): `node --test tests/*.js` solto dá 12 falhas por `parse_check` ausente e `build/web` velho (test_godot_*, test_web.js, wasm_paridade, 2 casos de test_low_c.js); o mesmo 2 casos falham no HEAD antes do lote
+- COMMIT: e88543d (Lote G2, SSE de shader com 404; FILES: web/app.js, tests/test_low_c.js); RESULT (reportado, checker): APPROVE rodada 1; RESULT (medido pelo orquestrador): desktop exit=0, web exit=0, check_rules "0 violações, 0 exceções usadas"; JS 92/92 nos módulos afetados
+- COMMIT: 84bf0d6 (Lote G1, `novo()` volta ao estado de antes quando o runtime recusa); FILES: web/app.js, tests/test_novo_restaura.js
+- [measured pelo orquestrador] git status antes do commit: "M web/app.js", "?? tests/test_novo_restaura.js"; git log -1 --oneline: 84bf0d6
+- RESULT (reportado, maker): RED no HEAD "pass 1 / fail 3" (shaders/onda.fs 404 no efeito de antes); GREEN test_novo_restaura "pass 4/4"; mutante sem restauração "pass 1 / fail 3"
+- RESULT (reportado, maker): G0 afetados test_low_c 32/32, test_abertura 8/8, test_fila_painel 26/26, test_edicao_viva 3/3, test_historico 9/9, test_maquina_shaders 5/5
+- RESULT (reportado, maker): desktop exit=0 "100% tests passed out of 74"; web exit=0; check_rules "0 violações, 0 exceções usadas"
+- RESULT (reportado, checker aa2bb3ab897887d4c): APPROVE rodada 1; G0 83/83 com VFX_PARSE_CHECK; RED pass 1 / fail 3 e mutante pass 1 / fail 3 confirmados
+- COMMIT: 6a7ca17 (Lote G3: deslocar/remover mudam selecionada dentro da edição; mudarAgora restaura selecionada de antes); FILES: web/app.js, web/fila.js, tests/test_fila_correcoes.js, tests/test_fila_painel.js
+- RED (medido, antes da correção): "G3 deslocar com abrir em voo (a guarda ignora a edição): a selecionada não muda" falhou com "1 !== 0"; "G3 remover com o runtime recusando: a selecionada volta à camada de antes" falhou com "0 !== 1"
+- RESULT (medido pelo orquestrador): "100% tests passed out of 74" e "desktop exit=0"; "100% tests passed out of 1" e "web exit=0"; check_rules "0 violações, 0 exceções usadas"
+- RESULT (medido): mutante sem `selecaoValida` em `remontarPainel` (web/app.js) faz o C4 de tests/test_fila_painel.js falhar (fail 1); com a linha restaurada, 33/33 em test_fila_painel + test_fila_correcoes e 58/58 em fila, novo, abertura e editor
+- RESULT (reportado, checker-critical a23ba3f563d47a975): APPROVE, sem HIGH; MEDIUM (C4 sem clamp, tests/test_fila_painel.js:423) corrigido com `selecionada = 5` antes da edição; LOW (`await pe` em teste de remover) corrigido para `await h.ctx.filaDeEdicoes`
+- JS: `VFX_PARSE_CHECK=build/desktop/parse_check.exe node --test tests/test_low_c.js ...` precisa da variável; sem ela 2 casos de test_low_c.js falham (condição conhecida, não regressão)
+- COMMIT: efac1e5 (Lote G4+G5+D-item2); FILES: web/abertura.js, web/fila.js, tests/test_abertura.js, tests/test_fila_correcoes.js; RESULT (medido pelo orquestrador, antes do ajuste de G5-b): desktop exit=0 (ctest 74/74), web exit=0 (wasm_paridade 1/1), check_rules "0 violações, 0 exceções usadas"; RESULT (medido, após o ajuste de G5-b em test_abertura.js): test_abertura + test_fila_correcoes + test_historico + test_fila_painel + test_low_c + test_novo_restaura = 92/92; RED (medido no HEAD): G4-a, G4-b, G5-a, G5-b falharam (pass 16 / fail 4); G4-c verde nos dois lados; RESULT (reportado, checker-critical APPROVE rodada 1): mutantes mortos (remover ++documento, remover o guard de doc, doc=geracao, remover reaplicar, abrindo=null); sobreviventes na rodada: remover remontarPainel e o guard de minha===geracao; o ajuste de G5-b fez o mutante sem mostrar(motivo) morrer (medido: G5-b falha)
+- COMMIT: 83ffe7a (Lote F1+F3+F4); FILES: web/abertura.js, web/app.js, web/fila.js, tests/test_abertura.js, tests/test_fila_correcoes.js; RESULT (medido pelo orquestrador): desktop exit=0, web exit=0, check_rules "0 violações, 0 exceções usadas"; RESULT (medido): 106/106 nos testes JS afetados; RED (medido): F1, F3, F4-a, F4-b falharam no HEAD efac1e5 (pass 21 / fail 3 antes de F4-b ser corrigido o teste); checker-critical APPROVE rodada 1 com lacuna de cobertura (F3b, F3c) coberta na mesma rodada, com mutantes mortos.
+- COMMIT: 7042396 (Lote F1b-F1d, irPara em voo); FILES: web/abertura.js, web/app.js, tests/test_abertura.js; RESULT (medido): desktop exit=0, web exit=0, check_rules 0 violações (portão medido antes do ajuste de comentário de abertura.js:10); RESULT (medido depois do comentário): 109/109 nos testes JS afetados; RED (medido): F1b falhou sem a remoção da linha; F1c e F1d falharam sem a linha nova em irPara; checker-critical BLOCK rodadas 1 e 2 (emAbertura velho com irPara recusado e com dois irPara sobrepostos), APPROVE rodada 3 com sondas contra o HEAD.
+- E1 (fim de linha, não commitado): HASHES novos em CRLF no working tree (os de antes ficam obsoletos): tests/test_abertura.js 4e5062e39a42f3289103e70b6e7258070284d724de38632b3d64bb625ffc8b63; tests/test_edicao_viva.js 6f51a35f31df32b212792bc662cca715568c94a7a49f3c2b50e33ec9ad0b3803; tests/test_historico.js cf2054101fb0af7ab3df5676eac49858e6ab3af9dd09686fbe30dcd611a84658; tests/test_maquina_shaders.js 3aac5c877b8e48199d2a8c36e1c3d95f526d398985fa19469a1fd1e1ac1a3879; tests/test_fila_correcoes.js 579d711eee7ea7e71eec1421ee1933035aaf749d5c932bd98e4d3b0d17b678c2; web/fila.js 960a47a4fcb72c55a507833d061d948870ffef7321c5e51a09cad617092a0188
+- RESULT (medido pelo orquestrador, E1): "[ok] Command completed successfully (no errors)desktop exit=0", "web exit=0", check_rules "0 violações, 0 exceções usadas"; git diff mostra só .gitattributes e task.md
+
+### Decisoes por lote e lista de commits (retirado do PROJECT_MEMORY.md em 2026-11-09)
+
+- **Portão:** `cmake --workflow --preset desktop && cmake --workflow --preset web`; [measured] desktop 65/65 exit 0 e web 1/1 (`wasm_paridade`) exit 0 após `5c735ce` (rodado pelo orquestrador); [reported] o mesmo após `bafc0b2` e `c9516d1` (rodado pelo maker e pelo checker); [reported] desktop 68/68 e web 1/1 após `e466dda` (maker e checker); [measured] desktop 68/68 e web 1/1 exit 0 após `3b3db03` e após `5f62f8c` (orquestrador); [measured] desktop 74/74 e web 1/1 exit 0 após `6a7ca17` (orquestrador); [measured] desktop 69/69 e web 1/1 exit 0 após `f461840` (orquestrador). Regras de código: `python tools/check_rules.py` (0 violações).
+- **Repositório:** branch `master` (a `gemini` foi mesclada por fast-forward e apagada em 2026-11-07), sem remoto. Último commit de código `7042396` (Lote F1b-F1d, irPara em voo: abrir que falha volta ao de antes do abrir); antes `83ffe7a` (Lote F1+F3+F4); antes `efac1e5` (Lote G4+G5, edição na fila descartada após abrir; abrir sobre abrir volta ao de antes); antes `6a7ca17` (Lote G3, `deslocar`/`remover` mudam `selecionada` junto com a edição; `mudarAgora` restaura a seleção de antes); antes `e88543d` (Lote G2, SSE de shader com 404 remonta o painel e mostra o erro); antes `84bf0d6` (Lote G1, `novo()` restaura quando o runtime recusa); antes `f13c66f` (Lote S1, só `tests/test_strip.c`); antes `05799d2` (Lote G0e, MA → `web/abertura.js`); antes `db020f9` (Lote K, teto do tint linear 65504); antes `01b19c4` (Lote J, A1/A2 da fila), `f07fbe4` (Lote G0d, MF → `web/fila.js`), `ef22da0` (Lote G0c, MH → `web/historico.js`), `0236cda` (testes MH: abrir em voo e relógio falso). Antes, `8120cb2` (Lote G0b: máquina MV extraída para `web/edicao_viva.js`, 2026-11-07; antes, `f461840` (Lote G0: máquina `geracaoShaders` extraída para `web/carga_shaders.js`), `5f62f8c` (Lote I: restauro que dá certo remonta o painel uma vez só), `3b3db03` (Lote H: restauro que falha remonta o painel), `e466dda` (Lote G: painel defasado e viva contra `efeitoDoPainel`), `0661834` (Lote F/M9: aviso de alvo float degradado em `vfx_last_error`), `fde538d` (viva em voo da fila), `e7bd579` (adicionar), `a6d976a` (LOWs do Lote D), `081015e` (Lote D/M2, fila em `mudar()`), `5c735ce` Lote C/M4, `c9516d1` Lote B/M1, `bafc0b2`, `437df5a` Lote A, faíscas 3D, e `ad0fb3e`, lotes LOW A–E).
+
+- **Gestos de canvas (curva, gradiente):** `pointercancel` desfaz o arrasto (restaura o estado de antes do `pointerdown`, inclusive `ed.sel` no gradiente) sem chamar `aoMudar`.
+- **Painel defasado (Lote G):** `efeitoDoPainel` é o efeito que o painel e a timeline mostram (gravado no `aplicar(true)`); enquanto `efeito !== efeitoDoPainel` (abrir/irPara em voo) `mudar`, `ajustar` e `enviarUniform` ignoram a edição, e a viva fecha comparando com ele; restauro que falha ressincroniza.
+- **Extração de máquinas de `app.js` (G0, 2026-11-07):** uma máquina por lote; testes de caracterização verdes antes, intocados depois (hash conferido); harnesses `vm` com lista fixa só ganham o arquivo novo na lista. Inventário no `task.md`.
+- **Extração MV (G0b, 2026-11-07):** `pendente`, `fechamento`, `antesDaEdicaoViva`, `fecharEdicaoViva` em `web/edicao_viva.js`, script clássico com `var` (globais); carregado antes de `app.js`. Só movimento; C1 de caracterização escrito antes.
+- **Restauro que falha (Lote H):** `mudarAgora` e `irPara` chamam `remontarPainel()` quando o `aplicar(true)` de restauro falha; o painel nunca fica com closures sobre um objeto que já saiu de `efeito` (o runtime segue com o conteúdo de antes).
+
+- **Extração MH e MF (G0c/G0d, 2026-11-07):** `historico` e `andarAgora` em `web/historico.js`; `filaDeEdicoes`, `vivasEmVoo`, `mudar`, `mudarAgora`, `guardarViva` e `fecharNaFila` em `web/fila.js`. Só movimento; scripts clássicos com `var` globais, carregados nesta ordem: `edicao_viva.js`, `historico.js`, `fila.js`, `app.js`. Testes que caracterizam o comportamento vêm antes da extração.
+- **Teto do tint (Lote K, 2026-11-08):** `VFX_TINT_MAX` do shader padrão linear com `vertex_srgb` é 65504 (máximo do half float), não 1024; o Godot não limita e o teto antigo achatava a razão R/G das faíscas. AoE02 com a cor média das faíscas a ±5 do Godot. O acúmulo aditivo pode dar Inf; encode e glow o absorvem. [measured] portão desktop e web exit 0 após `db020f9`. Ver `.ai/sessions/2026-11-08-01-lote-k-teto-tint.md`.
+- **Extração MA (G0e, 2026-11-08):** `geracao`, `emAbertura` e `abrir` em `web/abertura.js`, só movimento; `irPara`, `novo` e `andarAgora` ficam em `app.js`. C1 de caracterização (`tests/test_abertura.js`, 8 casos) verde no HEAD antes do movimento e com o mesmo hash depois. [measured] portão desktop e web exit 0 e check_rules 0 violações após `05799d2`. Achado fora de escopo: `abrir()` superada ainda chama `vfx_load_json` com o efeito mais novo (backlog de G4/G5).
+- **Teste strip (Lote S1, 2026-11-08):** `test_strip` imprime relatório quando a tira diverge (`f13c66f`, só teste; asserção de bytes intacta). [measured] 0 falhas em cerca de 410 rodadas; a causa segue em aberto, com hipótese de GPU ou driver (não medida). Correção (S2) só com evidência do relatório. Ver `.ai/sessions/2026-11-08-03-lote-s1-strip.md`.
+- **Fila (Lote J, 2026-11-07):** `fecharNaFila` tem `.catch` (um throw não rejeita a fila). `mudanca()` entra no `try` de `mudarAgora`: um throw vira falha de edição (restaura `antes`, refaz as vivas, mostra o motivo). Se `mudanca` lança, `pendente` não é alterado, porque a guarda `base !== undefined` vale só depois de `mudanca`.
+- **SSE de shader com 404 (Lote G2, 2026-11-08):** `aoMudarEmDisco` captura o erro de `carregarShaders` (que continua lançando), remonta o painel e mostra a mensagem da falha (`e88543d`; teste `G2:` em `tests/test_low_c.js`). Ver `.ai/sessions/2026-11-08-05-lote-g2-sse-shader.md`.
+- **Restauro em `novo()` (Lote G1, 2026-11-08):** `novo()` volta ao estado de antes quando o runtime recusa, pelo mesmo critério de `irPara` (`84bf0d6`; testes em `tests/test_novo_restaura.js`). Ver `.ai/sessions/2026-11-08-04-lote-g1-novo.md`.
+- **Seleção na edição (Lote G3, 2026-11-08):** `deslocar` e `remover` mudam `selecionada` dentro da `mudanca` (na vez da fila), não antes; `mudarAgora` restaura a seleção de antes junto com `efeito` quando a edição falha (`6a7ca17`; testes em `tests/test_fila_correcoes.js`). Ver `.ai/sessions/2026-11-08-06-lote-g3-selecionada.md`.
+- **Edição na fila e abrir (Lote G4+G5, 2026-11-08):** `documento` (web/abertura.js) sobe quando abrir grava o efeito; `mudar` captura e `mudarAgora` descarta a edição se mudou. Não usa `geracao` (o desfazer a incrementa). `abrir(c)` sobre `abrir(b)` em voo: se c falha, volta ao estado de antes de b e reaplica (`restaurarAbertura`). `efac1e5`; testes G4-a/b/c e G5-a/b. Ver `.ai/sessions/2026-11-08-07-lote-g4-g5-fila-abertura.md`.
+- **Itens fora do G4+G5 (Lote F1+F3+F4, 2026-11-08):** `documento` sobe em `novo()` e `importarGodot()`; `mudarAgora` não empilha nem restaura quando um abrir trocou o documento; `irPara` zera `emAbertura` ao terminar (ok ou recusado) e um `abrir` que falha volta ao de antes do abrir superado (`83ffe7a`, `7042396`). Testes F1, F1b-F1d, F3, F3b, F3c, F4-a/b. Ver `.ai/sessions/2026-11-08-08-lote-f1-f4-abrir-superado.md`.
+- **Fim de linha (E1, 2026-11-09, `eaf0ff7`):** `.gitattributes` com `* text=auto eol=crlf`; exceções em LF (fixtures, third_party, sprites, arquivos do Godot, `vfx/*.json`). O conteúdo versionado não muda. [measured] portão desktop e web exit 0.
+- **Gestos de canvas (C2, 2026-11-09, `e098926`):** botão direito que apaga um ponto ou mudança de cor/alfa no meio do arrasto confirma o arrasto; com arrasto ativo, `pointerdown` é ignorado e move/up/cancel filtram por `pointerId`. [measured] portão desktop e web exit 0; JS 132/132.
+- **Abertura em cadeia (N1, decisão do usuário 2026-11-09):** a última abertura recusada volta ao estado de antes da primeira; coberto por F1 e G5. [measured] `tests/test_abertura.js` verde.
