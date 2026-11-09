@@ -1,8 +1,8 @@
 /* O tempo dos shaders 3D (u_time) é o do efeito, como o TIME global do Godot, e não o da camada: no AoE01 o
  * ShockwaveRings começa no quadro 33 e a rolagem do MainTex (Speed 1,5) ficava 0,825 de v atrás do Godot.
  * Oráculo à mão: MainTex = listras 4x1 (255 em u < 0,5, 0 depois), Mask branca, Speed (0,5; 0), camada com start 60.
- * O ponto x = -0,5 do quad 2x2 tem u = 0,25. Quadro 60: u_time = 1 s, u = 0,75, listra escura (com o tempo da camada
- * seria 0 s e u = 0,25, clara). Quadro 120: u_time = 2 s, u = 1,25, repete para 0,25, clara (com o tempo da camada
+ * O ponto x = -0,5 do quad 2x2 tem u = 0,25. Quadro 61 (o 60 é o start e não desenha, Lote A1): u_time = 61/60 s,
+ * u ≈ 0,758, listra escura (com o tempo da camada seria 1/60 s e u ≈ 0,258, clara). Quadro 120: u_time = 2 s, u = 1,25, repete para 0,25, clara (com o tempo da camada
  * seria 1 s, escura). Os dois quadros invertem, então "nada desenhado" não passa. O quadro 120 depende do wrap REPEAT
  * padrão do raylib nas texturas de arquivo (u = 1,25 volta a 0,25). */
 #include <stdio.h>
@@ -58,9 +58,9 @@ int main(void)
                            "\"quad\",\"size\":[2,2]},\"material\":{\"shader\":\"godot_scroll\",\"uniforms\":{\"MainTex\":"
                            "\"teste_t3d_listras.png\",\"Mask\":\"teste_t3d_branco.png\",\"Speed\":[0.5,0]}}}]}") == 0;
     if (!ok) printf("FAIL carga: %s\n", vfx_last_error());
-    Color q60 = ponto(60), q120 = ponto(120);
-    printf("medido: quadro 60 r=%d, quadro 120 r=%d\n", q60.r, q120.r);
-    if (q60.r > 30) { printf("FAIL quadro 60: u_time = 1 s do efeito dá listra escura\n"); ok = 0; }
+    Color q61 = ponto(61), q120 = ponto(120);
+    printf("medido: quadro 61 r=%d, quadro 120 r=%d\n", q61.r, q120.r);
+    if (q61.r > 30) { printf("FAIL quadro 61: u_time = 61/60 s do efeito dá listra escura\n"); ok = 0; }
     if (q120.r < 225) { printf("FAIL quadro 120: u_time = 2 s do efeito dá listra clara\n"); ok = 0; }
     vfx_load_json("{\"id\":\"vazio\",\"duration\":1,\"seed\":1,\"layers\":[]}");
     remove(PNG_LISTRAS);
