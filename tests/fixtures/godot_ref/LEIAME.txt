@@ -46,6 +46,10 @@ q33 1,10; q37 1,43; q40 2,00; q45 nossa 1,04 px contra Godot 0. Sem o mipmap, a 
 com margem pequena: juntando 48 seeds independentes dos dois lados (24 do diagnóstico, 24 da revisão 4), a razão fica
 perto de 1,13, a meio desvio do limite. A cauda q37-q40 e o tamanho no pico com Beam01 ficam como pendência separada.
 Halo do glow maior no Godot também não explicado (o limiar 60 o exclui por construção).
+Lote AoE-F1 (2026-11-09), oráculo não regerado: nascimento com idade fracionária e one_shot sem as partículas com
+0 < t_i >= life - 1. Teste: q25 razão 0,935, q33 0,920 [measured]. Harness de rascunho com 24 seeds e o sprite do palco
+mascarado (fora do repo, números fora do oráculo): crescimento q4-q18 0,92-0,98 -> 1,00-1,05; cauda q38-q44
+1,4-2,4 -> 0,97-1,05; q26-q36 cai para ~0,90. A cauda (q35+) não entra no faiscas.json: SE do Godot > 5% ali.
 Histórico:
 Revisão 3 (2026-11-07), substituída pela 4: seeds 1 a 12 dos dois lados, Ā = média das 12 áreas, mesmo critério
 (0,15), pré-condição SE (com sqrt(12)) <= 5%. Godot, 12 seeds [measured 2026-11-07]: q25 Ā = 556,58, DP 14,94,

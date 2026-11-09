@@ -39,10 +39,10 @@ static void mat3(const float *m, const float *v, float *out)
 /* Valor da curva na amostra k; sem curva, 1. */
 static float curve_at(const VfxParam *p, int k) { return p->has_curve ? p->curve[k] : 1.0f; }
 
-/* Frame do ciclo em que a partícula i nasce: i/amount · life · (1 − explosiveness), arredondado para cima. */
-static int birth(const VfxParticles3d *c, int i)
+/* Instante (em quadros, fracionário) do ciclo em que a partícula i é emitida: i/amount · life · (1 − explosiveness). */
+static float instant(const VfxParticles3d *c, int i)
 {
-    return (int)ceilf((float)i * (float)c->life * (1.0f - c->explosiveness) / (float)c->amount);
+    return (float)i * (float)c->life * (1.0f - c->explosiveness) / (float)c->amount;
 }
 
 /* Ponto de emissão no espaço da camada. Sempre três sorteios, qualquer que seja a forma. */
@@ -130,7 +130,7 @@ static void look(VfxP3d *q, const VfxParticles3d *c)
     q->rgba[3] = c->color[3] * mul[3] * curve_at(&c->alpha, k);
 }
 
-/* Escala, ângulo, radial, damping e turbulência sorteados (seis sorteios), depois a aparência do nascimento. */
+/* Escala, ângulo, radial, damping e turbulência sorteados (seis sorteios); a aparência vem depois, em spawn. */
 static void spawn_look(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q)
 {
     q->base = rnd(s, c->scale.min, c->scale.max);
@@ -139,17 +139,18 @@ static void spawn_look(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q)
     q->damp = rnd(s, c->damping.min, c->damping.max);
     q->influence = rnd(s, c->turbulence.influence_min, c->turbulence.influence_max);
     q->speed_mul = 1.0f - c->turbulence.speed_random * uni(s);
-    q->age = 0.0f;
-    look(q, c);
 }
 
-static void spawn(VfxSim3d *s, const VfxParticles3d *c, const float *org)
+static void spawn(VfxSim3d *s, const VfxParticles3d *c, const float *org, float age)
 {
     VfxP3d *q;
     if (s->count >= VFX_MAX_PARTICLES) return; /* pool cheio: a partícula extra não nasce */
     q = &s->p[s->count++];
     spawn_pose(s, c, q, org);
     spawn_look(s, c, q);
+    q->age = age; /* idade fracionária do Godot; a vida sorteada pode já ter acabado: então não fica no pool */
+    if (age >= q->life) s->count--;
+    else look(q, c);
 }
 
 /* v += (gravidade + radial) · dt. O radial aponta da origem atual do emissor (`org`) para a partícula. */
@@ -242,14 +243,18 @@ static void advance(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, const fl
     s->count = n;
 }
 
-/* Nascimentos do quadro `elapsed`: a partícula i de cada ciclo k nasce em birth(i) + k·life; one_shot só no ciclo 0. */
+/* Nascimentos do quadro `elapsed`: a partícula i de cada ciclo k aparece em ceil(t_i) + k·life com idade ceil(t_i) − t_i;
+ * one_shot só no ciclo 0 e sem a de 0 < t_i no último quadro do ciclo (t_i >= life − 1): regra
+ * inferida de medição contra o Godot 4.7.2 (mecanismo não lido no fonte). */
 static void emit(VfxSim3d *s, const VfxParticles3d *c, int elapsed, const float *org)
 {
     for (int i = 0; i < c->amount; i++) {
-        int b = birth(c, i);
+        float t = instant(c, i);
+        int b = (int)ceilf(t);
         if (elapsed < b || (elapsed - b) % c->life != 0) continue;
-        if (c->one_shot && elapsed != b) continue;
-        spawn(s, c, org);
+        /* a de t = 0 nasce no primeiro quadro, fora da janela de virada do ciclo */
+        if (c->one_shot && (elapsed != b || (t > 0.0f && t >= (float)c->life - 1.0f))) continue;
+        spawn(s, c, org, (float)b - t);
     }
 }
 

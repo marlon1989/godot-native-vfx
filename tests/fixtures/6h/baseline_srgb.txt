@@ -1,12 +1,12 @@
-tests/fixtures/6h/srgb/import_Prefabs_AoE01.json 1308849 663ec603b1123bbe
-tests/fixtures/6h/srgb/import_Prefabs_AoE02.json 1342513 69b9b91e84d05364
+tests/fixtures/6h/srgb/import_Prefabs_AoE01.json 1310237 dbaa8bb45587c5fd
+tests/fixtures/6h/srgb/import_Prefabs_AoE02.json 1343089 efd48a628602675a
 tests/fixtures/6h/srgb/import_Prefabs_vfx_Projectile01_Impact.json 442165 b355aecebb38dbb1
 tests/fixtures/6h/srgb/import_Prefabs_vfx_Projectile01_Muzzle.json 101535 185e1eb4a56e0cf5
 tests/fixtures/6h/srgb/import_Prefabs_vfx_Projectile02_Impact.json 459367 9e77c040de2c1f39
 tests/fixtures/6h/srgb/import_Prefabs_vfx_Projectile02_Muzzle.json 84354 e3e3bb2c986ded88
 tests/fixtures/6h/srgb/import_Scenes_VFX_AoE.json 44720 be787014b765619e
 tests/fixtures/6h/srgb/import_Scenes_VFX_Projectile.json 44720 be787014b765619e
-tests/fixtures/6h/srgb/import_Scenes_VFX_Sparks.json 53438 3919290b4543c9f8
+tests/fixtures/6h/srgb/import_Scenes_VFX_Sparks.json 53180 1ac348a4c34f6339
 tests/fixtures/6h/srgb/aura.json 93612 7e297a92bfd45a9e
 tests/fixtures/6h/srgb/impacto.json 27805 f0c5d5c36a8dc468
 tests/fixtures/6h/srgb/projetil.json 9000 e4a446cb904824c8
