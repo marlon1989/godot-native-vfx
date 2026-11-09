@@ -34,6 +34,8 @@ async function andarAgora(lado) {
   var texto = proximoEstado(historico, lado), atual = JSON.stringify(abrindo ? abrindo.efeito : efeito);
   if (texto === null) return;
   await irPara(texto);
-  // pelo estado final, não pelo retorno: superado, quem o superou pode ter deixado o efeito desfeito (ou outro)
-  if (JSON.stringify(efeito) === JSON.stringify(JSON.parse(texto))) andarEstado(historico, lado, atual);
+  // pelo estado final, não pelo retorno: superado, quem o superou pode ter deixado o efeito desfeito (ou outro);
+  // e só se o texto ainda está no topo (um abrir que deu certo no meio troca a pilha)
+  var desfeito = JSON.stringify(efeito) === JSON.stringify(JSON.parse(texto));
+  if (desfeito && proximoEstado(historico, lado) === texto) andarEstado(historico, lado, atual);
 }

@@ -113,3 +113,14 @@ test("novo() recusado com abrir(b) em voo: volta ao a de antes do abrir, não a 
   h.fila[1].ok(resposta("fonte")); await pb;
   assert.equal(h.ctx.ARQUIVO, "a.json", "o abrir superado termina sem mudar nada");
 });
+
+test("novo() recusado e o runtime recusa também o efeito de antes: o painel é remontado no efeito restaurado", async () => {
+  const h = harness(BASE), antes = h.ctx.efeito;
+  let montagens = 0;
+  h.ctx.montarPainel = () => { montagens++; };
+  h.recusar = () => true;
+  await h.ctx.novo();
+  assert.strictEqual(h.ctx.efeito, antes);
+  assert.equal(montagens, 1, "uma remontagem (o restauro não chegou ao aplicar completo)");
+  assert.equal(h.elementos.erro.textContent, "camada 0: tipo desconhecido");
+});

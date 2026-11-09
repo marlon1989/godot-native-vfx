@@ -398,3 +398,44 @@ test("P-b2: desfazer em voo superado por abrir(c) 404 sem abrir anterior: o efei
   assert.equal(h.ctx.historico.desfazer.length, 0, "o X saiu do desfazer");
   assert.deepEqual(Array.from(h.ctx.historico.refazer, (t) => JSON.parse(t).id), ["a"], "o a foi para o refazer");
 });
+
+// LOW do G0e: abrir zera a seleção mesmo quando o efeito novo tem camadas bastantes para a de antes valer (a remontagem não a zera).
+test("L1: abrir(b) com camadas: a seleção de antes (1) vira -1", async () => {
+  const h = comA(harness());
+  const FLASH = { type: "flash", start: 0, color: "#ffffff", intensity: 1, frames: 2 };
+  const p = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta(JSON.stringify({ id: "b", duration: 9, seed: 1, layers: [FLASH, FLASH, FLASH] }))); await p;
+  assert.equal(h.ctx.efeito.layers.length, 3);
+  assert.equal(h.ctx.selecionada, -1);
+});
+
+// LOW do G4+G5: o restauro de um abrir(c) que falha, recusado pelo runtime, remonta o painel no efeito restaurado (a).
+test("L2: abrir(c) 404 sobre abrir(b) e o runtime recusa o a de volta: o painel é remontado no a", async () => {
+  const h = comA(harness());
+  const antes = h.ctx.efeito;
+  h.recusar = (texto) => texto === SALVO_A;
+  const pb = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader de b, em voo
+  const pc = h.ctx.abrir("c.json"); await esperar();
+  h.fila[2].ok(resposta("nao lido", 404)); await pc;
+  assert.equal(h.ctx.efeito, antes);
+  assert.equal(h.ctx.efeitoDoPainel, antes, "o painel mostra o a, não fica no de antes (null) nem no b");
+  h.fila[1].ok(resposta("fonte da onda")); await pb;
+});
+
+// LOW do checker (P-b2): um abrir que dá certo durante o desfazer em voo, com o mesmo conteúdo do desfeito, troca a pilha;
+// o desfazer não pode andar a pilha nova (vazia).
+test("L3: desfazer em voo e abrir(c) com o mesmo conteúdo dá certo: a pilha nova fica vazia", async () => {
+  const h = comA(harness());
+  h.ctx.limparHistorico = () => { h.limpezas++; h.ctx.historico = h.ctx.novoHistorico(); };
+  const JSON_X = JSON.stringify({ id: "x", duration: 10, seed: 1, layers: [{ type: "shader", start: 0, shader: "onda" }] });
+  h.ctx.empilharEstado(h.ctx.historico, JSON_X);
+  const pd = h.ctx.andarHistorico("desfazer"); await esperar(); await esperar(); // fila[0]: shader do x, desfazer em voo
+  const pc = h.ctx.abrir("c.json"); await esperar();          // fila[1]: c
+  h.fila[1].ok(resposta(JSON_X)); await esperar();            // fila[2]: shader do c
+  h.fila[2].ok(resposta("fonte")); await pc;
+  assert.equal(h.limpezas, 1);
+  h.fila[0].ok(resposta("fonte")); await pd;
+  assert.equal(h.ctx.historico.desfazer.length, 0);
+  assert.equal(h.ctx.historico.refazer.length, 0, "o desfazer superado não empilha no refazer do c");
+});

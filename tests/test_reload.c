@@ -246,6 +246,19 @@ static void check_frame_zerado(int m)
     check(vfx_frame() == 0, "efeito mais curto que o frame atual não voltou ao frame 0", curto);
 }
 
+/* O outro lado do contrato: com o frame dentro da duração de B (curto em 1 ou 2, B = trail3d), o load mantém o frame. */
+static void check_frame_mantido(void)
+{
+    const char *longo = "tests/fixtures/recarga/trail3d.json", *curto = "tests/fixtures/recarga/curto.json";
+    load(curto);
+    vfx_play(1);
+    run_frames(2);
+    int f = vfx_frame();
+    check(f > 0 && f < 3, "pré-condição: o frame de curto.json tem de estar em 1 ou 2", curto);
+    load(longo);
+    check(vfx_frame() == f, "efeito mais longo que o frame atual não manteve o frame", longo);
+}
+
 static void open_targets(void)
 {
     sprite = LoadTexture("sprites/teste.png");
@@ -279,6 +292,7 @@ int main(void)
     snprintf(msg, sizeof msg, "%d B pulado(s) com M_RESET, esperado 2 (projetil e curto)", pulos);
     check(pulos == 2, msg, "corpus");
     check_frame_zerado(M_RESET);
+    check_frame_mantido();
     print_so_a();
     CloseWindow();
     printf("%s: %d efeitos\n", ok ? "PASS" : "FAIL", n_efeitos);
