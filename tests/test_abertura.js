@@ -48,6 +48,7 @@ function harness() {
   for (const f of scriptsDoShell()) vm.runInContext(fs.readFileSync(path.join(WEB, f), "utf8"), h.ctx, { filename: f });
   // Stubs da página (painel e timeline desenham no DOM; o teste não os exercita). Depois da carga: os scripts os definem.
   Object.assign(h.ctx, { montarPainel() {}, montarTimeline() {}, marcarCampo() {}, abrirSecoes() {}, rolarAte() {} });
+  h.limparReal = h.ctx.limparHistorico; // o de web/historico.js (também zera fechamento e pendente), para quem precisa dele
   h.ctx.limparHistorico = () => { h.limpezas++; };
   return h;
 }
@@ -427,7 +428,7 @@ test("L2: abrir(c) 404 sobre abrir(b) e o runtime recusa o a de volta: o painel 
 // o desfazer não pode andar a pilha nova (vazia).
 test("L3: desfazer em voo e abrir(c) com o mesmo conteúdo dá certo: a pilha nova fica vazia", async () => {
   const h = comA(harness());
-  h.ctx.limparHistorico = () => { h.limpezas++; h.ctx.historico = h.ctx.novoHistorico(); };
+  h.ctx.limparHistorico = () => { h.limpezas++; h.limparReal(); };
   const JSON_X = JSON.stringify({ id: "x", duration: 10, seed: 1, layers: [{ type: "shader", start: 0, shader: "onda" }] });
   h.ctx.empilharEstado(h.ctx.historico, JSON_X);
   const pd = h.ctx.andarHistorico("desfazer"); await esperar(); await esperar(); // fila[0]: shader do x, desfazer em voo
@@ -438,4 +439,35 @@ test("L3: desfazer em voo e abrir(c) com o mesmo conteúdo dá certo: a pilha no
   h.fila[0].ok(resposta("fonte")); await pd;
   assert.equal(h.ctx.historico.desfazer.length, 0);
   assert.equal(h.ctx.historico.refazer.length, 0, "o desfazer superado não empilha no refazer do c");
+});
+
+// M1: importarGodot() que dá certo, com um importado de duas camadas. listarEfeitos (antes e depois do irPara) recebe [].
+async function importarDuasCamadas(h) {
+  const FLASH = { type: "flash", start: 0, color: "#ffffff", intensity: 1, frames: 2 };
+  const lista = { ok: true, status: 200, json: async () => [] };
+  h.ctx.GodotImport = { importarTscn: () => ({ id: "imp", duration: 45, seed: 1, layers: [FLASH, FLASH] }) };
+  h.ctx.Module.FS = { readFile: () => "" };
+  const p = h.ctx.importarGodot("/sprites/demo/Prefabs/imp.tscn"); await esperar(); // fila[0]: listarEfeitos antes do irPara
+  h.fila[0].ok(lista); await esperar();                                            // fila[1]: listarEfeitos depois de importar
+  h.fila[1].ok(lista); await p;
+  assert.equal(h.ctx.ARQUIVO, "imp.json", "o import deu certo");
+  assert.equal(h.ctx.efeito.layers.length, 2, "o efeito é o importado");
+}
+
+// M1 (b): a seleção de antes (1) valeria no importado (duas camadas); mesmo assim vira -1.
+test("M1-b: importarGodot() com a camada 1 selecionada: a seleção vira -1", async () => {
+  const h = comA(harness());
+  await importarDuasCamadas(h);
+  assert.equal(h.ctx.selecionada, -1);
+});
+
+// M1 (c): o importado é efeito novo; com o limparHistorico real, a pilha do efeito de antes não fica para ele.
+test("M1-c: importarGodot() com histórico não vazio: desfazer e refazer recomeçam vazios", async () => {
+  const h = comA(harness());
+  h.ctx.limparHistorico = h.limparReal;
+  h.ctx.empilharEstado(h.ctx.historico, JSON_B);
+  h.ctx.historico.refazer.push(JSON_C);
+  await importarDuasCamadas(h);
+  assert.equal(h.ctx.historico.desfazer.length, 0, "o desfazer recomeça vazio");
+  assert.equal(h.ctx.historico.refazer.length, 0, "o refazer recomeça vazio");
 });
