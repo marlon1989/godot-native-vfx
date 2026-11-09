@@ -51,6 +51,11 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`sessions/2026-11-09-05-lote-a2-fechado.md`](.ai/sessions/2026-11-09-05-lote-a2-fechado.md) — **L0:** A2 fechado em `8bd9dae`: baseline regravada com aprovação; checker APPROVE rodada 2; q37 0,40 dispensado pelo usuário; portão 78/78 e 1/1.
 
 - [`sessions/2026-11-09-03-lote-a1-quadro-do-start.md`](.ai/sessions/2026-11-09-03-lote-a1-quadro-do-start.md) — **L0:** Lote A1 em `2ede389`: camada com start > 0 não desenha no quadro do start (Godot); AoE01 q30 MAD 2,74 → 1,41; `365e158` ajusta test_tempo3d para o q61; checker-critical APPROVE rodada 2; A2 em `4fee098`, portão vermelho.
+- [`sessions/2026-11-09-06-lote-3a-clamp-gradiente.md`](.ai/sessions/2026-11-09-06-lote-3a-clamp-gradiente.md) — **L0:** Lote 3a em `1a93d6c`: gradiente 2D com clamp; topo do Cylinder a 0-3 px do Godot; arquivada do commit, não re-medida.
+- [`sessions/2026-11-09-07-lote-3b-u-time-efeito.md`](.ai/sessions/2026-11-09-07-lote-3b-u-time-efeito.md) — **L0:** Lote 3b em `827dc3a`: `u_time` 3D é o quadro do efeito; ShockwaveRings 38,5% -> 9,0%; arquivada do commit.
+- [`sessions/2026-11-09-08-lote-i1-instance-tscn.md`](.ai/sessions/2026-11-09-08-lote-i1-instance-tscn.md) — **L0:** Lote I1 em `7c0076f`: importador segue `instance=` de `.tscn`; AoE01 e AoE02 (24 camadas); arquivada do commit.
+- [`sessions/2026-11-09-09-lote-aoe-f1-nascimento-3d.md`](.ai/sessions/2026-11-09-09-lote-aoe-f1-nascimento-3d.md) — **L0:** Lote AoE-F1 em `1e4603b`: nascimento das particles3d (fractional_delta, regra F1b); arquivada do commit.
+- [`sessions/2026-11-09-10-oraculo-faiscas-revisao-5.md`](.ai/sessions/2026-11-09-10-oraculo-faiscas-revisao-5.md) — **L0:** Oráculo das faíscas revisão 5 em `5c6d170`: 48 seeds, cauda q38; cilindro no quadro 0 sem mudança; arquivada do commit.
 - [`sessions/2026-11-09-02-reflect-e-compact.md`](.ai/sessions/2026-11-09-02-reflect-e-compact.md) — **L0:** `/reflect` (Achado 0 poda e Propostas 1-6) e `/compact` em 2026-11-09; nada commitado; prefixo 22.799 chars, teto 10.000 estourado.
 - [`sessions/2026-11-09-01-lotes-e1-n1-m1-c2.md`](.ai/sessions/2026-11-09-01-lotes-e1-n1-m1-c2.md) — **L0:** E1 CRLF (`eaf0ff7`), M1 testes importarGodot (`7dded1f`) e C2 gestos de canvas (`e098926`); portão 132/132 JS; próximo N1 `salvar()`.
 
