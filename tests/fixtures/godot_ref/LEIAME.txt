@@ -13,12 +13,24 @@ Regerar (só quando a referência mudar; nunca para fazer o teste passar):
      (no Windows, PYTHONIOENCODING=utf-8)
 Ruído do Godot entre duas execuções (partículas de GPU sem seed fixa) [measured 2026-11-04]: centroide até 1,0 px,
 pico até 2 níveis. As tolerâncias do teste (±6 por canal, ±2 px) foram fixadas antes de rodar o nosso lado.
+Partida do Godot [measured 2026-11-09, MAD por pixel contra o nosso runtime, sprite do palco mascarado]: o quadro 0 do
+filme é o nosso quadro 1 (Cylinder sozinho 0,23; AoE01 inteiro 0,28), depois o Godot repete um passo (Cylinder no
+quadro 1, AoE01 no 2) e do quadro 3 em diante volta a ser o nosso quadro N (0,53 e 0,61). Não tratado como defeito
+do runtime: imitar o passo extra e o repetido desalinharia os quadros 3+ e os quadros 70 e 90 deste oráculo. Por isso o Cylinder
+aparece no quadro 0 do Godot e não no nosso. Causa provável, não lida no fonte: o acumulador do fixed_fps de cada
+GPUParticles3D.
 
-faiscas.json = área do traço das faíscas do AoE01 (AnticipationParticles) no Godot 4.7.2 real, 24 seeds espaçadas,
+faiscas.json = área do traço das faíscas do AoE01 (AnticipationParticles) no Godot 4.7.2 real, 48 seeds espaçadas,
 que tests/test_godot_faiscas.c compara com o runtime. Mesma cena do RunRef, com os outros filhos do prefab liberados
-(segundo argumento do RunRef.gd) e a seed das GPUParticles3D no terceiro argumento (sem ele, seed 1); quadros 25 e 33.
-Métrica, limiar (60) e escolha dos quadros: ver o cabeçalho de tools/godot_ref/medir_faiscas.py.
-Revisão 4 (2026-11-07), parâmetros fixados antes de medir e não alterados depois: seeds s_k = 100000 k + 7, k = 1..24
+(segundo argumento do RunRef.gd) e a seed das GPUParticles3D no terceiro argumento (sem ele, seed 1); quadros 25, 33
+e 38. Métrica, limiar (60) e escolha dos quadros: ver o cabeçalho de tools/godot_ref/medir_faiscas.py.
+Revisão 5 (2026-11-09), parâmetros fixados antes de capturar as 48 seeds (gravados no script antes da captura): a
+revisão 4 com seeds k = 1..48 e o quadro 38 (cauda) a mais; Ā = média das 48 áreas; mesmo critério (0,15) e mesma
+pré-condição (SE = DP / sqrt(48) / Ā_godot <= 5%). Motivo: com 24 seeds o SE do Godot em q38 era 5,5%.
+Godot, 48 seeds [measured 2026-11-09]: q25 Ā = 435,69, SE 1,99%; q33 Ā = 243,94, SE 2,80%; q38 Ā = 67,81, SE 3,71%.
+As 24 primeiras seeds reproduzem a revisão 4 área por área. Nosso lado na mesma data: q25 razão 0,944; q33 0,912;
+q38 0,964. Mutante sem o F1b (one_shot emitindo a de t_i >= life - 1): q38 razão 1,350, vermelho.
+Revisão 4 (2026-11-07), substituída pela 5, parâmetros fixados antes de medir e não alterados depois: seeds s_k = 100000 k + 7, k = 1..24
 (100007, 200007, ..., 2400007), dos dois lados (Godot: use_fixed_seed = true, seed = s; nosso: "seed": s no efeito);
 quadros 25 e 33; A = pixels com luma >= luma(24,24,32) + 60; por quadro, Ā = média das 24 áreas de cada lado;
 critério |Ā_nossa/Ā_godot - 1| <= 0,15 em cada quadro; pré-condição: erro-padrão relativo do Godot
@@ -31,11 +43,11 @@ entre seeds vizinhas do Godot 0,68-0,72 contra 0,05-0,18 com seeds espaçadas (m
 seeds 1-12 e 62 com seeds espaçadas.
 Regerar (só quando a referência mudar; nunca para fazer o teste passar):
   1. copie tools/godot_ref/RunRef.gd, RunRef.tscn e override.cfg para sprites/demo
-  2. para k de 1 a 24, s = 100000 k + 7, com <pasta_s> no diretório temporário (fora do repo):
+  2. para k de 1 a 48, s = 100000 k + 7, com <pasta_s> no diretório temporário (fora do repo):
        Godot_v4.7.2-stable_win64_console.exe --path sprites/demo --fixed-fps 60 --quit-after 60 \
          --write-movie <pasta_s>/f.png res://RunRef.tscn -- AoE01 AnticipationParticles s
   3. apague os três arquivos copiados de sprites/demo e confira git status sprites/demo limpo
-  4. python tools/godot_ref/medir_faiscas.py <pasta_100007> ... <pasta_2400007> > tests/fixtures/godot_ref/faiscas.json
+  4. python tools/godot_ref/medir_faiscas.py <pasta_100007> ... <pasta_4800007> > tests/fixtures/godot_ref/faiscas.json
      (no Windows, PYTHONIOENCODING=utf-8 e fim de linha LF; o script falha se o SE do Godot passar de 5%)
 Godot, 24 seeds [measured 2026-11-07, captura de 55 s]: q25 Ā = 444,67, DP 67,97, SE 3,12% (áreas 312 a 577);
 q33 Ā = 242,08, DP 58,73, SE 4,95% (áreas 135 a 383). Nosso lado na mesma data: q25 Ā = 415,25 (razão 0,934);
@@ -49,7 +61,7 @@ Halo do glow maior no Godot também não explicado (o limiar 60 o exclui por con
 Lote AoE-F1 (2026-11-09), oráculo não regerado: nascimento com idade fracionária e one_shot sem as partículas com
 0 < t_i >= life - 1. Teste: q25 razão 0,935, q33 0,920 [measured]. Harness de rascunho com 24 seeds e o sprite do palco
 mascarado (fora do repo, números fora do oráculo): crescimento q4-q18 0,92-0,98 -> 1,00-1,05; cauda q38-q44
-1,4-2,4 -> 0,97-1,05; q26-q36 cai para ~0,90. A cauda (q35+) não entra no faiscas.json: SE do Godot > 5% ali.
+1,4-2,4 -> 0,97-1,05; q26-q36 cai para ~0,90. A cauda entrou no faiscas.json na revisão 5 (q38).
 Histórico:
 Revisão 3 (2026-11-07), substituída pela 4: seeds 1 a 12 dos dois lados, Ā = média das 12 áreas, mesmo critério
 (0,15), pré-condição SE (com sqrt(12)) <= 5%. Godot, 12 seeds [measured 2026-11-07]: q25 Ā = 556,58, DP 14,94,

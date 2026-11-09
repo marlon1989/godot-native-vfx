@@ -1,12 +1,13 @@
 /* Faíscas do AoE01 (camada AnticipationParticles do prefab importado, tests/fixtures/6g) sozinhas, com a câmera e o
  * glow da VFX_AoE, a 640x360, contra o Godot 4.7.2 real em tests/fixtures/godot_ref/faiscas.json (ver o LEIAME).
  * Métrica reimplementada aqui, independente de tools/godot_ref/medir_faiscas.py: luma 0,299R+0,587G+0,114B;
- * M = luma >= luma(24,24,32) + 60; A = |M|. Limiar 60 (com 40 o halo do glow entra em M) e quadros 25 e 33 (em q45 o
- * Godot já não tem faísca). Revisão 4 (2026-11-07), fixada antes de medir: seeds s_k = 100000 k + 7, k = 1..24, dos
- * dois lados ("seed": s no efeito; use_fixed_seed e seed = s no Godot); por quadro, Ā = média das 24 áreas; critério
- * |Ā_nossa/Ā_godot - 1| <= 0,15; pré-condição: erro-padrão relativo do Godot (DP amostral / sqrt(24) / Ā_godot)
- * <= 5%. Seeds espaçadas porque no Godot a partícula n com seed s+1 sorteia o mesmo que a n+1 com seed s, e as seeds
- * 1 a 12 da revisão 3 valiam uma amostra só. Na revisão 2 o critério era |A/A_godot - 1| <= 20% com a seed 1 só. */
+ * M = luma >= luma(24,24,32) + 60; A = |M|. Limiar 60 (com 40 o halo do glow entra em M) e quadros 25, 33 e 38 (q38
+ * é a cauda; em q45 o Godot já não tem faísca). Revisão 5 (2026-11-09), fixada antes de medir: seeds s_k = 100000 k + 7,
+ * k = 1..48, dos dois lados ("seed": s no efeito; use_fixed_seed e seed = s no Godot); por quadro, Ā = média das 48
+ * áreas; critério |Ā_nossa/Ā_godot - 1| <= 0,15; pré-condição: erro-padrão relativo do Godot (DP amostral / sqrt(48) /
+ * Ā_godot) <= 5%. A revisão 4 (24 seeds) não comportava a cauda: SE do Godot de 5,5% em q38. Seeds espaçadas porque
+ * no Godot a partícula n com seed s+1 sorteia o mesmo que a n+1 com seed s, e as seeds 1 a 12 da revisão 3 valiam uma
+ * amostra só. Na revisão 2 o critério era |A/A_godot - 1| <= 20% com a seed 1 só. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -20,8 +21,8 @@
 #define LIMIAR 60
 #define TOL_REL 0.15
 #define SE_MAX 0.05
-#define N_SEEDS 24  /* seeds 100000 k + 7, k = 1..24 */
-#define N_QUADROS 2 /* quadros 25 e 33 */
+#define N_SEEDS 48  /* seeds 100000 k + 7, k = 1..48 */
+#define N_QUADROS 3 /* quadros 25, 33 e 38 */
 #define SEED(i) (100000 * ((i) + 1) + 7) /* seed do índice i = k - 1 */
 
 typedef struct {
@@ -132,7 +133,7 @@ static double se_rel(const int v[])
     return sqrt(q / (N_SEEDS - 1)) / sqrt(N_SEEDS) / m;
 }
 
-/* Quadro e as 24 áreas do Godot de uma medida do faiscas.json. 0 = ok. */
+/* Quadro e as 48 áreas do Godot de uma medida do faiscas.json. 0 = ok. */
 static int ler_medida(const cJSON *m, Quadro *qd)
 {
     const cJSON *areas = cJSON_GetObjectItem(m, "areas");
@@ -146,16 +147,16 @@ static int ler_medida(const cJSON *m, Quadro *qd)
     return 0;
 }
 
-/* Confere os parâmetros fixados da revisão 4 e lê os quadros; devolve quantos leu. */
+/* Confere os parâmetros fixados da revisão 5 e lê os quadros; devolve quantos leu. */
 static int ler_ref(const cJSON *ref, Quadro qs[])
 {
     const cJSON *seeds = cJSON_GetObjectItem(ref, "seeds"), *m;
     int n = 0;
-    ck(num(ref, "revisao") == 4, "faiscas.json não é a revisão 4 (média de 24 seeds espaçadas)", 0);
+    ck(num(ref, "revisao") == 5, "faiscas.json não é a revisão 5 (média de 48 seeds espaçadas)", 0);
     ck(num(ref, "limiar") == LIMIAR, "limiar do faiscas.json difere do teste", 0);
     ck(fabs(num(ref, "tolerancia") - TOL_REL) < 1e-9, "tolerância do faiscas.json difere do teste", 0);
     ck(fabs(num(ref, "se_max") - SE_MAX) < 1e-9, "se_max do faiscas.json difere do teste", 0);
-    ck(cJSON_GetArraySize(seeds) == N_SEEDS, "faiscas.json não tem 24 seeds", 0);
+    ck(cJSON_GetArraySize(seeds) == N_SEEDS, "faiscas.json não tem 48 seeds", 0);
     for (int i = 0; i < cJSON_GetArraySize(seeds); i++)
         ck(cJSON_GetNumberValue(cJSON_GetArrayItem(seeds, i)) == SEED(i), "seeds do faiscas.json não são 100000k+7", 0);
     cJSON_ArrayForEach(m, cJSON_GetObjectItem(ref, "medidas")) {
@@ -164,11 +165,11 @@ static int ler_ref(const cJSON *ref, Quadro qs[])
         if (ruim) return 0;
         n++;
     }
-    ck(n == N_QUADROS, "faiscas.json não tem as 2 medidas", n);
+    ck(n == N_QUADROS, "faiscas.json não tem as 3 medidas", n);
     return n;
 }
 
-/* Nosso lado: para cada uma das 24 seeds, carrega as faíscas e mede todos os quadros. 0 = ok. */
+/* Nosso lado: para cada uma das 48 seeds, carrega as faíscas e mede todos os quadros. 0 = ok. */
 static int medir_nossas(const cJSON *aoe, Quadro qs[], int nq)
 {
     for (int i = 0; i < N_SEEDS; i++) {
@@ -189,7 +190,7 @@ static void comparar(const Quadro *qd)
 {
     double mn = media(qd->nossa), mg = media(qd->godot), se = se_rel(qd->godot);
     double razao = mn / mg;
-    printf("faíscas q%d, áreas por seed 100000k+7, k = 1..24:\n", qd->quadro);
+    printf("faíscas q%d, áreas por seed 100000k+7, k = 1..48:\n", qd->quadro);
     imprimir_areas("nossa", qd->nossa);
     imprimir_areas("Godot", qd->godot);
     printf("  média nossa %.2f | média Godot %.2f (SE %.2f%%) | razão %.3f (aceita 1 ± %.2f)\n", mn, mg, 100.0 * se,

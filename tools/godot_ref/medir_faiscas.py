@@ -1,11 +1,17 @@
 """Faíscas do AoE01: mede a área do traço nos quadros do Godot (RunRef ... -- AoE01 AnticipationParticles <seed>)
-para as 24 seeds s_k = 100000 k + 7 (k = 1..24) e escreve tests/fixtures/godot_ref/faiscas.json.
+para as 48 seeds s_k = 100000 k + 7 (k = 1..48) e escreve tests/fixtures/godot_ref/faiscas.json.
 
 Métrica (a mesma que tests/test_godot_faiscas.c implementa em C, de forma independente):
   luma L = 0.299 R + 0.587 G + 0.114 B (0..255, PNG sRGB como gravado); L_fundo = luma de (24, 24, 32);
   M = pixels com L >= L_fundo + LIMIAR; A = |M|; P = pixels de M com algum vizinho-4 fora de M (fora da imagem
   conta como fora); largura = 2A/P (só informação).
-Revisão 4 (2026-11-07), parâmetros FIXADOS antes de medir e não alterados depois de ver os números:
+Revisão 5 (2026-11-09), parâmetros FIXADOS antes de medir as 48 seeds e não alterados depois de ver os números:
+  igual à revisão 4, mas com seeds k = 1..48 (as 24 da revisão 4 mais 24) e quadros 25, 33 e 38; estatística =
+  média das 48 áreas; mesmo critério (0,15) e mesma pré-condição SE = DP / sqrt(48) / Ā_godot <= 5% em cada quadro.
+  Motivo: a cauda (q35+) não cabia na revisão 4 porque com 24 seeds o SE do Godot passava de 5% (q38: 5,5%
+  [measured 2026-11-09]); com o dobro de seeds o SE cai por sqrt(2). q38 cobre a cauda que o Lote AoE-F1 corrigiu
+  (antes dele a razão era ~1,6 no harness de rascunho). q40 ficou de fora por não ter SE conhecido antes de medir.
+Revisão 4 (2026-11-07), substituída pela 5, parâmetros FIXADOS antes de medir e não alterados depois de ver os números:
   seeds s_k = 100000 k + 7, k = 1..24 (100007, 200007, ..., 2400007), dos dois lados (Godot: use_fixed_seed = true,
   seed = s; nosso: "seed": s no JSON do efeito); quadros 25 e 33; limiar 60; estatística = média das 24 áreas por
   quadro (Ā_nossa e Ā_godot); critério |Ā_nossa/Ā_godot - 1| <= 0,15 em cada quadro;
@@ -40,8 +46,8 @@ import numpy as np
 from PIL import Image
 
 LIMIAR = 60
-QUADROS = [25, 33]
-SEEDS = [100000 * k + 7 for k in range(1, 25)]
+QUADROS = [25, 33, 38]
+SEEDS = [100000 * k + 7 for k in range(1, 49)]
 TOLERANCIA = 0.15
 SE_MAX = 0.05
 L_FUNDO = 0.299 * 24 + 0.587 * 24 + 0.114 * 32
@@ -76,8 +82,8 @@ def main(pastas):
     ruins = [m["quadro"] for m in medidas if m["se_rel"] > SE_MAX]
     if ruins:
         sys.exit(f"erro-padrão relativo do Godot > 5% nos quadros {ruins}: não escreva o teste")
-    saida = {"godot": "4.7.2-stable", "fps": 60, "cena": "RunRef -- AoE01 AnticipationParticles <seed>", "revisao": 4,
-             "criterio": "media_area_24_seeds_espacadas", "limiar": LIMIAR, "seeds": SEEDS, "tolerancia": TOLERANCIA,
+    saida = {"godot": "4.7.2-stable", "fps": 60, "cena": "RunRef -- AoE01 AnticipationParticles <seed>", "revisao": 5,
+             "criterio": "media_area_48_seeds_espacadas", "limiar": LIMIAR, "seeds": SEEDS, "tolerancia": TOLERANCIA,
              "se_max": SE_MAX, "medidas": medidas}
     sys.stdout.write(json.dumps(saida, indent=2, ensure_ascii=False) + "\n")
 
