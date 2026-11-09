@@ -242,3 +242,22 @@ test("G5-b: abrir(c) recusado pelo runtime sobre abrir(b) parado no shader: volt
   assert.equal(h.ctx.efeito, antes);
   assert.equal(h.ctx.ARQUIVO, "a.json");
 });
+
+// F1: a cadeia b -> c -> d. Quando d falha, b e c já foram superados: o de antes é o de a, não o de b.
+test("F1: abrir(d) recusado (404) com b parado no shader e c em voo: volta ao a, não ao b", async () => {
+  const h = comA(harness());
+  const antes = h.ctx.efeito;
+  const pb = h.ctx.abrir("b.json"); await esperar();          // fila[0]: b
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
+  const pc = h.ctx.abrir("c.json"); await esperar();          // fila[2]: c, em voo
+  const pd = h.ctx.abrir("d.json"); await esperar();          // fila[3]: d
+  h.fila[3].ok(resposta("nao lido", 404)); await pd;
+  assert.equal(h.ctx.efeito, antes, "volta ao a (mesmo objeto), não ao b");
+  assert.equal(h.ctx.ARQUIVO, "a.json", "ARQUIVO de a");
+  assert.equal(h.ctx.salvo, SALVO_A, "salvo de a");
+  assert.equal(h.ctx.emAbertura, null, "emAbertura limpo");
+  h.fila[2].ok(resposta(JSON_C)); await pc;                   // c superada: não restaura nada
+  h.fila[1].ok(resposta("fonte da onda")); await pb;          // b superada: não restaura nada
+  assert.equal(h.ctx.efeito, antes);
+  assert.equal(h.ctx.ARQUIVO, "a.json");
+});

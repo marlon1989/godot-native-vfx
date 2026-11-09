@@ -7,7 +7,7 @@ var documento = 0; // sobe quando abrir troca o efeito; uma edição na fila de 
 // JSON inválido (ou recusado pelo runtime) mantém o efeito anterior e mostra o erro. Só a última requisição vale (#12):
 // uma recarga superada não entrega texto, não mostra erro e não restaura o estado de antes.
 async function abrir(nome) {
-  var abrindo = emAbertura && emAbertura.minha === geracao ? emAbertura : null; // um abrir ainda em voo: o de antes é o dele
+  var abrindo = emAbertura; // um abrir ainda em voo (emAbertura só existe enquanto há um em voo; quem sobe geracao sem terminar o zera)
   var minha = ++geracao, de = abrindo || { efeito: efeito, salvo: salvo, arquivo: ARQUIVO, selecionada: selecionada };
   var anterior = { minha: minha, efeito: de.efeito, salvo: de.salvo, arquivo: de.arquivo, selecionada: de.selecionada };
   try {

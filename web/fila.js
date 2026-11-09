@@ -31,7 +31,7 @@ async function mudarAgora(mudanca, completo, pilha, doc) {
     mudanca();
     base = pendente; // depois de mudanca(), que fecha a viva anterior: só uma viva que começa em voo muda `pendente` daqui em diante
     if (await aplicar(completo)) {
-      if (pilha) empilharEstado(historico, antes);
+      if (pilha && doc === documento) empilharEstado(historico, antes); // a edição superada por um abrir não entra na pilha do documento novo
       vivasEmVoo = null;
       return;
     }
@@ -39,6 +39,7 @@ async function mudarAgora(mudanca, completo, pilha, doc) {
   } catch (e) {
     motivo = e.message;
   }
+  if (doc !== documento) { vivasEmVoo = null; return; } // um abrir trocou o efeito durante a edição; o restauro sobrescreveria o documento novo
   efeito = JSON.parse(antes);
   selecionada = selAntes; // a seleção que a edição mexeu volta junto com o objeto
   if (base !== undefined && pendente !== base) pendente = antes; // a viva que começou em voo tem o estado de A: o de antes de A entra no seu lugar

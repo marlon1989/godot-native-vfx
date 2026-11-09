@@ -73,6 +73,7 @@ function editarLeve(mudanca) {
 async function irPara(texto) {
   var abrindo = emAbertura && emAbertura.minha === geracao ? emAbertura : null; // um abrir() que já gravou ARQUIVO e salvo
   var minha = ++geracao; // #12: um abrir() ainda em voo não pode terminar depois e sobrescrever este efeito (vale p/ importar e desfazer)
+  emAbertura = null; // o abrir em voo que irPara supera não é mais o de antes
   document.getElementById("efeitos").value = ARQUIVO; // o abrir superado já não vai ressincronizar o seletor
   var atual = JSON.stringify(efeito);
   efeito = JSON.parse(texto);
@@ -135,6 +136,8 @@ async function novo() {
   var nomes = await listarEfeitos();
   if (!NOME_VALIDO.test(nome) || nomes.indexOf(nome + ".json") >= 0) return mostrar("nome inválido (minúsculas, números e _) ou já existe: " + nome);
   ++geracao; // #12: um abrir() ainda em voo não pode terminar depois e sobrescrever este efeito
+  emAbertura = null; // o abrir em voo que novo supera não é mais o de antes
+  ++documento; // a edição enfileirada não pode mexer no novo
   var antes = { efeito: efeito, arquivo: ARQUIVO, salvo: salvo, selecionada: selecionada };
   efeito = novoEfeito(nome);
   ARQUIVO = nome + ".json";
@@ -190,6 +193,7 @@ async function importarGodot(caminho) {
   var nomes = await listarEfeitos();
   if (nomes.indexOf(id + ".json") >= 0) return mostrar("já existe vfx/" + id + ".json");
   if (!(await irPara(serializar(objeto)))) return; // o runtime recusou: irPara volta ao efeito de antes e mostra o motivo
+  ++documento; // as edições enfileiradas de antes do import não valem para o efeito importado
   ARQUIVO = id + ".json";
   salvo = "";
   selecionada = -1;

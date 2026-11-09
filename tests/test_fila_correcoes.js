@@ -199,3 +199,102 @@ test("G4-c: edição na fila atrás de um desfazer continua valendo", async () =
   assert.equal(h.ctx.efeito.seed, 9, "a edição seguinte valeu sobre o efeito desfeito");
   assert.equal(ultimoCarregado(h).seed, 9);
 });
+
+// F3, F4: a fila de edições com documentos que trocam no meio (novo, abrir). O JSON de /vfx/ é a lista de arquivos.
+const listaDe = (nomes) => ({ ok: true, status: 200, json: async () => nomes, text: async () => JSON.stringify(nomes) });
+const naFila = (h, url) => h.fila.filter((p) => p.url === url).at(-1);
+
+test("F3: edição enfileirada antes de novo() não muta o efeito novo", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  h.ctx.confirm = () => true;
+  h.ctx.prompt = () => "novo1";
+  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });        // E0: em voo, parada no shader do a
+  await esperar();
+  h.ctx.editar(() => { h.ctx.efeito.duration = 99; });        // E1: na fila, atrás de E0
+  const pn = h.ctx.novo(); await esperar();                   // novo: pede a lista de efeitos
+  naFila(h, "/vfx/").ok(listaDe(["a.json"])); await esperar();
+  naFila(h, "/vfx/").ok(listaDe(["a.json", "novo1.json"])); await pn;
+  assert.equal(h.ctx.ARQUIVO, "novo1.json", "o novo está aberto");
+  h.fila.find((p) => p.url === "/shaders/onda.fs").ok(resposta("fonte")); // E0 termina depois do novo
+  await drenar(h);
+  assert.notEqual(h.ctx.efeito.duration, 99, "E1 (de antes do novo) não muta o novo");
+  assert.notEqual(ultimoCarregado(h).duration, 99, "o runtime não recebe o novo mexido");
+});
+
+test("F4-a: edição em voo que dá certo depois de abrir(b) concluir não empilha o estado de a no histórico de b", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });        // E1: em voo, parada no shader do a
+  await esperar();
+  const pa = h.ctx.abrir("b.json"); await esperar();          // b sem camadas: conclui sem shader
+  h.fila.find((p) => p.url === "/vfx/b.json").ok(resposta(JSON_B([])));
+  await pa;
+  await drenar(h);                                            // E1 termina depois de b
+  assert.equal(h.ctx.efeito.id, "b");
+  assert.equal(h.ctx.historico.desfazer.length, 0, "a entrada do a não cai na pilha do b");
+});
+
+test("F4-b: edição em voo que falha depois de abrir(b) concluir não volta a a por cima de b", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  // o runtime recusa só a 2ª carga (a da edição, depois de b): a falha vem do runtime com b já no lugar
+  let cargas = 0;
+  const ccall = h.ctx.Module.ccall;
+  h.ctx.Module.ccall = (nome, tipo, tipos, args) => {
+    if (nome === "vfx_load_json" && ++cargas === 2) { h.chamadas.push({ nome, args }); return 1; }
+    if (nome === "vfx_last_error" && cargas === 2) return "recusado pelo runtime";
+    return ccall(nome, tipo, tipos, args);
+  };
+  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });        // E1: em voo, parada no shader do a
+  await esperar();
+  const pa = h.ctx.abrir("b.json"); await esperar();
+  h.fila.find((p) => p.url === "/vfx/b.json").ok(resposta(JSON_B([])));
+  await pa;
+  h.fila.find((p) => p.url === "/shaders/onda.fs").ok(resposta("fonte"));
+  await drenar(h);
+  assert.equal(h.ctx.efeito.id, "b", "a edição que falhou não põe a por cima de b");
+  assert.equal(h.ctx.ARQUIVO, "b.json");
+});
+
+// Respostas de /vfx/ (a lista de efeitos) na ordem em que chegam: uma por chamada; a última repete.
+async function responderVfx(h, listas) {
+  for (let i = 0; i < 10; i++) {
+    await esperar();
+    const p = h.fila.find((q) => q.url === "/vfx/" && !q.feito);
+    if (p) { p.feito = true; p.ok(listaDe(listas.length > 1 ? listas.shift() : listas[0])); }
+  }
+}
+
+test("F3b: novo() zera emAbertura: um abrir(b) em voo não deixa o estado de antes no novo", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  h.ctx.confirm = () => true;
+  h.ctx.prompt = () => "novo1";
+  const pa = h.ctx.abrir("b.json"); await esperar();
+  h.fila.find((p) => p.url === "/vfx/b.json").ok(resposta(JSON_B([SHADER])));
+  await esperar();
+  assert.notEqual(h.ctx.emAbertura, null, "b está em voo (no shader)");
+  const pn = h.ctx.novo();
+  await responderVfx(h, [["a.json"], ["a.json", "novo1.json"]]);
+  await pn;
+  assert.equal(h.ctx.ARQUIVO, "novo1.json");
+  assert.equal(h.ctx.emAbertura, null, "novo() solta o abrir superado");
+  h.fila.find((p) => p.url === "/shaders/onda.fs").ok(resposta("fonte"));
+  await pa;
+  assert.equal(h.ctx.ARQUIVO, "novo1.json", "o abrir superado não restaura nada");
+});
+
+test("F3c: importarGodot faz as edições enfileiradas antes do import não valerem no efeito importado", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  h.ctx.confirm = () => true;
+  h.ctx.Module.FS = { readFile: () => "" };
+  h.ctx.GodotImport = { importarTscn: () => ({ id: "x", duration: 10, seed: 1, layers: [] }) };
+  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });     // E_s: em voo, parada no shader do a
+  await esperar();
+  h.ctx.editar(() => { h.ctx.efeito.duration = 99; });     // E1: na fila, atrás de E_s
+  const pi = h.ctx.importarGodot("/sprites/demo/x.tscn");
+  await responderVfx(h, [["a.json"], ["a.json", "x.json"]]);
+  await pi;
+  assert.equal(h.ctx.ARQUIVO, "x.json");
+  h.fila.find((p) => p.url === "/shaders/onda.fs").ok(resposta("fonte")); // E_s termina depois do import
+  await drenar(h);
+  assert.notEqual(h.ctx.efeito.duration, 99, "E1 (de antes do import) não muta o importado");
+  assert.equal(h.ctx.ARQUIVO, "x.json");
+});
