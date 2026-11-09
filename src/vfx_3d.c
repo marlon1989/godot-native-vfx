@@ -357,6 +357,9 @@ void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *
     for (int k = 0; k < n; k++) {
         int i = ord[k];
         if (!vfx_layer_live(&e->layers[i], frame)) continue;
+        /* O Godot nunca desenha a idade 0 de uma emissão atrasada (Lote A1): as partículas nascem, mas só
+         * aparecem no start + 1. */
+        if (e->layers[i].start > 0 && frame == e->layers[i].start) continue;
         ctx.layer = i;
         ctx.frame = frame;
         draw_layer(&e->layers[i].as.particles3d, &sims[i], &ctx);

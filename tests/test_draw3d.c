@@ -4,6 +4,7 @@
 #include <string.h>
 #include "harness.h"
 #include "vfx_3d.h"
+#include "vfx_particles3d.h"
 
 /* Câmera padrão do efeito, escrita à mão: position (0,2,6), target (0,-0.5,0), fov 50. */
 static Camera3D camera_padrao(void) { return (Camera3D){{0, 2, 6}, {0, -0.5f, 0}, {0, 1, 0}, 50, CAMERA_PERSPECTIVE}; }
@@ -74,7 +75,11 @@ static int test_altura(void)
     return ok & same_rgb(quadro_em((int)centro.x, (int)centro.y), BLACK, "y = 1: nada no ponto de (0,0,0)");
 }
 
-/* Visível de start (10) até start + life (30), exclusive: a única partícula nasce no 10 e morre no 30. */
+/* A única partícula nasce no 10 e morre no 30. Lote A1: camada com start > 0 não desenha no quadro do start, como o
+ * Godot 4.7.2 com o atraso do PlayParticleSystems.gd (timer + restart): medido no AoE01 em 2026-11-09, antes do A1,
+ * ImpactParticles, GroundMarkDark e GroundBeamDark apareciam no 31 no Godot e no 30 no nosso, e do 31 em diante a linha
+ * do tempo batia (registro no LEIAME de tests/fixtures/godot_ref).
+ * Visível de start + 1 (11) até start + life (30), exclusive. Com start 0 nada muda (test_origem). */
 static int test_tempo(void)
 {
     Vector2 o = projetar(camera_padrao(), (Vector3){0, 0, 0});
@@ -83,7 +88,10 @@ static int test_tempo(void)
     vfx_seek(9);
     ok &= same_rgb(quadro_em(x, y), BLACK, "quadro 9: antes de start");
     vfx_seek(10);
-    ok &= same_rgb(quadro_em(x, y), WHITE, "quadro 10: nascimento");
+    ok &= ck(vfx_layer_sim3d(0) && vfx_layer_sim3d(0)->count == 1,"quadro 10: a partícula nasce na simulação");
+    ok &= same_rgb(quadro_em(x, y), BLACK, "quadro 10: o quadro do start (> 0) não desenha a idade 0");
+    vfx_seek(11);
+    ok &= same_rgb(quadro_em(x, y), WHITE, "quadro 11: primeiro quadro desenhado");
     vfx_seek(29);
     ok &= same_rgb(quadro_em(x, y), WHITE, "quadro 29: último quadro de vida");
     vfx_seek(30);
@@ -280,6 +288,28 @@ static int test_tamanho_com_escala(void)
     return ok & same_rgb(quadro_em((int)q.x, (int)q.y), WHITE, "billboard, base 2·I: (0.8, 0, 0) coberto");
 }
 
+/* Lote A1 com duas camadas no mesmo ponto, ordem de desenho invertida pela prioridade: a vermelha (start 0) desenha
+ * no quadro 1; a azul (start 1) pula o próprio start e soma no quadro 2. Pega o índice errado no laço ordenado e o
+ * limite start 1. */
+static int test_start_por_camada(void)
+{
+    const char *V =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"color\":[1,0,0,1],\"material\":{\"blend\":\"add\",\"priority\":1}}";
+    const char *A =
+        "{\"type\":\"particles3d\",\"start\":1,\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"color\":[0,0,1,1],\"material\":{\"blend\":\"add\",\"priority\":0}}";
+    char camadas[1000];
+    Vector2 o = projetar(camera_padrao(), (Vector3){0, 0, 0});
+    int x = (int)o.x, y = (int)o.y;
+    snprintf(camadas, sizeof camadas, "%s,%s", V, A);
+    int ok = ck(load_layer(camadas), "carregar duas camadas com start 0 e 1");
+    vfx_seek(1);
+    ok &= same_rgb(quadro_em(x, y), (Color){255, 0, 0, 255}, "quadro 1: só a camada sem atraso");
+    vfx_seek(2);
+    return ok & same_rgb(quadro_em(x, y), (Color){255, 0, 255, 255}, "quadro 2: as duas somam");
+}
+
 int main(void)
 {
     if (!gpu_open("test_draw3d")) return SKIP_CODE;
@@ -296,6 +326,7 @@ int main(void)
     ok &= test_align_y();
     ok &= test_empate_de_prioridade();
     ok &= test_tamanho_com_escala();
+    ok &= test_start_por_camada();
     CloseWindow();
     return ok ? 0 : 1;
 }

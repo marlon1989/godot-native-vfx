@@ -19,6 +19,12 @@ quadro 1, AoE01 no 2) e do quadro 3 em diante volta a ser o nosso quadro N (0,53
 do runtime: imitar o passo extra e o repetido desalinharia os quadros 3+ e os quadros 70 e 90 deste oráculo. Por isso o Cylinder
 aparece no quadro 0 do Godot e não no nosso. Causa provável, não lida no fonte: o acumulador do fixed_fps de cada
 GPUParticles3D.
+Camadas atrasadas (Lote A1) [measured 2026-11-09, MAD por pixel, harness fora do repo, RunRef com um filho só]: o atraso
+do prefab é create_timer(delay) + restart() (PlayParticleSystems.gd). Antes do A1, ImpactParticles, GroundMarkDark e
+GroundBeamDark (start 30) apareciam no 30 no nosso e no 31 no Godot; ImpactFlare (30) e as de start 33 já começavam
+juntas. Com o start deslocado em +1 o casamento dos quadros 31-40 piora (ImpactFlare 0,66-3,4 -> 2,7-7,5): a linha do
+tempo batia e só o quadro do start divergia, onde o Godot não desenha a idade 0. Depois do A1 (camada com start > 0 não
+desenha no quadro do start), AoE01 inteiro: q30 2,74 -> 1,41; q28, q29, q31 e q32 iguais.
 
 faiscas.json = área do traço das faíscas do AoE01 (AnticipationParticles) no Godot 4.7.2 real, 48 seeds espaçadas,
 que tests/test_godot_faiscas.c compara com o runtime. Mesma cena do RunRef, com os outros filhos do prefab liberados
