@@ -22,7 +22,7 @@ async function abrir(nome) {
     ARQUIVO = nome;
     selecionada = -1;
     emAbertura = anterior; // até terminar: um irPara que superar este abrir devolve ARQUIVO e salvo de antes
-    if (await aplicar(true)) {
+    if (await aplicarTroca()) {
       if (minha === geracao) { limparHistorico(); emAbertura = null; }
       return;
     }

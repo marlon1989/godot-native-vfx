@@ -4,6 +4,7 @@
 // Desfazer/refazer: pilha de textos do efeito. Uma edição viva (slider, cor) vira uma entrada quando para um instante.
 var efeito = null, salvo = "", ARQUIVO = null, tocando = true, folhas = [], shaders = [];
 var selecionada = -1; // camada selecionada (índice) ou -1
+var trocasEmVoo = 0; // aplicar de abrir/irPara ainda não respondido: o efeito em `efeito` ainda não é o aceito (salvar espera)
 var efeitoDoPainel = null; // o efeito que o painel e a timeline mostram; null antes do primeiro aplicar completo
 var barraDeErro = document.getElementById("erro");
 // Mesmo nome que o servidor aceita: minúsculas (o NTFS ignora a caixa) e fora dos nomes de dispositivo do Windows.
@@ -69,6 +70,12 @@ function editarLeve(mudanca) {
   return mudar(function () { antesDaEdicaoViva(); mudanca(); }, false, false);
 }
 
+// aplicar de uma troca de efeito (abrir ou irPara): enquanto não responde, salvar() não grava (N1).
+function aplicarTroca() {
+  trocasEmVoo++;
+  return aplicar(true).finally(function () { trocasEmVoo--; });
+}
+
 // Aplica um texto de efeito; se o runtime recusar, volta ao efeito de antes e mostra o motivo.
 async function irPara(texto) {
   var abrindo = emAbertura; // um abrir() que já gravou ARQUIVO e salvo (também o já superado por outro irPara em voo)
@@ -76,7 +83,7 @@ async function irPara(texto) {
   document.getElementById("efeitos").value = ARQUIVO; // o abrir superado já não vai ressincronizar o seletor
   var atual = JSON.stringify(efeito);
   efeito = JSON.parse(texto);
-  var ok = await aplicar(true).catch(function (e) { if (minha === geracao) mostrar(e.message); return false; });
+  var ok = await aplicarTroca().catch(function (e) { if (minha === geracao) mostrar(e.message); return false; });
   if (ok && abrindo && minha === geracao) { // o abrir foi superado: o arquivo e o salvo voltam a ser os de antes dele
     ARQUIVO = abrindo.arquivo;
     salvo = abrindo.salvo;
@@ -115,6 +122,7 @@ async function listarEfeitos() {
 
 async function salvar() {
   if (!efeito) return;
+  if (trocasEmVoo > 0) return mostrar("salvar: aguarde a troca de efeito terminar"); // N1: o efeito ainda não foi aceito pelo runtime
   var texto = serializar(efeito), anterior = salvo;
   salvo = texto; // antes do PUT: o eco do SSE pode chegar antes da resposta
   try {

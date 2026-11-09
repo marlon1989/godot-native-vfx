@@ -81,6 +81,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-08-08-lote-f1-f4-abrir-superado.md`](.ai/sessions/2026-11-08-08-lote-f1-f4-abrir-superado.md) — **L0:** Lote F1+F3+F4 em 83ffe7a e F1b-F1d em 7042396: abrir superado, novo/importar com edição enfileirada, irPara em voo; checker-critical APPROVE rodada 3 (BLOCK nas rodadas 1 e 2).
 
+- [`sessions/2026-11-09-01-lotes-e1-n1-m1-c2.md`](.ai/sessions/2026-11-09-01-lotes-e1-n1-m1-c2.md) — **L0:** E1 CRLF (`eaf0ff7`), M1 testes importarGodot (`7dded1f`) e C2 gestos de canvas (`e098926`); portão 132/132 JS; próximo N1 `salvar()`.
+
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
 
