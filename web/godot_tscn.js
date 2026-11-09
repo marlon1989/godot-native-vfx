@@ -146,6 +146,7 @@ var GodotTscn = (function () {
       var tipo = sec.cab.split(" ")[0], at = atributos(sec.cab);
       if (tipo === "node") {
         var no = { nome: at.name, tipo: at.type, pai: at.parent, props: propriedades(sec) };
+        if (at.instance) no.instancia = lerValor(at.instance);
         r.nos.push(no);
         r.porCaminho[caminhoDoNo(no)] = no;
       } else if (tipo === "sub_resource") {

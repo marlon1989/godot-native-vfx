@@ -119,7 +119,7 @@ var GodotPrefab = (function () {
     e.duration = duracao(e.layers);
   }
 
-  return { componer: componer, transformar: transformar, limpo: limpo, VOO: VOO };
+  return { componer: componer, camadasDe: camadasDe, transformar: transformar, limpo: limpo, VOO: VOO };
 })();
 
 if (typeof module !== "undefined") module.exports = GodotPrefab;

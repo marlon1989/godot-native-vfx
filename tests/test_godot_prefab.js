@@ -183,6 +183,44 @@ test("T-06 derivado não finito (speed 1e308 · 90 / 60 dá infinito): erro, sem
   real.layers.forEach((c) => assert.ok(c.transform.every(Number.isFinite), c.name));
 });
 
+// ---------- I1: nó de cena com instance= (VFX_AoE instancia AoE01 e AoE02) ----------
+// Oráculo à mão: instância com base girada 90° em Y (linhas [0,0,1],[0,1,0],[-1,0,0]) e origem [10,0,0]; a camada do
+// prefab tem base identidade e origem [1,0,0]. Base = a da instância; origem = B·[1,0,0] + [10,0,0] = [10, 0, -1].
+const INST = (nome, linhas) =>
+  '[node name="' + nome + '" parent="." instance=ExtResource("p")]\n' + (linhas || []).join("\n") + "\n\n";
+const CENA_INST = (...nos) => CENA(EXT("PackedScene", "p", "res://pre.tscn"), RAIZ, ...nos);
+const UM = PREFAB(NO("Brilho", "GPUParticles3D", ".", ["transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0)"]));
+
+test("I1 instance=: camadas do prefab com prefixo do nó e transform composto com o da instância", () => {
+  const e = importarTscn(CENA_INST(INST("A", ["transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10, 0, 0)"])),
+    "c", mapa({ "res://pre.tscn": UM }));
+  assert.deepEqual(e.layers.map((l) => l.name), ["A/Brilho"]);
+  assert.deepEqual(camada(e, "A/Brilho").transform, [0, 0, 1, 0, 1, 0, -1, 0, 0, 10, 0, -1]);
+});
+
+test("I1 instance= com visible = false não entra; prefab ilegível ou em ciclo é erro com o caminho", () => {
+  const oculto = importarTscn(CENA_INST(INST("A", ["visible = false"])), "c", mapa({ "res://pre.tscn": UM }));
+  assert.equal(oculto.layers.length, 0);
+  assert.match(erroDe(() => importarTscn(CENA_INST(INST("A")), "c", mapa({}))), /res:\/\/pre\.tscn/);
+  const ciclo = CENA_INST(INST("A"));
+  assert.match(erroDe(() => importarTscn(ciclo, "c", mapa({ "res://pre.tscn": ciclo }))), /ciclo/);
+});
+
+test("I1 instance= de PackedScene que não é .tscn (malha .glb): sem camadas e sem ler o arquivo", () => {
+  const cena = CENA(EXT("PackedScene", "p", "res://x.glb"), RAIZ, INST("A"));
+  const nunca = () => { throw new Error("leu o .glb"); };
+  assert.equal(importarTscn(cena, "c", nunca).layers.length, 0);
+});
+
+test("I1 VFX_AoE real: AoE01 na origem e AoE02 deslocado 10 em x, com as camadas dos prefabs", () => {
+  const cena = efeito("Scenes/VFX_AoE.tscn", "aoe"), a1 = efeito("Prefabs/AoE01.tscn"), a2 = efeito("Prefabs/AoE02.tscn");
+  assert.equal(cena.layers.length, a1.layers.length + a2.layers.length);
+  assert.deepEqual(camada(cena, "AoE01/Cylinder").transform, camada(a1, "Cylinder").transform);
+  const c2 = camada(cena, "AoE02/" + a2.layers[0].name), t = a2.layers[0].transform;
+  assert.deepEqual(c2.transform, t.slice(0, 9).concat([t[9] + 10, t[10], t[11]]));
+  assert.ok(cena.camera && cena.glow, "câmera e glow da cena continuam");
+});
+
 // ---------- T-13: round-trip do editor preserva end e follow ----------
 test("T-13 editor: end e follow sobrevivem ao round-trip canônico", () => {
   const texto = serializar({

@@ -408,7 +408,21 @@ var GodotImport = (function () {
     return lista.indexOf(nome) >= 0 ? quadros(opt(raiz.props.delay_trails_start, 0.1)) : 0;
   }
 
-  // Objeto do efeito a partir do texto de um .tscn. Só o GPUParticles3D e o trail viram camada.
+  // Nó com instance=: as camadas do .tscn instanciado, com prefixo do nó e o transform da instância por fora.
+  // shortcut: instância sem transform usa a identidade, não o da raiz do prefab; ler a raiz se algum prefab tiver.
+  function camadasDaInstancia(no, r) {
+    var P = transformacao(no, r);
+    return prefab.camadasDe(no.nome, r.exts[no.instancia.id].path, r, importarTscn).map(function (c) {
+      return Object.assign({}, c, { name: no.nome + "/" + c.name, transform: prefab.transformar(P, c.transform) });
+    });
+  }
+
+  function ehInstancia(no, r) {
+    var ref = no.instancia;
+    return !!ref && ref.ref === "ext" && /\.tscn$/.test(r.exts[ref.id].path) && no.props.visible !== false;
+  }
+
+  // Objeto do efeito a partir do texto de um .tscn. Só o GPUParticles3D, o trail e a instância de .tscn viram camada.
   // ler(res://...) devolve o texto de um arquivo do projeto (os .tres de shader); sem ele, shader externo é erro.
   // pilha: caminhos dos prefabs que contêm este arquivo (ciclo e profundidade, em godot_prefab.js).
   function importarTscn(texto, id, ler, pilha) {
@@ -423,6 +437,7 @@ var GodotImport = (function () {
       var inicio = quadros(atrasos[no.nome] || 0);
       if (ehTrilha(no, r)) camadas.push(camadaTrilha(no, r, inicio + atrasoDosRastros(raiz, r, no.nome)));
       else if (no.tipo === "GPUParticles3D") camadas.push(camadaParticulas(no, r, inicio));
+      else if (ehInstancia(no, r)) camadas = camadas.concat(camadasDaInstancia(no, r));
     });
     var fim = camadas.reduce(function (m, c) { return Math.max(m, c.start + c.life); }, 60);
     var e = { id: id, duration: fim, seed: 1, color_space: "linear", layers: camadas };
