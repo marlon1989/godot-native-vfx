@@ -60,6 +60,7 @@ Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1) estã
 - Nota: `node --test tests/test_low_c.js` só passa com `VFX_PARSE_CHECK=build/desktop/parse_check.exe`, como o ctest.
 
 ### Decisões do usuário
+- (2026-11-09) A2 (`4fee098`): critério MAD dos quadros ímpares 31–39 ≤ 0,3 dispensado para o q37 (medido 0,40). Dispensa dada pelo usuário no chat, não pelo checker. Antes do commit, cobrir no teste: rampa com os quatro canais, `scale_y`/`scale_z` interpolados e meio texel com t ≠ 0,5.
 - (2026-11-07) M7: shader antigo segue desenhando enquanto o novo tem erro. M9: fallback para 8 bits e glow desligado avisam na barra de erro. M10: falha de carga memorizada fica até o próximo `vfx_load_json`. M3: manter a espera de dois quadros.
 - (2026-11-09) E1: CRLF, renormalizar tudo. N1: cadeia de aberturas com a última recusada volta ao estado de antes da primeira (a). C2: gestos de canvas confirmam o arrasto. Licença GAP_VFX_BeginnerCourse: curso comprado pelo usuário, fechado.
 
