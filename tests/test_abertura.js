@@ -261,3 +261,68 @@ test("F1: abrir(d) recusado (404) com b parado no shader e c em voo: volta ao a,
   assert.equal(h.ctx.efeito, antes);
   assert.equal(h.ctx.ARQUIVO, "a.json");
 });
+
+// F1b: um irPara em voo sobre abrir(b) não tira o "antes do abrir": se um abrir(c) seguinte falha, volta ao a (decisão do
+// usuário), nunca a b.json com o conteúdo do irPara (um Salvar ali gravaria o x dentro de b.json).
+test("F1b: abrir(c) recusado (404) com b parado no shader e um irPara em voo: volta ao a, não a b.json com o x", async () => {
+  const h = comA(harness());
+  const antes = h.ctx.efeito;
+  const JSON_X = JSON.stringify({ id: "x", duration: 10, seed: 1, layers: [{ type: "shader", start: 0, shader: "onda" }] });
+  const pb = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
+  const pi = h.ctx.irPara(JSON_X); await esperar();           // fila[2]: shader onda do x, irPara em voo
+  const pc = h.ctx.abrir("c.json"); await esperar();          // fila[3]: c
+  h.fila[3].ok(resposta("nao lido", 404)); await pc;
+  assert.equal(h.ctx.efeito, antes, "volta ao a (mesmo objeto), não ao x");
+  assert.equal(h.ctx.ARQUIVO, "a.json", "ARQUIVO de a, não b.json");
+  assert.equal(h.ctx.salvo, SALVO_A, "salvo de a");
+  assert.equal(h.ctx.emAbertura, null, "emAbertura limpo");
+  h.fila[2].ok(resposta("fonte")); await pi;                  // o irPara superado termina: não muda o estado
+  h.fila[1].ok(resposta("fonte da onda")); await pb;
+  assert.equal(h.ctx.efeito, antes);
+  assert.equal(h.ctx.ARQUIVO, "a.json");
+  assert.equal(h.ctx.salvo, SALVO_A);
+});
+
+// F1c: o irPara que superou o abrir(b) é recusado pelo runtime e o restauro deixa o b aberto. O abrir(b) já não está em voo:
+// um abrir(d) que falha depois volta ao b (com as edições feitas nele), não ao a de antes do b.
+test("F1c: irPara recusado sobre abrir(b) em voo deixa o b aberto; abrir(d) 404 depois volta ao b editado", async () => {
+  const h = comA(harness());
+  h.recusar = (texto) => JSON.parse(texto).id === "x";
+  const JSON_X = JSON.stringify({ id: "x", duration: 10, seed: 1, layers: [] });
+  const pb = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
+  const pi = h.ctx.irPara(JSON_X); await esperar();           // o runtime recusa o x; o restauro volta ao b e pede o shader: fila[2]
+  h.fila[2].ok(resposta("fonte")); await pi;
+  h.fila[1].ok(resposta("fonte da onda")); await pb;          // o abrir(b) superado termina: não muda o estado
+  assert.equal(h.ctx.efeito.id, "b", "o b ficou aberto depois do irPara recusado");
+  assert.equal(h.ctx.ARQUIVO, "b.json");
+  assert.equal(h.ctx.emAbertura, null, "nenhum abrir em voo: o irPara recusado soltou o emAbertura");
+  h.ctx.efeito.seed = 77;                                     // edição do usuário no b
+  const pd = h.ctx.abrir("d.json"); await esperar();          // fila[3]: d
+  h.fila[3].ok(resposta("nao lido", 404)); await pd;
+  assert.equal(h.ctx.efeito.id, "b", "volta ao b, não ao a de antes dele");
+  assert.equal(h.ctx.efeito.seed, 77, "a edição feita no b não se perde");
+  assert.equal(h.ctx.ARQUIVO, "b.json");
+});
+
+// F1d: dois irPara sobrepostos sobre abrir(b) em voo (o x com shader, o y sem): o y é o mais novo e termina antes. Nenhum abrir
+// segue em voo, então o abrir(d) que falha depois volta ao y editado, não ao a de antes do b.
+test("F1d: dois irPara sobrepostos sobre abrir(b) em voo; abrir(d) 404 depois volta ao y editado", async () => {
+  const h = comA(harness());
+  const JSON_X = JSON.stringify({ id: "x", duration: 10, seed: 1, layers: [{ type: "shader", start: 0, shader: "onda" }] });
+  const JSON_Y = JSON.stringify({ id: "y", duration: 10, seed: 1, layers: [] });
+  const pb = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
+  const px = h.ctx.irPara(JSON_X); await esperar();           // fila[2]: shader onda do x, em voo
+  await h.ctx.irPara(JSON_Y);                                 // o y supera o x e termina na hora (sem shader)
+  h.fila[2].ok(resposta("fonte")); await px;                  // o x superado termina
+  h.fila[1].ok(resposta("fonte da onda")); await pb;          // o abrir(b) superado termina
+  assert.equal(h.ctx.efeito.id, "y");
+  assert.equal(h.ctx.emAbertura, null, "o irPara mais novo terminou: nenhum abrir segue em voo");
+  h.ctx.efeito.seed = 99;                                     // edição do usuário no y
+  const pd = h.ctx.abrir("d.json"); await esperar();          // fila[3]: d
+  h.fila[3].ok(resposta("nao lido", 404)); await pd;
+  assert.equal(h.ctx.efeito.id, "y", "volta ao y, não ao a de antes do b");
+  assert.equal(h.ctx.efeito.seed, 99, "a edição feita no y não se perde");
+});

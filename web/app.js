@@ -73,7 +73,6 @@ function editarLeve(mudanca) {
 async function irPara(texto) {
   var abrindo = emAbertura && emAbertura.minha === geracao ? emAbertura : null; // um abrir() que já gravou ARQUIVO e salvo
   var minha = ++geracao; // #12: um abrir() ainda em voo não pode terminar depois e sobrescrever este efeito (vale p/ importar e desfazer)
-  emAbertura = null; // o abrir em voo que irPara supera não é mais o de antes
   document.getElementById("efeitos").value = ARQUIVO; // o abrir superado já não vai ressincronizar o seletor
   var atual = JSON.stringify(efeito);
   efeito = JSON.parse(texto);
@@ -85,6 +84,7 @@ async function irPara(texto) {
     document.getElementById("efeitos").value = ARQUIVO;
     atualizarMarcador();
   }
+  if (minha === geracao) emAbertura = null; // o irPara mais novo terminou (ok ou recusado): nenhum abrir segue em voo
   if (ok) return true;
   var motivo = barraDeErro.textContent;
   efeito = JSON.parse(atual);
