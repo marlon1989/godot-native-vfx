@@ -53,7 +53,7 @@ function lerPonteiroGradiente(ed, e) {
 }
 
 function comecarArrastoGradiente(ed, e) {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || ed.i >= 0) return; // com um arrasto em curso, outro ponteiro é ignorado
   var m = lerPonteiroGradiente(ed, e), antes = ed.p;
   if (m.perto < 0 && !m.naBarra) return;
   if (m.perto < 0) {
@@ -64,6 +64,7 @@ function comecarArrastoGradiente(ed, e) {
   ed.antes = antes;
   ed.selAntes = ed.sel;
   ed.sel = ed.i = m.perto;
+  ed.id = e.pointerId;
   ed.cv.setPointerCapture(e.pointerId);
   sincronizarGradiente(ed);
   desenharGradiente(ed);
@@ -78,6 +79,7 @@ function arrastarGradiente(ed, e) {
 function apagarParadaGradiente(ed, e) {
   var m = lerPonteiroGradiente(ed, e);
   if (m.perto < 0) return;
+  ed.i = -1; // apagar confirma o arrasto em curso: o estado já inclui o arrasto
   ed.p = Paradas.remover(ed.p, m.perto);
   ed.sel = Math.min(ed.sel, ed.p.length - 1);
   sincronizarGradiente(ed);
@@ -86,6 +88,7 @@ function apagarParadaGradiente(ed, e) {
 }
 
 function trocarCorGradiente(ed) {
+  ed.i = -1; // a troca confirma o arrasto em curso: o estado já inclui o arrasto
   var c = paraRgba(ed.cor.value).slice(0, 3).concat([+ed.alfa.value]);
   ed.p = ed.p.map(function (p, i) { return i === ed.sel ? [p[0], deRgba(c)] : p; });
   desenharGradiente(ed);
@@ -104,10 +107,10 @@ function montarGradiente(paradas, aoMudar) {
   ed.alfa.type = "range";
   ed.alfa.max = 255;
   ed.cv.onpointerdown = function (e) { comecarArrastoGradiente(ed, e); };
-  ed.cv.onpointermove = function (e) { if (ed.i >= 0) arrastarGradiente(ed, e); };
-  ed.cv.onpointerup = function () { if (ed.i >= 0) { ed.i = -1; aoMudar(ed.p); } };
-  ed.cv.onpointercancel = function () {
-    if (ed.i < 0) return;
+  ed.cv.onpointermove = function (e) { if (ed.i >= 0 && e.pointerId === ed.id) arrastarGradiente(ed, e); };
+  ed.cv.onpointerup = function (e) { if (ed.i >= 0 && e.pointerId === ed.id) { ed.i = -1; aoMudar(ed.p); } };
+  ed.cv.onpointercancel = function (e) {
+    if (ed.i < 0 || e.pointerId !== ed.id) return;
     ed.i = -1; ed.p = ed.antes; ed.sel = ed.selAntes;
     sincronizarGradiente(ed);
     desenharGradiente(ed);

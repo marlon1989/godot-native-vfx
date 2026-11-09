@@ -47,7 +47,7 @@ function lerPonteiro(ed, e) {
 }
 
 function comecarArrastoCurva(ed, e) {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || ed.i >= 0) return; // com um arrasto em curso, outro ponteiro é ignorado
   var m = lerPonteiro(ed, e), antes = ed.p;
   if (m.perto < 0) {
     ed.p = Paradas.adicionar(antes, m.t, m.v);
@@ -56,6 +56,7 @@ function comecarArrastoCurva(ed, e) {
   }
   ed.antes = antes;
   ed.i = m.perto;
+  ed.id = e.pointerId;
   ed.cv.setPointerCapture(e.pointerId);
   desenharCurva(ed);
 }
@@ -69,6 +70,7 @@ function arrastarCurva(ed, e) {
 function apagarPontoCurva(ed, e) {
   var m = lerPonteiro(ed, e);
   if (m.perto < 0) return;
+  ed.i = -1; // apagar confirma o arrasto em curso: o estado já inclui o arrasto
   ed.p = Paradas.remover(ed.p, m.perto);
   desenharCurva(ed);
   ed.aoMudar(ed.p);
@@ -82,9 +84,9 @@ function montarCurva(pontos, aoMudar) {
   cv.height = CURVA_H;
   cv.style.width = "100%";
   cv.onpointerdown = function (e) { comecarArrastoCurva(ed, e); };
-  cv.onpointermove = function (e) { if (ed.i >= 0) arrastarCurva(ed, e); };
-  cv.onpointerup = function () { if (ed.i >= 0) { ed.i = -1; aoMudar(ed.p); } };
-  cv.onpointercancel = function () { if (ed.i >= 0) { ed.i = -1; ed.p = ed.antes; desenharCurva(ed); } };
+  cv.onpointermove = function (e) { if (ed.i >= 0 && e.pointerId === ed.id) arrastarCurva(ed, e); };
+  cv.onpointerup = function (e) { if (ed.i >= 0 && e.pointerId === ed.id) { ed.i = -1; aoMudar(ed.p); } };
+  cv.onpointercancel = function (e) { if (ed.i >= 0 && e.pointerId === ed.id) { ed.i = -1; ed.p = ed.antes; desenharCurva(ed); } };
   cv.oncontextmenu = function (e) { e.preventDefault(); apagarPontoCurva(ed, e); };
   desenharCurva(ed);
   return cv;
