@@ -122,9 +122,25 @@ test("MS T5: 404 de uma chamada já superada resolve sem lançar e não carrega 
   const p1 = h.ctx.carregarShaders(); await esperar(); // f[0]: onda da velha
   const p2 = h.ctx.carregarShaders(); await esperar(); // f[1]: onda da nova
   responder(h, 0, resposta("", 404));
-  await assert.doesNotReject(p1, "a chamada superada não propaga o 404");
+  const velha = assert.doesNotReject(p1, "a chamada superada não propaga o 404"); // termina junto com a nova (T6)
   await servir(h, "nova:");
   await p2;
+  await velha;
   assert.deepEqual(urls(h), ["/shaders/onda.fs", "/shaders/onda.fs", "/shaders/brilho.fs"]);
   assert.deepEqual(h.shaders, NOVA_DOS_DOIS);
+});
+
+// Quem esperava a superada (aplicar) entrega o efeito atual ao runtime: ela só termina quando os shaders da nova chegaram,
+// e com o erro dela; senão uma edição com shader "daria certo" sem o shader.
+test("MS T6: a superada termina só depois da nova, e rejeita com o erro da nova", async () => {
+  const h = harness(DOIS());
+  let velhaTerminou = false, erro = null;
+  const p1 = h.ctx.carregarShaders().then(() => { velhaTerminou = true; }, (e) => { erro = e; }); await esperar();
+  h.ctx.carregarShaders().catch(() => {}); await esperar(); // f[1]: onda da nova
+  responder(h, 0, resposta("velha")); for (let i = 0; i < 5; i++) await esperar();
+  assert.equal(velhaTerminou || erro !== null, false, "a superada ainda espera pela nova");
+  responder(h, 1, resposta("", 404));
+  await p1;
+  assert.equal(velhaTerminou, false);
+  assert.equal(erro && erro.message, "shaders/onda.fs: HTTP 404", "o erro da nova chega a quem esperava a superada");
 });

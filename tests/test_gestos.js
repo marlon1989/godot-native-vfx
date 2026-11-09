@@ -91,3 +91,15 @@ test("gradiente: pointercancel sem arrasto ativo não muda marcadores, não rede
   assert.deepEqual(marcadores(cv, 2), [0, 239]);
   assert.deepEqual(chamadas, []);
 });
+
+test("gradiente: clique na barra com 16 paradas (o máximo) não adiciona, não lança e mantém a parada escolhida", () => {
+  const chamadas = [], ctx = editoresDeCanvas();
+  const p = Array.from({ length: 16 }, (_, i) => [i / 15, "#ffffff"]); // marcadores a cada 16 px; o raio é 7
+  const raiz = ctx.montarGradiente(p, (q) => chamadas.push(q));
+  const cv = raiz.filhos[0];
+  assert.doesNotThrow(() => cv.onpointerdown(evento(8, 5)), "clique entre dois marcadores, na barra");
+  cv.onpointermove(evento(20, 5));
+  cv.onpointerup(evento(20, 5));
+  assert.equal(marcadores(cv, 16).length, 16);
+  assert.deepEqual(chamadas, [], "nada mudou: aoMudar não é chamado");
+});

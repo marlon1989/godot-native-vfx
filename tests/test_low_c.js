@@ -362,7 +362,8 @@ test("#12 D2: o seletor povoado uma vez marca o '*' só no documento que vale de
   assert.deepEqual(seletor(h).options.map((o) => o.textContent), ["a.json *", "b.json"], "o '*' só em a.json (VELHO difere do salvo)");
 });
 
-// Lote B: o aplicar do abrir(b) termina ANTES do aplicar do desfazer (ordem oposta à do teste acima).
+// Lote B: o shader do abrir(b) chega ANTES do shader do desfazer (ordem oposta à do teste acima); a carga superada do abrir
+// espera a do desfazer (carregarShaders), então os dois aplicar terminam juntos.
 async function desfazerSuperaAbrirQueTerminaPrimeiro() {
   const h = harness(BASE), f = h.fila;
   const pl = h.ctx.listarEfeitos(); await esperar();               // f[0]: povoa o seletor uma única vez
@@ -371,19 +372,19 @@ async function desfazerSuperaAbrirQueTerminaPrimeiro() {
   const pa = h.ctx.abrir("b.json"); await esperar();               // f[1]
   f[1].ok(resposta(B_SHADER)); await esperar();                    // f[2]: shaders/onda.fs do abrir, preso no aplicar
   const pu = h.ctx.andarHistorico("desfazer"); await esperar();    // f[3]: shaders/onda.fs do irPara, preso no aplicar
-  f[2].ok(resposta("fonte")); await pa;                            // o aplicar do abrir termina primeiro
-  f[3].ok(resposta("fonte")); await pu;
+  f[2].ok(resposta("fonte")); await esperar();                     // o shader do abrir chega primeiro; a carga superada
+  f[3].ok(resposta("fonte")); await Promise.all([pa, pu]);         // espera a do desfazer (carregarShaders) e termina junto
   return h;
 }
 
-test("#12 Lote B C1: o abrir termina antes do desfazer: nenhum '*' em b.json, o '*' segue em a.json", async () => {
+test("#12 Lote B C1: o shader do abrir chega antes do do desfazer: nenhum '*' em b.json, o '*' segue em a.json", async () => {
   const h = await desfazerSuperaAbrirQueTerminaPrimeiro();
   assert.equal(h.ctx.ARQUIVO, "a.json");
   assert.deepEqual(seletor(h).options.map((o) => o.textContent), ["a.json *", "b.json"]);
   assert.equal(h.ctx.naoSalvo(), true);
 });
 
-test("#12 Lote B C2: desfazer sobre o abrir em voo e refazer volta ao efeito de a, nunca ao de b", async () => {
+test("#12 Lote B C2: desfazer sobre o abrir em voo (shader do abrir antes) e refazer volta ao efeito de a, nunca ao de b", async () => {
   const h = await desfazerSuperaAbrirQueTerminaPrimeiro(), f = h.fila, ate = f.length;
   const pr = h.ctx.andarHistorico("refazer"); await esperar();
   f.slice(ate).forEach((p) => p.ok(resposta("fonte")));            // se o refazer pedir o shader de b, responde

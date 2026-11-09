@@ -32,5 +32,8 @@ async function andarAgora(lado) {
   fecharEdicaoViva();
   var abrindo = emAbertura && emAbertura.minha === geracao ? emAbertura : null; // o desfazer supera este abrir: o "atual" é o de antes dele
   var texto = proximoEstado(historico, lado), atual = JSON.stringify(abrindo ? abrindo.efeito : efeito);
-  if (texto !== null && await irPara(texto)) andarEstado(historico, lado, atual);
+  if (texto === null) return;
+  await irPara(texto);
+  // pelo estado final, não pelo retorno: superado, quem o superou pode ter deixado o efeito desfeito (ou outro)
+  if (JSON.stringify(efeito) === JSON.stringify(JSON.parse(texto))) andarEstado(historico, lado, atual);
 }

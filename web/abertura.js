@@ -45,6 +45,7 @@ async function restaurarAbertura(anterior, reaplicar) {
   emAbertura = null;
   if (!reaplicar) return;
   var restaurou = await aplicar(true).catch(function () { return false; }); // se deu certo, aplicar já refez o painel
+  if (anterior.minha !== geracao) return; // superado durante o restauro: o mais novo decide o painel e a barra
   if (!restaurou) remontarPainel(); // o painel de antes já não vale (mesmo se o restauro falhou): a guarda não pode travar as edições
   mostrar(motivo);
 }

@@ -58,6 +58,7 @@ function comecarArrastoGradiente(ed, e) {
   if (m.perto < 0 && !m.naBarra) return;
   if (m.perto < 0) {
     ed.p = Paradas.adicionar(antes, m.t, deRgba(gradienteEm(antes, m.t)));
+    if (ed.p === antes) return; // 16 paradas (ou t repetido): nada foi adicionado, nada a selecionar
     m.perto = ed.p.findIndex(function (p) { return antes.indexOf(p) < 0; });
   }
   ed.antes = antes;

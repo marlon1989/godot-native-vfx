@@ -1,6 +1,6 @@
 // Edição viva (máquina MV): a pendência e o fechamento agendado. Carregado antes de app.js (script clássico:
-// as variáveis `var` são globais, como em carga_shaders.js). Quem chama: app.js (editarLeve, editar, mudarAgora,
-// fecharNaFila, limparHistorico, andarAgora; e painel.js, em antesDaEdicaoViva).
+// as variáveis `var` são globais, como em carga_shaders.js). Quem chama: app.js (editarLeve, editar), fila.js
+// (mudarAgora, fecharNaFila), historico.js (limparHistorico, andarAgora) e painel.js (antesDaEdicaoViva).
 var pendente = null, fechamento = null; // estado de antes da viva em curso (null fora dela) e o timer que a fecha
 var PAUSA_DA_EDICAO_VIVA = 400; // ms sem mexer para a edição viva virar uma entrada da pilha
 

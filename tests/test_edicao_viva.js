@@ -7,7 +7,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const RAIZ = path.join(__dirname, "..");
-const PAUSA_VIVA = 400; // PAUSA_DA_EDICAO_VIVA de app.js
+const PAUSA_VIVA = 400; // PAUSA_DA_EDICAO_VIVA de edicao_viva.js
 const efeitoJson = (seed = 1) => JSON.stringify({ id: "a", duration: 60, seed, layers: [{ type: "flash", start: 0, frames: 2 }] });
 
 function harness(texto) {

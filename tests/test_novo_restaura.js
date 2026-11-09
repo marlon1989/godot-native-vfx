@@ -95,3 +95,21 @@ test("novo() aceito: ARQUIVO é o novo, o salvo fica vazio e o histórico recome
   assert.equal(h.ctx.salvo, "");
   assert.equal(h.ctx.historico.desfazer.length, 0, "o histórico recomeça vazio");
 });
+
+test("novo() recusado com abrir(b) em voo: volta ao a de antes do abrir, não a b.json", async () => {
+  const h = harness(BASE), antes = h.ctx.efeito;
+  h.recusar = (texto) => JSON.parse(texto).id === "novo";
+  const B = JSON.stringify({ id: "b", duration: 9, seed: 1, layers: [{ type: "shader", start: 0, shader: "onda" }] });
+  const pb = h.ctx.abrir("b.json"); await new Promise((r) => setImmediate(r));
+  h.fila[0].ok(resposta(B)); await new Promise((r) => setImmediate(r)); // fila[1]: shader de b, em voo
+  const pn = h.ctx.novo();
+  for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
+  h.fila.slice(2).forEach((f) => f.ok(resposta("fonte"))); // o restauro do b (sem a correção) pede o shader do b
+  await pn;
+  assert.strictEqual(h.ctx.efeito, antes, "o efeito é o a de antes do abrir");
+  assert.equal(h.ctx.ARQUIVO, "a.json");
+  assert.equal(h.ctx.salvo, canonico(BASE));
+  assert.equal(h.ctx.emAbertura, null);
+  h.fila[1].ok(resposta("fonte")); await pb;
+  assert.equal(h.ctx.ARQUIVO, "a.json", "o abrir superado termina sem mudar nada");
+});

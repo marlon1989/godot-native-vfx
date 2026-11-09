@@ -1,4 +1,4 @@
-// Fila de mudar() (app.js) vista pela timeline: a camada adicionada fica selecionada mesmo com edição em voo antes dela.
+// Fila de mudar() (fila.js) vista pela timeline: a camada adicionada fica selecionada mesmo com edição em voo antes dela.
 // Contexto vm como em test_low_c.js; o fetch dos shaders é respondido aqui (drenar), na ordem em que chega.
 const test = require("node:test");
 const assert = require("node:assert/strict");

@@ -71,12 +71,12 @@ function editarLeve(mudanca) {
 
 // Aplica um texto de efeito; se o runtime recusar, volta ao efeito de antes e mostra o motivo.
 async function irPara(texto) {
-  var abrindo = emAbertura && emAbertura.minha === geracao ? emAbertura : null; // um abrir() que já gravou ARQUIVO e salvo
+  var abrindo = emAbertura; // um abrir() que já gravou ARQUIVO e salvo (também o já superado por outro irPara em voo)
   var minha = ++geracao; // #12: um abrir() ainda em voo não pode terminar depois e sobrescrever este efeito (vale p/ importar e desfazer)
   document.getElementById("efeitos").value = ARQUIVO; // o abrir superado já não vai ressincronizar o seletor
   var atual = JSON.stringify(efeito);
   efeito = JSON.parse(texto);
-  var ok = await aplicar(true).catch(function (e) { mostrar(e.message); return false; });
+  var ok = await aplicar(true).catch(function (e) { if (minha === geracao) mostrar(e.message); return false; });
   if (ok && abrindo && minha === geracao) { // o abrir foi superado: o arquivo e o salvo voltam a ser os de antes dele
     ARQUIVO = abrindo.arquivo;
     salvo = abrindo.salvo;
@@ -85,6 +85,7 @@ async function irPara(texto) {
     atualizarMarcador();
   }
   if (minha === geracao) emAbertura = null; // o irPara mais novo terminou (ok ou recusado): nenhum abrir segue em voo
+  if (minha !== geracao) return false; // superado: quem o superou decide o estado (o desfazer não anda a pilha)
   if (ok) return true;
   var motivo = barraDeErro.textContent;
   efeito = JSON.parse(atual);
@@ -136,9 +137,9 @@ async function novo() {
   var nomes = await listarEfeitos();
   if (!NOME_VALIDO.test(nome) || nomes.indexOf(nome + ".json") >= 0) return mostrar("nome inválido (minúsculas, números e _) ou já existe: " + nome);
   ++geracao; // #12: um abrir() ainda em voo não pode terminar depois e sobrescrever este efeito
-  emAbertura = null; // o abrir em voo que novo supera não é mais o de antes
+  var antes = emAbertura || { efeito: efeito, arquivo: ARQUIVO, salvo: salvo, selecionada: selecionada }; // recusado: volta ao de antes do abrir em voo
+  emAbertura = null;
   ++documento; // a edição enfileirada não pode mexer no novo
-  var antes = { efeito: efeito, arquivo: ARQUIVO, salvo: salvo, selecionada: selecionada };
   efeito = novoEfeito(nome);
   ARQUIVO = nome + ".json";
   salvo = "";

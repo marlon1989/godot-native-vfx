@@ -51,6 +51,7 @@ function comecarArrastoCurva(ed, e) {
   var m = lerPonteiro(ed, e), antes = ed.p;
   if (m.perto < 0) {
     ed.p = Paradas.adicionar(antes, m.t, m.v);
+    if (ed.p === antes) return; // 16 pontos (ou t repetido): nada foi adicionado, nada a arrastar
     m.perto = ed.p.findIndex(function (p) { return antes.indexOf(p) < 0; });
   }
   ed.antes = antes;
