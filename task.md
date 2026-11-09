@@ -2,10 +2,10 @@
 workstream_id: costuras-maquinas-estado
 terminal_state: completed
 from_agent: claude-haiku-5-5
-consolidated_by: agent (claude-haiku-5-5, reconciliação com o git em 2026-11-09)
+consolidated_by: agent (claude-opus-5-5, reconciliação com o git em 2026-11-09, após 5c6d170)
 updated_at: 2026-11-09
 claim_policy: offer_not_claim
-last_commit: 827dc3a
+last_commit: 5c6d170
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -15,28 +15,35 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 </handoff_baton>
 
 ## 1. Estado Terminal
-Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1) estão fechados. Último commit: `827dc3a` (Lote 3b). Nenhum lote em voo. Árvore limpa em `master`.
+Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1) estão fechados. Último commit: `5c6d170` (faíscas revisão 5). Nenhum lote em voo. Árvore limpa em `master`.
 - Commits pós-workstream já no git, sem bastão próprio (commit messages como fonte; não re-medidos nesta reconciliação):
   - `55bea65` Lote N1: `salvar()` espera a troca de efeito em voo (`trocasEmVoo` em `web/app.js`); testes `tests/test_salvar_em_voo.js`. Sessão `.ai/sessions/2026-11-09-01-lotes-e1-n1-m1-c2.md`.
   - `3d10f70` `/reflect` + `/compact`: poda do bastão, propostas 1 a 6; reporta desktop 75/75, web 1/1, check_rules 0. Sessão `.ai/sessions/2026-11-09-02-reflect-e-compact.md`.
   - `7c0076f` Lote I1 (importador): segue `instance=` de `.tscn` nas cenas; `VFX_AoE` importa AoE01 e AoE02 (24 camadas); fixture `6g` regravada. Reporta checker APPROVE rodada 2.
   - `1a93d6c` Lote 3a (runtime): textura de gradiente 2D com wrap em clamp; topo do Cylinder do AoE01 a 0-3 px do Godot 4.7.2. Reporta checker-critical APPROVE rodada 2.
   - `827dc3a` Lote 3b (runtime): `u_time` dos materiais 3D é o quadro do efeito, não o do start da camada. Erro de área ShockwaveRings 38,5% → 9,0%, HalfSphere 8,1% → 3,5% (24 seeds, reportado). Reporta checker-critical APPROVE rodada 1.
-- **Sem sessão própria nem arquivo em `.ai/sessions/` para N1 (já tem), 3a, 3b e I1.** Ficaram só na mensagem do commit. Falta arquivar.
+  - `1e4603b` Lote AoE-F1 (runtime): nascimento das particles3d como no Godot 4.7.2 (`fractional_delta`; regra F1b do one_shot inferida de medição). Faíscas: crescimento q4-q18 → 1,00-1,05, cauda q38-q44 → 0,97-1,05. Reporta checker-critical APPROVE rodada 2, portão 77/77.
+  - `5c6d170` Oráculo das faíscas revisão 5 (48 seeds, q25 0,944, q33 0,912, q38 0,964, tolerância 15%). Cilindro no quadro 0: quadro 0 do Godot = nosso quadro 1, sem mudança no runtime (LEIAME). Reporta checker APPROVE rodada 1, portão 77/77.
+- **Sem sessão própria nem arquivo em `.ai/sessions/` para 3a, 3b, I1, AoE-F1 e revisão 5.** Ficaram só na mensagem do commit. Falta arquivar.
+- Causa do item de fidelidade reaparecer: AoE-F1 e revisão 5 fecharam sem `/compact`, e o item não tinha critério de fechamento. Agora está dividido em subitens medíveis (seção 2).
 - [measured] Portão em `cba7500` (2026-11-09): desktop exit 0 (76/76 testes), web exit 0 (1/1), check_rules 0 violações, 0 exceções usadas.
 - Branch `master`, sem remoto, sem push.
 - [measured] prefixo de SessionStart após a poda (`3d10f70`): 22.799 caracteres (teto 10.000, estourado). Decisão pendente do usuário (cortar `CLAUDE.md` ou revisar o teto).
 
 ## 2. Próximos Passos (decisão do usuário)
-1. Fidelidade AoE × Godot restante: cilindro (vida curta nos quadros 27-29, ±1 quadro, halo e lâminas, AoE01 quadro 45 a 9-10) e alcance das faíscas (24 seeds de `faiscas.json`).
+1. Fidelidade AoE × Godot. **Fechados (não reabrir):** alcance e cauda das faíscas (`1e4603b`, `5c6d170`), anel na boca do cilindro (`1a93d6c`), rolagem das camadas 3D com atraso (`827dc3a`), cilindro no quadro 0 (explicado em `5c6d170`). **Abertos, sintomas do Lote K (2026-11-08), não medidos de novo depois de 3a/3b/F1. Primeiro passo: medir de novo cada um contra o Godot 4.7.2. Medição já dentro do critério fecha o subitem sem lote:**
+   - a. Clarão das camadas com delay de 0,5 s começa 1 quadro antes (30 no nosso, 31 no Godot). Critério: mesmo quadro de início.
+   - b. Vida curta do cilindro nos quadros 27-29. Critério: erro de área ≤ 15% nesses quadros (24 seeds).
+   - c. Halo e lâminas menores. Critério: erro de área ≤ 15%, tolerância fixada antes de medir.
+   - d. AoE01 quadro 45: cor média a 9-10 por canal. Critério: ±6 por canal, como o aceite do Lote K.
 2. N2 (histórico × abertura), P1 (painel defasado), K2 (LOWs do Lote K), R1 (helper de harness).
-3. Arquivar sessões de N1 (já há), 3a, 3b e I1 e rodar o portão.
+3. Arquivar sessões de 3a, 3b, I1, AoE-F1 e revisão 5 e rodar o portão.
 - Não viram lote: remoto (inexistente, sem push); `strip` instável (espera relatório de falha real, S1 em `f13c66f`).
 - Fim de cada lote: `/compact`, depois parar e pedir `/clear` e `/add`.
 
 ### Pendências abertas (fora da spec, sem correção)
 - [ ] `strip` instável: 0 falhas em ~410 rodadas; S2 só com evidência (`.ai/sessions/2026-11-08-03-lote-s1-strip.md`).
-- [ ] Fidelidade: alcance das faíscas; cilindro (ver item 1 de Próximos Passos).
+- [ ] Fidelidade AoE: subitens a-d do item 1 de Próximos Passos (faíscas fechadas).
 - [ ] LOWs do Lote K: razão R/G do T-K1 e `[16]=[8]` redundantes (`tests/test_linear_hdr.c`); Inf no acúmulo aditivo em `PLANO_VFX.md:179`; blend alfa sobre Inf sem WebGL.
 - [ ] `web/abertura.js:26` sobrevive ao mutante `if (minha === geracao) limparHistorico(); emAbertura = null;`; `M1-c` não isola a asserção do refazer.
 - [ ] Edição em voo (fora da fila) durante `abrir` empilha no histórico de `b` o estado de `a`; painel defasado em edição estrutural em voo (P1).
