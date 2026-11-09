@@ -109,25 +109,38 @@ static void spawn_pose(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q, const fl
     for (int i = 0; i < 3; i++) q->pos[i] += org[i];
 }
 
-/* Aparência na idade k: escala × curvas (x, y, z), cor HDR × rampa e alfa × curva. */
+static float mix(float a, float b, float f) { return a + (b - a) * f; }
+
+/* Curva na posição fracionária x (0 a VFX_CURVE_SAMPLES − 1), interpolada entre as duas amostras vizinhas. */
+static float curve_lerp(const VfxParam *p, float x)
+{
+    int k = (int)x, k1 = k < VFX_CURVE_SAMPLES - 1 ? k + 1 : k;
+    return p->has_curve ? mix(p->curve[k], p->curve[k1], x - k) : 1.0f;
+}
+
+/* Aparência na idade: escala × curvas (x, y, z), cor HDR × rampa e alfa × curva, interpoladas entre amostras: a
+ * amostra mais próxima deixava degraus de 2 quadros em vidas longas (life 113 sobre 63 intervalos). */
 static void look(VfxP3d *q, const VfxParticles3d *c)
 {
-    int k = vfx_curve_index(q->age / q->life);
-    float cx = curve_at(&c->scale, k), cy = c->scale_y.has_curve ? curve_at(&c->scale_y, k) : cx;
-    float cz = c->scale_z.has_curve ? curve_at(&c->scale_z, k) : cx;
+    /* O Godot lê curva e rampa de uma textura de 256 texels com filtro linear: o centro do texel atrasa t em 0,5/256. */
+    float x = (q->age / q->life * 256.0f - 0.5f) / 255.0f * (VFX_CURVE_SAMPLES - 1);
+    x = x < 0 ? 0 : (x > VFX_CURVE_SAMPLES - 1 ? VFX_CURVE_SAMPLES - 1 : x);
+    int k = (int)x, k1 = k < VFX_CURVE_SAMPLES - 1 ? k + 1 : k;
+    float cx = curve_lerp(&c->scale, x), cy = c->scale_y.has_curve ? curve_lerp(&c->scale_y, x) : cx;
+    float cz = c->scale_z.has_curve ? curve_lerp(&c->scale_z, x) : cx;
     float mul[4] = {1, 1, 1, 1};
     if (c->color_ramp.has_gradient) {
-        const VfxColor *g = &c->color_ramp.samples[k];
-        mul[0] = g->r / 255.0f;
-        mul[1] = g->g / 255.0f;
-        mul[2] = g->b / 255.0f;
-        mul[3] = g->a / 255.0f;
+        const VfxColor *g = &c->color_ramp.samples[k], *h = &c->color_ramp.samples[k1];
+        mul[0] = mix(g->r, h->r, x - k) / 255.0f;
+        mul[1] = mix(g->g, h->g, x - k) / 255.0f;
+        mul[2] = mix(g->b, h->b, x - k) / 255.0f;
+        mul[3] = mix(g->a, h->a, x - k) / 255.0f;
     }
     q->size[0] = q->base * cx;
     q->size[1] = q->base * cy;
     q->size[2] = q->base * cz;
     for (int i = 0; i < 3; i++) q->rgba[i] = c->color[i] * mul[i];
-    q->rgba[3] = c->color[3] * mul[3] * curve_at(&c->alpha, k);
+    q->rgba[3] = c->color[3] * mul[3] * curve_lerp(&c->alpha, x);
 }
 
 /* Escala, ângulo, radial, damping e turbulência sorteados (seis sorteios); a aparência vem depois, em spawn. */

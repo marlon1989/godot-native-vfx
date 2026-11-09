@@ -216,8 +216,9 @@ static void test_colisao(void)
     check(near(sim0()->p[0].vel[1], -60.0f * raiz2, TOL_V), "sem chão: velocidade mantida");
 }
 
-/* Curvas na idade: escala 2 × curva (1 − t) e alfa com a curva crescente. Com life 64, a idade 32 cai na amostra
- * k = round(32/64 · 63) = 32, com t = 32/63: escala 2 · 31/63 e alfa 32/63. Cor HDR (1.5, 3, 4) × rampa cinza 128. */
+/* Curvas na idade: escala 2 × curva (1 − t) e alfa com a curva crescente. Com life 64, a idade 32 cai em
+ * 32/64 · 63 = 31,5, a meio das amostras 31 e 32: interpolação linear dá escala 2 · 0,5 e alfa 0,5 (a amostra mais
+ * próxima daria 2 · 31/63 e 32/63). Cor HDR (1.5, 3, 4) × rampa cinza 128. */
 static void test_curvas_e_cor(void)
 {
     const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":64,\"speed\":{\"min\":0,\"max\":0},"
@@ -233,9 +234,20 @@ static void test_curvas_e_cor(void)
     check(near(sim0()->p[0].rgba[2], 4.0f * 128.0f / 255.0f, TOL), "cor HDR x rampa: b = 4 · 128/255");
     check(near(sim0()->p[0].rgba[3], 0.0f, TOL), "alfa: 0 no nascimento (curva 0)");
     vfx_seek(32);
-    check(near(sim0()->p[0].size[0], 2.0f * 31.0f / 63.0f, TOL), "escala: segue a curva na idade 32");
-    check(near(sim0()->p[0].size[1], 2.0f * 31.0f / 63.0f, TOL), "altura sem curve_xyz segue a escala");
-    check(near(sim0()->p[0].rgba[3], 32.0f / 63.0f, TOL), "alfa: segue a curva na idade 32");
+    check(near(sim0()->p[0].size[0], 1.0f, TOL), "escala: interpola a curva na idade 32");
+    check(near(sim0()->p[0].size[1], 1.0f, TOL), "altura sem curve_xyz segue a escala");
+    check(near(sim0()->p[0].rgba[3], 0.5f, TOL), "alfa: interpola a curva na idade 32");
+}
+
+/* Rampa de preto a branco, life 64, idade 32: entre as amostras 31 (125) e 32 (130), a interpolação dá 127,5/255
+ * (a amostra mais próxima daria 130/255). */
+static void test_rampa_interpolada(void)
+{
+    const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":64,\"speed\":{\"min\":0,\"max\":0},"
+                         "\"gravity\":[0,0,0],\"color_ramp\":[[0,\"#000000\"],[1,\"#ffffff\"]]}";
+    if (!load(1, "", CAMADA)) return;
+    vfx_seek(32);
+    check(near(sim0()->p[0].rgba[0], 127.5f / 255.0f, TOL), "rampa: interpola entre as amostras 31 e 32");
 }
 
 /* scale com curve_xyz: x na largura e y na altura, cada uma com a sua curva. */
@@ -478,6 +490,7 @@ int main(void)
     test_radial();
     test_colisao();
     test_curvas_e_cor();
+    test_rampa_interpolada();
     test_curve_xyz();
     return ok ? 0 : 1;
 }

@@ -100,14 +100,15 @@ static void test_vida_menor_que_idade(void)
     check(sem_mortas, "F1a: partícula com idade >= vida não fica no pool");
 }
 
-/* A aparência do nascimento usa a idade fracionária: escala linear 0 → 1, idade 2/3 de 10 → índice
- * round(0,0667 · 63) = 4 da tabela de 64 amostras, escala 4/63. */
+/* A aparência do nascimento usa a idade fracionária: escala linear 0 → 1, idade 2/3 de 10 → t = 1/15, interpolado
+ * com o atraso de meio texel da textura de 256 do Godot: (t · 256 − 0,5) / 255. */
 static void test_aparencia_no_nascimento(void)
 {
     if (!load("{\"type\":\"particles3d\",\"amount\":3,\"life\":10,\"explosiveness\":0,"
               "\"scale\":{\"min\":1,\"max\":1,\"curve\":[[0,0],[1,1]]}}")) return;
     vfx_seek(4);
-    check(sim0()->count == 2 && near(sim0()->p[1].size[0], 4.0f / 63.0f), "F1a: escala do nascimento na idade 2/3");
+    float esperado = (256.0f / 15.0f - 0.5f) / 255.0f;
+    check(sim0()->count == 2 && near(sim0()->p[1].size[0], esperado), "F1a: escala do nascimento na idade 2/3");
 }
 
 int main(void)
