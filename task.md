@@ -23,7 +23,7 @@ Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1) estã
   - `1a93d6c` Lote 3a (runtime): textura de gradiente 2D com wrap em clamp; topo do Cylinder do AoE01 a 0-3 px do Godot 4.7.2. Reporta checker-critical APPROVE rodada 2.
   - `827dc3a` Lote 3b (runtime): `u_time` dos materiais 3D é o quadro do efeito, não o do start da camada. Erro de área ShockwaveRings 38,5% → 9,0%, HalfSphere 8,1% → 3,5% (24 seeds, reportado). Reporta checker-critical APPROVE rodada 1.
 - **Sem sessão própria nem arquivo em `.ai/sessions/` para N1 (já tem), 3a, 3b e I1.** Ficaram só na mensagem do commit. Falta arquivar.
-- [reported] Portão após `827dc3a`, `7c0076f`, `1a93d6c`: não consta nos commits. Não rodado nesta reconciliação.
+- [measured] Portão em `cba7500` (2026-11-09): desktop exit 0 (76/76 testes), web exit 0 (1/1), check_rules 0 violações, 0 exceções usadas.
 - Branch `master`, sem remoto, sem push.
 - [measured] prefixo de SessionStart após a poda (`3d10f70`): 22.799 caracteres (teto 10.000, estourado). Decisão pendente do usuário (cortar `CLAUDE.md` ou revisar o teto).
 
