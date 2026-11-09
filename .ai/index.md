@@ -79,6 +79,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 - [`sessions/2026-11-08-07-lote-g4-g5-fila-abertura.md`](.ai/sessions/2026-11-08-07-lote-g4-g5-fila-abertura.md) — **L0:** Lote G4+G5 em efac1e5: `documento` descarta edição na fila após abrir; abrir(c) sobre abrir(b) volta ao a; checker-critical APPROVE rodada 1; 92/92 JS e portão medido antes do ajuste de teste.
 
+- [`sessions/2026-11-08-08-lote-f1-f4-abrir-superado.md`](.ai/sessions/2026-11-08-08-lote-f1-f4-abrir-superado.md) — **L0:** Lote F1+F3+F4 em 83ffe7a e F1b-F1d em 7042396: abrir superado, novo/importar com edição enfileirada, irPara em voo; checker-critical APPROVE rodada 3 (BLOCK nas rodadas 1 e 2).
+
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
 

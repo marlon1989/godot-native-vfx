@@ -5,7 +5,7 @@ from_agent: claude-haiku-5-5
 consolidated_by: agent (claude-haiku-5-5, /compact)
 updated_at: 2026-11-08
 claim_policy: offer_not_claim
-last_commit: efac1e5
+last_commit: 7042396
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -42,6 +42,7 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [x] Lote G2 (SSE de shader com 404: `aoMudarEmDisco` remonta o painel e mostra o erro; teste `G2:` em `tests/test_low_c.js`) — `e88543d` — checker APPROVE rodada 1 — `.ai/sessions/2026-11-08-05-lote-g2-sse-shader.md`
 - [x] Lote G3 (`deslocar`/`remover` mudam `selecionada` junto com a edição; `mudarAgora` restaura a seleção de antes) — `6a7ca17` — checker-critical APPROVE rodada 1 (MEDIUM do C4 corrigido) — `.ai/sessions/2026-11-08-06-lote-g3-selecionada.md`
 - [x] Lote G4+G5+D-item2 (G4: edição na fila descartada se um abrir trocou o efeito, `documento`; G5: abrir(c) sobre abrir(b) em voo volta ao a e reaplica) — `efac1e5` — checker-critical APPROVE rodada 1 — `.ai/sessions/2026-11-08-07-lote-g4-g5-fila-abertura.md`
+- [x] Lote F1+F3+F4 (itens fora da spec do G4+G5: abrir superado em cadeia, novo/importarGodot com edição enfileirada, mudarAgora com abrir em voo; F1b-F1d: irPara em voo, abrir que falha volta ao de antes do abrir) — `83ffe7a` e `7042396` — checker-critical APPROVE rodada 3 (BLOCK nas rodadas 1 e 2, corrigidas) — `.ai/sessions/2026-11-08-08-lote-f1-f4-abrir-superado.md`
 - [measured] portão após `6a7ca17` (orquestrador, árvore final): desktop 74/74 exit 0; web 1/1 exit 0; check_rules "0 violações, 0 exceções usadas".
 - [reported] portão após `84bf0d6` (maker e checker; não rodado pelo orquestrador no `/compact`): desktop 74/74 exit 0; web exit 0; check_rules 0 violações.
 - Lote E removido (nenhuma costura confirmada). M2b corrigida em `081015e`; M5 sem bug.
@@ -49,7 +50,7 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - Memória: `/reflect` em `c7663bb`; `/compact` anterior em `fc8940b`; este `/compact` (commit de memória a seguir, não commitado ainda).
 
 ## 2. Trabalho In-Flight & Métricas
-- Nenhum lote em voo. Lote G4+G5+D-item2 fechado em `efac1e5`. Próximo passo: decisão do usuário sobre as pendências abaixo (nenhuma é obrigatória).
+- Nenhum lote em voo. Lote F1+F3+F4 fechado em `7042396`. Próximo passo: decisão do usuário sobre as pendências abaixo (nenhuma é obrigatória).
 - Extrações G0 (MS, MV, MH, MF, MA) fechadas; MP e MT ficam em `app.js`. Regra de checker: `checker` ou `checker-critical` conforme o risco. Molde: C1 caracterização antes (rota `oraculo`), C2 extração (rota `js`), harnesses só ganham o arquivo na lista.
 - Linhas do inventário abaixo são do `app.js` de `5ed5b23`; depois de `f461840` e `8120cb2` o arquivo tem ~427 linhas. Reconferir antes de cada spec.
 - Inventário pelo graphify só achou funções (gotcha confirmado); estado lido em `web/app.js` completo.
@@ -88,7 +89,8 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 
 ## 3. Próximos Passos & Instruções Condicionais
 ### Próxima ação (condicional)
-- [x] Lote G4+G5+D-item2 fechado em `efac1e5`. Próxima ação: escolher com o usuário entre as pendências G4/G5 abaixo e `novo()`/`importarGodot()` (mesma brecha do G4, fora da spec).
+- [x] Lote G4+G5+D-item2 fechado em `efac1e5`. Itens fora da spec resolvidos em F1+F3+F4 (`83ffe7a`, `7042396`).
+- [ ] Pendências abertas após F1+F3+F4 (decisão do usuário): (a) dois `irPara` sobre `abrir` em voo deixam `ARQUIVO = b.json` com o conteúdo do segundo (`web/app.js`, o `abrindo` só vale com `emAbertura.minha === geracao`); (b) desfazer em voo superado por `abrir` que falha: a pilha anda e o efeito volta (`web/historico.js:33`, `web/app.js`); (c) `restaurarAbertura` sem checar `geracao` depois do `await` (F2, fora); (d) carga de shader superada por outra é ignorada em silêncio (`web/carga_shaders.js:22`), então edição com shader "dá certo" sem o shader.
 - Fim de cada lote: `/compact`, depois parar e pedir `/clear` e `/add`.
 
 ### Fidelidade AoE × Godot (2026-11-08, depois do Lote K)
@@ -190,4 +192,6 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - RESULT (reportado, checker-critical a23ba3f563d47a975): APPROVE, sem HIGH; MEDIUM (C4 sem clamp, tests/test_fila_painel.js:423) corrigido com `selecionada = 5` antes da edição; LOW (`await pe` em teste de remover) corrigido para `await h.ctx.filaDeEdicoes`
 - JS: `VFX_PARSE_CHECK=build/desktop/parse_check.exe node --test tests/test_low_c.js ...` precisa da variável; sem ela 2 casos de test_low_c.js falham (condição conhecida, não regressão)
 - COMMIT: efac1e5 (Lote G4+G5+D-item2); FILES: web/abertura.js, web/fila.js, tests/test_abertura.js, tests/test_fila_correcoes.js; RESULT (medido pelo orquestrador, antes do ajuste de G5-b): desktop exit=0 (ctest 74/74), web exit=0 (wasm_paridade 1/1), check_rules "0 violações, 0 exceções usadas"; RESULT (medido, após o ajuste de G5-b em test_abertura.js): test_abertura + test_fila_correcoes + test_historico + test_fila_painel + test_low_c + test_novo_restaura = 92/92; RED (medido no HEAD): G4-a, G4-b, G5-a, G5-b falharam (pass 16 / fail 4); G4-c verde nos dois lados; RESULT (reportado, checker-critical APPROVE rodada 1): mutantes mortos (remover ++documento, remover o guard de doc, doc=geracao, remover reaplicar, abrindo=null); sobreviventes na rodada: remover remontarPainel e o guard de minha===geracao; o ajuste de G5-b fez o mutante sem mostrar(motivo) morrer (medido: G5-b falha)
+- COMMIT: 83ffe7a (Lote F1+F3+F4); FILES: web/abertura.js, web/app.js, web/fila.js, tests/test_abertura.js, tests/test_fila_correcoes.js; RESULT (medido pelo orquestrador): desktop exit=0, web exit=0, check_rules "0 violações, 0 exceções usadas"; RESULT (medido): 106/106 nos testes JS afetados; RED (medido): F1, F3, F4-a, F4-b falharam no HEAD efac1e5 (pass 21 / fail 3 antes de F4-b ser corrigido o teste); checker-critical APPROVE rodada 1 com lacuna de cobertura (F3b, F3c) coberta na mesma rodada, com mutantes mortos.
+- COMMIT: 7042396 (Lote F1b-F1d, irPara em voo); FILES: web/abertura.js, web/app.js, tests/test_abertura.js; RESULT (medido): desktop exit=0, web exit=0, check_rules 0 violações (portão medido antes do ajuste de comentário de abertura.js:10); RESULT (medido depois do comentário): 109/109 nos testes JS afetados; RED (medido): F1b falhou sem a remoção da linha; F1c e F1d falharam sem a linha nova em irPara; checker-critical BLOCK rodadas 1 e 2 (emAbertura velho com irPara recusado e com dois irPara sobrepostos), APPROVE rodada 3 com sondas contra o HEAD.
 </verbatim_residue>
