@@ -264,6 +264,33 @@ static int test_filtro_bilinear(void)
                    "filtro bilinear: o meio de preto e branco dá cinza");
 }
 
+/* Borda de uma máscara GradientTexture2D (preto em u = 0, branco em u = 1) sobre fundo 64: o Godot não mistura a coluna
+ * branca da outra borda (sem anel na boca do Cylinder do AoE01). Quad 8x8 ≈ 490 px, então o primeiro pixel coberto tem
+ * u < 1/490; com repeat a amostra bilinear leva > 0,36 do texel branco (64 + 0,36·191 ≈ 133); com clamp fica o
+ * texel preto (64). Varre ±3 px em volta da borda projetada; limiar 100 no meio. Controle: em x = 3,5 (u ≈ 0,94) a
+ * máscara é ~0,94 e o pixel ~244; > 200 prova que o quad foi desenhado (senão r = 64 passaria sem desenho). */
+static int test_gradiente_borda_clamp(void)
+{
+    char c[700];
+    Vector2 b = projetar(camera_padrao(), (Vector3){-4, 0, 0});
+    snprintf(c, sizeof c, "{\"type\":\"particles3d\",\"life\":90,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,"
+             "\"max\":0},\"draw\":{\"mesh\":\"quad\",\"size\":[8,8]},\"material\":{\"shader\":\"godot_scroll\","
+             "\"uniforms\":{\"MainTex\":\"teste6d_branco.png\",\"Mask\":{\"gradient\":[[0,\"#000000ff\"],"
+             "[1,\"#ffffffff\"]],\"from\":[0,0],\"to\":[1,0],\"repeat\":0}}}}");
+    int ok = ck(carregar(NULL, c), "carregar quad com máscara de gradiente");
+    int maior = 0;
+    vfx_seek(0);
+    for (int dx = -3; dx <= 3; dx++) {
+        Color got = quadro_sobre((int)b.x + dx, (int)b.y, (Color){64, 64, 64, 255});
+        if (got.r > maior) maior = got.r;
+    }
+    Vector2 w = projetar(camera_padrao(), (Vector3){3.5f, 0, 0});
+    Color claro = quadro_sobre((int)w.x, (int)w.y, (Color){64, 64, 64, 255});
+    printf("medido: borda da máscara de gradiente, maior r = %d; lado branco r = %d\n", maior, claro.r);
+    ok &= ck(claro.r > 200, "gradiente 2D: o lado branco do quad foi desenhado (controle)");
+    return ok & ck(maior < 100, "gradiente 2D: a borda não puxa o texel da outra ponta (clamp)");
+}
+
 /* Mosaico do dissolve: DissolveTex com listras (branco em uv < 0,5). Com main = dissolve = cinza 128 e amount 0,5, o
  * branco dá (64, 64, 32) e o preto dá (32, 32, 32). O ponto x = -0,6 tem uv 0,2: com DissolveTiling [4,1] o uv do
  * dissolve vira 0,8 (preto); com o padrão [1,1] continua 0,2 (branco). */
@@ -417,6 +444,7 @@ int main(void)
     ok &= test_malha_billboard_lado();
     ok &= test_quad_cull();
     ok &= test_filtro_bilinear();
+    ok &= test_gradiente_borda_clamp();
     ok &= test_dissolve_tiling();
     ok &= test_dissolve_speed();
     ok &= test_tint_quad();

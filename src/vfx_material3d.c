@@ -118,6 +118,7 @@ static Texture2D sampler_texture(int layer, int i, const VfxSampler *s)
             Image img = vfx_gradient2d_image(s);
             *g = LoadTextureFromImage(img);
             SetTextureFilter(*g, TEXTURE_FILTER_BILINEAR); /* 64 px com nearest mostraria degraus */
+            SetTextureWrap(*g, TEXTURE_WRAP_CLAMP); /* repeat puxa a outra ponta na borda: anel na boca do Cylinder */
             UnloadImage(img);
         }
         t = *g;
