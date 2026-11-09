@@ -3,9 +3,9 @@ workstream_id: costuras-maquinas-estado
 terminal_state: completed
 from_agent: claude-haiku-5-5
 consolidated_by: agent (claude-haiku-5-5, /compact)
-updated_at: 2026-11-08
+updated_at: 2026-11-09
 claim_policy: offer_not_claim
-last_commit: 7042396
+last_commit: 0b2e655
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -90,7 +90,8 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 ## 3. Próximos Passos & Instruções Condicionais
 ### Próxima ação (condicional)
 - [x] Lote G4+G5+D-item2 fechado em `efac1e5`. Itens fora da spec resolvidos em F1+F3+F4 (`83ffe7a`, `7042396`).
-- [ ] Pendências abertas após F1+F3+F4 (decisão do usuário): (a) dois `irPara` sobre `abrir` em voo deixam `ARQUIVO = b.json` com o conteúdo do segundo (`web/app.js`, o `abrindo` só vale com `emAbertura.minha === geracao`); (b) desfazer em voo superado por `abrir` que falha: a pilha anda e o efeito volta (`web/historico.js:33`, `web/app.js`); (c) `restaurarAbertura` sem checar `geracao` depois do `await` (F2, fora); (d) carga de shader superada por outra é ignorada em silêncio (`web/carga_shaders.js:22`), então edição com shader "dá certo" sem o shader.
+- [x] Pendências (a)–(d) após F1+F3+F4, mais `novo()` com abrir em voo (LOW 2 do G1), gradiente/curva com 16 paradas e comentários desatualizados — `0b2e655` (2026-11-09) — checker-critical BLOCK rodada 1 (pilha com irPara superado), APPROVE rodada 2 — [measured] portão desktop 74/74 exit 0, web 1/1 exit 0, check_rules 0 violações; JS 244/244. `andarAgora` anda a pilha pelo estado final; `carregarShaders` superada espera a mais nova (`cargaDeShaders`).
+- [ ] LOW residual do checker (`web/historico.js`, fim de `andarAgora`): abrir superador com conteúdo idêntico ao desfeito que já limpou o histórico faria `andarEstado` sobre pilha vazia. Blindagem: checar que `texto` segue no topo. Chance praticamente nula.
 - Fim de cada lote: `/compact`, depois parar e pedir `/clear` e `/add`.
 
 ### Fidelidade AoE × Godot (2026-11-08, depois do Lote K)
@@ -100,17 +101,16 @@ Lote fechado = uma linha; spec, checker e `RED` ficam na sessão (`.ai/_rules/te
 - [ ] LOWs do checker do Lote K: razão R/G do T-K1 e `[16]=[8]` redundantes (`tests/test_linear_hdr.c`); linha sobre Inf no acúmulo aditivo em `PLANO_VFX.md:179`; blend alfa sobre Inf sem cobertura em WebGL.
 
 ### Pendências abertas (fora da spec, sem correção)
-- [ ] LOWs do checker do Lote G1 (`.ai/sessions/2026-11-08-04-lote-g1-novo.md`): (1) ramo `!restaurou` (`web/app.js:156`) sem teste, opcional; (2) `novo()` não zera `emAbertura` nem devolve `ARQUIVO`/`salvo` de `abrir` superado, fora do escopo, candidato a lote futuro (junto de G4/G5); (3) `montarPainel` stub em `tests/test_novo_restaura.js:52`, aceitável.
+- [ ] LOWs do checker do Lote G1 (`.ai/sessions/2026-11-08-04-lote-g1-novo.md`): (1) ramo `!restaurou` (`web/app.js:156`) sem teste, opcional; (2) resolvido em `0b2e655`; (3) `montarPainel` stub em `tests/test_novo_restaura.js:52`, aceitável.
 - [ ] Grafo `graphify-out` não atualizado: scout anterior viu 77 arquivos mudados; docs e imagens exigem extração semântica; `/graphify . --update` pendente.
 - [ ] Do item 2 do Lote D: painel defasado em edição estrutural em voo (o resto está em G4).
 - [ ] LOWs do checker-critical do G3: (1) clique de seleção feito durante uma edição em voo que falha é desfeito pelo restauro (`web/fila.js:41`), aceito; (2) falta teste espelho de `deslocar` com falha do runtime (opcional).
 - [ ] Fila (Lote J, fechado): `.catch` em `fecharNaFila` e `mudanca()` no `try` resolvidos em `01b19c4`. Restam LOW: `e.message` undefined quando `mudanca` lança algo que não é Error (já existia); a viva fechada por `editar` antes de um throw fica na pilha (já existia).
-- [ ] Limpeza LOW (fora de spec): comentários desatualizados em `web/edicao_viva.js:2-3` (cita `app.js` para `fecharNaFila`), `tests/test_fila_painel.js:1` (cita `app.js`), `tests/test_edicao_viva.js:10` (cita `app.js` para `PAUSA_DA_EDICAO_VIVA`). Harness de `tests/test_fila_correcoes.js` duplica o de `test_fila_painel.js` (extrair helper num lote futuro).
+- [ ] Limpeza LOW: comentários resolvidos em `0b2e655`. Harness de `tests/test_fila_correcoes.js` duplica o de `test_fila_painel.js` (extrair helper num lote futuro).
 - [ ] Fim de linha: `tests/test_fila_correcoes.js` em LF; `web/*.js` e os outros testes em CRLF (`core.autocrlf=true`). Decidir se normaliza. Lote G1: `tests/test_novo_restaura.js` no índice em LF (working tree CRLF; git avisa conversão no próximo toque).
 - [ ] `limparHistorico` (agora em `web/historico.js`) zera `fechamento` e `pendente` por globais de `edicao_viva.js`: candidato a reset exposto junto de G4.
 - [ ] Do Lote B (fora da spec até decisão): dois `abrir()` com desfazer no meio; `irPara` superado por `irPara` recusado; `importarGodot` recusado com `abrir()` dentro do `aplicar`; `salvar()` na janela transitória do `irPara`.
 - [ ] LOWs do checker do Lote C (pré-existentes; decidir com o usuário): `contextmenu` apagar parada, ou `cor`/`alfa` mudar, no meio de um arrasto já chama `aoMudar`, e um cancel depois restaura `ed.antes` anterior (`web/curva.js`, `web/gradiente.js`); segundo `pointerdown` de botão 0 durante o arrasto sobrescreve `ed.antes` (multitoque); sem teste do cancel após clicar num ponto existente.
-- [ ] Gradiente com 16 paradas (`MAX` em `paradas.js`): clique longe dos marcadores faz `adicionar()` devolver a mesma lista, `findIndex` dar -1, `ed.sel = ed.i = -1` e `sincronizarGradiente` ler `ed.p[-1][1]` (TypeError). Lido no código, não reproduzido.
 - [ ] Lote F: não verificado em WebGL2 real sem `EXT_color_buffer_float` (só gancho forçado no desktop). Lote G: não verificado em navegador real.
 - [ ] Lote G0e (achado do checker, fora do escopo): `abrir()` superada que chega até `aplicar` ainda chama `vfx_load_json` com o `efeito` global mais novo (`web/app.js`, `web/carga_shaders.js`); se o runtime recusar, `aplicar` mostra erro sem guarda de geração. Candidato a lote próprio junto de `aplicar` (G4/G5).
 - [ ] Lote G0e (LOW de cobertura do C1, opcional): nenhum teste mata o mutante que remove `limparHistorico` no caminho de `abrir()` superada aceita pelo runtime (teste de 9 linhas proposto pelo checker); `selecionada = -1` sobrevive a mutante.
