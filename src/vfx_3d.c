@@ -273,8 +273,9 @@ static void draw_meshes(const VfxParticles3d *c, const VfxSim3d *s, Camera3D cam
     }
 }
 
-/* Contexto do desenho de uma camada: a câmera, o índice da camada e o quadro dela (desde o start). */
-typedef struct { Camera3D cam; int layer, elapsed; } DrawCtx;
+/* Contexto do desenho de uma camada: a câmera, o índice da camada e o quadro do efeito, que é o u_time do material:
+ * o TIME do Godot é global, não conta do start da camada. */
+typedef struct { Camera3D cam; int layer, frame; } DrawCtx;
 
 /* Partículas vivas de uma camada, com o blend e o material da camada. Textura que não carregou: não desenha (como o
  * flipbook). */
@@ -282,7 +283,7 @@ static void draw_layer(const VfxParticles3d *c, const VfxSim3d *s, const DrawCtx
 {
     Sprite3d sp = sprite_of(c);
     Material mat;
-    if (sp.tex.id == 0 || !vfx_mat3d_begin(c, ctx->layer, ctx->elapsed, &mat)) return;
+    if (sp.tex.id == 0 || !vfx_mat3d_begin(c, ctx->layer, ctx->frame, &mat)) return;
     mat.maps[MATERIAL_MAP_DIFFUSE].texture = sp.tex;
     BeginBlendMode(c->blend == VFX_BLEND_ADD ? BLEND_ADDITIVE : BLEND_ALPHA);
     if (c->mesh[0]) {
@@ -357,7 +358,7 @@ void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *
         int i = ord[k];
         if (!vfx_layer_live(&e->layers[i], frame)) continue;
         ctx.layer = i;
-        ctx.elapsed = frame - e->layers[i].start;
+        ctx.frame = frame;
         draw_layer(&e->layers[i].as.particles3d, &sims[i], &ctx);
     }
     draw_trails(e, trails, ctx.cam, frame);

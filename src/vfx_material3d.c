@@ -195,7 +195,7 @@ static void set_hdr(const Shader *sh, const VfxParticles3d *c)
     SetShaderValue(*sh, loc, v, SHADER_UNIFORM_VEC3);
 }
 
-int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int elapsed, Material *mat)
+int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int frame, Material *mat)
 {
     const Shader *sh;
     int com_shader = c->shader.shader[0] != 0;
@@ -205,7 +205,7 @@ int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int elapsed, Material *m
         base_ready = 1;
     }
     *mat = base;
-    sh = com_shader ? vfx_shader_use(&c->shader, elapsed) : hdr_shader();
+    sh = com_shader ? vfx_shader_use(&c->shader, frame) : hdr_shader();
     if (!sh) return 0;
     mat->shader = *sh;
     bind_samplers(c, layer, sh);

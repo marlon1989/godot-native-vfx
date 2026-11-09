@@ -236,7 +236,8 @@ static void set_float(const Slot *s, const char *name, float v)
     if (loc >= 0) SetShaderValue(s->sh, loc, &v, SHADER_UNIFORM_FLOAT);
 }
 
-/* u_time e u_frame contam frames do runtime desde o start da camada; 0 = algum uniform do JSON não existe no shader. */
+/* u_time e u_frame vêm de `elapsed`, o que o chamador passa: o quadro desde o start nas camadas 2D, o quadro do efeito
+ * nos materiais 3D. 0 = algum uniform do JSON não existe no shader. */
 static int set_uniforms(const Slot *s, const VfxShader *l, int elapsed)
 {
     static const int types[] = {SHADER_UNIFORM_FLOAT, SHADER_UNIFORM_VEC2, SHADER_UNIFORM_VEC3, SHADER_UNIFORM_VEC4};
