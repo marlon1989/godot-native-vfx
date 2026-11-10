@@ -6,7 +6,8 @@
 ## 1. Estado Atual do Produto (v0.1.0)
 - **Fase Vigente:** Fases 0–5, Fase 6 (6A–6G, demo do Godot em 3D), 6H (fidelidade de cor ao Godot 4.7.2), lotes LOW A–D, plano de testes T1–T4 e a workstream `costuras-maquinas-estado` (Lotes B a K, G0 a G5, F, S1, E1, M1, C2) concluídos.
 - **Stack:** C99 + raylib 6.2 (desktop GL 3.3 com GCC 16.2 do w64devkit; web WebGL2 com emsdk 6.0.12), cJSON vendorizado, CMake + Ninja, página HTML com módulos JS globais (`web/*.js`), servidor Python stdlib (SSE, `PUT /vfx/<nome>.json`).
-- **Portão:** `cmake --workflow --preset desktop && cmake --workflow --preset web`; regras de código: `python tools/check_rules.py`. Última medição registrada: desktop exit 0 (79/79) em 2026-11-10 após reverter o BB1; web exit 0 (1/1) e check_rules 0 violações medidos em `4fe5a3e` (`task.md`).
+- **Portão:** `cmake --workflow --preset desktop && cmake --workflow --preset web`; regras de código: `python tools/check_rules.py`. Última medição registrada: [reported] desktop 80/80 exit 0, web 1/1 exit 0, check_rules 0 violações no Lote TX1 (`6356686`, rodada 3 do checker); [measured] desktop 79/79 em 2026-11-10 após reverter o BB1 (`task.md`).
+- **Último commit de código:** `6356686` (Lote TX1). Último commit de memória: `c4f840f`.
 - **Repositório:** branch `master`, sem remoto. Último commit de código `e098926` (C2). Lista completa de commits por lote em `.ai/concepts/historico-e-decisoes.md`.
 
 ## 2. Histórico de Marcos Entregues
@@ -26,6 +27,7 @@
 - **Curvas 3D interpoladas (Lote A2, `4fee098`):** `look()` interpola escala, rampa e alfa entre amostras e aplica meio texel (Godot lê de textura de 256). [measured] GroundMarkBright ímpares 31–39: MAD antes 3,65 a 0,15 (q31 a q39), depois 0,05 a 0,40. Física, 2D, trails e `gradient_color` seguem na amostra mais próxima. Fechado em `8bd9dae`: baseline regravada com aprovação do usuário; testes de rampa de quatro canais e `curve_xyz` na idade; checker-critical APPROVE rodada 2; q37 (0,40) dispensado pelo usuário. Ver `task.md`.
 - **Medição AoE × Godot (Lote MF1, `4fe5a3e`):** comparador com aritmética exata e critérios fixados antes de medir. b fechado; c e d abertos com lote de correção proposto (ver `task.md`, LEIAME).
 - **Billboard de quad com `particles` (2026-11-10):** `draw_facing` (`src/vfx_3d.c`) passa o up do mundo ao `DrawBillboardPro`, e a quad achata no mergulho da câmera (ImpactFlare ~15% menor). Corrigir muda também os Projectile, que não têm referência do Godot; o lote BB1 foi descartado pelo usuário. Ver `task.md`, seção 2, item 1.
+- **Textura de partícula 3D em linear (Lote TX1, `6356686`, 2026-11-10):** no material padrão em modo linear, a textura é filtrada já em linear, com mipmaps por média simples em gama (o Godot 4.7.2 usa textura sRGB). [measured] ImpactParticles q40 0,825 -> 1,001. Srgb, rastros e shaders do usuário ficam como antes. Risco aceito pelo usuário: Projectile01/02 também mudam, sem referência Godot. Ver `.ai/sessions/2026-11-10-02-lote-tx1-textura-linear.md`.
 - **Gestos de canvas:** `pointercancel` desfaz o arrasto; contextmenu, cor e alfa no meio do arrasto o confirmam; `pointerdown` com arrasto ativo é ignorado.
 
 ## Relations
