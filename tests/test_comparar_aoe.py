@@ -28,7 +28,7 @@ SO_PESOS_COR = (5, 75, 1)   # luma 45634: na máscara; com pesos BGR 44894 e com
 SEEDS = [100000 * k + 7 for k in range(1, 25)]
 QUADROS = {"Cylinder": [27, 28, 29], "ImpactFlare": [35, 40, 45], "ImpactParticles": [35, 40, 45],
            "ShockwaveGround": [35, 40, 45]}
-COR = "ALL_1/f00000045.png"
+COR = "f00000045.png"     # subitem d: <raiz>/ALL_<seed>/f00000045.png, nas 24 seeds
 # Áreas do Godot = 100 ± x (pares, média 100). Soma dos quadrados dos desvios 13800: variância amostral 600,
 # SE = sqrt(600 / 24) / 100 = 5% exato. Com 14000: SE amostral 5,04% e populacional 4,93%.
 DESVIOS_SE_5 = [30] * 7 + [1, 1, 6, 11, 21]
@@ -87,12 +87,27 @@ class AreaTest(unittest.TestCase):
             self.assertEqual(ca.medir_area(Path(t, "g"), Path(t, "n"), "X", 1)[0], OK)
 
 
-def cor(nossa, godot):
-    """(veredito, texto) de medir_cor com os blocos de cada lado; o Godot começa em outra posição da imagem."""
+def lado_cor(raiz, por_seed):
+    """Quadro 45 do AoE01 inteiro: por_seed[k] = blocos da seed k (24 listas)."""
+    for s, blocos in zip(SEEDS, por_seed):
+        png(Path(raiz) / f"ALL_{s}" / COR, blocos)
+
+
+def cor_seeds(nossas, godots):
+    """(veredito, texto) de medir_cor com os blocos de cada seed; o Godot começa em outra posição da imagem."""
     with tempfile.TemporaryDirectory() as t:
-        png(Path(t, "n", COR), nossa)
-        png(Path(t, "g", COR), [(500, FUNDO)] + godot)
+        lado_cor(Path(t, "n"), nossas)
+        lado_cor(Path(t, "g"), [[(500, FUNDO)] + b for b in godots])
         return ca.medir_cor(Path(t, "g"), Path(t, "n"))
+
+
+def cor(nossa, godot):
+    """O mesmo quadro nas 24 seeds de cada lado."""
+    return cor_seeds([nossa] * 24, [godot] * 24)
+
+
+def tom(r, n=100):
+    return [(n, (r, 100, 100))]
 
 
 class CorTest(unittest.TestCase):
@@ -131,8 +146,8 @@ class SaidaTest(unittest.TestCase):
                 for q in quadros:
                     lado(g, camada, q, [80, 120] * 12)
                     lado(n, camada, q, [100] * 24)
-            png(g / COR, [(100, (100, 100, 100))])
-            png(n / COR, [(100, (100, 100, 100))])
+            lado_cor(g, [[(100, CINZA)]] * 24)
+            lado_cor(n, [[(100, CINZA)]] * 24)
             codigos = [self.rodar(g, n)]
             medidas = [linha.split(":")[0] for linha in self.saida.splitlines()]
             lado(g, "ShockwaveGround", 45, [0] * 24)
@@ -141,7 +156,7 @@ class SaidaTest(unittest.TestCase):
             lado(n, "Cylinder", 27, [130] * 24)
             codigos.append(self.rodar(g, n))
         esperadas = [f"{'b' if c == 'Cylinder' else 'c'} {c} q{q}" for c, qs in QUADROS.items() for q in qs]
-        self.assertEqual(medidas, esperadas + ["d AoE01 seed 1 q45"])
+        self.assertEqual(medidas, esperadas + ["d AoE01 q45 (média de 24 seeds)"])
         self.assertEqual(codigos, [0, 2, 1])
 
     def rodar(self, g, n):
@@ -181,12 +196,12 @@ class ExtraTest(unittest.TestCase):
                 for q in quadros:
                     lado(g, camada, q, [100] * 24)
                     lado(n, camada, q, [100] * 24)
-            png(g / COR, [(100, CINZA)])
-            png(n / COR, [(100, (107, 100, 100))])
+            lado_cor(g, [[(100, CINZA)]] * 24)
+            lado_cor(n, [tom(107)] * 24)
             buf = io.StringIO()
             with redirect_stdout(buf):
                 r1 = ca.main([str(g), str(n)])
-            png(n / COR, [(100, QUASE_COR)])
+            lado_cor(n, [[(100, QUASE_COR)]] * 24)
             with redirect_stdout(buf):
                 r2 = ca.main([str(g), str(n)])
         self.assertEqual((r1, r2), (1, 2))
@@ -198,8 +213,8 @@ class ExtraTest(unittest.TestCase):
                 for q in quadros:
                     lado(g, camada, q, [100] * 24)
                     lado(n, camada, q, [200] * 24)
-            png(g / COR, [(100, CINZA)])
-            png(n / COR, [(100, CINZA)])
+            lado_cor(g, [[(100, CINZA)]] * 24)
+            lado_cor(n, [[(100, CINZA)]] * 24)
             buf = io.StringIO()
             with redirect_stdout(buf):
                 r = ca.main([str(g), str(n)])
@@ -213,12 +228,62 @@ class ExtraTest(unittest.TestCase):
                     lado(g, camada, q, [100] * 24)
                     lado(n, camada, q, [100] * 24)
             lado(n, "ShockwaveGround", 45, [200] * 24)
-            png(g / COR, [(100, CINZA)])
-            png(n / COR, [(100, CINZA)])
+            lado_cor(g, [[(100, CINZA)]] * 24)
+            lado_cor(n, [[(100, CINZA)]] * 24)
             with redirect_stdout(io.StringIO()):
                 r = ca.main([str(g), str(n)])
         self.assertEqual(r, 1)
 
+class CorSeedsTest(unittest.TestCase):
+    """Subitem d pela média de 24 seeds: média (não ponderada por pixel) das 24 cores médias de cada lado."""
+
+    def test_media_das_24_seeds_do_nosso_lado(self):
+        # 23 seeds em 100 e a última em 244: média 106 exata (mediana 100; ponderada por pixel 217,07).
+        self.assertEqual(cor_seeds([tom(100, 1)] * 23 + [tom(244)], [tom(100)] * 24)[0], OK)
+        # A última com 1 pixel em 255: média 106 + 11/24 (mediana 100; ponderada por pixel 100,07).
+        self.assertEqual(cor_seeds([tom(100)] * 23 + [tom(255, 1)], [tom(100)] * 24)[0], FALHA)
+
+    def test_media_das_24_seeds_do_godot(self):
+        godot = [tom(100)] * 23 + [tom(244)]
+        self.assertEqual(cor_seeds([tom(100)] * 24, godot)[0], OK)
+        self.assertEqual(cor_seeds([tom(99)] * 24, godot)[0], FALHA)
+        self.assertEqual(cor_seeds([tom(112)] * 24, godot)[0], OK)
+        self.assertEqual(cor_seeds([tom(113)] * 24, godot)[0], FALHA)
+
+    def test_borda_exata_6_aprova_acima_falha_7_falha(self):
+        # 100 + 144/24 = 106 exato; 100 + 145/24 = 106,0417 (arredondado daria 6); 12 seeds em 114: 107.
+        godot = [tom(100)] * 24
+        self.assertEqual(cor_seeds([tom(244)] + [tom(100)] * 23, godot)[0], OK)
+        self.assertEqual(cor_seeds([tom(245)] + [tom(100)] * 23, godot)[0], FALHA)
+        self.assertEqual(cor_seeds([tom(100), tom(112)] * 12, godot)[0], OK)
+        self.assertEqual(cor_seeds([tom(100), tom(114)] * 12, godot)[0], FALHA)
+
+    def test_mascara_vazia_numa_seed_nao_mensuravel(self):
+        vazia = [tom(100)] * 13 + [[(100, QUASE_COR)]] + [tom(100)] * 10
+        for outro in (tom(100), tom(200)):
+            self.assertEqual(cor_seeds(vazia, [outro] * 24)[0], NM, outro)
+            self.assertEqual(cor_seeds([outro] * 24, vazia)[0], NM, outro)
+
+    def test_seed_1_sozinha_nao_decide(self):
+        with tempfile.TemporaryDirectory() as t:
+            g, n = Path(t, "g"), Path(t, "n")
+            lado_cor(g, [tom(100)] * 24)
+            lado_cor(n, [tom(107)] * 24)
+            png(g / "ALL_1" / COR, tom(100))
+            png(n / "ALL_1" / COR, tom(100))
+            self.assertEqual(ca.medir_cor(g, n)[0], FALHA)
+            lado_cor(n, [tom(100)] * 24)
+            png(n / "ALL_1" / COR, tom(200))
+            self.assertEqual(ca.medir_cor(g, n)[0], OK)
+
+    def test_sem_a_pasta_da_seed_1_mede(self):
+        self.assertEqual(cor_seeds([tom(100)] * 24, [tom(100)] * 24)[0], OK)
+
+    def test_texto_com_medias_diferenca_e_as_24_seeds(self):
+        texto = cor_seeds([tom(100)] * 23 + [tom(112)], [tom(100)] * 23 + [tom(124)])[1]
+        self.assertIn("cor nossa (100.50, 100.00, 100.00) | cor Godot (101.00, 100.00, 100.00) | "
+                      "diferença (0.50, 0.00, 0.00) (aceita <= 6)", texto)
+        self.assertIn("24 seeds: " + ", ".join(str(s) for s in SEEDS), texto)
 
 
 if __name__ == "__main__":

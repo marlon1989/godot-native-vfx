@@ -109,3 +109,27 @@ contagem de pixels por limiar de luma (27 a 145; 6 seeds): ShockwaveGround q40 e
 câmera, revertido: q31 0,980; q33 0,998; q35 1,001; q36 0,993; q38 0,989; q40 0,972; q41 0,931 (24 seeds). O d não
 muda com o experimento. ImpactParticles: causa não achada; soma de luma acima do fundo 0,92 (q35), 0,90 (q40) e
 0,85 (q45) da do Godot; rms horizontal 20,32 contra 21,54 (q35) e 27,90 contra 28,89 (q40), vertical igual.
+Lote 1.d (2026-11-10), subitem d pela média de 24 seeds, src/ intacto: critério trocado de seed 1 para média de 24
+seeds por decisão do usuário, após ver a variação entre seeds (12 seeds medidas antes da troca). Limiar (luma >=
+fundo + 20, máscara própria de cada lado) e tolerância (6 por canal) não mudaram. O critério novo foi escolhido depois
+de ver os números das 12 seeds; pelo critério antigo (seed 1 só) o último registro continua sendo FALHA, diferença
+(10,14, 11,21, 10,77), não remedido aqui.
+12 seeds medidas antes da troca [measured 2026-11-10, AoE01 inteiro, q45, seeds 100000 k + 7, k = 1..12]: cor média
+do Godot por seed de (73,67, 108,60, 146,65) a (88,98, 125,33, 163,06) (mínimo e máximo de cada canal); nossa de
+(79,17, 115,50, 152,52) a (93,12, 127,84, 162,00). Média das 12: nossa (84,40, 120,11, 156,91), Godot (82,00, 117,08,
+153,88), diferença (2,40, 3,03, 3,04). Diferença nossa - Godot por seed, k = 1..12: (5,49, 4,77, 3,23); (0,37, 1,82,
+3,61); (8,73, 9,22, 6,73); (1,82, 1,38, -0,01); (1,66, 2,43, 2,34); (4,92, 5,62, 6,43); (-6,70, -3,80, 0,92); (-8,52,
+-8,14, -5,79); (1,52, 3,32, 2,73); (10,71, 11,14, 9,44); (0,08, -0,70, -1,52); (8,68, 9,28, 8,31).
+24 seeds [measured 2026-11-10, comparar_aoe.py, k = 1..24]: d AoE01 q45 (média de 24 seeds): cor nossa (84,15, 119,58,
+156,23) | cor Godot (81,22, 116,66, 153,98) | diferença (2,94, 2,92, 2,25) (aceita <= 6) -> aprovado. Godot por seed:
+(73,67, 108,60, 146,65) a (92,07, 126,97, 163,06); nossa: (76,49, 109,23, 145,62) a (93,12, 127,84, 162,00). Seed a
+seed, 11 das 24 passam de 6 em algum canal (k = 3, 6, 7, 8, 10, 12, 14, 17, 22, 23, 24), nos dois sentidos. Metade
+k = 13..24 sozinha: diferença (3,48, 2,82, 1,46). Recaptura da seed 100007 (k = 1, não a seed 1 do critério antigo) dos dois lados: q45 idêntico pixel a pixel
+ao das capturas anteriores. Na mesma execução: b e c aprovados, menos ImpactFlare q45 (não mensurável); saída 2.
+Refazer: copie tools/godot_ref/RunRef.gd, RunRef.tscn e override.cfg para sprites/demo; para k de 1 a 24,
+s = 100000 k + 7:
+  Godot_v4.7.2-stable_win64_console.exe --path sprites/demo --resolution 640x360 --fixed-fps 60 --quit-after 47 \
+    --write-movie <raiz_godot>/ALL_s/f.png res://RunRef.tscn -- AoE01 ALL s
+  build/desktop/dump_aoe.exe ALL s 45 45 <raiz_nossa>/ALL_s
+apague os três arquivos copiados de sprites/demo (git status limpo) e, com as camadas de b e c nas mesmas raízes,
+  python tools/godot_ref/comparar_aoe.py <raiz_godot> <raiz_nossa>

@@ -8,10 +8,13 @@ Parâmetros FIXADOS em 2026-11-09, ANTES de medir, e não alterados depois de ve
   senão o quadro sai como "não mensurável com 24 seeds" (nada é afrouxado). Ā_godot = 0 também é "não mensurável".
   Subitem b: camada Cylinder isolada, quadros 27, 28 e 29.
   Subitem c: camadas ImpactFlare, ImpactParticles e ShockwaveGround, cada uma isolada, quadros 35, 40 e 45.
-  Subitem d: AoE01 inteiro, seed 1, quadro 45; cor média RGB dos pixels com L >= L_fundo + 20, cada lado com a
-  própria máscara; critério: diferença <= 6 em cada canal (máscara vazia num dos lados: "não mensurável").
+  Subitem d: AoE01 inteiro, quadro 45, as mesmas 24 seeds s_k; por seed, cor média RGB dos pixels com
+  L >= L_fundo + 20, cada lado com a própria máscara; de cada lado, média das 24 cores médias; critério: diferença
+  <= 6 em cada canal (máscara vazia em alguma seed de algum lado: "não mensurável"). Até 2026-11-10 o d usava só a
+  seed 1; critério trocado de seed 1 para média de 24 seeds por decisão do usuário, após ver a variação entre seeds
+  (ver tests/fixtures/godot_ref/LEIAME.txt). Limiar (+20) e tolerância (6) não mudaram.
 Pastas: <raiz>/<camada>_<seed>/f%08d.png (o --write-movie <pasta>/f.png do Godot e o tools/godot_ref/dump_aoe gravam
-  esses nomes); camada ALL = AoE01 inteiro. Godot: RunRef ... -- AoE01 <camada> <seed> (ALL: só -- AoE01, seed 1).
+  esses nomes); camada ALL = AoE01 inteiro. Godot: RunRef ... -- AoE01 <camada> <seed> (ALL não filtra os filhos).
 Uso: python tools/godot_ref/comparar_aoe.py <raiz_godot> <raiz_nossa>
 Saída: 0 = todos os quadros medidos e aprovados; 1 = algum quadro mensurável falhou; 2 = nenhum falhou, mas algum
   ficou "não mensurável" (não conta como aprovado).
@@ -36,7 +39,7 @@ TOL_COR = 6
 SEEDS = [100000 * k + 7 for k in range(1, 25)]
 SUBITENS_AREA = [("b", "Cylinder", [27, 28, 29]), ("c", "ImpactFlare", [35, 40, 45]),
                  ("c", "ImpactParticles", [35, 40, 45]), ("c", "ShockwaveGround", [35, 40, 45])]
-SUBITEM_COR = ("d", "ALL", 1, 45)
+SUBITEM_COR = ("d", "ALL", 45)
 OK, FALHA, NAO_MENSURAVEL = "aprovado", "FALHA", "não mensurável"
 
 
@@ -87,14 +90,22 @@ def medir_area(raiz_g, raiz_n, camada, q):
     return veredito_area(areas(raiz_n, camada, q), areas(raiz_g, camada, q))
 
 
+def cor_seeds(raiz):
+    """Média exata das cores médias das 24 seeds (quadro do subitem d); None se a máscara é vazia em alguma seed."""
+    _, camada, q = SUBITEM_COR
+    cores = [cor_media(Path(raiz) / f"{camada}_{s}" / f"f{q:08d}.png") for s in SEEDS]
+    if None in cores:
+        return None
+    return [sum(canal) / len(cores) for canal in zip(*cores)]
+
+
 def medir_cor(raiz_g, raiz_n):
-    _, camada, seed, q = SUBITEM_COR
-    nome = f"{camada}_{seed}/f{q:08d}.png"
-    cn, cg = cor_media(Path(raiz_n) / nome), cor_media(Path(raiz_g) / nome)
+    cn, cg = cor_seeds(raiz_n), cor_seeds(raiz_g)
     if cn is None or cg is None:
-        return NAO_MENSURAVEL, "máscara da cor vazia num dos lados (não mensurável)"
+        return NAO_MENSURAVEL, "máscara da cor vazia em alguma seed de um dos lados (não mensurável)"
     d = [abs(a - b) for a, b in zip(cn, cg)]
-    texto = f"cor nossa {fmt(cn)} | cor Godot {fmt(cg)} | diferença {fmt(d)} (aceita <= {TOL_COR})"
+    texto = (f"cor nossa {fmt(cn)} | cor Godot {fmt(cg)} | diferença {fmt(d)} (aceita <= {TOL_COR}) | "
+             f"{len(SEEDS)} seeds: {', '.join(str(s) for s in SEEDS)}")
     return (OK if all(x <= TOL_COR for x in d) else FALHA), texto
 
 
@@ -109,7 +120,7 @@ def main(argv):
             print(f"{sub} {camada} q{q}: {texto} -> {v}")
             vereditos.append(v)
     v, texto = medir_cor(raiz_g, raiz_n)
-    print(f"d AoE01 seed {SUBITEM_COR[2]} q{SUBITEM_COR[3]}: {texto} -> {v}")
+    print(f"d AoE01 q{SUBITEM_COR[2]} (média de {len(SEEDS)} seeds): {texto} -> {v}")
     vereditos.append(v)
     return 1 if FALHA in vereditos else 2 if NAO_MENSURAVEL in vereditos else 0
 
