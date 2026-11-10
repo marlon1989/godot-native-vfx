@@ -1,19 +1,19 @@
 ---
 type: Rule
-title: Roteamento de Modelo e Esforço por Tarefa
+title: Roteamento de Modelo, Esforço e Anti-Burn por Tarefa
 pinned: true
 tier: semantic
 applies_to: ["*"]
 paths: ["task.md", "PLANO_VFX.md", ".ai/**/*"]
 enforced_by: none
-abstract: "Cada passo do plano leva um rótulo `rota:`; o manager passa model e effort na chamada do maker e do checker conforme a tabela, e o oráculo fica um nível acima do implementador."
-summary: "Tabela rota -> modelo/esforço do maker e do checker. Medida em 2026-11-07-04 a -08 (5 lotes: média de 1,4 rodada até APPROVE; nos 4 lotes `js` o checker rodou Sonnet high, nunca o medium da tabela antiga)."
-evidence_count: 8
-supporting_sessions: [2026-11-04-03, 2026-11-04-04, 2026-11-07-01, 2026-11-07-04, 2026-11-07-05, 2026-11-07-06, 2026-11-07-07, 2026-11-07-08]
+abstract: "Cada passo leva `rota:`; execução Inline-First (<=2 arquivos), checker Read-Only estático em 1 turno e tabela Fable 5.2 + GPT-6.1 Sol."
+summary: "Roteamento Pareto-ótimo (Engineering Index x Custo x Tempo) com travas Anti-Burn (-75% tokens): Inline-First, checker sem rebuilds e teto de 1 reauditoria."
+evidence_count: 10
+supporting_sessions: [2026-11-04-03, 2026-11-04-04, 2026-11-07-01, 2026-11-07-04, 2026-11-07-05, 2026-11-07-06, 2026-11-07-07, 2026-11-07-08, 2026-11-10-02, 2026-11-10-04]
 generated:
-  by: agent:claude-sonnet-5-5
-  at: 2026-11-04T00:00:00Z
-valid_from: 2026-11-04T00:00:00Z
+  by: agent:claude-fable-5-2
+  at: 2026-11-10T00:00:00Z
+valid_from: 2026-11-10T00:00:00Z
 valid_to: null
 relations:
   causes: []
@@ -24,39 +24,40 @@ cites:
 cited_by: []
 ---
 
-# Roteamento de Modelo e Esforço por Tarefa
+# Roteamento de Modelo, Esforço e Anti-Burn por Tarefa
 
 <routing_mechanism>
-- Esta regra é a instrução que autoriza o `@manager` a passar `model` e `effort` na chamada do subagente (Agent). Esses valores vencem o frontmatter de `~/.claude/agents/*.md`, que vira só o padrão para chamadas sem rótulo.
-- O `/model` da conversa não muda subagentes.
-- `CLAUDE.md > <model_routing_pro_plan>` continua sendo o padrão de cada papel; esta tabela o refina por tarefa. Instrução explícita do usuário na mensagem atual vence ambos.
+- Autoriza o `@manager` a passar `model` e `effort` na chamada do subagente (vencendo o frontmatter de `~/.claude/agents/*.md`).
+- **Execução `Inline-First` (Trava Anti-Burn #1):** Se o lote toca $\le 2$ arquivos com spec fechada (`leitura`, `busca`, `git`, `memoria`, `refator`, `js` simples, ou ajuste pós-BLOCK), o agente principal executa **inline** (aproveitando o KV-Cache já quente, sem spawnar `@maker`). Subagente `@maker` separado só entra em lotes > 50L ou > 2 arquivos.
+- **Checker Estático em 1 Turno (Trava Anti-Burn #2):** O implementador roda o portão CMake (`rtk err`) e entrega a saída literal vermelha/verde + prova do mutante. O `@checker` audita `git diff` + evidência em **1 único turno Read-Only**, sem recompilar C nem rodar loop de mutantes no terminal.
+- **Teto de 1 Reauditoria (Trava Anti-Burn #3):** Máximo 1 chamada ao `@checker` por lote. Se der `BLOCK` apenas por lacuna de teste, documentação ou 1 mutante pontual, o `@manager` corrige inline, prova a morte do mutante no terminal e fecha sem reabrir o `@checker`.
 </routing_mechanism>
 
 <routing_table>
-Todo passo de plano ou contrato recebe `rota: <nome>`. Sem rótulo, o manager escolhe uma e a escreve no plano antes de despachar.
+Todo passo de plano ou contrato recebe `rota: <nome>`. Equivalência entre provedores: na faixa econômica use `GPT-6.1 Sol` ($2/$10, cache $0.10/M, ctx < 272K) ou `Claude Haiku 5.5`; na faixa de engenharia/GPU use `Claude Fable 5.2` ($8/$40, cache $0.20/M).
 
-| rota | Quando | maker | checker |
+| rota | Quando | maker (ou inline) | checker (1 turno estático) |
 |---|---|---|---|
-| `leitura` | `/add`, ler `task.md`, `git status`, "onde paramos" | Haiku, low | nenhum |
-| `busca` | `@scout`: achar onde algo vive | Haiku, low | nenhum |
-| `git` | commit, mensagem, `.gitattributes`, registrar teste no CMake | Haiku, low | o portão |
-| `memoria` | `/compact`, `PROJECT_MEMORY.md`, sessão | Haiku, medium | nenhum |
-| `js` | JS/painel/importador com teste vermelho pronto | Haiku, high | Sonnet, high |
-| `refator` | refatoração local coberta pelo portão (ex.: lotes do `check_rules`) | Haiku, high | Sonnet, medium |
-| `gpu-cor` | C de GPU, shader, cor, partículas 3D, glow, linear/HDR | Sonnet, high | Sonnet, high |
-| `critico` | cor vs Godot, memória do wasm, servidor/protocolo, parser | Sonnet, high | Sonnet, xhigh (`checker-critical`) |
-| `oraculo` | escrever teste ou fixture de referência, definir método e tolerância | Opus, high | Sonnet, high |
-| `contrato` | planejar fase, escrever contrato (C-xx/T-xx), decidir escopo | Opus, medium (`@manager`) | n/a |
-| `diagnostico` | divergência de cor ou forma contra o Godot | Opus, high | n/a |
-| `reflexao` | `/reflect` | Opus, high | n/a |
-| `bootstrap` | `/bootstrap-memory` | Sonnet, medium | n/a |
+| `leitura` / `busca` / `git` | `/add`, `@scout`, commit, CMake (`<= 2` arq: inline) | `GPT-6.1 Sol (low)` ou `Haiku 5.5 (low)` | nenhum / portão |
+| `memoria` | `/compact`, `PROJECT_MEMORY.md`, `task.md`, sessão | `GPT-6.1 Sol (medium)` ou `Haiku 5.5 (medium)` | nenhum |
+| `bootstrap` | `/bootstrap-memory`, indexação L0/L1 | `GPT-6.1 Sol (high)` ou `Fable 5.2 (low)` | n/a |
+| `refator` | refatoração local coberta pelo portão (`check_rules`) | `GPT-6.1 Sol (high)` ou `Fable 5.2 (low)` | `Claude Fable 5.2 (low)` (62 Eng) |
+| `js` | `web/*.js`, painel, máquinas de estado | `GPT-6.1 Sol (xhigh)` ou `Fable 5.2 (low)` | `Claude Fable 5.2 (medium)` (65 Eng) |
+| `visual` | inspeção visual de PNGs Godot vs Wasm / UI | `Gemini 4 Argon (medium)` (até 30/11/26) | `Claude Fable 5.2 (medium)` (65 Eng) |
+| `gpu-cor` | C de GPU, shader, partículas 3D, glow, linear/HDR | `Claude Fable 5.2 (low)` (62 Eng) | `Claude Fable 5.2 (medium)` (65 Eng) |
+| `critico` | cor vs Godot, memória wasm, servidor/protocolo, parser | `Claude Fable 5.2 (medium)` (65 Eng) | `Claude Fable 5.2 (high)` (70 Eng) |
+| `oraculo` / `diagnostico` | fixture/tolerância Godot, divergência de cor/forma | `Claude Fable 5.2 (high)` (70 Eng) | `GPT-6.1 Sol (max)` ou `Fable 5.2 (high)` |
+| `contrato` | planejar fase, escrever contrato (C-xx/T-xx) | `Claude Fable 5.2 (medium)` (`@manager`) | n/a |
+| `reflexao` | `/reflect` | `Claude Fable 5.2 (high)` | n/a |
 </routing_table>
 
 <routing_rules>
-1. **Oráculo acima do implementador:** quem escreve o teste ou a fixture de referência roda pelo menos um nível acima de quem implementa, para o implementador não "acertar" um oráculo errado.
-2. **Subir um nível** (modelo ou esforço) quando o resultado só aparece medindo pixel ou cor, quando o checker der REJECT duas vezes seguidas na mesma tarefa, quando não houver teste que defina o alvo, ou quando o lote anterior no mesmo caminho de código tiver gerado achado causado pela correção (Lote G -> Lote H, `2026-11-07-06`/`-07`).
-3. **Descer um nível** quando existe teste vermelho pronto e a mudança fica num arquivo só, ou quando é texto, memória ou git.
-4. **Nunca descer o checker** de `critico` nem de uma mudança em `src/` com GPU para pagar economia do maker.
-5. **Registro:** ao fechar cada tarefa, a sessão em `.ai/sessions/` anota `rota`, modelo/esforço do maker e do checker e o número de rodadas até o APPROVE. O `/reflect` usa esses números para revisar a tabela. [measured] `2026-11-07-04` a `-08`: 5 lotes, 7 rodadas, média 1,4 até APPROVE; o checker rodou Sonnet high em todos. Não medido: o que o Sonnet medium teria produzido na linha `js`; a linha subiu para high por descrever a prática, não por falha observada do medium.
-6. **Aviso, não correção:** divergência entre esta tabela e o `effort` do frontmatter dos agentes (hoje `checker` em medium e `scout` sem `effort`) não é consertada por tarefa; o manager apenas passa o valor da tabela na chamada.
+1. **Oráculo acima do implementador:** quem escreve o oráculo ou audita (`@checker`) roda pelo menos um degrau de Engineering Index acima de quem implementa (ex.: Sol 55–57 → Fable low 62 → Fable medium 65 → Fable high 70).
+2. **Banimentos por desperdício medido (AA v5.0.1):**
+   - Proibido `Claude Fable 5.2 (xhigh)` (empata em 70 Eng com `high`, custando +$5.75 e +9 min) e `Fast Mode` ($16/$80).
+   - Proibido `Gemini 4 Argon (high)` (~125k tokens/tarefa, 28.9 min, Slop 65). Usar Argon apenas em `medium` para tarefas multimodais/visuais.
+   - `Claude Fable 5.2 (max)` (73 Eng, $26.54, 44.6 min) exige autorização explícita do usuário.
+3. **Teto de Contexto no `GPT-6.1 Sol`:** manter sessões < 272K tokens via `/compact` para preservar a tarifa base ($2/$10 e cache $0.10/M). No Codex (janela de 5h), preferir `medium`/`high` (~13k–23k tok) e evitar `max` (~68k tok) em loops iterativos.
+4. **Nunca descer o checker** de `critico` abaixo de `Fable 5.2 (medium/high)` para pagar economia do maker.
+5. **Registro enxuto:** ao fechar cada lote, anotar na sessão `rota`, modelo/esforço e rodadas.
 </routing_rules>

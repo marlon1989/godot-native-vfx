@@ -1,17 +1,17 @@
-# CLAUDE.md — Constituição do Repositório (Claude 5.5 Edition — v3.3)
+# CLAUDE.md — Constituição do Repositório (ai-memory v3.4 — Anti-Burn Edition)
 
 <cache_prefix_order>
 1. Global: `~/.claude/CLAUDE.md` + `~/.ai/profile.md`
 2. Repositório: este `CLAUDE.md` / `AGENTS.md` + `.ai/_rules/*`
 3. Semântico (`settled_first`): `@.ai/index.md` + `@PROJECT_MEMORY.md`
 4. Dinâmico: `@task.md`
-Teto de SessionStart: soma inline <= 10.000 chars (~8.000 em PT-BR + código).
+Teto de SessionStart: bastão mutável (`PROJECT_MEMORY.md` + `task.md`) <= 8.000 chars; soma inline total <= 18.500 chars (~4.500 tokens).
 </cache_prefix_order>
 
 <model_routing_pro_plan>
-- **Opus 5.5:** `@manager` (`medium`) e `/reflect` (`high`).
-- **Sonnet 5.5:** `@checker` (`high`, `xhigh` em diffs críticos) e `/bootstrap-memory` (`medium`).
-- **Haiku 5.5:** `@maker` (`high`), `@scout`, `/add` e `/compact` (`low`/`medium`).
+- **Claude Fable 5.2:** `@manager` (`medium`), `@oraculo`/`/reflect`/`checker-critical` (`high`), `@checker` (`low`/`medium`), `@maker` em C/GPU (`low`/`medium`). Proibido `xhigh` e `Fast Mode`.
+- **GPT-6.1 Sol / Haiku 5.5:** `@maker` em JS/refator (`Sol high/xhigh` ou `Fable low`), `@scout`/`/compact`/`/add` (`Sol low/medium` ou `Haiku low/medium`). Manter ctx < 272K.
+- **Anti-Burn:** Execução `Inline-First` ($\le 2$ arq com spec fechada sem spawnar `@maker`); `@checker` estático em 1 turno Read-Only (sem rebuilds CMake); teto de 1 reauditoria.
 </model_routing_pro_plan>
 
 <precedence_pyramid>
