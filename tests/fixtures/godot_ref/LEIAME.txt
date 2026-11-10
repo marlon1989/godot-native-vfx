@@ -133,3 +133,24 @@ s = 100000 k + 7:
   build/desktop/dump_aoe.exe ALL s 45 45 <raiz_nossa>/ALL_s
 apague os três arquivos copiados de sprites/demo (git status limpo) e, com as camadas de b e c nas mesmas raízes,
   python tools/godot_ref/comparar_aoe.py <raiz_godot> <raiz_nossa>
+
+Lote S3 (2026-11-10), VFX_Sparks01/02: a captura Godot 4.7.2 e diagnostica, nao um oraculo de aprovacao. O contrato
+estatistico inicial (48 seeds espacadas, area e dispersao nos q25/33/45, SE relativo <= 5%) falhou na propria referencia:
+area de Sparks01 SE 10,18%, 10,01%, 8,23%; Sparks02 SE 12,94%, 8,00%, 11,83%. Em Sparks02 q25, 15/48 mascaras sao
+vazias. Nenhum sparks.json foi gravado. Duas capturas originais da seed 100007 deram hashes identicos em q25/33/45.
+Quatro repeticoes em uma copia limpa recem-importada tambem coincidiram entre si, mas Sparks01 q45 teve area 301 px,
+contra 332 px na captura original. O mesmo preparo foi estavel; preparos diferentes nao garantiram pixels identicos.
+O teste tests/test_sparks_streaks.c usa a cena importada com cada camada isolada, seed 100007, q25/33/45, preservando
+camera, piso e glow. Exige mudanca visivel (soma de diferencas RGB >= 16 por pixel) ao remover a camada, desligar
+align_y ou achatar a curva Y para 1. A imagem base deve repetir identica. Mutantes que ignoram align_y e curva Y
+falharam nas duas camadas; apos restauracao, o teste passou.
+Para reproduzir as capturas diagnosticas, copie tools/godot_ref/RunSparks.gd, RunSparks.tscn e override.cfg para
+sprites/demo e importe os recursos uma vez (necessario em copia limpa):
+  Godot_v4.7.2-stable_win64_console.exe --headless --path sprites/demo --import
+Para cada camada VFX_Sparks01 e VFX_Sparks02 e k de 1 a 48, s = 100000 k + 7, crie primeiro a pasta absoluta de
+saida <raiz>/<camada>_<s> e execute:
+  Godot_v4.7.2-stable_win64_console.exe --path sprites/demo --resolution 640x360 --fixed-fps 60 --quit-after 47 \
+    --write-movie <pasta_absoluta>/f.png res://RunSparks.tscn -- <camada> <s>
+Depois apague os tres arquivos copiados, confira git status sprites/demo limpo e rode:
+  python tools/godot_ref/medir_sparks.py <raiz>
+As 96 pastas de capturas desta sessao estao em %LOCALAPPDATA%/Temp/godot-vfx-s3-20261110 (fora do repo).
