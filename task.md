@@ -2,10 +2,10 @@
 workstream_id: costuras-maquinas-estado
 terminal_state: completed
 from_agent: claude-haiku-5-5
-consolidated_by: agent (claude-haiku-5-5, /compact após 6356686, 2026-11-10)
+consolidated_by: agent (claude-haiku-5-5, /compact após dc2c6d2, 2026-11-10)
 updated_at: 2026-11-10
 claim_policy: offer_not_claim
-last_commit: 6356686
+last_commit: dc2c6d2
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
