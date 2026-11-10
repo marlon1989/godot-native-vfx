@@ -2,10 +2,10 @@
 workstream_id: costuras-maquinas-estado
 terminal_state: completed
 from_agent: claude-haiku-5-5
-consolidated_by: agent (claude-haiku-5-5, /compact após 4fe5a3e, 2026-11-09)
-updated_at: 2026-11-09
+consolidated_by: agent (claude-haiku-5-5, /compact após 739026b, 2026-11-10)
+updated_at: 2026-11-10
 claim_policy: offer_not_claim
-last_commit: 4fe5a3e
+last_commit: 739026b
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -15,7 +15,9 @@ Notice (`offer_not_claim`): bastão da workstream `costuras-maquinas-estado`. Se
 </handoff_baton>
 
 ## 1. Estado Terminal
-Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1, A1, A2) estão fechados. Último commit: `4fe5a3e` (harness MF1 e medição). Nenhum lote em voo. Árvore limpa em `master`.
+Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1, A1, A2) estão fechados. Último commit: `739026b` (memória: medição c/d, descarte do BB1, sessão do MF1). Último commit de código: `4fe5a3e`. Nenhum lote em voo. Árvore limpa em `master`.
+- `739026b` Memória (sem `src/` nem testes): LEIAME com a remedição do MF1 e o diagnóstico de c/d; task.md; sessão `2026-11-09-11` arquivada. [measured] `git show --stat 739026b`: 5 arquivos, só memória e medição.
+- [measured 2026-11-10] Após a reversão do BB1, `cmake --workflow --preset desktop` exit 0, 79/79 (`src/` e `tests/` iguais a `4fe5a3e`). Web e check_rules não rerodados nesta data.
 - `4fe5a3e` Lote MF1 (harness, sem `src/`): `tools/godot_ref/comparar_aoe.py` (aritmética exata) e `tools/godot_ref/dump_aoe.c`, 21 testes e linha no CMake; medição registrada no LEIAME. [measured] portão desktop exit 0 (79/79), web exit 0 (1/1), check_rules 0 violações. Checker BLOCK nas rodadas 1, 2 e 3 (teto de 3 atingido). Os testes extras da rodada 3 foram aplicados sem reauditoria, por decisão do usuário, e o commit saiu com o aval do usuário, não do checker. Medição (Godot 4.7.2, 24 seeds): b Cylinder q27/q28/q29 razões 0,997/1,010/0,992, aprovado; c ImpactFlare q35 0,870 aprovado, q40 0,834 FALHA, q45 não mensurável; ImpactParticles q35 0,937 e q45 0,956 aprovados, q40 0,825 FALHA; ShockwaveGround q35/q40/q45 0,879/0,979/0,988 aprovados; d AoE01 seed 1 q45 cor nossa (91,127,164) contra Godot (77,77,77), FALHA. Não investigado: se o recorte de cor do lado Godot mede o que deveria.
 - `8bd9dae` Lote A2 fechado (runtime): baseline `tests/fixtures/6h/baseline_srgb.txt` regravada com aprovação do usuário; novo `tests/test_curvas3d_idade.c` (rampa com os quatro canais e `curve_xyz` não plano na idade 8); checker-critical APPROVE na rodada 2 (rodada 1 BLOCK: lacunas de teste, corrigidas). Dispensa do q37 (0,40) pelo usuário, registrada na seção de decisões. [measured] nesta sessão: desktop exit 0 (78/78), web exit 0 (1/1), check_rules 0 violações; mutantes de rampa G/B/A, `scale_y`, `scale_z` e meio texel morrem com o teste novo rodando sozinho. Não verificado: se o divisor 255 e o atraso de 0,5 texel batem com o Godot 4.7.2 (o checker só conferiu consistência interna).
 - [inferred] `step_one` (`src/vfx_particles3d.c:236`) segue usando a amostra mais próxima para `accelerate` e `damp`, sem teste. Registrado pelo checker como LOW; decidir se é intencional.
@@ -93,5 +95,7 @@ Todos os lotes da workstream (B a K, G0 a G5, F1 a F4, S1, E1, M1, C2, N1, A1, A
 - A1 (commit 2ede389): VERMELHO `test_draw3d` antes da correção: "FAIL quadro 10: o quadro do start (> 0) não desenha a idade 0: esperado (0,0,0), obtido (255,255,255)"; mutante `start >= 0`: 13 FAIL; `test_draw3d` exit 0 e `test_tempo3d` "medido: quadro 61 r=0, quadro 120 r=255" exit 0 (commit 365e158). Aviso não bloqueante: "WARNING: TEXTURE: [ID 6] No mipmaps available for TRILINEAR texture filtering". Hashes: `2ede389`, `365e158`.
 - A2 (commit `4fee098`, Haiku 5.5): [measured] GroundMarkBright seed 1, MAD ímpares 31–39 depois, em ordem: 0,08 0,11 0,05 0,10 0,10 0,39 0,40 0,14 0,12 (antes: 3,65 0,11 1,50 0,43 0,64 0,63 0,21 0,08 0,15). Diagnóstico com 256 amostras (não commitado, `VFX_CURVE_SAMPLES` voltou a 64): máximo 0,15. Testes RED antes da correção: `test_curvas_e_cor` e `test_rampa_interpolada` com a amostra mais próxima. Desktop: `ctest` "The following tests FAILED: 2 - baseline6g (Failed)" depois de corrigir `test_nascimento3d` (antes "28/77 Test #28: nascimento3d ...***Failed"; 256 amostras davam "14 tests failed out of 77"). Saída do `baseline6g`: "FAIL T-07 tamanho da tira igual ao da linha de base", "FAIL T-07 bytes da tira iguais ao da linha de base". `python tools/check_rules.py`: "0 violações, 0 exceções usadas". Web: não rodado.
 - MF1 (commit `4fe5a3e`): [measured] desktop exit=0 (79/79), web exit=0 (1/1), check_rules "0 violações, 0 exceções usadas"; `python tests/test_comparar_aoe.py` "Ran 21 tests ... OK" exit=0; `python tools/godot_ref/comparar_aoe.py <godot> <nossa>` sobre 97 capturas, exit=1, linhas literais no LEIAME. RED: checker BLOCK rodadas 1, 2 e 3 (mutantes vivos, corrigidos; rodada 3 com 7 mutantes que sobreviviam).
+- MF1 remedido (2026-11-10, comandos e saídas da sessão): `python tools/godot_ref/comparar_aoe.py <godot> <nossa>` exit 1; linhas: `c ImpactFlare q40: média nossa 1505.29 | média Godot 1804.21 (SE 2.58%) | razão 0.834 (aceita 1 ± 0.15) -> FALHA`; `c ImpactParticles q40: média nossa 6030.96 | média Godot 7310.83 (SE 3.42%) | razão 0.825 (aceita 1 ± 0.15) -> FALHA`; `c ImpactFlare q45: média nossa 0.00 | média Godot 0 (não mensurável) -> não mensurável`; `d AoE01 seed 1 q45: cor nossa (91.24, 127.44, 164.09) | cor Godot (81.11, 116.23, 153.32) | diferença (10.14, 11.21, 10.77) (aceita <= 6) -> FALHA`. Captura antiga do Godot (MF1): 50 quadros com todos os pixels (77,77,77).
+- BB1 (reportado pelo maker, Fable 5.2 medium, 2026-11-10; revertido sem commit): teste `billboard particles com mergulho`: vermelho `frente 102x102 (1.000), mergulho 110x92 (0.836)`, exit 8; verde `mergulho 102x102 (1.000)`. Portão desktop com a correção: exit 8, 78/79, só `baseline6g` (seis tiras: AoE01, AoE02, Projectile01 Impact e Muzzle, Projectile02 Impact e Muzzle). Descartado pelo usuário; reversão confirmada por `git status` limpo em `src/` e `tests/test_draw3d.c`.
 - Pós-workstream (reportado nas mensagens de commit, não re-medido): `3d10f70` portão desktop 75/75 exit 0, web 1/1 exit 0, check_rules 0; `827dc3a` ShockwaveRings erro de área 9,0%, HalfSphere 3,5% (24 seeds, Godot 4.7.2)
 </verbatim_residue>
