@@ -90,3 +90,22 @@ dos dois lados). ImpactParticles q35 0,937 aprovado; q40 0,825 FALHA; q45 0,956 
 q40 0,979, q45 0,988, aprovados. d AoE01 seed 1 q45: cor nossa (91,127,164), Godot (77,77,77), diferença (14,50,87)
 FALHA (tolerância 6). Veredito: b dentro do critério; c e d fora, viram lotes de correção propostos (sem código aqui).
 Não investigado: se o recorte de cor do lado Godot mede o que deveria em d.
+Remedição do MF1 (2026-11-09, mesmo comparar_aoe.py, mesmos critérios, capturas refeitas dos dois lados, 24 seeds):
+b e c repetem os números acima (c: ImpactFlare q40 0,834 FALHA; ImpactParticles q40 0,825 FALHA; q45 do ImpactFlare
+não mensurável). d corrigido: a captura do Godot de AoE01 inteiro no MF1 era inválida, com os 50 quadros inteiros em
+(77,77,77), a cor de limpeza do Godot, sem efeito. Na captura nova, q45 seed 1: cor nossa (91,24, 127,44, 164,09),
+Godot (81,11, 116,23, 153,32), diferença (10,14, 11,21, 10,77), FALHA (tolerância 6). Não investigado: por que a
+captura antiga saiu vazia; se parte da diferença é o halo maior do Godot (a máscara de luma >= fundo + 20 tem
+37.070 pixels do lado Godot e 32.185 do nosso).
+Diagnóstico do d (2026-11-09, fora do critério, sem mudar veredito; mesmo quadro 45, seed 1): com máscara comum aos
+dois lados, a diferença de cor no núcleo (luma >= fundo + 60, interseção) é (0,96, -0,72, -1,13), dentro de 6. A
+diferença de (10, 11, 11) vem de pixels fracos só do Godot (9.171 em +20, média (35, 71, 112) contra (30, 42, 63) do
+nosso), o que aponta para halo do glow maior no Godot. Em +60 os exclusivos de cada lado têm contagem parecida
+(2.513 e 3.206), o que também sugere faíscas deslocadas. Não separado.
+Investigação c e d (2026-11-10, diagnóstico, src/ intacto): o alcance do glow não é a causa. Razão nossa/Godot da
+contagem de pixels por limiar de luma (27 a 145; 6 seeds): ShockwaveGround q40 e q45 0,974-0,992, Cylinder q28
+0,980-1,010. ImpactFlare (billboard particles): área 0,79-0,88 em todos os limiares e rms vertical 30,35 contra 34,47
+(q36, 24 seeds), rms horizontal igual; draw_facing passa o up do mundo ao DrawBillboardPro. Experimento com o up da
+câmera, revertido: q31 0,980; q33 0,998; q35 1,001; q36 0,993; q38 0,989; q40 0,972; q41 0,931 (24 seeds). O d não
+muda com o experimento. ImpactParticles: causa não achada; soma de luma acima do fundo 0,92 (q35), 0,90 (q40) e
+0,85 (q45) da do Godot; rms horizontal 20,32 contra 21,54 (q35) e 27,90 contra 28,89 (q40), vertical igual.

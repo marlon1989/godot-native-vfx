@@ -6,7 +6,7 @@
 ## 1. Estado Atual do Produto (v0.1.0)
 - **Fase Vigente:** Fases 0–5, Fase 6 (6A–6G, demo do Godot em 3D), 6H (fidelidade de cor ao Godot 4.7.2), lotes LOW A–D, plano de testes T1–T4 e a workstream `costuras-maquinas-estado` (Lotes B a K, G0 a G5, F, S1, E1, M1, C2) concluídos.
 - **Stack:** C99 + raylib 6.2 (desktop GL 3.3 com GCC 16.2 do w64devkit; web WebGL2 com emsdk 6.0.12), cJSON vendorizado, CMake + Ninja, página HTML com módulos JS globais (`web/*.js`), servidor Python stdlib (SSE, `PUT /vfx/<nome>.json`).
-- **Portão:** `cmake --workflow --preset desktop && cmake --workflow --preset web`; regras de código: `python tools/check_rules.py`. Última medição registrada: A2 em `8bd9dae`, desktop exit 0 (78/78), web exit 0 (1/1), check_rules 0 violações (`task.md`).
+- **Portão:** `cmake --workflow --preset desktop && cmake --workflow --preset web`; regras de código: `python tools/check_rules.py`. Última medição registrada: MF1 em `4fe5a3e`, desktop exit 0 (79/79), web exit 0 (1/1), check_rules 0 violações (`task.md`).
 - **Repositório:** branch `master`, sem remoto. Último commit de código `e098926` (C2). Lista completa de commits por lote em `.ai/concepts/historico-e-decisoes.md`.
 
 ## 2. Histórico de Marcos Entregues
@@ -24,6 +24,7 @@
 - **Abertura e fila:** `efeitoDoPainel` é o que o painel mostra; edição em voo é ignorada ou descartada (`documento`); restauro que falha remonta o painel; abertura encadeada recusada volta ao estado `a` (`.ai/decisions/0002-rollback-de-abertura-encadeada.md`).
 - **Atraso de camada 3D (Lote A1, `2ede389`):** camada `particles3d` com `start > 0` não desenha no quadro do start; a simulação nasce nele. Motivo: o Godot 4.7.2 não desenha a idade 0 de emissão atrasada (`PlayParticleSystems.gd`); [measured] AoE01 q30 MAD 2,74 → 1,41. Ver `.ai/sessions/2026-11-09-03-lote-a1-quadro-do-start.md`.
 - **Curvas 3D interpoladas (Lote A2, `4fee098`):** `look()` interpola escala, rampa e alfa entre amostras e aplica meio texel (Godot lê de textura de 256). [measured] GroundMarkBright ímpares 31–39: MAD antes 3,65 a 0,15 (q31 a q39), depois 0,05 a 0,40. Física, 2D, trails e `gradient_color` seguem na amostra mais próxima. Fechado em `8bd9dae`: baseline regravada com aprovação do usuário; testes de rampa de quatro canais e `curve_xyz` na idade; checker-critical APPROVE rodada 2; q37 (0,40) dispensado pelo usuário. Ver `task.md`.
+- **Medição AoE × Godot (Lote MF1, `4fe5a3e`):** comparador com aritmética exata e critérios fixados antes de medir. b fechado; c e d abertos com lote de correção proposto (ver `task.md`, LEIAME).
 - **Gestos de canvas:** `pointercancel` desfaz o arrasto; contextmenu, cor e alfa no meio do arrasto o confirmam; `pointerdown` com arrasto ativo é ignorado.
 
 ## Relations
