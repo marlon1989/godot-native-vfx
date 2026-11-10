@@ -32,12 +32,13 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 ## Sessões (`sessions/`)
 - **Sessões anteriores (Fases 0–6H, Lotes B–K, G0–G5, F1–F4, S1, E1, M1, C2, N1, I1, 3a, 3b, AoE-F1, rev5, A1, A2 e MF1 em `.ai/sessions/`):** ver `sessions/README.md` e `concepts/historico-e-decisoes.md`; abra o arquivo da sessão (L2) antes de editar o subsistema.
-- [`sessions/2026-11-10-01-fidelidade-aoe-c-d-bb1.md`](.ai/sessions/2026-11-10-01-fidelidade-aoe-c-d-bb1.md) — **L0:** c/d do AoE remedidos; ImpactFlare achatado por draw_facing, BB1 descartado (muda Projectile); commit `739026b`.
-- [`sessions/2026-11-10-02-lote-tx1-textura-linear.md`](.ai/sessions/2026-11-10-02-lote-tx1-textura-linear.md) — **L0:** Lote TX1 em `6356686`: textura 3D filtrada em linear; ImpactParticles q40 0,825->1,001; ImpactFlare q40 0,834->0,865; portão 80/80.
-- [`sessions/2026-11-10-03-descarte-bb1-compact.md`](.ai/sessions/2026-11-10-03-descarte-bb1-compact.md) — **L0:** Compact após `dc2c6d2`: BB1 descartado pelo usuário; nenhum código do BB1 no repo; terminal_state completed.
-- [`sessions/2026-11-10-04-lote-1d-media-24-seeds.md`](.ai/sessions/2026-11-10-04-lote-1d-media-24-seeds.md) — **L0:** Lote 1.d em `83b75ca`: subitem d do AoE pela média de 24 seeds (aprovado: 2,94, 2,92, 2,25); portão 80/80, 1/1, check_rules 0.
-- [`sessions/2026-11-10-05-lote-s3-rastros-sparks.md`](.ai/sessions/2026-11-10-05-lote-s3-rastros-sparks.md) — **L0:** Lote S3 em `b4014b9`: rastros de Sparks com teste estrutural; oráculo estatístico Godot falhou SE.
-- [`sessions/2026-11-10-06-lote-s4-medicao-projectile.md`](.ai/sessions/2026-11-10-06-lote-s4-medicao-projectile.md) — **L0:** Lote S4: referência dos quatro prefabs Projectile em 96 seeds (SE <= 5%); comparador e teste no CTest; portão 82/82.
+- [`sessions/2026-11-10-01-fidelidade-aoe-c-d-bb1.md`](.ai/sessions/2026-11-10-01-fidelidade-aoe-c-d-bb1.md) — **L0:** AoE c/d remedidos; BB1 descartado.
+- [`sessions/2026-11-10-02-lote-tx1-textura-linear.md`](.ai/sessions/2026-11-10-02-lote-tx1-textura-linear.md) — **L0:** TX1 `6356686`: textura 3D linear; portão 80/80.
+- [`sessions/2026-11-10-03-descarte-bb1-compact.md`](.ai/sessions/2026-11-10-03-descarte-bb1-compact.md) — **L0:** Compact: BB1 descartado em `dc2c6d2`.
+- [`sessions/2026-11-10-04-lote-1d-media-24-seeds.md`](.ai/sessions/2026-11-10-04-lote-1d-media-24-seeds.md) — **L0:** AoE 1.d `83b75ca`: média de 24 seeds aprovada.
+- [`sessions/2026-11-10-05-lote-s3-rastros-sparks.md`](.ai/sessions/2026-11-10-05-lote-s3-rastros-sparks.md) — **L0:** S3 `b4014b9`: rastros Sparks com teste estrutural.
+- [`sessions/2026-11-10-06-lote-s4-medicao-projectile.md`](.ai/sessions/2026-11-10-06-lote-s4-medicao-projectile.md) — **L0:** S4 `fc21443`: referência Projectile em 96 seeds.
+- [`sessions/2026-11-10-07-compact-s4.md`](.ai/sessions/2026-11-10-07-compact-s4.md) — **L0:** Compact após S4: limite inclusivo de SE corrigido em `8b90f77`; paridade runtime Projectile pendente em 8/12 medidas.
 
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)

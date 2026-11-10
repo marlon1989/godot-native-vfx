@@ -243,6 +243,8 @@ Copia literal do task.md de e098926 (/reflect, Achado 0). Lotes fechados: ver ta
 - [x] Diagnóstico c/d e descarte do BB1 (`739026b`, `c4f840f`, `dc2c6d2`, `fba5572`) — ImpactFlare achata por `draw_facing` com up do mundo; BB1 descartado pelo usuário (muda Projectile01/02 sem referência Godot); código revertido — `.ai/sessions/2026-11-10-01-fidelidade-aoe-c-d-bb1.md` e `2026-11-10-03-descarte-bb1-compact.md`
 - [x] Lote TX1 (`6356686`, `162b78b`) — textura de partícula 3D em modo linear filtrada já em linear com mipmaps em gama; ImpactParticles q40 0,825 → 1,001, ImpactFlare q40 0,834 → 0,865; portão 80/80 — `.ai/sessions/2026-11-10-02-lote-tx1-textura-linear.md`
 - [x] Lote 1.d (`83b75ca`) — subitem d do AoE pela média de 24 seeds (100000k+7), diferença (2,94, 2,92, 2,25) ≤ 6, aprovado; portão 80/80 — `.ai/sessions/2026-11-10-04-lote-1d-media-24-seeds.md`
+- [x] Lote S3 (`b4014b9`) — rastros Sparks cobertos por teste estrutural; oráculo estatístico sem SE válido — `.ai/sessions/2026-11-10-05-lote-s3-rastros-sparks.md`
+- [x] Lote S4 (`fc21443`, ajuste `8b90f77`) — referência Projectile em 96 seeds; SE inclusivo de 5% corrigido; runtime fora da faixa em 8/12 medidas — `.ai/sessions/2026-11-10-06-lote-s4-medicao-projectile.md`
 
 ### Verbatim Residue anterior a TX1 e 1.d (retirado do task.md em 2026-11-10)
 - M1 (commit `7dded1f`): HASH tests/test_abertura.js d2dcbb3c9829a89153a870f7dacce8704ae2b454e48b3d3d92359b1072359107 (112 testes JS); RESULT (medido): desktop exit=0, web exit=0, check_rules "0 violações, 0 exceções usadas"; RED (reportado, checker): M1-b "pass 111 / fail 1" sem `selecionada = -1`, M1-c "pass 111 / fail 1" sem `limparHistorico()`, L3 vermelho sem `historico = novoHistorico();` em web/historico.js
