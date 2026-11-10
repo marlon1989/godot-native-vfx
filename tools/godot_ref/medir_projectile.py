@@ -22,6 +22,13 @@ SEEDS = tuple(100000 * k + 7 for k in range(1, 97))
 SE_MAX = 0.05
 
 
+def se_within_limit(values):
+    n = len(values)
+    total = sum(values)
+    squares = sum(value * value for value in values)
+    return total > 0 and 400 * (n * squares - total * total) <= (n - 1) * total * total
+
+
 def area(path):
     with Image.open(path) as image:
         if image.size != (640, 360):
@@ -42,7 +49,7 @@ def measure(root, prefab, frame):
 def main(root, output=None):
     rows = [measure(root, prefab, frame) for prefab in PREFABS for frame in FRAMES]
     bad = [(row["prefab"], row["quadro"]) for row in rows
-           if not math.isfinite(row["se_rel"]) or row["se_rel"] > SE_MAX]
+           if not se_within_limit(row["areas"])]
     if bad:
         raise SystemExit(f"FAIL pre-condicao SE relativo Godot > 5%: {bad}; referencia nao gravada")
     if output is None:

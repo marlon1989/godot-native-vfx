@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "godot_ref"))
 import comparar_projectile as comparator
+import medir_projectile as measure
 
 NAMES = ("vfx_Projectile01_Impact", "vfx_Projectile01_Muzzle",
          "vfx_Projectile02_Impact", "vfx_Projectile02_Muzzle")
@@ -87,6 +88,19 @@ class ComparatorTest(unittest.TestCase):
         code, output = self.run_comparator()
         self.assertEqual(code, 1)
         self.assertIn("SE Godot > 5%", output)
+
+    def test_exact_se_boundary(self):
+        for last, should_pass in ((345, True), (346, False)):
+            with self.subTest(last=last):
+                values = [57] * 95 + [last]
+                row = self.reference["medidas"][0]
+                row["areas"] = values
+                row["media"], row["se_rel"] = comparator.stats(values)
+                for runtime_row in self.rows:
+                    if runtime_row[0] == NAMES[0]:
+                        runtime_row[2] = 60
+                self.assertEqual(self.run_comparator()[0], 0 if should_pass else 1)
+                self.assertEqual(measure.se_within_limit(values), should_pass)
 
     def test_nonfinite_summary_fails(self):
         self.reference["medidas"][0]["media"] = float("nan")

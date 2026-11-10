@@ -24,6 +24,13 @@ def stats(values):
     return mean, se
 
 
+def se_within_limit(values):
+    n = len(values)
+    total = sum(values)
+    squares = sum(value * value for value in values)
+    return total > 0 and 400 * (n * squares - total * total) <= (n - 1) * total * total
+
+
 def near(value, expected):
     return type(value) in (int, float) and math.isfinite(value) and abs(value - expected) <= 1e-9
 
@@ -40,7 +47,7 @@ def check_row(row):
     if any(type(value) is not int or value < 0 or value > 230400 for value in values):
         raise ValueError(f"area invalida: {key}")
     mean, se = stats(values)
-    if not math.isfinite(se) or se > 0.05:
+    if not se_within_limit(values):
         raise ValueError(f"SE Godot > 5%: {key} {se:.3%}")
     if not near(row.get("media"), mean):
         raise ValueError(f"media da fixture inconsistente: {key}")
