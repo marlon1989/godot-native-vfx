@@ -154,3 +154,38 @@ saida <raiz>/<camada>_<s> e execute:
 Depois apague os tres arquivos copiados, confira git status sprites/demo limpo e rode:
   python tools/godot_ref/medir_sparks.py <raiz>
 As 96 pastas de capturas desta sessao estao em %LOCALAPPDATA%/Temp/godot-vfx-s3-20261110 (fora do repo).
+
+Lote S4 (2026-11-10), referencia dos quatro prefabs vfx_Projectile01/02_Impact/Muzzle. Contrato inicial aprovado:
+Godot 4.7.2, 640x360, 60 fps, q3/8/15, 48 seeds 100000 k + 7, mascara 299R+587G+114B >= 84912, area media;
+pre-condicao SE relativo da area Godot <= 5% e razao runtime/Godot em [0,85,1,15]. O runner RunProjectile.gd mantem a
+camera e o glow da cena, usa fundo (24,24,32), remove geometria visivel, liga apenas um prefab e fixa a seed em todos
+os GPUParticles3D filhos. As camadas Impact/Muzzle importadas nao usam colisao nem trail3d.
+Preparo: copie tools/godot_ref/RunProjectile.gd, RunProjectile.tscn e override.cfg para uma copia limpa de sprites/demo
+(sem .godot); importe com Godot_v4.7.2-stable_win64_console.exe --headless --path <copia> --import. Para cada prefab e seed,
+crie primeiro a pasta absoluta <raiz>/<prefab>_<seed> e execute:
+  Godot_v4.7.2-stable_win64_console.exe --path <copia> --resolution 640x360 --fixed-fps 60 --quit-after 17 \
+    --write-movie <pasta_absoluta>/f.png res://RunProjectile.tscn -- <prefab> <seed>
+Depois rode python tools/godot_ref/medir_projectile.py <raiz>. Duas copias limpas importadas separadamente deram os
+mesmos hashes nos 12 PNGs da seed 100007 (quatro prefabs x tres quadros). O projeto ja usado, com cache .godot antigo,
+produziu imagens diferentes em alguns quadros; por isso a referencia deve vir de copia limpa.
+Na amostra inicial de 48 seeds, 10/12 medidas passaram a pre-condicao. Falharam Projectile01_Impact q15 (SE 5,274%) e
+Projectile02_Impact q8 (SE 5,744%). Nenhum projectile.json foi gravado nessa etapa. Diagnostico do runtime, mesma amostra: as razoes
+de area nossa/Godot dos Impact nos q3/8/15 foram 2,259/1,830/10,558 (01) e 4,749/5,396/24,270 (02); Muzzle 01
+0,835/0,761/1,052 e Muzzle 02 0,910/0,938/0,927. Experimento
+temporario com culling do material padrao reduziu o anel extra de Impact01 q15 (2060 para 206 px; Godot 173), mas nao
+resolveu os demais quadros; a mudanca em src/vfx_material3d.c foi revertida.
+A revisao para 96 seeds (k=1..96) foi aprovada pelo usuario depois da falha estatistica de 48; quadros, limiar,
+SE maximo e tolerancia permaneceram iguais. As 12 medidas agora cumprem SE <= 5% e nao tem mascara vazia. Os dois
+casos antes invalidos ficaram em 3,982% (Impact01 q15) e 4,169% (Impact02 q8). A referencia independente esta em
+tests/fixtures/godot_ref/projectile.json. O script de geracao exige VFX_UPDATE_BASELINE=1 e nao grava se o SE falhar.
+As 384 capturas de 17 quadros estao em %LOCALAPPDATA%/Temp/godot-vfx-s4-20261110/clean (fora do repo). O runner foi
+refatorado depois da primeira serie; os 36 PNGs de controle das seeds 100007, 4800007 e 9600007 com a versao
+refatorada foram byte-identicos aos anteriores.
+Para comparar nosso runtime com a referencia, na raiz do repo:
+  build/desktop/medir_projectile_runtime.exe 1 96 > <runtime96.csv>
+  python tools/godot_ref/comparar_projectile.py tests/fixtures/godot_ref/projectile.json <runtime96.csv>
+O comparador valida metadados, 96 seeds e areas por quadro, recalcula o SE do Godot e exige razao em [0,85,1,15].
+Na arvore S4 sem mudanca de src/, ele sai com codigo 1: 8/12 medidas fora do intervalo. Razoes q3/8/15:
+Impact01 2,290/1,839/10,742; Muzzle01 0,841/0,746/1,052; Impact02 4,928/5,407/25,053;
+Muzzle02 0,909/0,945/0,929. A correcao de paridade e lote posterior; o comparador e diagnostico fora do CTest.
+Os testes de validacao do comparador (amostra completa, duplicata, SE, razao e NaN) entram no CTest.
