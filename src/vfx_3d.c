@@ -2,7 +2,9 @@
  * Sem billboard, a quad fica no plano da base do transform; com billboard, gira para a câmera. Sem escrita de
  * profundidade. Shader, samplers e culling ficam em vfx_material3d.c. */
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "vfx_3d.h"
 #include "vfx_layer.h"
@@ -14,10 +16,11 @@
 #define TEX3D_PATH 128
 #define DEG (3.14159265f / 180.0f)
 
-/* Modo de carga: partícula (clamp), rastro (repete, para a rolagem) e rastro com use_red_as_alpha. */
-enum { TEX_PLAIN, TEX_TRAIL, TEX_TRAIL_RED };
+/* Modo de carga: partícula (clamp), rastro (repete, para a rolagem), rastro com use_red_as_alpha e partícula em linear
+ * (material padrão em color_space linear). */
+enum { TEX_PLAIN, TEX_TRAIL, TEX_TRAIL_RED, TEX_LINEAR };
 
-/* Cache de texturas 3D por chave: o nome, e nas variantes do rastro, o nome com o modo. */
+/* Cache de texturas 3D por chave: o nome, e nas variantes (rastro e linear), o nome com o modo. */
 static struct { char name[VFX_NAME_LEN + 2]; Texture2D tex; } tex3d[TEX3D_MAX];
 static int tex3d_count;
 
@@ -41,6 +44,87 @@ static void red_as_alpha(Image *img)
     for (int i = 0; i < img->width * img->height; i++) px[i] = (Color){255, 255, 255, px[i].r};
 }
 
+/* Próximo nível do mipmap de um RGBA8: média simples 2x2 dos bytes dos 4 canais, arredondada, como o Godot (sem ponderar
+ * pelo alfa). Lado ímpar descarta a última coluna (ou linha); lado 1 repete o texel. */
+static void mip_down(const unsigned char *s, int w, int h, unsigned char *d)
+{
+    int nw = w > 1 ? w / 2 : 1, nh = h > 1 ? h / 2 : 1;
+    for (int i = 0; i < nw * nh * 4; i++) {
+        int c = i % 4, x = 2 * ((i / 4) % nw), y = 2 * ((i / 4) / nw);
+        int x1 = x + 1 < w ? x + 1 : x, y1 = y + 1 < h ? y + 1 : y;
+        int sum = s[(y * w + x) * 4 + c] + s[(y * w + x1) * 4 + c] + s[(y1 * w + x) * 4 + c] + s[(y1 * w + x1) * 4 + c];
+        d[i] = (unsigned char)((sum + 2) / 4);
+    }
+}
+
+/* Níveis de um mipmap completo (até 1x1, o corte do rlLoadTexture) e o total de texels, um nível depois do outro. */
+static int mip_chain(int w, int h, int *texels)
+{
+    int n = 1;
+    *texels = w * h;
+    while (w > 1 || h > 1) {
+        w = w > 1 ? w / 2 : 1;
+        h = h > 1 ? h / 2 : 1;
+        *texels += w * h;
+        n++;
+    }
+    return n;
+}
+
+/* Preenche os níveis 1.. do mipmap em out, que já traz o nível 0 (bytes em gama). */
+static void mip_fill(unsigned char *out, int w, int h)
+{
+    unsigned char *cur = out;
+    while (w > 1 || h > 1) {
+        unsigned char *next = cur + (size_t)w * h * 4;
+        mip_down(cur, w, h, next);
+        w = w > 1 ? w / 2 : 1;
+        h = h > 1 ? h / 2 : 1;
+        cur = next;
+    }
+}
+
+/* Float em [0, 1] para meio float (binário16), arredondado. Só normais: o menor valor positivo daqui é s2l(1/255) = 3e-4. */
+static uint16_t half_of(float x)
+{
+    uint32_t u;
+    if (x <= 0.0f) return 0;
+    memcpy(&u, &x, sizeof u);
+    return (uint16_t)((u - 0x38000000u + 0x1000u) >> 13);
+}
+
+/* Texels RGBA8 em gama para meio float: rgb em linear (s2l, C-H1-01), alfa = byte / 255 sem conversão. */
+static void to_linear_half(const unsigned char *src, int texels, uint16_t *dst)
+{
+    uint16_t lut[256];
+    for (int b = 0; b < 256; b++) {
+        float x = b / 255.0f;
+        lut[b] = half_of(x < 0.04045f ? x / 12.92f : powf((x + 0.055f) / 1.055f, 2.4f));
+    }
+    for (int i = 0; i < texels * 4; i++) dst[i] = i % 4 == 3 ? half_of(src[i] / 255.0f) : lut[src[i]];
+}
+
+/* Textura de partícula em linear, como a sRGB do Godot: a GPU filtra já em linear. Os mipmaps saem na CPU por média
+ * simples dos bytes em gama (mip_down) e só depois cada nível vai a linear. Meio float (RGBA16F): filtrável no núcleo do
+ * WebGL2, ao contrário do RGBA32F (OES_texture_float_linear). Não usa glGenerateMipmap. A imagem é RGBA8. */
+static Texture2D load_linear(const Image *img)
+{
+    int texels, n = mip_chain(img->width, img->height, &texels);
+    unsigned char *bytes = malloc((size_t)texels * 4);
+    uint16_t *half = malloc((size_t)texels * 8);
+    Texture2D tex = {0};
+    if (bytes && half) {
+        Image mips = {half, img->width, img->height, n, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16};
+        memcpy(bytes, img->data, (size_t)img->width * img->height * 4);
+        mip_fill(bytes, img->width, img->height);
+        to_linear_half(bytes, texels, half);
+        tex = LoadTextureFromImage(mips);
+    }
+    free(bytes);
+    free(half);
+    return tex;
+}
+
 /* Carrega sprites/<name> reduzido. Arquivo ausente = id 0. Rastro: repete (a rolagem sai de 0..1). */
 static Texture2D load_3d(const char *name, int mode)
 {
@@ -52,12 +136,12 @@ static Texture2D load_3d(const char *name, int mode)
     if (!img.data) return (Texture2D){0};
     fit_side(img.width, img.height, &w, &h);
     if (w != img.width || h != img.height) ImageResize(&img, w, h);
-    if (mode == TEX_TRAIL_RED) {
-        ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
-        red_as_alpha(&img);
-    }
-    Texture2D tex = LoadTextureFromImage(img);
-    if (mode == TEX_PLAIN) {
+    if (mode == TEX_TRAIL_RED || mode == TEX_LINEAR) ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    if (mode == TEX_TRAIL_RED) red_as_alpha(&img);
+    Texture2D tex = mode == TEX_LINEAR ? load_linear(&img) : LoadTextureFromImage(img);
+    if (mode == TEX_LINEAR) {
+        SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR); /* a cadeia de mipmaps já foi enviada */
+    } else if (mode == TEX_PLAIN) {
         GenTextureMipmaps(&tex); /* partícula: o Godot gera mipmaps (Beam01.png.import) e filtra em trilinear */
         SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR);
     } else {
@@ -81,12 +165,17 @@ static Texture2D cached(const char *key, const char *name, int mode)
 
 Texture2D vfx_3d_texture(const char *name) { return cached(name, name, TEX_PLAIN); }
 
-Texture2D vfx_3d_trail_texture(const char *name, int red_alpha)
+/* Variante do rastro ou linear: o cache a guarda sob "nome#modo", à parte da textura de uniform (nome puro). */
+static Texture2D variant(const char *name, int mode)
 {
     char key[VFX_NAME_LEN + 2];
-    int mode = red_alpha ? TEX_TRAIL_RED : TEX_TRAIL;
     snprintf(key, sizeof key, "%s#%d", name, mode);
     return cached(key, name, mode);
+}
+
+Texture2D vfx_3d_trail_texture(const char *name, int red_alpha)
+{
+    return variant(name, red_alpha ? TEX_TRAIL_RED : TEX_TRAIL);
 }
 
 void vfx_3d_free_textures(void)
@@ -99,10 +188,19 @@ void vfx_3d_free_textures(void)
 /* Textura e retângulo de uma camada: a textura inteira; sem textura, o branco 1x1 (UV de 0 a 1 no quad, como o Godot). */
 typedef struct { Texture2D tex; Rectangle src; } Sprite3d;
 
+/* Textura da camada. O material padrão em linear (sem shader do usuário) filtra a textura já em linear (TEX_LINEAR) e o
+ * shader não converte; srgb e shader do usuário seguem com a RGBA8 em gama de vfx_3d_texture. */
+static Texture2D layer_texture(const VfxParticles3d *c)
+{
+    if (c->texture[0] == '\0') return vfx_mat3d_white();
+    if (vfx_mat3d_linear() && c->shader.shader[0] == '\0') return variant(c->texture, TEX_LINEAR);
+    return vfx_3d_texture(c->texture);
+}
+
 static Sprite3d sprite_of(const VfxParticles3d *c)
 {
     Sprite3d s;
-    s.tex = c->texture[0] ? vfx_3d_texture(c->texture) : vfx_mat3d_white();
+    s.tex = layer_texture(c);
     s.src = (Rectangle){0, 0, (float)s.tex.width, (float)s.tex.height};
     return s;
 }

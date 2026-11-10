@@ -26,13 +26,15 @@ static const char *HDR_SRC =
 #define HDR_LIN_SLOT "__vfx_hdr_lin" /* o mesmo material em linear (H1): outro fonte, mesmo papel */
 /* Linear (H3, C-H3-04): o tint é u_hdr (cor-base, s2l da cor da camada) × colDiffuse × fragColor (rampa no vértice). Com
  * vertex_srgb (u_vtx), a 2a conversão entra e o tint tem teto VFX_TINT_MAX = 65504, o máximo do half float (C-H3-07:
- * s2l(131,4) = 107 061 > 65504, que o half float não guarda). O albedo (textura sRGB) vai para linear. O alfa nunca converte. */
+ * s2l(131,4) = 107 061 > 65504, que o half float não guarda). O albedo já chega em linear: a textura da partícula é RGBA16F
+ * em linear (TEX_LINEAR em vfx_3d.c, filtrada em linear como a sRGB do Godot), por isso sem s2l aqui e com sampler highp
+ * (o padrão do sampler em GLSL ES é lowp, que não guarda o linear escuro). O alfa nunca converte. */
 static const char *HDR_LIN_SRC =
 "precision highp float;\n"
 "in vec2 fragTexCoord;\n"
 "in vec4 fragColor;\n"
 "out vec4 finalColor;\n"
-"uniform sampler2D texture0;\n"
+"uniform highp sampler2D texture0;\n"
 "uniform vec4 colDiffuse;\n"
 "uniform float u_vtx;\n"
 "uniform vec3 u_hdr;\n"
@@ -46,7 +48,7 @@ static const char *HDR_LIN_SRC =
 "  vec4 tx = texture(texture0, fragTexCoord);\n"
 "  vec3 tint = u_hdr * colDiffuse.rgb * fragColor.rgb;\n"
 "  if (u_vtx > 0.5) tint = min(s2l(tint), vec3(VFX_TINT_MAX));\n"
-"  finalColor = vec4(s2l(tx.rgb) * tint, tx.a * colDiffuse.a * fragColor.a);\n"
+"  finalColor = vec4(tx.rgb * tint, tx.a * colDiffuse.a * fragColor.a);\n"
 "}\n";
 static int linear_mode; /* 1 = a camada em color_space linear (vfx_mat3d_set_linear) */
 
