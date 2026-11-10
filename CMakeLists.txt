@@ -107,6 +107,13 @@ add_test(NAME serve_watcher COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/te
 add_test(NAME check_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_check_rules.py)
 add_test(NAME exports COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_exports.py)
 add_test(NAME git_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_git_check.py)
+add_test(NAME comparar_aoe COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_comparar_aoe.py)
+
+# Harness do oráculo Godot (MF1): grava os quadros do AoE01 para tools/godot_ref/comparar_aoe.py. Não é teste.
+add_executable(dump_aoe tools/godot_ref/dump_aoe.c)
+target_include_directories(dump_aoe PRIVATE tests)
+target_link_libraries(dump_aoe PRIVATE stage vfxcore)
+target_compile_options(dump_aoe PRIVATE ${VFX_WARNINGS})
 
 # Auxiliar dos testes JS: o parser C real valida o que a página gera.
 add_executable(parse_check tests/parse_check.c)

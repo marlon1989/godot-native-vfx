@@ -79,3 +79,14 @@ Revisão 2 (2026-11-07), fixada antes de remedir o nosso lado: o critério do te
 como informação (dá 2,0 tanto para traço de 1 px quanto de 2 px). Ruído do Godot entre duas execuções
 [measured 2026-11-07]: 0% em A e na largura (os PNGs dos quadros 25 e 33 saíam idênticos byte a byte, pela seed
 fixa). Revisão 1: o critério era a largura, com 20% de tolerância.
+
+Lote MF1 (2026-11-09), medição sem alterar src/: comparar_aoe.py contra o Godot 4.7.2 sem cenário. Captura do Godot:
+RunRef.gd, RunRef.tscn e override.cfg copiados para sprites/demo, Godot_v4.7.2-stable_win64_console.exe --path sprites/demo
+--fixed-fps 60 --quit-after <quadro+5> --write-movie <pasta>/f.png res://RunRef.tscn -- AoE01 <camada> <seed>; nosso lado:
+build/desktop/dump_aoe.exe <camada> <seed> <q0> <q1> <pasta>. Depois apagados os três arquivos copiados.
+Medição [measured 2026-11-09]: b Cylinder q27/q28/q29 (24 seeds): razões 0,997 / 1,010 / 0,992, aprovado (nossa área
+constante nas seeds, SE nosso 0). c ImpactFlare q35 0,870 aprovado; q40 0,834 FALHA; q45 não mensurável (média zero
+dos dois lados). ImpactParticles q35 0,937 aprovado; q40 0,825 FALHA; q45 0,956 aprovado. ShockwaveGround q35 0,879,
+q40 0,979, q45 0,988, aprovados. d AoE01 seed 1 q45: cor nossa (91,127,164), Godot (77,77,77), diferença (14,50,87)
+FALHA (tolerância 6). Veredito: b dentro do critério; c e d fora, viram lotes de correção propostos (sem código aqui).
+Não investigado: se o recorte de cor do lado Godot mede o que deveria em d.
