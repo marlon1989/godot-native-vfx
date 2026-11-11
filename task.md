@@ -30,7 +30,7 @@ Linearização de trail3d concluída (commit 65a34a2): emissão em linear via s2
    - [x] [measured] **Barra da timeline em end:** inspeção visual concluída via browser subagent; barras com `end` respeitam a régua com alinhamento exato de pixel (ex: `end=6` em `162.89px`) e sem overflow de layout.
    - [x] [measured] **Linearização trail3d:** rampa e textura operando em espaço linear com compose pós-draw validado no portão.
    - [x] [measured] **Grafo de conhecimento (`graphify`):** índice `graphify-out/` atualizado a partir do commit `c4d401d` (2.837 nós, 7.801 arestas, 154 comunidades, 0 tokens).
-   - `strip`: monitoramento de estabilidade (0 falhas em ~410 rodadas; S2 aguarda evidência).
+   - [x] [measured] **Estabilidade do strip:** 0 falhas em >440 rodadas acumuladas (incluindo bateria de 31 testes hoje com 15 instâncias concorrentes na GPU); diagnóstico ativo em `tests/test_strip.c`, sem reprodução de divergência.
 
 ## 3. Portão e regras
 
