@@ -6,7 +6,7 @@ from_agent: coordinator (Antigravity)
 to_agent: next-maker
 updated_at: 2026-11-11
 claim_policy: offer_not_claim
-last_commit: 2ab6621
+last_commit: c68a24e
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -46,6 +46,7 @@ Paridade total do Projectile alcançada (12/12 medidas em [0,85, 1,15]); amostra
 
 <verbatim_residue>
 - Projectile 12/12 2ab6621: [measured] 12/12 em [0,85, 1,15], CMake desktop 84/84, web 1/1, python tools/check_rules.py 0 violações. Todos exit 0.
+- Comandos: `cmake --build build/desktop`; `ctest --test-dir build/desktop -R "glow_levels|linear_parse|seed3d|draw3d" --output-on-failure`; `build/desktop/medir_projectile_runtime.exe 1 96`; `python tools/godot_ref/comparar_projectile.py tests/fixtures/godot_ref/projectile.json runtime96.csv`; `ctest --test-dir build/desktop --output-on-failure`; `ctest --test-dir build/web --output-on-failure`; `python tools/check_rules.py`.
 - Projectile 10/12 3825587: [measured] 10/12 em [0,85, 1,15], CMake desktop 84/84, web 1/1, python tools/check_rules.py 0 violações. Todos exit 0.
 - Projectile parcial 2a01192: [measured] 6/12 em [0,85, 1,15], CMake desktop 83/83, web 1/1, python tools/check_rules.py 0 violações. Todos exit 0.
 - K2: [measured] mutantes M1-M4 de `vfx_material3d.c` mortos pela suíte linear (M1/M3 só por `linear_color`), CMake desktop 82/82, web 1/1, `python tools/check_rules.py` 0 violações. Todos exit 0.

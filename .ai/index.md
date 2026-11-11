@@ -43,6 +43,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`sessions/2026-11-10-09-lote-r1-harness-fila.md`](.ai/sessions/2026-11-10-09-lote-r1-harness-fila.md) — **L0:** R1 `d1fc964`: harness compartilhado extraído e testes de fila reduzidos.
 - [`sessions/2026-11-10-10-lote-k2-lows-linear-hdr.md`](.ai/sessions/2026-11-10-10-lote-k2-lows-linear-hdr.md) — **L0:** K2 `e174ff8`: checks LOW redundantes removidos; quatro mutantes seguem mortos.
 - [`sessions/2026-11-11-01-compact-k2.md`](.ai/sessions/2026-11-11-01-compact-k2.md) — **L0:** Compact pós-K2: workstream terminal consolidada e próximo candidato Projectile preservado.
+- [sessions/2026-11-11-02-compact-projectile-12-12.md](.ai/sessions/2026-11-11-02-compact-projectile-12-12.md) — **L0:** Projectile 12/12 consolidado; 96 seeds, desktop 84/84, web 1/1 e regras 0.
 
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
