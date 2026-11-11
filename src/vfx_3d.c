@@ -15,9 +15,8 @@
 #define TEX3D_PATH 128
 #define DEG (3.14159265f / 180.0f)
 
-/* Modo de carga: partícula (clamp), rastro (repete, para a rolagem), rastro com use_red_as_alpha e partícula em linear
- * (material padrão em color_space linear). */
-enum { TEX_PLAIN, TEX_TRAIL, TEX_TRAIL_RED, TEX_LINEAR };
+/* Modo de carga: partícula (clamp), rastro (repete, para a rolagem), use_red_as_alpha e variantes lineares. */
+enum { TEX_PLAIN, TEX_TRAIL, TEX_TRAIL_RED, TEX_LINEAR, TEX_TRAIL_LINEAR, TEX_TRAIL_RED_LINEAR };
 
 /* Cache de texturas 3D por chave: o nome, e nas variantes (rastro e linear), o nome com o modo. */
 static struct { char name[VFX_NAME_LEN + 2]; Texture2D tex; } tex3d[TEX3D_MAX];
@@ -47,21 +46,24 @@ static Texture2D load_3d(const char *name, int mode)
 {
     char file[TEX3D_PATH];
     Image img;
-    int w, h;
+    int w, h, linear = mode >= TEX_LINEAR;
+    int trail = mode != TEX_PLAIN && mode != TEX_LINEAR;
+    int red = mode == TEX_TRAIL_RED || mode == TEX_TRAIL_RED_LINEAR;
     snprintf(file, sizeof file, "sprites/%s", name);
     img = LoadImage(file);
     if (!img.data) return (Texture2D){0};
     fit_side(img.width, img.height, &w, &h);
     if (w != img.width || h != img.height) ImageResize(&img, w, h);
-    if (mode == TEX_TRAIL_RED || mode == TEX_LINEAR) ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
-    if (mode == TEX_TRAIL_RED) red_as_alpha(&img);
-    Texture2D tex = mode == TEX_LINEAR ? vfx_texture_linear(&img, file) : LoadTextureFromImage(img);
-    if (mode == TEX_LINEAR) {
+    if (red || linear) ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    if (red) red_as_alpha(&img);
+    Texture2D tex = linear ? vfx_texture_linear(&img, file) : LoadTextureFromImage(img);
+    if (linear && !trail) {
         SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR); /* a cadeia de mipmaps já foi enviada */
     } else if (mode == TEX_PLAIN) {
         GenTextureMipmaps(&tex); /* partícula: o Godot gera mipmaps (Beam01.png.import) e filtra em trilinear */
         SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR);
     } else {
+        tex.mipmaps = 1;
         SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR); /* rastro: sem mipmap, repete (a rolagem sai de 0..1) */
         SetTextureWrap(tex, TEXTURE_WRAP_REPEAT);
     }
@@ -92,6 +94,7 @@ static Texture2D variant(const char *name, int mode)
 
 Texture2D vfx_3d_trail_texture(const char *name, int red_alpha)
 {
+    if (vfx_mat3d_linear()) return variant(name, red_alpha ? TEX_TRAIL_RED_LINEAR : TEX_TRAIL_LINEAR);
     return variant(name, red_alpha ? TEX_TRAIL_RED : TEX_TRAIL);
 }
 
@@ -372,7 +375,6 @@ static void draw_trails(const VfxEffect *e, const VfxTrailSim3d *trails, Camera3
 {
     for (int i = 0; i < e->layer_count; i++) {
         if (e->layers[i].type != VFX_LAYER_TRAIL3D || !vfx_layer_live(&e->layers[i], frame)) continue;
-        /* shortcut: trail3d fora do H3 (dupla conversão não aplicada); corrigir junto ao gate do Projectile. */
         vfx_trail3d_draw(&e->layers[i].as.trail3d, &trails[i], cam, frame - e->layers[i].start);
     }
 }

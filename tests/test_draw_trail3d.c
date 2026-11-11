@@ -59,15 +59,18 @@ static Vector2 projetar(Camera3D cam, Vector3 p) { return GetWorldToScreenEx(p, 
 /* Cor do pixel (x, y) (origem no canto de cima) do quadro atual, desenhado sobre o fundo dado. */
 static Color quadro_sobre(Color fundo, int x, int y)
 {
-    RenderTexture2D rt = LoadRenderTexture(WIDTH, HEIGHT);
-    BeginTextureMode(rt);
+    RenderTexture2D scene = LoadRenderTextureEx(WIDTH, HEIGHT, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16);
+    RenderTexture2D out = LoadRenderTexture(WIDTH, HEIGHT);
+    BeginTextureMode(scene);
     ClearBackground(fundo);
-    vfx_draw(rt.texture, WIDTH, HEIGHT);
+    vfx_draw(scene.texture, WIDTH, HEIGHT);
     EndTextureMode();
-    Image img = LoadImageFromTexture(rt.texture);
+    vfx_post_draw(scene, out);
+    Image img = LoadImageFromTexture(out.texture);
     Color c = GetImageColor(img, x, HEIGHT - 1 - y); /* a imagem de uma render texture vem de cabeça para baixo */
     UnloadImage(img);
-    UnloadRenderTexture(rt);
+    UnloadRenderTexture(scene);
+    UnloadRenderTexture(out);
     return c;
 }
 
@@ -218,6 +221,24 @@ static int test_mistura_alfa(void)
     return ok & ck(c.r >= 175 && c.r <= 181 && c.g >= 175 && c.g <= 181, "blend mix: ≈ 178 sobre o cinza (aditivo daria 228)");
 }
 
+/* Em linear, rampa e textura entram em sRGB e precisam chegar ao compose já linearizadas. */
+static int test_linear(void)
+{
+    Color c;
+    int ok = ck(load_cena("\"color_space\":\"linear\",", TRAIL ",\"color_ramp\":[[0,\"#808080\"],[1,\"#808080\"]]"),
+                "carregar trail linear com rampa cinza");
+    vfx_seek(20);
+    c = pixel_de((Vector3){1, 0, 0});
+    ok &= ck(c.r >= 126 && c.r <= 130 && c.g >= 126 && c.g <= 130 && c.b >= 126 && c.b <= 130,
+             "linear: rampa #808080 volta a ≈ 128 após compose");
+    ok &= ck(load_cena("\"color_space\":\"linear\",", TRAIL ",\"texture\":\"teste7e_meio.png\""),
+             "carregar trail linear com textura meia vermelha");
+    vfx_seek(20);
+    c = pixel_de((Vector3){1, 0, 0});
+    return ok & ck(c.r >= 126 && c.r <= 130 && c.g <= 2 && c.b <= 2,
+                   "linear: textura R = 128 volta a ≈ 128 após compose");
+}
+
 /* Largura do billboard: com a base identidade, a meia largura é |h| = 1, então z = 0,8 está dentro da fita e z = 1,4
  * fora. Câmera quase de cima, como no teste do billboard. */
 static int test_largura_do_billboard(void)
@@ -244,6 +265,7 @@ int main(void)
     ok &= test_alfa_do_vermelho();
     ok &= test_sinal_do_scroll_x();
     ok &= test_mistura_alfa();
+    ok &= test_linear();
     ok &= test_largura_do_billboard();
     apagar_texturas();
     CloseWindow();
