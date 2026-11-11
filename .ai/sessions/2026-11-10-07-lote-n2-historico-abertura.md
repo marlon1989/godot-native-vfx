@@ -23,3 +23,9 @@ A primeira guarda descartava a pendência também no Desfazer explícito. O prim
 - [measured] `cmake --workflow --preset desktop`: 82/82, exit 0.
 - [measured] `cmake --workflow --preset web`: 1/1 (`wasm_paridade`), exit 0.
 - [measured] `python tools/check_rules.py`: 0 violações, 0 exceções usadas, exit 0.
+
+## Ajuste autorizado no Desfazer
+
+- `rota: js`. `andarAgora` passa o documento e o efeito do snapshot anterior quando há uma abertura da geração atual em voo. O fechamento automático usa o documento atual. O caminho depende do alvo escolhido pelo histórico, sem inspecionar os argumentos do callback da fila.
+- [measured] T-N2-3 isolado em `tests/test_fila_painel.js`: exit 1 na base, `AssertionError [ERR_ASSERTION]: o desfazer supera o abrir` (actual `b.json`, esperado `a.json`). O teste segura os dois quadros após montar o painel de `b` e confere o efeito de `a` e a seed no refazer.
+- [measured] Suítes JS de abertura, painel, edição viva, histórico e fila: 79/79, exit 0. Portão após o ajuste: desktop 82/82, web 1/1 e `check_rules` com 0 violações e 0 exceções usadas, todos exit 0.

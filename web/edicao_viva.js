@@ -17,13 +17,13 @@ function antesDaEdicaoViva() {
 }
 
 function fecharEdicaoViva() {
+  fecharEdicaoVivaDoDocumento(documento, efeitoDoPainel || efeito);
+}
+
+function fecharEdicaoVivaDoDocumento(doc, atual) {
   clearTimeout(fechamento);
   fechamento = null;
-  // O .then de fecharNaFila passa um argumento. Só o Desfazer direto pode fechar a viva do painel de antes.
-  var desfazendo = arguments.length === 0 && ocupadoHistorico && emAbertura &&
-    emAbertura.minha === geracao && emAbertura.efeito === efeitoDoPainel;
-  var doc = desfazendo ? emAbertura.documento : documento;
-  if (pendente !== null && documentoDaViva === doc && pendente !== JSON.stringify(efeitoDoPainel || efeito)) {
+  if (pendente !== null && documentoDaViva === doc && pendente !== JSON.stringify(atual)) {
     empilharEstado(historico, pendente);
   }
   pendente = null;
