@@ -52,11 +52,11 @@ function Invoke-Agent {
         Write-Host "[dispatch] Executando Claude Code CLI (modelo: $claudeModel, esforço: $claudeEffort)..." -ForegroundColor Green
 
         if ($DryRun) {
-            Write-Host "DRY-RUN: `"`" | claude --model $claudeModel --effort $claudeEffort -p `"...`" --dangerously-skip-permissions"
+            Write-Host "DRY-RUN: `$TaskText | claude --model $claudeModel --effort $claudeEffort -p - --dangerously-skip-permissions"
             return @{ ExitCode = 0; Output = "DRY-RUN SUCCESS"; RateLimited = $false }
         }
 
-        $rawOutput = "" | claude --model $claudeModel --effort $claudeEffort -p $TaskText --dangerously-skip-permissions 2>&1
+        $rawOutput = $TaskText | claude --model $claudeModel --effort $claudeEffort -p - --dangerously-skip-permissions 2>&1
         $exitCode = $LASTEXITCODE
         $outStr = ($rawOutput | Out-String).Trim()
 
