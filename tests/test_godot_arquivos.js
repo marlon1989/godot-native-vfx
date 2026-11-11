@@ -10,6 +10,11 @@ const { camada, efeito } = require("./godot_import_util.js");
 
 // Arquivos reais de sprites/demo.
 
+test("a curva de escala do Impact02 preserva o pico entre os passos da grade uniforme", () => {
+  const p = camada(efeito("Prefabs/vfx_Projectile02_Impact.tscn"), "ImpactParticlesBright1");
+  assert.ok(p.scale.curve.some(([t, v]) => Math.abs(t - 0.102439) < 0.001 && v === 1));
+});
+
 test("AoE01: 11 camadas na ordem do arquivo; atrasos dos delays; duração pela camada mais longa", () => {
   const e = efeito("Prefabs/AoE01.tscn", "AoE01");
   assert.deepEqual(e.layers.map((l) => l.name), [

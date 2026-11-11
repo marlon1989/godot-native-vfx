@@ -68,6 +68,36 @@ var GodotImport = (function () {
     return t ? amostrar(propsDe(t.props.curve, r)) : null;
   }
 
+  // Escala: preserva os nós da curva e usa as paradas restantes onde a aproximação linear mais se afasta da Bézier.
+  function refinarEscala(ps, ts) {
+    var erro = -1, indice = -1, proximo;
+    for (var i = 1; i < ts.length; i++) {
+      var a = ts[i - 1], b = ts[i], ya = avaliar(ps, a), yb = avaliar(ps, b);
+      for (var j = 1; j <= 3; j++) {
+        var x = arred3(a + (b - a) * j / 4);
+        if (x <= a || x >= b) continue;
+        var dif = Math.abs(avaliar(ps, x) - (ya + (yb - ya) * (x - a) / (b - a)));
+        if (dif > erro) {
+          erro = dif;
+          indice = i;
+          proximo = x;
+        }
+      }
+    }
+    if (indice < 0) return false;
+    ts.splice(indice, 0, proximo);
+    return true;
+  }
+
+  function amostrarEscala(props) {
+    var ps = pontos(props);
+    var ts = Array.from(new Set([0].concat(ps.map(function (p) { return arred3(p.x); }), [1])))
+      .filter(function (t) { return t >= 0 && t <= 1; }).sort(function (a, b) { return a - b; });
+    if (ts.length > 16) return amostrar(props);
+    while (ts.length < 16 && refinarEscala(ps, ts)) { /* insere uma parada */ }
+    return ts.map(function (t) { return [t, arred3(avaliar(ps, t))]; });
+  }
+
   // ---------- Gradientes ----------
 
   function hex(c) {
@@ -237,7 +267,7 @@ var GodotImport = (function () {
     if (t && t.tipo === "CurveXYZTexture") {
       e.curve_xyz = ["curve_x", "curve_y", "curve_z"].map(function (k) { return amostrar(propsDe(t.props[k], r)); });
     } else if (t) {
-      e.curve = curvaDaTextura(pm.scale_curve, r);
+      e.curve = amostrarEscala(propsDe(t.props.curve, r));
     }
     return e;
   }

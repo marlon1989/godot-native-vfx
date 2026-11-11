@@ -2,7 +2,6 @@
  * Sem billboard, a quad fica no plano da base do transform; com billboard, gira para a câmera. Sem escrita de
  * profundidade. Shader, samplers e culling ficam em vfx_material3d.c. */
 #include <math.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,88 +42,6 @@ static void red_as_alpha(Image *img)
     Color *px = img->data;
     for (int i = 0; i < img->width * img->height; i++) px[i] = (Color){255, 255, 255, px[i].r};
 }
-
-/* Próximo nível do mipmap de um RGBA8: média simples 2x2 dos bytes dos 4 canais, arredondada, como o Godot (sem ponderar
- * pelo alfa). Lado ímpar descarta a última coluna (ou linha); lado 1 repete o texel. */
-static void mip_down(const unsigned char *s, int w, int h, unsigned char *d)
-{
-    int nw = w > 1 ? w / 2 : 1, nh = h > 1 ? h / 2 : 1;
-    for (int i = 0; i < nw * nh * 4; i++) {
-        int c = i % 4, x = 2 * ((i / 4) % nw), y = 2 * ((i / 4) / nw);
-        int x1 = x + 1 < w ? x + 1 : x, y1 = y + 1 < h ? y + 1 : y;
-        int sum = s[(y * w + x) * 4 + c] + s[(y * w + x1) * 4 + c] + s[(y1 * w + x) * 4 + c] + s[(y1 * w + x1) * 4 + c];
-        d[i] = (unsigned char)((sum + 2) / 4);
-    }
-}
-
-/* Níveis de um mipmap completo (até 1x1, o corte do rlLoadTexture) e o total de texels, um nível depois do outro. */
-static int mip_chain(int w, int h, int *texels)
-{
-    int n = 1;
-    *texels = w * h;
-    while (w > 1 || h > 1) {
-        w = w > 1 ? w / 2 : 1;
-        h = h > 1 ? h / 2 : 1;
-        *texels += w * h;
-        n++;
-    }
-    return n;
-}
-
-/* Preenche os níveis 1.. do mipmap em out, que já traz o nível 0 (bytes em gama). */
-static void mip_fill(unsigned char *out, int w, int h)
-{
-    unsigned char *cur = out;
-    while (w > 1 || h > 1) {
-        unsigned char *next = cur + (size_t)w * h * 4;
-        mip_down(cur, w, h, next);
-        w = w > 1 ? w / 2 : 1;
-        h = h > 1 ? h / 2 : 1;
-        cur = next;
-    }
-}
-
-/* Float em [0, 1] para meio float (binário16), arredondado. Só normais: o menor valor positivo daqui é s2l(1/255) = 3e-4. */
-static uint16_t half_of(float x)
-{
-    uint32_t u;
-    if (x <= 0.0f) return 0;
-    memcpy(&u, &x, sizeof u);
-    return (uint16_t)((u - 0x38000000u + 0x1000u) >> 13);
-}
-
-/* Texels RGBA8 em gama para meio float: rgb em linear (s2l, C-H1-01), alfa = byte / 255 sem conversão. */
-static void to_linear_half(const unsigned char *src, int texels, uint16_t *dst)
-{
-    uint16_t lut[256];
-    for (int b = 0; b < 256; b++) {
-        float x = b / 255.0f;
-        lut[b] = half_of(x < 0.04045f ? x / 12.92f : powf((x + 0.055f) / 1.055f, 2.4f));
-    }
-    for (int i = 0; i < texels * 4; i++) dst[i] = i % 4 == 3 ? half_of(src[i] / 255.0f) : lut[src[i]];
-}
-
-/* Textura de partícula em linear, como a sRGB do Godot: a GPU filtra já em linear. Os mipmaps saem na CPU por média
- * simples dos bytes em gama (mip_down) e só depois cada nível vai a linear. Meio float (RGBA16F): filtrável no núcleo do
- * WebGL2, ao contrário do RGBA32F (OES_texture_float_linear). Não usa glGenerateMipmap. A imagem é RGBA8. */
-static Texture2D load_linear(const Image *img)
-{
-    int texels, n = mip_chain(img->width, img->height, &texels);
-    unsigned char *bytes = malloc((size_t)texels * 4);
-    uint16_t *half = malloc((size_t)texels * 8);
-    Texture2D tex = {0};
-    if (bytes && half) {
-        Image mips = {half, img->width, img->height, n, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16};
-        memcpy(bytes, img->data, (size_t)img->width * img->height * 4);
-        mip_fill(bytes, img->width, img->height);
-        to_linear_half(bytes, texels, half);
-        tex = LoadTextureFromImage(mips);
-    }
-    free(bytes);
-    free(half);
-    return tex;
-}
-
 /* Carrega sprites/<name> reduzido. Arquivo ausente = id 0. Rastro: repete (a rolagem sai de 0..1). */
 static Texture2D load_3d(const char *name, int mode)
 {
@@ -138,7 +55,7 @@ static Texture2D load_3d(const char *name, int mode)
     if (w != img.width || h != img.height) ImageResize(&img, w, h);
     if (mode == TEX_TRAIL_RED || mode == TEX_LINEAR) ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
     if (mode == TEX_TRAIL_RED) red_as_alpha(&img);
-    Texture2D tex = mode == TEX_LINEAR ? load_linear(&img) : LoadTextureFromImage(img);
+    Texture2D tex = mode == TEX_LINEAR ? vfx_texture_linear(&img, file) : LoadTextureFromImage(img);
     if (mode == TEX_LINEAR) {
         SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR); /* a cadeia de mipmaps já foi enviada */
     } else if (mode == TEX_PLAIN) {
