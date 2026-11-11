@@ -8,8 +8,8 @@ var documento = 0; // sobe quando abrir troca o efeito; uma edição na fila de 
 // uma recarga superada não entrega texto, não mostra erro e não restaura o estado de antes.
 async function abrir(nome) {
   var abrindo = emAbertura; // um abrir ainda em voo (também o superado por um irPara em voo): quem termina ou falha o zera; novo() o zera ao superar; o irPara mais novo também, ao terminar
-  var minha = ++geracao, de = abrindo || { efeito: efeito, salvo: salvo, arquivo: ARQUIVO, selecionada: selecionada };
-  var anterior = { minha: minha, efeito: de.efeito, salvo: de.salvo, arquivo: de.arquivo, selecionada: de.selecionada };
+  var minha = ++geracao, de = abrindo || { efeito: efeito, salvo: salvo, arquivo: ARQUIVO, selecionada: selecionada, documento: documento };
+  var anterior = { ...de, minha: minha };
   try {
     var resp = await fetch("/vfx/" + nome, { cache: "no-store" });
     if (minha !== geracao) return;
@@ -23,7 +23,9 @@ async function abrir(nome) {
     selecionada = -1;
     emAbertura = anterior; // até terminar: um irPara que superar este abrir devolve ARQUIVO e salvo de antes
     if (await aplicarTroca()) {
-      if (minha === geracao) { limparHistorico(); emAbertura = null; }
+      if (minha !== geracao) return;
+      limparHistorico();
+      emAbertura = null;
       return;
     }
   } catch (e) {
