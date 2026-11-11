@@ -1,21 +1,22 @@
 ---
 workstream_id: costuras-maquinas-estado
-active_lote: R1
+active_lote: K2
 terminal_state: completed
 from_agent: coordinator (Antigravity)
 to_agent: claude-sonnet-5.5-medium (Antigravity)
 updated_at: 2026-11-10
 claim_policy: claim_acknowledged
-last_commit: 267842c
+last_commit: d1fc964
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="costuras-maquinas-estado" active_lote="R1" terminal_state="completed" target_agent="antigravity:claude-sonnet-5.5-medium">
-Lote R1 concluído inline (Sonnet 5.5 Medium). Evidências na sessão do lote.
+<handoff_baton workstream="costuras-maquinas-estado" active_lote="K2" terminal_state="completed" target_agent="antigravity:claude-sonnet-5.5-medium">
+Lote K2 concluído inline (Sonnet 5.5 Medium). Evidências na sessão do lote.
 </handoff_baton>
 
 ## 1. Lotes Fechados (L2 em `.ai/concepts/historico-e-decisoes.md` e `.ai/sessions/`)
+- [x] **Lote K2** (`rota: c`): LOWs do Lote K; R/G e `[16]=[8]` removidos de `test_linear_hdr.c` (4 mutantes mortos pela suíte linear), nota de Inf no `PLANO_VFX.md` — `.ai/sessions/2026-11-10-10-lote-k2-lows-linear-hdr.md`.
 - [x] **Lote R1** (`rota: js`): harness e helpers extraídos para `tests/harness_fila.js`; `test_fila_painel.js` 493→446L, `test_fila_correcoes.js` 384→333L — `.ai/sessions/2026-11-10-09-lote-r1-harness-fila.md`.
 - [x] **Lote P1** (`267842c`, `rota: js`): sliders e uniforms validam índice e camada, e uniforms validam o shader capturado — `.ai/sessions/2026-11-10-08-lote-p1-painel-defasado.md`.
 - [x] **Lote N2** (`rota: js`, `bf957f1`, ajuste `ac2b090`): fechamento enfileirado descarta viva de outro documento; geração superada preserva `emAbertura`; desfazer explícito passa documento anterior — `.ai/sessions/2026-11-10-07-lote-n2-historico-abertura.md`.
@@ -28,7 +29,7 @@ Lote R1 concluído inline (Sonnet 5.5 Medium). Evidências na sessão do lote.
 - [x] **Fidelidade AoE × Godot (item 1):** subitens **a** (`2ede389`/`8bd9dae`), **b** (`4fe5a3e`), **c** (`6356686`) e **d** (`83b75ca`) fechados.
 
 ## 2. Próximos Passos e Pendências Abertas (decisão do usuário)
-1. **Candidatos a lote pós-R1:** `K2` (LOWs do Lote K em `tests/test_linear_hdr.c` e `PLANO_VFX.md:179`).
+1. **Candidatos a lote pós-K2:** nenhum aberto na workstream `costuras-maquinas-estado`; próximo alvo é a paridade do Projectile (8/12 medidas).
 2. **Pendências fora da spec (sem lote obrigatório):**
    - `strip` instável: 0 falhas em ~410 rodadas; S2 aguarda evidência (`.ai/sessions/2026-11-08-03-lote-s1-strip.md`).
    - `M1-c` não isola refazer; `abrir()` superada chama `vfx_load_json` com `efeito` mais novo sem guarda de geração; `limparHistorico` zera globais de `edicao_viva.js`; `web/gradiente.js:84` decrementar `sel`.
@@ -42,6 +43,6 @@ Lote R1 concluído inline (Sonnet 5.5 Medium). Evidências na sessão do lote.
 
 ## 4. Verbatim Residue (2 lotes mais recentes)
 <verbatim_residue>
+- K2: [measured] mutantes M1-M4 de `vfx_material3d.c` mortos pela suíte linear (M1/M3 só por `linear_color`), CMake desktop 82/82, web 1/1, `python tools/check_rules.py` 0 violações. Todos exit 0.
 - R1: [measured] `node --test` fila_painel + fila_correcoes 45/45, CMake desktop 82/82, web 1/1, `python tools/check_rules.py` 0 violações. Todos exit 0.
-- P1: [measured] `node --test tests/test_fila_correcoes.js` 18/18, `node --test tests/test_fila_painel.js` 27/27, CMake desktop 82/82, web 1/1, `python tools/check_rules.py` 0 violações. Todos exit 0.
 </verbatim_residue>

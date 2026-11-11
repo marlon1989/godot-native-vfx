@@ -170,7 +170,7 @@ Camada `particles3d` (um `GPUParticles3D`):
 #### Fase 6H-H1: pipeline linear
 
 - **Modo linear:** `"color_space": "linear"` na raiz (ausente ou `"srgb"` = o comportamento de sempre). A cena fica linear em half float; o albedo e a cor do vértice (com `material.vertex_srgb`) entram em linear, e o encode para sRGB roda no `compose`, com ou sem glow e screen. Camadas 2D (flipbook, flash, particles, trail, shader) são recusadas em linear; `trail3d` ainda não é linearizado (shortcut, fica para H2).
-- **Teto (C-H1-03):** o tint linear fica em ≤ s2l(8) = 131,447, porque o vértice satura em 8. Acima de 65504 o half float estoura para Inf: o encode trata Inf como 1 e NaN como 0; o glow trata NaN como 0 e Inf como 65504 (C-H2-08, R-H1-03 fechado em H2).
+- **Teto (C-H1-03):** o tint linear fica em ≤ s2l(8) = 131,447, porque o vértice satura em 8. Acima de 65504 o half float estoura para Inf: o encode trata Inf como 1 e NaN como 0; o glow trata NaN como 0 e Inf como 65504 (C-H2-08, R-H1-03 fechado em H2). O acúmulo aditivo de camadas também pode passar de 65504 e vira Inf com a mesma regra (encode: 1). Um blend alfa sobre Inf (Inf × 0 = NaN, que o encode leva a 0) não tem teste nem medição em WebGL: [reported], não medido.
 - **Vértice de 8 bits (R-H1-04):** o passo HDR é 0,031 por canal; depois do pow, cores HDR escuras ficam grosseiras. Pré-existente, não corrigido em H1.
 
 #### Fase 6H-H3: dupla conversão da cor da partícula
