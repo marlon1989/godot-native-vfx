@@ -26,9 +26,9 @@ Física de partículas 3D concluída (commit a6d9fd3): accelerate() e damp() com
 
 1. Workstreams `fidelidade-godot`, `costuras-maquinas-estado` e física `step_one` concluídas com 100% das métricas e regras verdes.
 2. Próximos candidatos residuais:
-   - `trail3d`: linearização do pipeline de rastro.
+   - [x] [measured] **Barra da timeline em end:** inspeção visual concluída via browser subagent; barras com `end` respeitam a régua com alinhamento exato de pixel (ex: `end=6` em `162.89px`) e sem overflow de layout.
+   - `trail3d`: linearização do pipeline de rastro em C99 (emissão em linear e dupla conversão).
    - `strip`: monitoramento de estabilidade (0 falhas em ~410 rodadas; S2 aguarda evidência).
-   - Barra da timeline cortada em `end`.
    - `graphify-out` desatualizado.
 
 ## 3. Portão e regras
