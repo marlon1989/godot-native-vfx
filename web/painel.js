@@ -219,6 +219,7 @@ function recusouRuntime() {
 // Manda um parâmetro ao runtime. Se ele recusar, a mensagem fica na barra e o objeto não muda.
 function ajustar(camada_i, camada, caminho, v) {
   if (efeitoDoPainel && efeito !== efeitoDoPainel) return; // abrir em voo: a camada é do efeito de antes
+  if (!(camada_i >= 0 && camada_i < efeito.layers.length && camada === efeito.layers[camada_i])) return;
   Module.ccall("vfx_set_param", null, ["number", "string", "number"], [camada_i, caminho, v]);
   if (recusouRuntime()) return;
   antesDaEdicaoViva();
@@ -323,11 +324,12 @@ function controlesShader(i, camada, campos) {
 }
 
 function controleUniform(i, camada, a) {
+  var alvo = { camada: camada, shader: camada.shader }; // o shader pode mudar na mesma camada antes de remontar o painel
   if (a.type === "color") {
     var c = document.createElement("input");
     c.type = "color";
     c.value = paraHex(Array.isArray(camada.uniforms && camada.uniforms[a.name]) ? camada.uniforms[a.name] : [0, 0, 0]); // fora do JSON a GPU tem 0
-    c.oninput = function () { enviarUniform(i, a.name, deHex(c.value)); };
+    c.oninput = function () { enviarUniform(i, a.name, deHex(c.value), alvo); };
     return campo(a.name, c, "cor");
   }
   var spec = { min: a.min, max: a.max, step: (a.max - a.min) / 100 };
@@ -336,7 +338,7 @@ function controleUniform(i, camada, a) {
     return v == null ? 0 : [].concat(v)[0]; // fora do JSON a GPU tem 0; o slider prende na faixa
   };
   var s = entrada("range", spec, ler()), n = entrada("number", spec, ler());
-  ligarPar(s, n, function (v) { enviarUniform(i, a.name, [v]); }, ler);
+  ligarPar(s, n, function (v) { enviarUniform(i, a.name, [v], alvo); }, ler);
   var par = elemento("span", "par");
   par.append(s, n);
   return campo(a.name, par, "faixa " + a.min + " a " + a.max);
@@ -353,13 +355,16 @@ function deHex(hex) {
 }
 
 // Os floats vão como bytes (ccall "array" copia para a pilha do wasm); aceito pelo runtime, o objeto acompanha.
-function enviarUniform(camada_i, nome, v) {
+function enviarUniform(camada_i, nome, v, alvo) {
   if (efeitoDoPainel && efeito !== efeitoDoPainel) return; // abrir em voo: a camada é do efeito de antes
+  if (!(camada_i >= 0 && camada_i < efeito.layers.length)) return;
+  var camada = efeito.layers[camada_i];
+  if (!camada || (alvo && (alvo.camada !== camada || alvo.shader !== camada.shader))) return;
   var bytes = new Uint8Array(new Float32Array(v).buffer);
   Module.ccall("vfx_set_uniform", null, ["number", "string", "array", "number"], [camada_i, nome, bytes, v.length]);
   if (recusouRuntime()) return;
   antesDaEdicaoViva();
-  definirUniform(efeito.layers[camada_i], nome, v);
+  definirUniform(camada, nome, v);
   guardarViva(camada_i, function (c) { definirUniform(c, nome, v); });
   atualizarMarcador();
 }

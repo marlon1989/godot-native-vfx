@@ -22,7 +22,11 @@ function harness(texto) {
   h.ctx = {
     setTimeout, clearTimeout, requestAnimationFrame: (cb) => cb(),
     fetch: (url) => new Promise((ok) => h.fila.push({ url, ok })),
-    document: { getElementById: (id) => (elementos[id] ||= el()), querySelectorAll: () => [], addEventListener() {} },
+    document: {
+      getElementById: (id) => (elementos[id] ||= el()),
+      createElement: () => ({ dataset: {}, filhos: [], append(...nos) { this.filhos.push(...nos); } }),
+      querySelectorAll: () => [], addEventListener() {},
+    },
     window: {}, EventSource: class {},
     Option: class { constructor(t, v) { this.textContent = t; this.value = v; } },
     Module: { ccall: (nome, _tipo, _tipos, args) => { h.chamadas.push({ nome, args }); return nome === "vfx_last_error" ? "" : 0; } },
@@ -297,4 +301,84 @@ test("F3c: importarGodot faz as edições enfileiradas antes do import não vale
   await drenar(h);
   assert.notEqual(h.ctx.efeito.duration, 99, "E1 (de antes do import) não muta o importado");
   assert.equal(h.ctx.ARQUIVO, "x.json");
+});
+
+function acionarInput(controle, valor) {
+  controle.value = valor;
+  controle.oninput();
+}
+
+function chamadasDe(h, nome) {
+  return h.chamadas.filter((c) => c.nome === nome);
+}
+
+test("T-P1-1: slider de camada removida não chega ao runtime nem ao restauro", async () => {
+  const camadas = [FLASH, { ...FLASH, frames: 8 }, SHADER];
+  const h = harness(efeitoJson(camadas));
+  const camada = h.ctx.efeito.layers[0];
+  const campo = h.ctx.parametro(0, camada, { path: "frames", min: 1, max: 30, step: 1, def: 2 });
+  h.ctx.acoesDaTimeline.remover(0);
+  await esperar();
+  assert.equal(h.fila[0].url, "/shaders/onda.fs");
+  assert.equal(h.ctx.efeito.layers[0].frames, 8, "o índice antigo agora pertence à outra camada");
+  acionarInput(campo.filhos[1].filhos[0], "5");
+  const pendente = h.ctx.pendente;
+  h.fila.shift().ok(resposta("", false)); // falha da remoção, seguida de restauro bem-sucedido
+  await drenar(h);
+  h.ctx.fecharEdicaoViva();
+  assert.equal(chamadasDe(h, "vfx_set_param").length, 0, "o slider defasado não escreve no runtime");
+  assert.equal(pendente, null);
+  assert.equal(camada.frames, 2, "o objeto removido ficou intacto");
+  assert.deepEqual(ultimoCarregado(h).layers, camadas, "a carga de restauro não reaplica o slider");
+  assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson(camadas));
+  assert.equal(h.ctx.historico.desfazer.length, 0);
+});
+
+test("T-P1-2: seletor de cor de uniform não grava no índice antigo após reordenação", async () => {
+  const camadas = [SHADER, { ...SHADER, start: 10 }];
+  const h = harness(efeitoJson(camadas));
+  const camada = h.ctx.efeito.layers[0];
+  const campo = h.ctx.controleUniform(0, camada, { type: "color", name: "u_cor" });
+  h.ctx.acoesDaTimeline.deslocar(0, 1);
+  await esperar();
+  assert.equal(h.fila[0].url, "/shaders/onda.fs");
+  assert.equal(h.ctx.efeito.layers[1], camada, "a camada capturada mudou de índice");
+  acionarInput(campo.filhos[1], "#ff0000");
+  const pendente = h.ctx.pendente;
+  await drenar(h);
+  h.ctx.fecharEdicaoViva();
+  assert.equal(chamadasDe(h, "vfx_set_uniform").length, 0, "o seletor defasado não escreve no runtime");
+  assert.equal(pendente, null);
+  assert.deepEqual(ultimoCarregado(h).layers, [camadas[1], camadas[0]], "só a ordem muda no JSON carregado");
+  assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson([camadas[1], camadas[0]]));
+  assert.equal(h.ctx.historico.desfazer.length, 1, "só a reordenação entra no histórico");
+});
+
+test("T-P1-3: trocar shader invalida o slider de uniform antigo e libera o novo", async () => {
+  const h = harness(efeitoJson([SHADER]));
+  h.ctx.shaders = ["onda", "outra"];
+  const camada = h.ctx.efeito.layers[0], anotacao = { type: "range", name: "u_k", min: 0, max: 1 };
+  const slider = () => h.ctx.controleUniform(0, camada, anotacao).filhos[1].filhos[0];
+  const antigo = slider();
+  let novo;
+  h.ctx.montarPainel = () => { novo = slider(); };
+  const campos = h.ctx.document.createElement("div");
+  h.ctx.camposEstruturais(camada, campos);
+  const seletor = campos.filhos[1].filhos[1];
+  seletor.value = "outra";
+  seletor.onchange();
+  await esperar();
+  assert.equal(h.fila[0].url, "/shaders/outra.fs");
+  assert.equal(h.ctx.efeito.layers[0], camada, "a troca conserva a identidade da camada");
+  acionarInput(antigo, "0.5");
+  const pendente = h.ctx.pendente;
+  await drenar(h);
+  const antesDoNovo = chamadasDe(h, "vfx_set_uniform").length;
+  acionarInput(novo, "0.75");
+  h.ctx.fecharEdicaoViva();
+  assert.equal(antesDoNovo, 0, "o uniform do shader antigo não chega ao runtime");
+  assert.equal(pendente, null);
+  assert.deepEqual(ultimoCarregado(h).layers[0], { ...SHADER, shader: "outra" });
+  assert.equal(chamadasDe(h, "vfx_set_uniform").length, 1, "o slider novo escreve uma vez");
+  assert.equal(camada.uniforms.u_k, 0.75);
 });
