@@ -1,60 +1,9 @@
 // Correções A1 e A2 da fila de edições (web/fila.js), vistas pela timeline: a fila não fica rejeitada quando o fechamento
 // da viva lança (A1), e uma mudança que lança volta ao efeito de antes, com o motivo na barra (A2).
-// Harness como em test_fila_painel.js (mesmos arquivos e stubs); em arquivo próprio porque aquele está perto de 500 linhas.
+// Harness em tests/harness_fila.js (compartilhado com test_fila_painel.js, lote R1).
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-
-const RAIZ = path.join(__dirname, "..");
-const esperar = () => new Promise((r) => setImmediate(r));
-const resposta = (texto, ok = true) => ({ ok, status: ok ? 200 : 404, text: async () => texto });
-const efeitoJson = (layers = []) => JSON.stringify({ id: "a", duration: 60, seed: 1, layers });
-const SHADER = { type: "shader", start: 0, shader: "onda" };
-const FLASH = { type: "flash", start: 0, frames: 2 };
-const PAUSA_VIVA = 400; // PAUSA_DA_EDICAO_VIVA de edicao_viva.js
-const ultimoCarregado = (h) => JSON.parse(h.chamadas.filter((c) => c.nome === "vfx_load_json").at(-1).args[0]);
-
-function harness(texto) {
-  const h = { fila: [], chamadas: [] }, elementos = {};
-  const el = () => ({ style: {}, options: [], hidden: false, value: "", textContent: "", append(o) { this.options.push(o); } });
-  h.ctx = {
-    setTimeout, clearTimeout, requestAnimationFrame: (cb) => cb(),
-    fetch: (url) => new Promise((ok) => h.fila.push({ url, ok })),
-    document: {
-      getElementById: (id) => (elementos[id] ||= el()),
-      createElement: () => ({ dataset: {}, filhos: [], append(...nos) { this.filhos.push(...nos); } }),
-      querySelectorAll: () => [], addEventListener() {},
-    },
-    window: {}, EventSource: class {},
-    Option: class { constructor(t, v) { this.textContent = t; this.value = v; } },
-    Module: { ccall: (nome, _tipo, _tipos, args) => { h.chamadas.push({ nome, args }); return nome === "vfx_last_error" ? "" : 0; } },
-  };
-  vm.createContext(h.ctx);
-  for (const f of ["efeito.js", "timeline.js", "carga_shaders.js", "edicao_viva.js", "historico.js", "fila.js", "abertura.js", "app.js", "painel.js"]) {
-    vm.runInContext(fs.readFileSync(path.join(RAIZ, "web", f), "utf8"), h.ctx, { filename: f });
-  }
-  h.ctx.montarPainel = () => {};
-  h.ctx.marcarCampo = () => {};
-  h.ctx.montarTimeline = () => {};
-  h.ctx.abrirSecoes = () => {};
-  h.ctx.rolarAte = () => {};
-  h.ctx.efeito = JSON.parse(texto);
-  h.ctx.efeitoDoPainel = h.ctx.efeito;
-  h.ctx.salvo = "";
-  h.ctx.ARQUIVO = "a.json";
-  return h;
-}
-
-// Espera a fila de edições andar até o fim, respondendo cada fetch de shader com um fonte qualquer.
-async function drenar(h) {
-  for (let i = 0; i < 20; i++) {
-    await esperar();
-    h.fila.splice(0).forEach((p) => p.ok(resposta("fonte")));
-  }
-  await h.ctx.filaDeEdicoes;
-}
+const { esperar, resposta, efeitoJson, SHADER, FLASH, PAUSA_VIVA, ultimoCarregado, harness, drenar } = require("./harness_fila.js");
 
 // A1: o fechamento da viva lança na fila (uma vez). A fila não pode ficar rejeitada: a edição seguinte roda e conclui.
 test("A1: fecharEdicaoViva que lança na fila não pula a edição seguinte", async () => {

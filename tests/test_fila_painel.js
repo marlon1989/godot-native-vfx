@@ -1,55 +1,8 @@
 // Fila de mudar() (fila.js) vista pela timeline: a camada adicionada fica selecionada mesmo com edição em voo antes dela.
-// Contexto vm como em test_low_c.js; o fetch dos shaders é respondido aqui (drenar), na ordem em que chega.
+// O harness (contexto vm como em test_low_c.js) está em tests/harness_fila.js; o fetch dos shaders é respondido por drenar().
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-
-const RAIZ = path.join(__dirname, "..");
-const esperar = () => new Promise((r) => setImmediate(r));
-const resposta = (texto, ok = true) => ({ ok, status: ok ? 200 : 404, text: async () => texto });
-const efeitoJson = (layers = []) => JSON.stringify({ id: "a", duration: 60, seed: 1, layers });
-const SHADER = { type: "shader", start: 0, shader: "onda" };
-const FLASH = { type: "flash", start: 0, frames: 2 };
-const PAUSA_VIVA = 400; // PAUSA_DA_EDICAO_VIVA de edicao_viva.js
-const ultimoCarregado = (h) => JSON.parse(h.chamadas.filter((c) => c.nome === "vfx_load_json").at(-1).args[0]);
-
-function harness(texto) {
-  const h = { fila: [], chamadas: [] }, elementos = {};
-  const el = () => ({ style: {}, options: [], hidden: false, value: "", textContent: "", append(o) { this.options.push(o); } });
-  h.ctx = {
-    setTimeout, clearTimeout, requestAnimationFrame: (cb) => cb(),
-    fetch: (url) => new Promise((ok) => h.fila.push({ url, ok })),
-    document: { getElementById: (id) => (elementos[id] ||= el()), querySelectorAll: () => [], addEventListener() {} },
-    window: {}, EventSource: class {},
-    Option: class { constructor(t, v) { this.textContent = t; this.value = v; } },
-    Module: { ccall: (nome, _tipo, _tipos, args) => { h.chamadas.push({ nome, args }); return nome === "vfx_last_error" ? "" : 0; } },
-  };
-  vm.createContext(h.ctx);
-  for (const f of ["efeito.js", "timeline.js", "carga_shaders.js", "edicao_viva.js", "historico.js", "fila.js", "abertura.js", "app.js", "painel.js"]) {
-    vm.runInContext(fs.readFileSync(path.join(RAIZ, "web", f), "utf8"), h.ctx, { filename: f });
-  }
-  h.ctx.montarPainel = () => {}; // o painel é carregado (ajustar e enviarUniform), mas não desenha: as seções não entram aqui
-  h.ctx.marcarCampo = () => {};
-  h.ctx.montarTimeline = () => {};
-  h.ctx.abrirSecoes = () => {};
-  h.ctx.rolarAte = () => {};
-  h.ctx.efeito = JSON.parse(texto);
-  h.ctx.efeitoDoPainel = h.ctx.efeito; // o painel foi montado para o efeito inicial (aplicar(true) faz isso)
-  h.ctx.salvo = "";
-  h.ctx.ARQUIVO = "a.json";
-  return h;
-}
-
-// Espera a fila de edições andar até o fim, respondendo cada fetch de shader com um fonte qualquer.
-async function drenar(h) {
-  for (let i = 0; i < 20; i++) {
-    await esperar();
-    h.fila.splice(0).forEach((p) => p.ok(resposta("fonte")));
-  }
-  await h.ctx.filaDeEdicoes;
-}
+const { esperar, resposta, efeitoJson, SHADER, FLASH, PAUSA_VIVA, ultimoCarregado, harness, drenar } = require("./harness_fila.js");
 
 test("adicionar: com uma edição em voo antes dela na fila, a camada nova é a selecionada", async () => {
   const h = harness(efeitoJson());
