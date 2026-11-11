@@ -36,9 +36,6 @@ static void mat3(const float *m, const float *v, float *out)
     for (int i = 0; i < 3; i++) out[i] = m[3 * i] * v[0] + m[3 * i + 1] * v[1] + m[3 * i + 2] * v[2];
 }
 
-/* Valor da curva na amostra k; sem curva, 1. */
-static float curve_at(const VfxParam *p, int k) { return p->has_curve ? p->curve[k] : 1.0f; }
-
 /* Instante (em quadros, fracionário) do ciclo em que a partícula i é emitida: i/amount · life · (1 − explosiveness). */
 static float instant(const VfxParticles3d *c, int i)
 {
@@ -168,9 +165,9 @@ static void spawn(VfxSim3d *s, const VfxParticles3d *c, const float *org, float 
 }
 
 /* v += (gravidade + radial) · dt. O radial aponta da origem atual do emissor (`org`) para a partícula. */
-static void accelerate(VfxP3d *q, const VfxParticles3d *c, int k, const float *org)
+static void accelerate(VfxP3d *q, const VfxParticles3d *c, float x, const float *org)
 {
-    float d[3], n, a = q->radial * curve_at(&c->radial, k), acc[3];
+    float d[3], n, a = q->radial * curve_lerp(&c->radial, x), acc[3];
     for (int i = 0; i < 3; i++) d[i] = q->pos[i] - org[i];
     n = sqrtf(dot3(d, d));
     for (int i = 0; i < 3; i++) acc[i] = c->gravity[i] + (n > 0 ? d[i] * a / n : 0.0f);
@@ -178,9 +175,9 @@ static void accelerate(VfxP3d *q, const VfxParticles3d *c, int k, const float *o
 }
 
 /* |v| cai damp · curva · dt, sem passar de 0 e sem mudar a direção. */
-static void damp(VfxP3d *q, const VfxParticles3d *c, int k)
+static void damp(VfxP3d *q, const VfxParticles3d *c, float x)
 {
-    float n = sqrtf(dot3(q->vel, q->vel)), drop = q->damp * curve_at(&c->damping, k) * DT, keep;
+    float n = sqrtf(dot3(q->vel, q->vel)), drop = q->damp * curve_lerp(&c->damping, x) * DT, keep;
     if (n <= 0) return;
     keep = drop >= n ? 0.0f : (n - drop) / n;
     for (int i = 0; i < 3; i++) q->vel[i] *= keep;
@@ -238,9 +235,10 @@ static void carry(VfxP3d *q, const VfxEffect *e)
 static void step_one(VfxP3d *q, const VfxEffect *e, const VfxLayer *l, const float *org)
 {
     const VfxParticles3d *c = &l->as.particles3d;
-    int k = vfx_curve_index(q->age / q->life);
-    accelerate(q, c, k, org);
-    damp(q, c, k);
+    float x = (q->age / q->life) * (float)(VFX_CURVE_SAMPLES - 1);
+    x = x < 0 ? 0 : (x > VFX_CURVE_SAMPLES - 1 ? VFX_CURVE_SAMPLES - 1 : x);
+    accelerate(q, c, x, org);
+    damp(q, c, x);
     if (c->turbulence.on) turbulence(q, &c->turbulence);
     move(q);
     if (c->local_coords && l->follow) carry(q, e);

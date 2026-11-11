@@ -356,8 +356,8 @@ static void test_life_random(void)
     check(menor, "life_random: alguma vida menor que 40");
 }
 
-/* Curvas de radial_accel e damping na idade. Life 64 e idade 1: a amostra é k = round(63/64) = 1, valor 1/63.
- * Radial: |v| = 60 · (1/63) · (1/60) = 1/63. Damping: |v| = 10 - 60 · (1/63) · (1/60) = 10 - 1/63. */
+/* Curvas de radial_accel e damping na idade. Life 64 e idade 1: x = 63/64 e a interpolação dá 1/64.
+ * Radial: |v| = 60 · (1/64) · (1/60) = 1/64. Damping: |v| = 10 - 60 · (1/64) · (1/60) = 10 - 1/64. */
 static void test_curvas_radial_damping(void)
 {
     const char *RADIAL = "{\"type\":\"particles3d\",\"amount\":1,\"life\":64,\"emission\":{\"shape\":\"sphere_surface\","
@@ -368,11 +368,11 @@ static void test_curvas_radial_damping(void)
                        "\"damping\":{\"min\":60,\"max\":60,\"curve\":[[0,0],[1,1]]}}";
     if (load(1, "", RADIAL)) {
         vfx_seek(1);
-        check(near(len3(sim0()->p[0].vel), 1.0f / 63.0f, TOL_V), "radial com curva: |v| = 1/63 no quadro 1");
+        check(near(len3(sim0()->p[0].vel), 1.0f / 64.0f, TOL_V), "radial com curva: |v| = 1/64 no quadro 1");
     }
     if (load(1, "", DAMP)) {
         vfx_seek(1);
-        check(near(sim0()->p[0].vel[0], 10.0f - 1.0f / 63.0f, TOL_V), "damping com curva: v.x = 10 - 1/63");
+        check(near(sim0()->p[0].vel[0], 10.0f - 1.0f / 64.0f, TOL_V), "damping com curva: v.x = 10 - 1/64");
     }
 }
 
