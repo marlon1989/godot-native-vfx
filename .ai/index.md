@@ -31,14 +31,13 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/restauro-mutante-copy-item-mtime.md`](.ai/gotchas/restauro-mutante-copy-item-mtime.md) — **L0:** Copy-Item mantém a data antiga do backup; o build pula a recompilação. Depois de restaurar `src/`, `touch` antes do teste. (`evidence_count: 1`)
 
 ## Sessões (`sessions/`)
-- **Sessões anteriores (Fases 0–6H, Lotes B–K, G0–G5, F1–F4, S1, E1, M1, C2, N1, I1, 3a, 3b, AoE-F1, rev5, A1, A2 e MF1 em `.ai/sessions/`):** ver `sessions/README.md` e `concepts/historico-e-decisoes.md`; abra o arquivo da sessão (L2) antes de editar o subsistema.
-- [`sessions/2026-11-10-01-fidelidade-aoe-c-d-bb1.md`](.ai/sessions/2026-11-10-01-fidelidade-aoe-c-d-bb1.md) — **L0:** AoE c/d remedidos; BB1 descartado.
-- [`sessions/2026-11-10-02-lote-tx1-textura-linear.md`](.ai/sessions/2026-11-10-02-lote-tx1-textura-linear.md) — **L0:** TX1 `6356686`: textura 3D linear; portão 80/80.
-- [`sessions/2026-11-10-03-descarte-bb1-compact.md`](.ai/sessions/2026-11-10-03-descarte-bb1-compact.md) — **L0:** Compact: BB1 descartado em `dc2c6d2`.
-- [`sessions/2026-11-10-04-lote-1d-media-24-seeds.md`](.ai/sessions/2026-11-10-04-lote-1d-media-24-seeds.md) — **L0:** AoE 1.d `83b75ca`: média de 24 seeds aprovada.
-- [`sessions/2026-11-10-05-lote-s3-rastros-sparks.md`](.ai/sessions/2026-11-10-05-lote-s3-rastros-sparks.md) — **L0:** S3 `b4014b9`: rastros Sparks com teste estrutural.
-- [`sessions/2026-11-10-06-lote-s4-medicao-projectile.md`](.ai/sessions/2026-11-10-06-lote-s4-medicao-projectile.md) — **L0:** S4 `fc21443`: referência Projectile em 96 seeds.
-- [`sessions/2026-11-10-07-compact-s4.md`](.ai/sessions/2026-11-10-07-compact-s4.md) — **L0:** Compact após S4: limite inclusivo de SE corrigido em `8b90f77`; paridade runtime Projectile pendente em 8/12 medidas.
+- **Sessões anteriores (Fases 0–6H, Lotes B–K, N2, P1, R1, K2 em `.ai/sessions/`):** ver `sessions/README.md` e `concepts/historico-e-decisoes.md`.
+- [`sessions/2026-11-11-01-compact-k2.md`](.ai/sessions/2026-11-11-01-compact-k2.md) — **L0:** Compact pós-K2: workstream terminal consolidada.
+- [`sessions/2026-11-11-02-compact-projectile-12-12.md`](.ai/sessions/2026-11-11-02-compact-projectile-12-12.md) — **L0:** Projectile 12/12 consolidado; 96 seeds, desktop 84/84, web 1/1 e regras 0.
+- [`sessions/2026-11-11-03-compact-step-one.md`](.ai/sessions/2026-11-11-03-compact-step-one.md) — **L0:** Compact step_one: física 3D e máquinas de estado consolidadas; portão 84/84.
+- [`sessions/2026-11-11-04-lote-projectile-12-12-godot.md`](.ai/sessions/2026-11-11-04-lote-projectile-12-12-godot.md) — **L0:** Projectile 12/12 `2ab6621`: paridade total com curvas Bézier e mips Godot.
+- [`sessions/2026-11-11-05-lote-costuras-maquinas-estado.md`](.ai/sessions/2026-11-11-05-lote-costuras-maquinas-estado.md) — **L0:** Costuras JS `2ee2ae1`: edicao_viva encapsulada, guarda geração app.js, seleção gradiente e M1-c.
+- [`sessions/2026-11-11-06-lote-step-one-interpolacao.md`](.ai/sessions/2026-11-11-06-lote-step-one-interpolacao.md) — **L0:** Física 3D `a6d9fd3`: interpolação suave em accelerate e damp via curve_lerp (step_one).
 - [`sessions/2026-11-10-08-lote-p1-painel-defasado.md`](.ai/sessions/2026-11-10-08-lote-p1-painel-defasado.md) — **L0:** P1 `267842c`: painel descarta eventos com índice, camada ou shader defasado.
 - [`sessions/2026-11-10-09-lote-r1-harness-fila.md`](.ai/sessions/2026-11-10-09-lote-r1-harness-fila.md) — **L0:** R1 `d1fc964`: harness compartilhado extraído e testes de fila reduzidos.
 - [`sessions/2026-11-10-10-lote-k2-lows-linear-hdr.md`](.ai/sessions/2026-11-10-10-lote-k2-lows-linear-hdr.md) — **L0:** K2 `e174ff8`: checks LOW redundantes removidos; quatro mutantes seguem mortos.
