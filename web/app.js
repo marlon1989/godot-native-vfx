@@ -42,10 +42,12 @@ function remontarPainel() {
   efeitoDoPainel = efeito;
 }
 
-// Entrega o objeto ao runtime. completo = refaz também o painel e a timeline. false = o runtime recusou
-// (o erro fica na barra e o runtime segue com o efeito anterior).
+// Entrega o objeto ao runtime. completo = refaz também o painel e a timeline. false = aplicação superada ou recusada
+// (se recusada, o erro fica na barra e o runtime segue com o efeito anterior).
 async function aplicar(completo) {
+  var minha = geracao;
   if (completo) await carregarShaders(); // antes do runtime: se falhar, o runtime fica com o efeito anterior
+  if (minha !== geracao) return false;
   var rc = Module.ccall("vfx_load_json", "number", ["string"], [serializar(efeito)]);
   mostrar(rc ? erroDoRuntime() : "");
   if (rc) return false;

@@ -18,12 +18,10 @@ function scriptsDoShell() {
   return lista;
 }
 
-// Textos de efeito como o servidor os entrega (compactos, fora do formato canônico).
 const JSON_A = JSON.stringify({ id: "a", duration: 30, seed: 1, layers: [] });
 const JSON_B = JSON.stringify({ id: "b", duration: 90, seed: 1, layers: [] });
 const JSON_C = JSON.stringify({ id: "c", duration: 45, seed: 1, layers: [] });
 const JSON_B_SHADER = JSON.stringify({ id: "b", duration: 90, seed: 1, layers: [{ type: "shader", start: 0, shader: "onda" }] });
-// Formato canônico (serializar): o que `salvo` e o runtime recebem.
 const SALVO_A = '{\n  "id": "a",\n  "duration": 30,\n  "seed": 1,\n  "layers": []\n}';
 const SALVO_B = '{\n  "id": "b",\n  "duration": 90,\n  "seed": 1,\n  "layers": []\n}';
 const SALVO_C = '{\n  "id": "c",\n  "duration": 45,\n  "seed": 1,\n  "layers": []\n}';
@@ -53,7 +51,6 @@ function harness() {
   return h;
 }
 
-// Estado de partida: efeito A aberto como a.json, salvo = A, seleção na camada 1.
 function comA(h) {
   h.ctx.efeito = JSON.parse(JSON_A);
   h.ctx.salvo = SALVO_A;
@@ -162,15 +159,14 @@ test("e2) dois abrir(): b superada chega com texto válido antes de c; b não ch
   assert.deepEqual(h.carregados, [SALVO_C]);
 });
 
-test("e3) abrir(b) superada enquanto aplicar espera o shader: b é recusada pelo runtime e não restaura; vale c", async () => {
+test("e3) abrir(b) superada enquanto aplicar espera o shader: o runtime só recebe c", async () => {
   const h = comA(harness());
-  let chamadas = 0;
-  h.recusar = () => ++chamadas === 2; // 1ª chamada do runtime (c) aceita; a 2ª (b, já superada) é recusada
   const pb = h.ctx.abrir("b.json"); await esperar();          // fila[0]: b
   h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
   const pc = h.ctx.abrir("c.json"); await esperar();          // fila[2]: c
   h.fila[2].ok(resposta(JSON_C)); await pc;
   h.fila[1].ok(resposta("fonte da onda")); await pb;
+  assert.deepEqual(h.carregados, [SALVO_C]);
   assert.equal(h.ctx.efeito.id, "c", "a superada não restaura o efeito de antes");
   assert.equal(h.ctx.ARQUIVO, "c.json", "a superada não restaura ARQUIVO");
   assert.equal(h.ctx.salvo, SALVO_C);
@@ -364,7 +360,6 @@ test("P-b: desfazer em voo superado por abrir(c) 404 sobre abrir(b): a pilha nã
   assert.equal(h.ctx.historico.refazer.length, 0, "nada foi para o refazer");
 });
 
-// Pendência (c): restaurarAbertura superado durante o restauro (abrir(d) termina antes) não escreve o motivo velho na barra.
 test("P-c: abrir(d) que termina durante o restauro de c: a barra não volta ao erro de c", async () => {
   const h = comA(harness());
   h.ctx.efeito = JSON.parse(JSON_B_SHADER); h.ctx.efeito.id = "a"; // o a tem shader: o restauro dele espera o fetch
@@ -410,7 +405,6 @@ test("L1: abrir(b) com camadas: a seleção de antes (1) vira -1", async () => {
   assert.equal(h.ctx.selecionada, -1);
 });
 
-// LOW do G4+G5: o restauro de um abrir(c) que falha, recusado pelo runtime, remonta o painel no efeito restaurado (a).
 test("L2: abrir(c) 404 sobre abrir(b) e o runtime recusa o a de volta: o painel é remontado no a", async () => {
   const h = comA(harness());
   const antes = h.ctx.efeito;
@@ -424,8 +418,6 @@ test("L2: abrir(c) 404 sobre abrir(b) e o runtime recusa o a de volta: o painel 
   h.fila[1].ok(resposta("fonte da onda")); await pb;
 });
 
-// LOW do checker (P-b2): um abrir que dá certo durante o desfazer em voo, com o mesmo conteúdo do desfeito, troca a pilha;
-// o desfazer não pode andar a pilha nova (vazia).
 test("L3: desfazer em voo e abrir(c) com o mesmo conteúdo dá certo: a pilha nova fica vazia", async () => {
   const h = comA(harness());
   h.ctx.limparHistorico = () => { h.limpezas++; h.limparReal(); };
@@ -461,15 +453,18 @@ test("M1-b: importarGodot() com a camada 1 selecionada: a seleção vira -1", as
   assert.equal(h.ctx.selecionada, -1);
 });
 
-// M1 (c): o importado é efeito novo; com o limparHistorico real, a pilha do efeito de antes não fica para ele.
-test("M1-c: importarGodot() com histórico não vazio: desfazer e refazer recomeçam vazios", async () => {
-  const h = comA(harness());
-  h.ctx.limparHistorico = h.limparReal;
+test("M1-c1: importarGodot() esvazia a pilha de desfazer", async () => {
+  const h = comA(harness()); h.ctx.limparHistorico = h.limparReal;
   h.ctx.empilharEstado(h.ctx.historico, JSON_B);
+  await importarDuasCamadas(h);
+  assert.equal(h.ctx.historico.desfazer.length, 0);
+});
+
+test("M1-c2: importarGodot() esvazia a pilha de refazer", async () => {
+  const h = comA(harness()); h.ctx.limparHistorico = h.limparReal;
   h.ctx.historico.refazer.push(JSON_C);
   await importarDuasCamadas(h);
-  assert.equal(h.ctx.historico.desfazer.length, 0, "o desfazer recomeça vazio");
-  assert.equal(h.ctx.historico.refazer.length, 0, "o refazer recomeça vazio");
+  assert.equal(h.ctx.historico.refazer.length, 0);
 });
 
 test("T-N2-1: fechamento enfileirado da viva de a não empilha após a troca para b", async () => {

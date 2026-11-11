@@ -1,15 +1,13 @@
 // Histórico de desfazer e refazer (máquina MH): a pilha `historico`, a trava `ocupadoHistorico`, limparHistorico,
 // andarHistorico e andarAgora. Carregado antes de app.js (script clássico: as variáveis `var` são globais, como em
 // edicao_viva.js). Quem chama: app.js (abrir, novo, importarGodot e as teclas). andarAgora usa irPara (app.js) e
-// os fechamentos de edicao_viva.js; limparHistorico zera fechamento e pendente, que são globais de edicao_viva.js.
+// os fechamentos de edicao_viva.js; limparHistorico descarta a edição viva.
 
 var historico = novoHistorico(), ocupadoHistorico = false;
 
 // Efeito novo ou carregado: a pilha começa vazia.
 function limparHistorico() {
-  clearTimeout(fechamento);
-  fechamento = null;
-  pendente = null;
+  descartarEdicaoViva();
   historico = novoHistorico();
 }
 

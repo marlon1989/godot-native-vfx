@@ -39,6 +39,12 @@ function harness(texto) {
 
 const esperarPausa = () => new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));
 
+test("MV: descartarEdicaoViva zera o timer, a pendência e o documento", () => {
+  const { ctx } = harness(efeitoJson());
+  ctx.antesDaEdicaoViva(); ctx.descartarEdicaoViva();
+  assert.deepEqual([ctx.fechamento, ctx.pendente, ctx.documentoDaViva], [null, null, null]);
+});
+
 // Vivas seguidas dentro da pausa: o estado guardado é o da primeira; a pausa só conta a partir da última.
 test("MV: duas vivas dentro da pausa viram uma entrada, com o estado de antes da primeira", async () => {
   const h = harness(efeitoJson(1));

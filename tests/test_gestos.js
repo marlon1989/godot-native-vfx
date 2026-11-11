@@ -139,6 +139,12 @@ test("gradiente: contextmenu no meio do arrasto da última parada confirma o arr
   assert.equal(chamadas.length, 1, "cancel e up não chamam aoMudar de novo");
 });
 
+test("gradiente: apagar uma parada anterior mantém a cor selecionada", () => {
+  const raiz = editoresDeCanvas().montarGradiente([[0, "#000000"], [0.25, "#ff0000"], [0.5, "#00ff00"], [1, "#ffffff"]], () => {});
+  raiz.filhos[0].onpointerdown(evento(120, 4)); raiz.filhos[0].oncontextmenu(menu(0, 4));
+  assert.equal(raiz.filhos[1].value, "#00ff00");
+});
+
 test("gradiente: a troca de cor no meio do arrasto confirma o arrasto com a cor nova, uma vez", () => {
   const chamadas = [], ctx = editoresDeCanvas();
   const raiz = ctx.montarGradiente([[0, "#000000"], [1, "#ffffff"]], (p) => chamadas.push(p));

@@ -81,7 +81,7 @@ function apagarParadaGradiente(ed, e) {
   if (m.perto < 0) return;
   ed.i = -1; // apagar confirma o arrasto em curso: o estado já inclui o arrasto
   ed.p = Paradas.remover(ed.p, m.perto);
-  ed.sel = Math.min(ed.sel, ed.p.length - 1);
+  if (m.perto < ed.sel) ed.sel--; else ed.sel = Math.min(ed.sel, ed.p.length - 1);
   sincronizarGradiente(ed);
   desenharGradiente(ed);
   ed.aoMudar(ed.p);

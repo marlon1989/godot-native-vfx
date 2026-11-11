@@ -20,6 +20,13 @@ function fecharEdicaoViva() {
   fecharEdicaoVivaDoDocumento(documento, efeitoDoPainel || efeito);
 }
 
+function descartarEdicaoViva() {
+  clearTimeout(fechamento);
+  fechamento = null;
+  pendente = null;
+  documentoDaViva = null;
+}
+
 function fecharEdicaoVivaDoDocumento(doc, atual) {
   clearTimeout(fechamento);
   fechamento = null;
@@ -27,4 +34,5 @@ function fecharEdicaoVivaDoDocumento(doc, atual) {
     empilharEstado(historico, pendente);
   }
   pendente = null;
+  documentoDaViva = null;
 }
