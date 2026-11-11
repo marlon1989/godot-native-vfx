@@ -226,6 +226,21 @@ static int parse_emitter(const Where *w, VfxParticles3d *p)
     return r;
 }
 
+/* "seed": seed fixa da camada, inteiro de 0 a 2^32 − 1 (use_fixed_seed + seed do GPUParticles3D); ausente = a camada
+ * sorteia pela seed do efeito e pelo próprio índice. */
+static int parse_seed3d(const Where *w, VfxParticles3d *p)
+{
+    const cJSON *it = cJSON_GetObjectItemCaseSensitive(w->obj, "seed");
+    double v;
+    if (!it) return 0;
+    if (!cJSON_IsNumber(it)) return bad_field(w, "seed");
+    v = it->valuedouble;
+    if (!(v >= 0 && v <= 4294967295.0) || v != floor(v)) return bad_field(w, "seed");
+    p->has_seed = 1;
+    p->seed = (unsigned int)v;
+    return 0;
+}
+
 /* "emission": shape (point, sphere, sphere_surface ou box), radius (>= 0), extents (>= 0 cada eixo) e scale. */
 static int parse_emission(const Where *w, VfxParticles3d *p)
 {
@@ -326,7 +341,7 @@ static int parse_particles3d(const Where *w, VfxParticles3d *p)
 {
     defaults3d(p);
     if (parse_transform(w, p->transform) || parse_life3d(w, p)) return 1;
-    if (parse_emitter(w, p) || parse_emission(w, p) || parse_motion3d(w, p)) return 1;
+    if (parse_emitter(w, p) || parse_seed3d(w, p) || parse_emission(w, p) || parse_motion3d(w, p)) return 1;
     if (parse_scale3d(w, p) || parse_color3d(w, p) || parse_turbulence(w, p) || parse_collision(w, p)) return 1;
     if (parse_material(w, p) || parse_material3d(w, p) || parse_shader3d(w, p)) return 1;
     return parse_draw(w, p);

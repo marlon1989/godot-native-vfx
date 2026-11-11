@@ -1,4 +1,4 @@
-/* Desenho 3D (Fase 6C/6D): uma quad ou malha por partícula viva, com a câmera do efeito, em ordem de material.priority.
+/* Desenho 3D (Fase 6C/6D): uma quad ou malha por partícula viva, com a câmera do efeito, na ordem da lista alfa do Godot.
  * Sem billboard, a quad fica no plano da base do transform; com billboard, gira para a câmera. Sem escrita de
  * profundidade. Shader, samplers e culling ficam em vfx_material3d.c. */
 #include <math.h>
@@ -395,24 +395,44 @@ static void draw_layer(const VfxParticles3d *c, const VfxSim3d *s, const DrawCtx
     vfx_mat3d_end();
 }
 
-static int prio(const VfxEffect *e, int i) { return e->layers[i].as.particles3d.priority; }
+/* Chave de desenho de uma camada, como a lista alfa do Godot: priority e a distância (ao quadrado) da câmera à origem
+ * do nó no quadro. */
+typedef struct { int layer, prio; float dist2; } DrawKey;
 
-/* Índices das camadas particles3d em ordem de material.priority crescente; empate pela ordem das camadas
- * (inserção estável). Devolve quantas são. */
-static int order_of(const VfxEffect *e, int *ord)
+static DrawKey key_of(const VfxEffect *e, int i, int frame)
 {
+    const VfxLayer *l = &e->layers[i];
+    float o[3], d2 = 0;
+    vfx_p3d_origin(l->as.particles3d.transform, vfx_layer_velocity(e, l), frame, o);
+    for (int k = 0; k < 3; k++) d2 += (o[k] - e->camera.position[k]) * (o[k] - e->camera.position[k]);
+    return (DrawKey){i, l->as.particles3d.priority, d2};
+}
+
+/* 1 = a desenha antes de b: priority menor; na mesma priority, a mais longe da câmera; no empate, a que vem depois no
+ * JSON (o Godot percorre as instâncias na ordem inversa da criação dos nós). */
+static int before(DrawKey a, DrawKey b)
+{
+    if (a.prio != b.prio) return a.prio < b.prio;
+    if (a.dist2 != b.dist2) return a.dist2 > b.dist2;
+    return a.layer > b.layer;
+}
+
+/* Índices das camadas particles3d na ordem de desenho (ver before). Devolve quantas são. */
+static int order_of(const VfxEffect *e, int frame, int *ord)
+{
+    DrawKey k[VFX_MAX_LAYERS];
     int n = 0;
     for (int i = 0; i < e->layer_count; i++) {
         int j;
         if (e->layers[i].type != VFX_LAYER_PARTICLES3D) continue;
-        j = n++;
-        ord[j] = i;
-        for (; j > 0 && prio(e, ord[j - 1]) > prio(e, ord[j]); j--) {
-            int t = ord[j - 1];
-            ord[j - 1] = ord[j];
-            ord[j] = t;
+        k[n] = key_of(e, i, frame);
+        for (j = n++; j > 0 && before(k[j], k[j - 1]); j--) {
+            DrawKey t = k[j - 1];
+            k[j - 1] = k[j];
+            k[j] = t;
         }
     }
+    for (int i = 0; i < n; i++) ord[i] = k[i].layer;
     return n;
 }
 
@@ -440,7 +460,7 @@ static void draw_trails(const VfxEffect *e, const VfxTrailSim3d *trails, Camera3
     }
 }
 
-/* Camadas particles3d, na ordem de prioridade, e depois os rastros, com a câmera do efeito. Sem escrita de
+/* Camadas particles3d, na ordem de order_of, e depois os rastros, com a câmera do efeito. Sem escrita de
  * profundidade: as partículas somam e não se tapam. `frame` é o quadro atual do efeito. */
 void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *trails, int frame)
 {
@@ -448,7 +468,7 @@ void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *
     DrawCtx ctx;
     if (!e) return;
     vfx_mat3d_set_linear(e->linear);
-    n = order_of(e, ord);
+    n = order_of(e, frame, ord);
     if (n == 0 && !has_trail(e)) return;
     ctx.cam = camera_of(&e->camera);
     BeginMode3D(ctx.cam);

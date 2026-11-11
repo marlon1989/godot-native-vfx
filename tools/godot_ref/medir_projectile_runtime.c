@@ -45,11 +45,15 @@ static void load_shaders(void)
     UnloadDirectoryFiles(files);
 }
 
+/* A referencia (RunProjectile.gd) fixa a mesma seed em todos os GPUParticles3D do prefab (use_fixed_seed + seed), e o
+ * Godot passa essa seed ao shader sem misturar o no: particulas de mesmo indice sorteiam igual em todos os filhos.
+ * Aqui cada camada recebe a mesma "seed" fixa. */
 static int load_effect(const cJSON *prefab, const cJSON *scene, int seed)
 {
-    cJSON *effect = cJSON_Duplicate(prefab, 1);
+    cJSON *effect = cJSON_Duplicate(prefab, 1), *layer;
     if (!effect) return 0;
     int ok = cJSON_ReplaceItemInObject(effect, "seed", cJSON_CreateNumber(seed));
+    cJSON_ArrayForEach(layer, cJSON_GetObjectItem(effect, "layers")) cJSON_AddNumberToObject(layer, "seed", seed);
     cJSON_AddItemToObject(effect, "camera", cJSON_Duplicate(cJSON_GetObjectItem(scene, "camera"), 1));
     cJSON_AddItemToObject(effect, "glow", cJSON_Duplicate(cJSON_GetObjectItem(scene, "glow"), 1));
     char *text = cJSON_PrintUnformatted(effect);

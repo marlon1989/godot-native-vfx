@@ -208,7 +208,32 @@ static int test_prioridade(void)
     return ok & same_rgb(quadro_em((int)o.x, (int)o.y), WHITE, "priority: a de priority 1 fica por cima");
 }
 
-/* Mesma priority: a ordem é a do JSON (estável). A vermelha vem depois, então fica por cima da branca. */
+/* Mesma priority, origens diferentes: a lista alfa do Godot desenha primeiro a camada mais longe da câmera (distância
+ * da câmera à origem do nó). A vermelha está em z = 1 (a 5,39 da câmera) e a branca em z = 0 (a 6,32): a vermelha fica
+ * por cima nas duas ordens do JSON. O pixel é a projeção de (0,0,1); o raio da câmera cruza a branca em (0,-0.4,0). */
+static int test_ordem_por_distancia(void)
+{
+    const char *PERTO =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"transform\":[1,0,0,0,1,0,0,0,1,0,0,1],\"color\":[1,0,0,1],\"material\":{\"priority\":0}}";
+    const char *LONGE =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"color\":[1,1,1,1],\"material\":{\"priority\":0}}";
+    const Color VERMELHO = {255, 0, 0, 255};
+    char camadas[1000];
+    Vector2 p = projetar(camera_padrao(), (Vector3){0, 0, 1});
+    snprintf(camadas, sizeof camadas, "%s,%s", PERTO, LONGE);
+    int ok = ck(load_layer(camadas), "carregar perto antes de longe");
+    vfx_seek(0);
+    ok &= same_rgb(quadro_em((int)p.x, (int)p.y), VERMELHO, "mesma priority, perto antes no JSON: a de perto por cima");
+    snprintf(camadas, sizeof camadas, "%s,%s", LONGE, PERTO);
+    ok &= ck(load_layer(camadas), "carregar longe antes de perto");
+    vfx_seek(0);
+    return ok & same_rgb(quadro_em((int)p.x, (int)p.y), VERMELHO, "mesma priority, perto depois no JSON: a de perto por cima");
+}
+
+/* Mesma priority e mesma origem: o Godot percorre as instâncias na ordem inversa da criação dos nós, então a camada que
+ * vem depois no JSON é desenhada primeiro. A branca vem antes, então fica por cima da vermelha. */
 static int test_empate_de_prioridade(void)
 {
     const char *BRANCA =
@@ -222,7 +247,7 @@ static int test_empate_de_prioridade(void)
     snprintf(camadas, sizeof camadas, "%s,%s", BRANCA, VERMELHA);
     int ok = ck(load_layer(camadas), "carregar camadas com a mesma prioridade");
     vfx_seek(0);
-    return ok & same_rgb(quadro_em((int)o.x, (int)o.y), (Color){255, 0, 0, 255}, "mesma priority: a segunda do JSON fica por cima");
+    return ok & same_rgb(quadro_em((int)o.x, (int)o.y), WHITE, "mesma priority e origem: a primeira do JSON fica por cima");
 }
 
 /* Base girada 180° em y: a quad fica com a frente para trás. O material padrão (sem shader) segue material.cull, como o
@@ -346,6 +371,7 @@ int main(void)
     ok &= test_base_girada();
     ok &= test_align_y();
     ok &= test_empate_de_prioridade();
+    ok &= test_ordem_por_distancia();
     ok &= test_tamanho_com_escala();
     ok &= test_billboard_de_frente();
     ok &= test_start_por_camada();

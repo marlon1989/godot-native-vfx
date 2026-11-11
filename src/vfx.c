@@ -51,11 +51,13 @@ static Texture2D sheet_texture(const char *name)
     return sheets[sheet_count++].tex;
 }
 
-/* Zera o estado da camada i (a seed é a do efeito mais o índice). */
+/* Zera o estado da camada i (a seed é a do efeito mais o índice; particles3d com "seed" usa só a própria). */
 static void reset_layer(int i)
 {
+    const VfxParticles3d *c = &effect.layers[i].as.particles3d;
+    int fixa = effect.layers[i].type == VFX_LAYER_PARTICLES3D && c->has_seed;
     vfx_sim_reset(&sims[i], effect.seed, i);
-    vfx_p3d_reset(&sims3d[i], effect.seed, i);
+    vfx_p3d_reset(&sims3d[i], fixa ? c->seed : effect.seed, fixa ? 0 : i);
     vfx_trail3d_reset(&trails3d[i]);
 }
 

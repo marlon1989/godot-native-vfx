@@ -130,6 +130,9 @@ typedef struct {
     int amount, life;            /* partículas por ciclo; vida de cada uma em frames (>= 1, obrigatório) */
     float life_random, explosiveness, randomness;
     unsigned char one_shot, local_coords, align_y, vertex_srgb;
+    /* cull vale com e sem shader; o padrão é back, como no Godot. */
+    unsigned char has_seed, billboard, blend, cull;
+    unsigned int seed;           /* com has_seed, o sorteio vem só dela (não da seed do efeito nem do índice) */
     VfxEmission emission;
     float direction[3], spread;  /* spread: meio-ângulo do cone, em graus */
     float gravity[3];
@@ -141,15 +144,12 @@ typedef struct {
     VfxGradient color_ramp;      /* multiplica a cor; sem rampa, branco */
     VfxTurbulence turbulence;
     VfxCollision collision;
-    VfxBillboard billboard;
     int priority;                /* material.priority: ordem de desenho entre as camadas 3D */
     char texture[VFX_NAME_LEN];  /* caminho em sprites/ ("demo/Textures/X.png"); "" = quad branco */
     float size[2];               /* draw.size, padrão [1,1] */
-    VfxBlend blend;
     VfxShader shader;            /* material.shader e uniforms numéricos; shader "" = material padrão (Fase 6D) */
     VfxSampler samplers[VFX_MAX_UNIFORMS]; /* uniforms de textura; shader.uniform_count + sampler_count <= VFX_MAX_UNIFORMS */
     int sampler_count;
-    VfxCull cull;                /* material.cull: vale com e sem shader, como no Godot (padrão back) */
     char mesh[VFX_NAME_LEN];     /* draw.mesh: .obj em sprites/ ("demo/Models/X.obj"); "" = quad */
 } VfxParticles3d;
 
