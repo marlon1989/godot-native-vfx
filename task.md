@@ -1,22 +1,23 @@
 ---
-workstream_id: fidelidade-godot
+workstream_id: costuras-maquinas-estado
 active_lote: null
 terminal_state: completed
 from_agent: coordinator (Antigravity)
 to_agent: next-maker
 updated_at: 2026-11-11
 claim_policy: offer_not_claim
-last_commit: c68a24e
+last_commit: 2ee2ae1
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="fidelidade-godot" active_lote="projectile-12-12" terminal_state="completed" target_agent="coordinator">
-Paridade total do Projectile alcançada (12/12 medidas em [0,85, 1,15]); amostragem Bézier de curvas de escala, mips canônicos do Godot, extração de vfx_texture_linear.c (vfx_3d.c caiu para 409L); portão 84/84 desktop, 1/1 web e check_rules 0. Detalhes na sessão do lote.
+<handoff_baton workstream="costuras-maquinas-estado" active_lote="costuras-js" terminal_state="completed" target_agent="coordinator">
+Costuras de máquinas de estado JS concluídas (commit 2ee2ae1): descartarEdicaoViva() encapsulado, guarda de geração em aplicar(), seleção de gradiente corrigida, M1-c isolado em c1/c2; tests/test_abertura.js podado para 460L. Portão 84/84 desktop, 1/1 web, 54/54 JS e check_rules 0. Detalhes em .ai/sessions/2026-11-11-05-lote-costuras-maquinas-estado.md.
 </handoff_baton>
 
 ## 1. Estado terminal consolidado
 
+- [x] [measured] **Costuras Máquinas de Estado JS** (`2ee2ae1`): `descartarEdicaoViva()` exportado e `limparHistorico()` desacoplado; guarda de geração após carregar shaders em `aplicar()`; `apagarParadaGradiente` decrementa `sel` condicionalmente; `M1-c` isolado (`M1-c1`/`c2`); `test_abertura.js` podado para 460L; desktop 84/84, web 1/1, JS 54/54, check_rules 0. Evidência: `.ai/sessions/2026-11-11-05-lote-costuras-maquinas-estado.md`.
 - [x] [measured] **Projectile 12/12 Paridade Godot** (`2ab6621`): 12/12 medidas em `[0,85, 1,15]` (Impact02 q3=0,897, Muzzle02 q15=1,004); amostragem Bézier adaptativa em `godot_import.js`, mips canônicos (`Flare02.png.mips`), `vfx_3d.c` aliviado de 492 para 409 linhas; desktop 84/84, web 1/1, check_rules 0. Evidência: `.ai/sessions/2026-11-11-04-lote-projectile-12-12-godot.md`.
 - [x] [measured] **Projectile Desempate & Seed Fixa** (`3825587`): 10/12 medidas em `[0,85, 1,15]`; Projectile01 6/6 perfeito; order_of alfa Godot, seed fixa por camada, sizeof empacotado 216.880B; desktop 84/84, web 1/1, check_rules 0. Evidência: `.ai/sessions/2026-11-11-03-lote-projectile-seed-desempate.md`.
 - [x] [measured] **Projectile Parcial** (`2a01192`): 6/12 medidas em `[0,85, 1,15]`; cull back, turbulência Godot, esfera linear e billboard facing; desktop 83/83, web 1/1, check_rules 0. Evidência: `.ai/sessions/2026-11-11-02-lote-projectile-paridade-parcial.md`.
@@ -28,12 +29,12 @@ Paridade total do Projectile alcançada (12/12 medidas em [0,85, 1,15]); amostra
 
 ## 2. Próximo alvo e pendências
 
-1. Workstream `fidelidade-godot` (AoE e Projectile) concluído com 100% das métricas em conformidade.
+1. Workstreams `fidelidade-godot` e `costuras-maquinas-estado` concluídas com 100% das métricas e regras verdes.
 2. Próximos candidatos:
-   - `M1-c`: isolamento de refazer; `abrir()` superada e limpeza de histórico em `edicao_viva.js`.
    - `step_one`: interpolação suave em vez de amostra mais próxima em `accelerate`/`damp` (`vfx_particles3d.c`).
    - `trail3d`: linearização do pipeline de rastro.
    - `strip`: monitoramento de estabilidade (0 falhas em ~410 rodadas; S2 aguarda evidência).
+   - Barra da timeline cortada em `end`.
    - `graphify-out` desatualizado.
 
 ## 3. Portão e regras
@@ -45,6 +46,7 @@ Paridade total do Projectile alcançada (12/12 medidas em [0,85, 1,15]); amostra
 ## 4. Verbatim residue
 
 <verbatim_residue>
+- Costuras JS 2ee2ae1: [measured] node --test tests/test_abertura.js tests/test_edicao_viva.js tests/test_gestos.js tests/test_historico.js (54/54), CMake desktop 84/84, web 1/1, python tools/check_rules.py 0 violações. Todos exit 0.
 - Projectile 12/12 2ab6621: [measured] 12/12 em [0,85, 1,15], CMake desktop 84/84, web 1/1, python tools/check_rules.py 0 violações. Todos exit 0.
 - Comandos: `cmake --build build/desktop`; `ctest --test-dir build/desktop -R "glow_levels|linear_parse|seed3d|draw3d" --output-on-failure`; `build/desktop/medir_projectile_runtime.exe 1 96`; `python tools/godot_ref/comparar_projectile.py tests/fixtures/godot_ref/projectile.json runtime96.csv`; `ctest --test-dir build/desktop --output-on-failure`; `ctest --test-dir build/web --output-on-failure`; `python tools/check_rules.py`.
 - Projectile 10/12 3825587: [measured] 10/12 em [0,85, 1,15], CMake desktop 84/84, web 1/1, python tools/check_rules.py 0 violações. Todos exit 0.

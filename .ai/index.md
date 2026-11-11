@@ -43,7 +43,10 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`sessions/2026-11-10-09-lote-r1-harness-fila.md`](.ai/sessions/2026-11-10-09-lote-r1-harness-fila.md) — **L0:** R1 `d1fc964`: harness compartilhado extraído e testes de fila reduzidos.
 - [`sessions/2026-11-10-10-lote-k2-lows-linear-hdr.md`](.ai/sessions/2026-11-10-10-lote-k2-lows-linear-hdr.md) — **L0:** K2 `e174ff8`: checks LOW redundantes removidos; quatro mutantes seguem mortos.
 - [`sessions/2026-11-11-01-compact-k2.md`](.ai/sessions/2026-11-11-01-compact-k2.md) — **L0:** Compact pós-K2: workstream terminal consolidada e próximo candidato Projectile preservado.
-- [sessions/2026-11-11-02-compact-projectile-12-12.md](.ai/sessions/2026-11-11-02-compact-projectile-12-12.md) — **L0:** Projectile 12/12 consolidado; 96 seeds, desktop 84/84, web 1/1 e regras 0.
+- [`sessions/2026-11-11-02-compact-projectile-12-12.md`](.ai/sessions/2026-11-11-02-compact-projectile-12-12.md) — **L0:** Projectile 12/12 consolidado; 96 seeds, desktop 84/84, web 1/1 e regras 0.
+- [`sessions/2026-11-11-03-lote-projectile-seed-desempate.md`](.ai/sessions/2026-11-11-03-lote-projectile-seed-desempate.md) — **L0:** Projectile 10/12 `3825587`: desempate de prioridade e seed fixa por camada.
+- [`sessions/2026-11-11-04-lote-projectile-12-12-godot.md`](.ai/sessions/2026-11-11-04-lote-projectile-12-12-godot.md) — **L0:** Projectile 12/12 `2ab6621`: paridade total com curvas Bézier e mips Godot.
+- [`sessions/2026-11-11-05-lote-costuras-maquinas-estado.md`](.ai/sessions/2026-11-11-05-lote-costuras-maquinas-estado.md) — **L0:** Costuras JS `2ee2ae1`: edicao_viva encapsulada, guarda geração app.js, seleção gradiente e M1-c.
 
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
