@@ -149,7 +149,7 @@ typedef struct {
     VfxShader shader;            /* material.shader e uniforms numéricos; shader "" = material padrão (Fase 6D) */
     VfxSampler samplers[VFX_MAX_UNIFORMS]; /* uniforms de textura; shader.uniform_count + sampler_count <= VFX_MAX_UNIFORMS */
     int sampler_count;
-    VfxCull cull;                /* material.cull: só vale com shader; sem shader a 6C desenha os dois lados */
+    VfxCull cull;                /* material.cull: vale com e sem shader, como no Godot (padrão back) */
     char mesh[VFX_NAME_LEN];     /* draw.mesh: .obj em sprites/ ("demo/Models/X.obj"); "" = quad */
 } VfxParticles3d;
 

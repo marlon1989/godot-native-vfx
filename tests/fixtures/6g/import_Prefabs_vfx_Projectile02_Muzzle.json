@@ -267,7 +267,7 @@
         "shape": "sphere"
       },
       "explosiveness": 1,
-      "life_random": 0,
+      "life_random": 0.7,
       "local_coords": false,
       "material": {
         "blend": "add",
@@ -325,7 +325,7 @@
         "shape": "sphere"
       },
       "explosiveness": 1,
-      "life_random": 0,
+      "life_random": 0.7,
       "local_coords": false,
       "material": {
         "blend": "mix",

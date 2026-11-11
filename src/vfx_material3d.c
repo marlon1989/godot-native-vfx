@@ -214,7 +214,7 @@ int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int frame, Material *mat
     if (!com_shader && linear_mode) set_vtx(sh, c->vertex_srgb);
     set_hdr(sh, c);
     BeginShaderMode(*sh);
-    set_cull(com_shader ? c->cull : VFX_CULL_DISABLED); /* sem shader, a 6C desenha os dois lados */
+    set_cull(c->cull); /* também no material padrão: o StandardMaterial3D do Godot corta a face de trás */
     return 1;
 }
 

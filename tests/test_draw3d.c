@@ -225,17 +225,24 @@ static int test_empate_de_prioridade(void)
     return ok & same_rgb(quadro_em((int)o.x, (int)o.y), (Color){255, 0, 0, 255}, "mesma priority: a segunda do JSON fica por cima");
 }
 
-/* Base girada 180° em y: a quad fica com a frente para trás. O material do Godot é cull disabled, então ela tem de
- * aparecer; com backface culling ligado, some. */
+/* Base girada 180° em y: a quad fica com a frente para trás. O material padrão (sem shader) segue material.cull, como o
+ * StandardMaterial3D do Godot: com cull disabled ela aparece; com back (o padrão) some, como Flash, Shockwave e
+ * ImpactMark dos prefabs Projectile Impact vistos pela câmera da cena. */
 static int test_base_girada(void)
 {
-    const char *CAMADA =
+    const char *BASE =
         "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
-        "\"transform\":[-1,0,0,0,1,0,0,0,-1,0,0,0],\"material\":{\"blend\":\"add\"}}";
+        "\"transform\":[-1,0,0,0,1,0,0,0,-1,0,0,0],\"material\":{\"blend\":\"add\"";
+    char camada[400];
     Vector2 o = projetar(camera_padrao(), (Vector3){0, 0, 0});
-    int ok = ck(load_layer(CAMADA), "carregar quad com base girada 180 graus em y");
+    snprintf(camada, sizeof camada, "%s,\"cull\":\"disabled\"}}", BASE);
+    int ok = ck(load_layer(camada), "carregar quad com base girada 180 graus em y, cull disabled");
     vfx_seek(0);
-    return ok & same_rgb(quadro_em((int)o.x, (int)o.y), WHITE, "base girada 180 em y: a quad aparece (sem culling)");
+    ok &= same_rgb(quadro_em((int)o.x, (int)o.y), WHITE, "base girada 180 em y, cull disabled: a quad aparece");
+    snprintf(camada, sizeof camada, "%s}}", BASE);
+    ok &= ck(load_layer(camada), "carregar quad com base girada 180 graus em y, cull padrão");
+    vfx_seek(0);
+    return ok & same_rgb(quadro_em((int)o.x, (int)o.y), BLACK, "base girada 180 em y, cull back: a quad some");
 }
 
 /* align_y sem billboard: o y da quad segue a velocidade e, como no ParticleProcessMaterial do Godot, z = cross(x_base, y)
@@ -250,7 +257,7 @@ static int test_align_y(void)
         "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":1,\"max\":1},"
         "\"direction\":[0.6,0,0.8],\"spread\":0,\"align_y\":true,\"draw\":{\"mesh\":\"quad\",\"size\":[4000,400]},"
         "\"transform\":[0.0005,0,0, 0,0.0005,0, 0,0,0.0005, 0,0,0],"
-        "\"material\":{\"blend\":\"add\"}}";
+        "\"material\":{\"blend\":\"add\",\"cull\":\"disabled\"}}"; /* z = cross(x_base, y) aponta para baixo: de costas */
     char alinhada[600], sem[600];
     Vector2 p = projetar(camera_padrao(), (Vector3){0.4f, 0, 0});
     Vector2 q = projetar(camera_padrao(), (Vector3){0.4f, 0, -0.3f});
@@ -286,6 +293,20 @@ static int test_tamanho_com_escala(void)
     ok &= ck(load_layer(VOLTADA), "carregar billboard com base 2·I");
     vfx_seek(0);
     return ok & same_rgb(quadro_em((int)q.x, (int)q.y), WHITE, "billboard, base 2·I: (0.8, 0, 0) coberto");
+}
+
+/* Billboard de frente para a câmera, como o BILLBOARD_PARTICLES do Godot (eixos x e y da câmera): a câmera padrão olha
+ * 22,6° para baixo, com y próprio u = (0, 12/13, −5/13). Quad de lado 2 na origem: o ponto −0,95·u está nela, 3 px
+ * dentro da borda de baixo. Com o y do mundo no lugar de u, a quad inclina e a borda fica 3 px antes do ponto. */
+static int test_billboard_de_frente(void)
+{
+    const char *VOLTADA =
+        "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":0,\"max\":0},"
+        "\"transform\":[2,0,0,0,2,0,0,0,2,0,0,0],\"material\":{\"blend\":\"add\",\"billboard\":\"enabled\"}}";
+    Vector2 p = projetar(camera_padrao(), (Vector3){0, -0.95f * 12 / 13, 0.95f * 5 / 13});
+    int ok = ck(load_layer(VOLTADA), "carregar billboard de lado 2");
+    vfx_seek(0);
+    return ok & same_rgb(quadro_em((int)p.x, (int)p.y), WHITE, "billboard: o y da quad é o y da câmera");
 }
 
 /* Lote A1 com duas camadas no mesmo ponto, ordem de desenho invertida pela prioridade: a vermelha (start 0) desenha
@@ -326,6 +347,7 @@ int main(void)
     ok &= test_align_y();
     ok &= test_empate_de_prioridade();
     ok &= test_tamanho_com_escala();
+    ok &= test_billboard_de_frente();
     ok &= test_start_por_camada();
     CloseWindow();
     return ok ? 0 : 1;

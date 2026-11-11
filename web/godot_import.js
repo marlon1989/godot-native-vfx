@@ -305,7 +305,7 @@ var GodotImport = (function () {
       transform: transformacao(no, r),
       amount: opt(p.amount, 8),
       life: quadros(opt(p.lifetime, 1)),
-      life_random: opt(p.lifetime_randomness, 0),
+      life_random: opt(pm.lifetime_randomness, 0), // do ParticleProcessMaterial, não do nó
       one_shot: p.one_shot === true,
       explosiveness: opt(p.explosiveness, 0),
       randomness: opt(p.randomness, 0),

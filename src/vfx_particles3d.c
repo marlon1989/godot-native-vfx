@@ -68,8 +68,9 @@ static void emission(VfxSim3d *s, const VfxParticles3d *c, float *out)
         return;
     }
     sphere_dir(u[0], u[1], out);
+    /* Godot: pos = mix(0, ponto da superfície, p), p uniforme: o raio é radius · p (não é volume uniforme). */
     r = e->shape == VFX_EMIT_SPHERE
-            ? (e->scale[0] * e->scale[1] * e->scale[2] < 0.99f ? e->radius * powf(u[2], 1.2f) : e->radius * cbrtf(u[2]))
+            ? (e->scale[0] * e->scale[1] * e->scale[2] < 0.99f ? e->radius * powf(u[2], 1.2f) : e->radius * u[2])
             : e->radius;
     for (int i = 0; i < 3; i++) out[i] *= r * e->scale[i];
 }
@@ -193,21 +194,25 @@ static void noise3(const float *p, float *out)
     out[2] = sinf(p[0] + 1.7f * cosf(p[1]));
 }
 
-/* Velocidade extra da turbulência: ruído em posição · scale + tempo · speed (tempo = idade em segundos). */
-static void turbulence(const VfxP3d *q, const VfxTurbulence *t, float *out)
+/* Frequência do ruído, como o Godot a tira de turbulence_noise_scale: 0 em scale = 10. */
+static float noise_freq(float scale) { return powf(scale, 0.25f) * 4.0f / powf(10.0f, 0.25f) - 4.0f; }
+
+/* Turbulência do ParticleProcessMaterial: a cada passo v = mix(v, n · |v| · (1 + (1 − i) · 0,2), i), com n a direção
+ * unitária do ruído na posição e i a influência (0 a 1). A mistura fica em v: acumula e freia a expansão.
+ * shortcut: n vem de noise3 (um período TAU por unidade de ruído), não do curl noise; strength não entra. */
+static void turbulence(VfxP3d *q, const VfxTurbulence *t)
 {
-    float p[3], n[3], tsec = q->age * DT;
-    for (int i = 0; i < 3; i++) p[i] = q->pos[i] * t->scale + tsec * t->speed[i] * q->speed_mul;
+    float p[3], n[3], f = noise_freq(t->scale) * TAU, tsec = q->age * DT, i = q->influence > 1 ? 1 : q->influence;
+    float mag = sqrtf(dot3(q->vel, q->vel)) * (1.0f + (1.0f - i) * 0.2f);
+    for (int k = 0; k < 3; k++) p[k] = q->pos[k] * f + tsec * t->speed[k] * q->speed_mul;
     noise3(p, n);
-    for (int i = 0; i < 3; i++) out[i] = n[i] * t->strength * q->influence;
+    unit3(n);
+    for (int k = 0; k < 3; k++) q->vel[k] = mix(q->vel[k], n[k] * mag, i);
 }
 
-/* p += (v + turbulência) · dt: a turbulência é velocidade extra e não entra em v. */
-static void move(VfxP3d *q, const VfxParticles3d *c)
+static void move(VfxP3d *q)
 {
-    float tv[3] = {0, 0, 0};
-    if (c->turbulence.on) turbulence(q, &c->turbulence, tv);
-    for (int i = 0; i < 3; i++) q->pos[i] += (q->vel[i] + tv[i]) * DT;
+    for (int i = 0; i < 3; i++) q->pos[i] += q->vel[i] * DT;
 }
 
 /* Abaixo do chão do efeito a partícula volta para ele e quica: v.y = bounce·|v.y|; xz perde atrito. */
@@ -236,7 +241,8 @@ static void step_one(VfxP3d *q, const VfxEffect *e, const VfxLayer *l, const flo
     int k = vfx_curve_index(q->age / q->life);
     accelerate(q, c, k, org);
     damp(q, c, k);
-    move(q, c);
+    if (c->turbulence.on) turbulence(q, &c->turbulence);
+    move(q);
     if (c->local_coords && l->follow) carry(q, e);
     collide(q, e, c);
     look(q, c);

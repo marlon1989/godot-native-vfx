@@ -35,10 +35,12 @@ test("defaults do Godot 4.4 quando a chave falta", () => {
   assert.deepEqual(p.material, { blend: "mix", billboard: "none", cull: "back", priority: 0 });
 });
 
-test("lifetime vira life em frames, delays do nó raiz viram start, lifetime_randomness vira life_random", () => {
+// lifetime_randomness é propriedade do ParticleProcessMaterial (Godot 4), não do nó GPUParticles3D.
+test("lifetime vira life em frames, delays do nó raiz viram start, lifetime_randomness do material vira life_random", () => {
   const e = importarTscn(CENA(
+    SUB("ParticleProcessMaterial", "M", ["lifetime_randomness = 0.25"]),
     NO("Raiz", "Node3D", undefined, ['delays = {&"P": 0.5}']),
-    NO("P", "GPUParticles3D", ".", ["lifetime = 0.6", "lifetime_randomness = 0.25"])), "d");
+    NO("P", "GPUParticles3D", ".", ["lifetime = 0.6", 'process_material = SubResource("M")'])), "d");
   const p = camada(e, "P");
   assert.equal(p.start, 30);
   assert.equal(p.life, 36);

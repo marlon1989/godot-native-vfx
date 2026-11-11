@@ -236,10 +236,12 @@ static float axis_len(const float *m, int col)
     return sqrtf(m[col] * m[col] + m[col + 3] * m[col + 3] + m[col + 6] * m[col + 6]);
 }
 
-/* Billboard de frente para a câmera; align_y põe o eixo y da quad na direção da velocidade. */
+/* Billboard de frente para a câmera, nos eixos x e y dela (como o BILLBOARD_PARTICLES do Godot; com o y do mundo a quad
+ * inclinava e encolhia quando a câmera olha de cima); align_y põe o eixo y da quad na direção da velocidade. */
 static void draw_facing(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam, Sprite3d s)
 {
-    Vector3 pos = {q->pos[0], q->pos[1], q->pos[2]}, up = {0, 1, 0};
+    Matrix view = GetCameraMatrix(cam);
+    Vector3 pos = {q->pos[0], q->pos[1], q->pos[2]}, up = {view.m1, view.m5, view.m9};
     Vector2 size = {c->size[0] * q->size[0] * axis_len(c->transform, 0),
                     c->size[1] * q->size[1] * axis_len(c->transform, 1)};
     Vector2 origin = {size.x / 2, size.y / 2};
