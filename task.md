@@ -6,17 +6,18 @@ from_agent: coordinator (Antigravity)
 to_agent: next-maker
 updated_at: 2026-11-11
 claim_policy: offer_not_claim
-last_commit: 89ec838
+last_commit: 2a01192
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="costuras-maquinas-estado" active_lote="none" terminal_state="completed" target_agent="next-maker">
-Workstream concluída até K2; nenhum lote novo foi iniciado por este `/compact`.
+<handoff_baton workstream="fidelidade-godot" active_lote="projectile-6-12" terminal_state="completed" target_agent="claude-fable-5-2-high">
+Paridade parcial do Projectile alcançada (6/12 medidas); portão 83/83 desktop, 1/1 web e check_rules 0. Detalhes na sessão do lote.
 </handoff_baton>
 
 ## 1. Estado terminal consolidado
 
+- [x] [measured] **Projectile Parcial** (`2a01192`): 6/12 medidas em `[0,85, 1,15]`; cull back, turbulência Godot, esfera linear e billboard facing; desktop 83/83, web 1/1, check_rules 0. Evidência: `.ai/sessions/2026-11-11-02-lote-projectile-paridade-parcial.md`.
 - [x] [measured] **N2** (`bf957f1`, ajuste `ac2b090`): fechamento enfileirado descarta edição viva de outro documento; geração superada preserva `emAbertura`; desfazer explícito recebe o documento anterior. Evidência: `.ai/sessions/2026-11-10-07-lote-n2-historico-abertura.md`.
 - [x] [measured] **P1** (`267842c`): sliders e uniforms recusam eventos defasados por índice/camada; uniforms também conferem o shader capturado. Evidência: `.ai/sessions/2026-11-10-08-lote-p1-painel-defasado.md`.
 - [x] [measured] **R1** (`d1fc964`): harness de fila extraído para `tests/harness_fila.js`; testes ficaram abaixo de 500 linhas. Evidência: `.ai/sessions/2026-11-10-09-lote-r1-harness-fila.md`.
@@ -25,7 +26,7 @@ Workstream concluída até K2; nenhum lote novo foi iniciado por este `/compact`
 
 ## 2. Próximo alvo e pendências
 
-1. Próximo candidato: corrigir a paridade runtime × Godot do Projectile, hoje fora da faixa em 8/12 medidas do S4.
+1. Próximo candidato: fechar as 6 medidas restantes do Projectile (Impact01 q3/q8, Muzzle01 q8, Impact02 q3/q15, Muzzle02 q15), resolver ordem de desenho em empate de prioridade e conferir seed idêntica nos nós filhos da referência S4.
 2. Pendências sem lote obrigatório:
    - `strip`: 0 falhas em ~410 rodadas; S2 aguarda evidência.
    - `M1-c` não isola refazer; `abrir()` superada ainda chama `vfx_load_json` com efeito mais novo; `limparHistorico` zera globais de `edicao_viva.js`; `web/gradiente.js:84` decrementa `sel`.
@@ -41,6 +42,6 @@ Workstream concluída até K2; nenhum lote novo foi iniciado por este `/compact`
 ## 4. Verbatim residue
 
 <verbatim_residue>
+- Projectile parcial 2a01192: [measured] 6/12 em [0,85, 1,15], CMake desktop 83/83, web 1/1, python tools/check_rules.py 0 violações. Todos exit 0.
 - K2: [measured] mutantes M1-M4 de `vfx_material3d.c` mortos pela suíte linear (M1/M3 só por `linear_color`), CMake desktop 82/82, web 1/1, `python tools/check_rules.py` 0 violações. Todos exit 0.
-- R1: [measured] `node --test` fila_painel + fila_correcoes 45/45, CMake desktop 82/82, web 1/1, `python tools/check_rules.py` 0 violações. Todos exit 0.
 </verbatim_residue>
