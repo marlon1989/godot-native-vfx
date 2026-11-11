@@ -8,8 +8,8 @@ paths: ["task.md", "PLANO_VFX.md", ".ai/**/*"]
 enforced_by: none
 abstract: "Cada passo leva `rota:`; execução Inline-First (<=2 arquivos), checker Read-Only estático em 1 turno e tabela Fable 5.2 + GPT-6.1 Sol."
 summary: "Roteamento Pareto-ótimo (Engineering Index x Custo x Tempo) com travas Anti-Burn (-75% tokens): Inline-First, checker sem rebuilds e teto de 1 reauditoria."
-evidence_count: 10
-supporting_sessions: [2026-11-04-03, 2026-11-04-04, 2026-11-07-01, 2026-11-07-04, 2026-11-07-05, 2026-11-07-06, 2026-11-07-07, 2026-11-07-08, 2026-11-10-02, 2026-11-10-04]
+evidence_count: 12
+supporting_sessions: [2026-11-04-03, 2026-11-04-04, 2026-11-07-01, 2026-11-07-04, 2026-11-07-05, 2026-11-07-06, 2026-11-07-07, 2026-11-07-08, 2026-11-10-02, 2026-11-10-04, 2026-11-11-06, 2026-11-11-07]
 generated:
   by: agent:claude-fable-5-2
   at: 2026-11-10T00:00:00Z
@@ -28,6 +28,7 @@ cited_by: []
 
 <routing_mechanism>
 - Autoriza o `@manager` a passar `model` e `effort` na chamada do subagente (vencendo o frontmatter de `~/.claude/agents/*.md`).
+- **Despacho Headless Triunvirato (`tools/dispatch.ps1`):** Execução autônoma de subprocessos via Codex CLI (`gpt-5.6-sol`/`terra`) e Claude Code CLI (`claude-fable-5-2`/`sonnet`/`haiku`), com escalação dinâmica e failover automático de provedor em rate limit.
 - **Execução `Inline-First` (Trava Anti-Burn #1):** Se o lote toca $\le 2$ arquivos com spec fechada (`leitura`, `busca`, `git`, `memoria`, `refator`, `js` simples, ou ajuste pós-BLOCK), o agente principal executa **inline** (aproveitando o KV-Cache já quente, sem spawnar `@maker`). Subagente `@maker` separado só entra em lotes > 50L ou > 2 arquivos.
 - **Checker Estático em 1 Turno (Trava Anti-Burn #2):** O implementador roda o portão CMake (`rtk err`) e entrega a saída literal vermelha/verde + prova do mutante. O `@checker` audita `git diff` + evidência em **1 único turno Read-Only**, sem recompilar C nem rodar loop de mutantes no terminal.
 - **Teto de 1 Reauditoria (Trava Anti-Burn #3):** Máximo 1 chamada ao `@checker` por lote. Se der `BLOCK` apenas por lacuna de teste, documentação ou 1 mutante pontual, o `@manager` corrige inline, prova a morte do mutante no terminal e fecha sem reabrir o `@checker`.

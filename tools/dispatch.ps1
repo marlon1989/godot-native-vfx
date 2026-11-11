@@ -114,7 +114,7 @@ $res = Invoke-Agent -TargetAgent $Agent -TargetEffort $Effort -TaskText $Task
 # Fallback automático se bater em rate limit
 if ($res.RateLimited -and -not $NoFallback) {
     Write-Warning "[dispatch] Provedor $($res.Provider) acusou limite de taxa/cota: $($res.Output)"
-    
+
     # Determina agente substituto
     $fallbackAgent = if ($res.Provider -eq "Anthropic") { "sol" } else { "fable" }
     Write-Host "[dispatch] Acionando failover automático para $fallbackAgent (modelo de segurança)..." -ForegroundColor Yellow
