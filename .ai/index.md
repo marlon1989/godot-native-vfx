@@ -47,6 +47,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`sessions/2026-11-11-03-lote-projectile-seed-desempate.md`](.ai/sessions/2026-11-11-03-lote-projectile-seed-desempate.md) — **L0:** Projectile 10/12 `3825587`: desempate de prioridade e seed fixa por camada.
 - [`sessions/2026-11-11-04-lote-projectile-12-12-godot.md`](.ai/sessions/2026-11-11-04-lote-projectile-12-12-godot.md) — **L0:** Projectile 12/12 `2ab6621`: paridade total com curvas Bézier e mips Godot.
 - [`sessions/2026-11-11-05-lote-costuras-maquinas-estado.md`](.ai/sessions/2026-11-11-05-lote-costuras-maquinas-estado.md) — **L0:** Costuras JS `2ee2ae1`: edicao_viva encapsulada, guarda geração app.js, seleção gradiente e M1-c.
+- [`sessions/2026-11-11-06-lote-step-one-interpolacao.md`](.ai/sessions/2026-11-11-06-lote-step-one-interpolacao.md) — **L0:** Física 3D `a6d9fd3`: interpolação suave em accelerate e damp via curve_lerp (step_one).
 
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
