@@ -89,11 +89,11 @@ function Invoke-Agent {
         Write-Host "[dispatch] Executando Codex CLI (modelo: $codexModel, esforço: $codexEffort)..." -ForegroundColor Green
 
         if ($DryRun) {
-            Write-Host "DRY-RUN: `$null | codex exec --dangerously-bypass-approvals-and-sandbox -m $codexModel -c model_reasoning_effort=`"$codexEffort`" `"...`""
+            Write-Host "DRY-RUN: `$TaskText | codex exec --dangerously-bypass-approvals-and-sandbox -m $codexModel -c model_reasoning_effort=`"$codexEffort`" -"
             return @{ ExitCode = 0; Output = "DRY-RUN SUCCESS"; RateLimited = $false }
         }
 
-        $rawOutput = $null | codex exec --dangerously-bypass-approvals-and-sandbox -m $codexModel -c model_reasoning_effort="$codexEffort" "$TaskText" 2>&1
+        $rawOutput = $TaskText | codex exec --dangerously-bypass-approvals-and-sandbox -m $codexModel -c model_reasoning_effort="$codexEffort" - 2>&1
         $exitCode = $LASTEXITCODE
         $outStr = ($rawOutput | Out-String).Trim()
 
