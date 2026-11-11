@@ -39,6 +39,10 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`sessions/2026-11-10-05-lote-s3-rastros-sparks.md`](.ai/sessions/2026-11-10-05-lote-s3-rastros-sparks.md) — **L0:** S3 `b4014b9`: rastros Sparks com teste estrutural.
 - [`sessions/2026-11-10-06-lote-s4-medicao-projectile.md`](.ai/sessions/2026-11-10-06-lote-s4-medicao-projectile.md) — **L0:** S4 `fc21443`: referência Projectile em 96 seeds.
 - [`sessions/2026-11-10-07-compact-s4.md`](.ai/sessions/2026-11-10-07-compact-s4.md) — **L0:** Compact após S4: limite inclusivo de SE corrigido em `8b90f77`; paridade runtime Projectile pendente em 8/12 medidas.
+- [`sessions/2026-11-10-08-lote-p1-painel-defasado.md`](.ai/sessions/2026-11-10-08-lote-p1-painel-defasado.md) — **L0:** P1 `267842c`: painel descarta eventos com índice, camada ou shader defasado.
+- [`sessions/2026-11-10-09-lote-r1-harness-fila.md`](.ai/sessions/2026-11-10-09-lote-r1-harness-fila.md) — **L0:** R1 `d1fc964`: harness compartilhado extraído e testes de fila reduzidos.
+- [`sessions/2026-11-10-10-lote-k2-lows-linear-hdr.md`](.ai/sessions/2026-11-10-10-lote-k2-lows-linear-hdr.md) — **L0:** K2 `e174ff8`: checks LOW redundantes removidos; quatro mutantes seguem mortos.
+- [`sessions/2026-11-11-01-compact-k2.md`](.ai/sessions/2026-11-11-01-compact-k2.md) — **L0:** Compact pós-K2: workstream terminal consolidada e próximo candidato Projectile preservado.
 
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
