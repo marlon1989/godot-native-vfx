@@ -33,18 +33,14 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/restauro-mutante-copy-item-mtime.md`](.ai/gotchas/restauro-mutante-copy-item-mtime.md) — **L0:** Copy-Item mantém a data antiga do backup; o build pula a recompilação. Depois de restaurar `src/`, `touch` antes do teste. (`evidence_count: 1`)
 
 ## Sessões (`sessions/`)
-- **Sessões anteriores (Fases 0–6H, Lotes B–K, N2, P1, R1, K2 em `.ai/sessions/`):** ver `sessions/README.md` e `concepts/historico-e-decisoes.md`.
+- **Sessões anteriores (Fases 0–6H, Lotes B–K, N2, P1, R1, K2, Projectile, Sparks em `.ai/sessions/`):** ver `sessions/README.md` e `concepts/historico-e-decisoes.md`.
+- [`sessions/2026-11-12-08-compact-blindagem-web-wasm.md`](.ai/sessions/2026-11-12-08-compact-blindagem-web-wasm.md) — **L0:** Compact pós-blindagem Web/WASM e auditoria E2E WebGL2; portão 88/88 desktop e 2/2 web.
+- [`sessions/2026-11-12-07-lote-blindagem-web-dom-css3d.md`](.ai/sessions/2026-11-12-07-lote-blindagem-web-dom-css3d.md) — **L0:** Lote 2 Web `22f6d17`: correção CSS 3D (`particles3d`/`trail3d`), invariante em `test_exports.py` e `test_palco_tira.js`.
+- [`sessions/2026-11-12-06-lote-blindagem-web-wasm.md`](.ai/sessions/2026-11-12-06-lote-blindagem-web-wasm.md) — **L0:** Lote 1 WASM `8af9b0c`: `test_wasm_estresse.js` com 100 ciclos e heap estável (`22.675.456` bytes).
 - [`sessions/2026-11-12-05-compact-impactos-6-6.md`](.ai/sessions/2026-11-12-05-compact-impactos-6-6.md) — **L0:** Compact pós-paridade 6/6 Impactos Tardios em 144 seeds; portão 87/87 e teto do bastão.
 - [`sessions/2026-11-12-04-lote-impactos-runtime-comparador.md`](.ai/sessions/2026-11-12-04-lote-impactos-runtime-comparador.md) — **L0:** Paridade 6/6 Impactos `6a0646f`: runtime C99 e comparador estrito em [0.85, 1.15].
 - [`sessions/2026-11-12-03-lote-impactos-oraculo-tardio-144.md`](.ai/sessions/2026-11-12-03-lote-impactos-oraculo-tardio-144.md) — **L0:** Oráculo Impactos `e96962c`: 144 seeds, diagnóstico 13 nós extintos e SE <= 2.89%.
-- [`sessions/2026-11-12-02-compact-sparks-6-6.md`](.ai/sessions/2026-11-12-02-compact-sparks-6-6.md) — **L0:** Compact pós-paridade 6/6 Sparks nas 144 seeds; portão 85/85 e teto do bastão.
-- [`sessions/2026-11-12-01-lote-sparks-paridade-6-6.md`](.ai/sessions/2026-11-12-01-lote-sparks-paridade-6-6.md) — **L0:** Paridade 6/6 `f2ff3c1`: alinhamento ex/ey e atenuação de piso calibrados em 144 seeds.
-- [`sessions/2026-11-11-08-lote-sparks-oraculo-144.md`](.ai/sessions/2026-11-11-08-lote-sparks-oraculo-144.md) — **L0:** Oráculo Sparks `0d3d4bb`: harness 144 seeds, fixture canônica e comparador estrito.
 - [`sessions/2026-11-11-07-reflect-triunvirato-e-mutacao.md`](.ai/sessions/2026-11-11-07-reflect-triunvirato-e-mutacao.md) — **L0:** /reflect formaliza decisão 0003, mutante morto e model-routing com base no AA v5.0.1.
-- [`sessions/2026-11-11-06-lote-step-one-interpolacao.md`](.ai/sessions/2026-11-11-06-lote-step-one-interpolacao.md) — **L0:** Física 3D `a6d9fd3`: interpolação suave em accelerate e damp via curve_lerp (step_one).
-- [`sessions/2026-11-11-05-lote-costuras-maquinas-estado.md`](.ai/sessions/2026-11-11-05-lote-costuras-maquinas-estado.md) — **L0:** Costuras JS `2ee2ae1`: edicao_viva encapsulada, guarda geração app.js, seleção gradiente e M1-c.
-- [`sessions/2026-11-11-04-lote-projectile-12-12-godot.md`](.ai/sessions/2026-11-11-04-lote-projectile-12-12-godot.md) — **L0:** Projectile 12/12 `2ab6621`: paridade total com curvas Bézier e mips Godot.
-- [`sessions/2026-11-11-03-compact-step-one.md`](.ai/sessions/2026-11-11-03-compact-step-one.md) — **L0:** Compact step_one: física 3D e máquinas de estado consolidadas; portão 84/84.
 
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
