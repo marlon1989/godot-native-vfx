@@ -6,7 +6,7 @@ from_agent: coordinator (Antigravity)
 to_agent: coordinator
 updated_at: 2026-11-12
 claim_policy: claim
-last_commit: ef364e0
+last_commit: 8af9b0c
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
@@ -47,5 +47,5 @@ Lote 1 concluído com sucesso: test_wasm_estresse.js implementado (216L), integr
 - `python tests/test_git_check.py`
 - `tests/wasm_paridade.js`
 - `tests/test_wasm_estresse.js`
-- `ef364e0`
+- `8af9b0c`
 </verbatim_residue>
