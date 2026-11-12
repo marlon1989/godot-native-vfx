@@ -71,6 +71,10 @@ if(EMSCRIPTEN)
              WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(wasm_paridade PROPERTIES ENVIRONMENT
         "VFX_WASM_DIR=${CMAKE_BINARY_DIR};VFX_PARSE_CHECK=${CMAKE_SOURCE_DIR}/build/desktop/parse_check${CMAKE_HOST_EXECUTABLE_SUFFIX}")
+    add_test(NAME wasm_estresse COMMAND ${NODE_EXECUTABLE} --test tests/test_wasm_estresse.js
+             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(wasm_estresse PROPERTIES ENVIRONMENT
+        "VFX_WASM_DIR=${CMAKE_BINARY_DIR};VFX_PARSE_CHECK=${CMAKE_SOURCE_DIR}/build/desktop/parse_check${CMAKE_HOST_EXECUTABLE_SUFFIX}")
     return()
 endif()
 
@@ -153,6 +157,7 @@ find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE)
     # Cada arquivo JS vira um teste isolado no CTest para diagnóstico cirúrgico por agentes
     file(GLOB JS_TEST_FILES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/test_*.js)
+    list(REMOVE_ITEM JS_TEST_FILES ${CMAKE_SOURCE_DIR}/tests/test_wasm_estresse.js)
     foreach(js_test ${JS_TEST_FILES})
         get_filename_component(test_name ${js_test} NAME_WE)
         add_test(NAME js_${test_name} COMMAND ${NODE_EXECUTABLE} --test ${js_test} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
