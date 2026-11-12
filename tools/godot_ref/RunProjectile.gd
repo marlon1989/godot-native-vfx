@@ -1,6 +1,6 @@
 # S4: um prefab Impact/Muzzle de VFX_Projectile, sem geometria visivel.
-# -- vfx_Projectile01_Impact|vfx_Projectile01_Muzzle|vfx_Projectile02_Impact|vfx_Projectile02_Muzzle seed
-# Filme 640x360, --fixed-fps 60, --quit-after 17; captura q0..q16.
+# -- <prefab> <filho|ALL> <seed>; a forma legada -- <prefab> <seed> usa ALL.
+# Filme tardio 640x360, --fixed-fps 60, --quit-after 32; captura q0..q31.
 extends Node
 
 const PREFABS = ["vfx_Projectile01_Impact", "vfx_Projectile01_Muzzle",
@@ -15,9 +15,19 @@ func _isolate_scene(cena, selected):
 		if nome != selected:
 			cena.get_node("Scene/" + nome).free()
 
-func _prepare_prefab(prefab, seed):
+func _select_child(prefab, selected):
+	if selected == "ALL":
+		return
+	var target = prefab.get_node_or_null(selected)
+	assert(target is GPUParticles3D)
+	for child in prefab.get_children():
+		if child != target:
+			child.free()
+
+func _prepare_prefab(prefab, selected, seed):
 	prefab.visible = true
 	prefab.transform = Transform3D.IDENTITY
+	_select_child(prefab, selected)
 	for ps in prefab.get_children():
 		if ps is GPUParticles3D:
 			ps.use_fixed_seed = true
@@ -37,11 +47,13 @@ func _prepare_background(cena):
 
 func _ready():
 	var args = OS.get_cmdline_user_args()
-	assert(args.size() == 2 and args[0] in PREFABS)
+	assert(args.size() in [2, 3] and args[0] in PREFABS)
+	var selected = args[1] if args.size() == 3 else "ALL"
+	var seed_index = 2 if args.size() == 3 else 1
 	var cena = load("res://Scenes/VFX_Projectile.tscn").instantiate()
 	_isolate_scene(cena, args[0])
 	var prefab = cena.get_node("Scene/" + args[0])
-	_prepare_prefab(prefab, int(args[1]))
+	_prepare_prefab(prefab, selected, int(args[seed_index]))
 	_prepare_background(cena)
 	add_child(cena)
 	prefab.play_particles = true
