@@ -54,9 +54,10 @@ Todo passo de plano ou contrato recebe `rota: <nome>`. Equivalência entre prove
 
 <routing_rules>
 1. **Oráculo acima do implementador:** quem escreve o oráculo ou audita (`@checker`) roda pelo menos um degrau de Engineering Index acima de quem implementa (ex.: Sol 55–57 → Fable low 62 → Fable medium 65 → Fable high 70).
-2. **Banimentos por desperdício medido (AA v5.0.1):**
+2. **Banimentos por desperdício e Slop medido (AA v5.0.1):**
    - Proibido `Claude Fable 5.2 (xhigh)` (empata em 70 Eng com `high`, custando +$5.75 e +9 min) e `Fast Mode` ($16/$80).
-   - Proibido `Gemini 4 Argon (high)` (~125k tokens/tarefa, 28.9 min, Slop 65). Usar Argon apenas em `medium` para tarefas multimodais/visuais.
+   - Proibido `Gemini 3.8 Flash (high)` como Juiz de Portão / Orquestrador (alto índice de Slop e overthinking prolixo). Na UI do Antigravity, usar `Gemini 4 Argon (medium)` como despachante/orquestrador quando a cota nativa de Claude/GPT estiver restrita.
+   - Proibido `Gemini 4 Argon (high)` (~125k tokens/tarefa, 28.9 min, Slop 65). Usar Argon apenas em `medium`.
    - `Claude Fable 5.2 (max)` (73 Eng, $26.54, 44.6 min) exige autorização explícita do usuário.
 3. **Teto de Contexto no `GPT-6.1 Sol`:** manter sessões < 272K tokens via `/compact` para preservar a tarifa base ($2/$10 e cache $0.10/M). No Codex (janela de 5h), preferir `medium`/`high` (~13k–23k tok) e evitar `max` (~68k tok) em loops iterativos.
 4. **Nunca descer o checker** de `critico` abaixo de `Fable 5.2 (medium/high)` para pagar economia do maker.

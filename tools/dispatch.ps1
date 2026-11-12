@@ -27,13 +27,12 @@ if (Test-Path $Task -PathType Leaf) {
     $Task = Get-Content $Task -Raw
 }
 
-# Resolução de auto
+# Resolução de auto: prioriza Claude Pro CLI (fable/sonnet) e preserva Sol como fallback
 if ($Agent -eq "auto") {
-    # Por padrão, tarefas com palavras conceituais vão para Fable; demais para Sol
-    if ($Task -match "(?i)(arquitetura|reflect|filosofia|design|refatoração ampla)") {
+    if ($Task -match "(?i)(arquitetura|reflect|filosofia|design|refatoração ampla|oraculo|oráculo|critico|crítico)") {
         $Agent = "fable"
     } else {
-        $Agent = "sol"
+        $Agent = "sonnet"
     }
 }
 
@@ -111,15 +110,20 @@ function Invoke-Agent {
 # 1ª Tentativa
 $res = Invoke-Agent -TargetAgent $Agent -TargetEffort $Effort -TaskText $Task
 
-# Fallback automático se bater em rate limit
+# Fallback automático em cadeia (fable -> sonnet -> sol) se bater em rate limit
 if ($res.RateLimited -and -not $NoFallback) {
-    Write-Warning "[dispatch] Provedor $($res.Provider) acusou limite de taxa/cota: $($res.Output)"
-
-    # Determina agente substituto
-    $fallbackAgent = if ($res.Provider -eq "Anthropic") { "sol" } else { "fable" }
-    Write-Host "[dispatch] Acionando failover automático para $fallbackAgent (modelo de segurança)..." -ForegroundColor Yellow
-
-    $res = Invoke-Agent -TargetAgent $fallbackAgent -TargetEffort $Effort -TaskText $Task
+    $fallbacks = switch ($res.Agent) {
+        "fable"  { @("sonnet", "sol") }
+        "sonnet" { @("sol") }
+        "haiku"  { @("sonnet", "sol") }
+        default  { @("sonnet", "fable") }
+    }
+    foreach ($fb in $fallbacks) {
+        Write-Warning "[dispatch] Agente $($res.Agent) acusou limite de taxa/cota: $($res.Output)"
+        Write-Host "[dispatch] Acionando failover automático para $fb..." -ForegroundColor Yellow
+        $res = Invoke-Agent -TargetAgent $fb -TargetEffort $Effort -TaskText $Task
+        if (-not $res.RateLimited) { break }
+    }
 }
 
 # Exibe saída final

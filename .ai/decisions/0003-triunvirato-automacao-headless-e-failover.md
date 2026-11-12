@@ -32,9 +32,9 @@ Até 2026-11-10, o desenvolvedor atuava manualmente como intermediário de clipb
    - Tarefas mecânicas / Ponytail: `low` a `medium` (Haiku / Luna / Terra).
    - Física 3D contínua / C99 / Matemática analítica: `high` no GPT-6.1 Sol (Codex).
    - Arquitetura, design, reflexão e regras estritas: `high` no Claude Fable 5.2.
-   - Banido `Fable xhigh` (platô medido no AA v5.0.1).
-4. **Failover Cruzado Inter-Provedor Automático:**
-   Se o Claude Code retornar limite de janela (`5-hour limit`), o despachante transfere imediatamente a mesma instrução para o Codex (`gpt-5.6-sol` / `terra`), garantindo zero tempo de parada.
+   - Banidos `Fable xhigh` (platô medido no AA v5.0.1) e `Gemini 3.8 Flash (high)` como Juiz/Orquestrador (Slop alto); na UI do Antigravity, usar `Gemini 4 Argon (medium)`.
+4. **Roteamento Auto e Failover em Cadeia (`fable -> sonnet -> sol`):**
+   Em modo `auto`, o `tools/dispatch.ps1` prioriza o Claude Code CLI (`fable` para arquitetura/oráculo/crítico e `sonnet` para implementação geral, aproveitando a cota semanal Pro) e aciona failover automático em cadeia (`fable -> sonnet -> sol`) ao detectar limite de sub-cota ou janela de 5h.
 
 ## Consequência Aceita
 O orquestrador passa a atuar como juiz rigoroso de portão e mutações, enquanto os executores trabalham de forma autônoma e assíncrona.
