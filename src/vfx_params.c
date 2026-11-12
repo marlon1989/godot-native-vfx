@@ -21,6 +21,25 @@ static const Slot particle_slots[] = {
     PN("burst", burst, 0, VFX_MAX_BURST), PN("max_particles", max_particles, 1, VFX_MAX_PARTICLES),
 };
 
+#define P3S(path, field, lo, hi) SLOT(VfxParticles3d, path, field, lo, hi, 0)
+#define P3N(path, field, lo, hi) SLOT(VfxParticles3d, path, field, lo, hi, 1)
+
+static const Slot particles3d_slots[] = {
+    P3N("life", life, 1, VFX_LIMIT), P3N("amount", amount, 1, VFX_MAX_PARTICLES),
+    P3S("explosiveness", explosiveness, 0, 1), P3S("randomness", randomness, 0, 1),
+    P3S("life_random", life_random, 0, 1), P3S("spread", spread, 0, 180),
+    P3S("speed.min", speed.min, 0, VFX_LIMIT), P3S("speed.max", speed.max, 0, VFX_LIMIT),
+    P3S("radial_accel.min", radial.min, -VFX_LIMIT, VFX_LIMIT), P3S("radial_accel.max", radial.max, -VFX_LIMIT, VFX_LIMIT),
+    P3S("damping.min", damping.min, 0, VFX_LIMIT), P3S("damping.max", damping.max, 0, VFX_LIMIT),
+    P3S("angle.min", angle.min, -VFX_LIMIT, VFX_LIMIT), P3S("angle.max", angle.max, -VFX_LIMIT, VFX_LIMIT),
+    P3S("scale.min", scale.min, 0, VFX_LIMIT), P3S("scale.max", scale.max, 0, VFX_LIMIT),
+};
+
+static const Slot trail3d_slots[] = {
+    SLOT(VfxTrail3d, "life", life, 1, VFX_LIMIT, 1),
+    SLOT(VfxTrail3d, "length", length, 1, VFX_TRAIL3D_MAX, 1),
+};
+
 static const Slot flipbook_slots[] = {
     SLOT(VfxFlipbook, "fps", fps, 0.001, 1000, 0),
     SLOT(VfxFlipbook, "scale", scale, 0.001, VFX_LIMIT, 0),
@@ -52,16 +71,32 @@ static const Slot *find_slot(const VfxLayer *l, const char *path)
     if (l->type == VFX_LAYER_FLASH) { t = flash_slots; n = COUNT(flash_slots); }
     if (l->type == VFX_LAYER_TRAIL) { t = trail_slots; n = COUNT(trail_slots); }
     if (l->type == VFX_LAYER_SCREEN) { t = screen_slots; n = COUNT(screen_slots); }
+    if (l->type == VFX_LAYER_PARTICLES3D) { t = particles3d_slots; n = COUNT(particles3d_slots); }
+    if (l->type == VFX_LAYER_TRAIL3D) { t = trail3d_slots; n = COUNT(trail3d_slots); }
     for (int i = 0; i < n; i++)
         if (strcmp(t[i].path, path) == 0) return &t[i];
     return NULL;
 }
 
-static int min_le_max(const VfxParticles *p)
+static int ranges_ordered(const VfxParam *const *all)
 {
-    const VfxParam *all[] = {&p->life, &p->speed, &p->angle, &p->gravity, &p->scale};
     for (int i = 0; i < 5; i++)
         if (all[i]->min > all[i]->max) return 0;
+    return 1;
+}
+
+static int min_le_max(const VfxLayer *l)
+{
+    if (l->type == VFX_LAYER_PARTICLES) {
+        const VfxParticles *p = &l->as.particles;
+        const VfxParam *all[] = {&p->life, &p->speed, &p->angle, &p->gravity, &p->scale};
+        return ranges_ordered(all);
+    }
+    if (l->type == VFX_LAYER_PARTICLES3D) {
+        const VfxParticles3d *p = &l->as.particles3d;
+        const VfxParam *all[] = {&p->speed, &p->radial, &p->damping, &p->angle, &p->scale};
+        return ranges_ordered(all);
+    }
     return 1;
 }
 
@@ -73,7 +108,7 @@ const char *vfx_param_apply(VfxLayer *l, const char *path, float v)
     if (!(v >= s->lo && v <= s->hi)) return "valor fora de faixa";
     if (s->is_int) *(int *)((char *)&tmp.as + s->off) = (int)lroundf(v);
     else *(float *)((char *)&tmp.as + s->off) = v;
-    if (l->type == VFX_LAYER_PARTICLES && !min_le_max(&tmp.as.particles)) return "min maior que max";
+    if (!min_le_max(&tmp)) return "min maior que max";
     *l = tmp;
     return NULL;
 }
@@ -95,6 +130,26 @@ static const char SCHEMA[] =
     "{\"path\":\"rate\",\"min\":0,\"max\":200,\"step\":1,\"def\":0},"
     "{\"path\":\"burst\",\"min\":0,\"max\":200,\"step\":1,\"def\":0},"
     "{\"path\":\"max_particles\",\"min\":1,\"max\":1024,\"step\":1,\"def\":256}],"
+    "\"particles3d\":["
+    "{\"path\":\"life\",\"min\":1,\"max\":240,\"step\":1,\"def\":30},"
+    "{\"path\":\"amount\",\"min\":1,\"max\":1024,\"step\":1,\"def\":8},"
+    "{\"path\":\"explosiveness\",\"min\":0,\"max\":1,\"step\":0.01,\"def\":0},"
+    "{\"path\":\"randomness\",\"min\":0,\"max\":1,\"step\":0.01,\"def\":0},"
+    "{\"path\":\"life_random\",\"min\":0,\"max\":1,\"step\":0.01,\"def\":0},"
+    "{\"path\":\"spread\",\"min\":0,\"max\":180,\"step\":1,\"def\":45},"
+    "{\"path\":\"speed.min\",\"min\":0,\"max\":50,\"step\":0.5,\"def\":0},"
+    "{\"path\":\"speed.max\",\"min\":0,\"max\":50,\"step\":0.5,\"def\":0},"
+    "{\"path\":\"radial_accel.min\",\"min\":-50,\"max\":50,\"step\":0.5,\"def\":0},"
+    "{\"path\":\"radial_accel.max\",\"min\":-50,\"max\":50,\"step\":0.5,\"def\":0},"
+    "{\"path\":\"damping.min\",\"min\":0,\"max\":100,\"step\":0.5,\"def\":0},"
+    "{\"path\":\"damping.max\",\"min\":0,\"max\":100,\"step\":0.5,\"def\":0},"
+    "{\"path\":\"angle.min\",\"min\":-360,\"max\":360,\"step\":1,\"def\":0},"
+    "{\"path\":\"angle.max\",\"min\":-360,\"max\":360,\"step\":1,\"def\":0},"
+    "{\"path\":\"scale.min\",\"min\":0,\"max\":10,\"step\":0.05,\"def\":1},"
+    "{\"path\":\"scale.max\",\"min\":0,\"max\":10,\"step\":0.05,\"def\":1}],"
+    "\"trail3d\":["
+    "{\"path\":\"life\",\"min\":1,\"max\":240,\"step\":1,\"def\":60},"
+    "{\"path\":\"length\",\"min\":1,\"max\":600,\"step\":1,\"def\":100}],"
     "\"flipbook\":["
     "{\"path\":\"fps\",\"min\":1,\"max\":60,\"step\":1,\"def\":30},"
     "{\"path\":\"scale\",\"min\":0.1,\"max\":8,\"step\":0.1,\"def\":1},"

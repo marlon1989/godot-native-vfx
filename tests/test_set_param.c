@@ -4,6 +4,8 @@
 #include <string.h>
 #include "cJSON.h"
 #include "vfx_particles.h"
+#include "vfx_particles3d.h"
+#include "vfx_trail3d.h"
 
 static int ok = 1;
 static VfxSim before, after, expected;
@@ -115,19 +117,78 @@ static void test_trail_params(void)
     check(vfx_frame() == 10, "frame intacto após erro");
 }
 
+static const char *P3D = "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"particles3d\",\"life\":20,"
+                         "\"amount\":%d,\"speed\":{\"min\":1,\"max\":2}}]}";
+
+static void load_p3d(int amount)
+{
+    char json[300];
+    snprintf(json, sizeof json, P3D, amount);
+    check(vfx_load_json(json) == 0, "carregar particles3d");
+    vfx_seek(10);
+}
+
+static void reject_live(int layer, const char *path, float value)
+{
+    vfx_set_param(layer, path, value);
+    check(vfx_last_error()[0] != '\0', path);
+}
+
+/* particles3d: set_param = recarregar o JSON com o valor; min > max e fora de faixa recusados. */
+static void test_particles3d_params(void)
+{
+    load_p3d(8);
+    vfx_set_param(0, "amount", 16);
+    check(vfx_last_error()[0] == '\0', "amount vivo aceito");
+    static VfxSim3d got;
+    got = *vfx_layer_sim3d(0);
+    load_p3d(16);
+    check(got.count == vfx_layer_sim3d(0)->count && got.count > 8, "particles3d: set_param = carregar o JSON");
+    vfx_set_param(0, "speed.max", 0.5f);
+    check(vfx_last_error()[0] != '\0', "particles3d: speed.max < min recusado");
+    vfx_set_param(0, "radial_accel.min", 5);
+    check(vfx_last_error()[0] != '\0', "particles3d: radial_accel.min > max recusado");
+    vfx_set_param(0, "radial_accel.max", 5);
+    vfx_set_param(0, "damping.max", 3);
+    reject_live(0, "damping.min", 4);
+    reject_live(0, "angle.min", 1);
+    reject_live(0, "scale.min", 2);
+    reject_live(0, "spread", 181);
+    reject_live(0, "explosiveness", 1.5f);
+    reject_live(0, "life", 0);
+}
+
+/* trail3d: length e life vivos; length acima de VFX_TRAIL3D_MAX recusado. */
+static void test_trail3d_params(void)
+{
+    const char *json = "{\"id\":\"t\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"trail3d\",\"length\":10}]}";
+    check(vfx_load_json(json) == 0, "carregar trail3d");
+    vfx_seek(30);
+    check(vfx_layer_trail3d(0)->count == 9, "trail3d: 10 segmentos guardam 9");
+    vfx_set_param(0, "length", 20);
+    check(vfx_last_error()[0] == '\0', "length vivo aceito");
+    check(vfx_layer_trail3d(0)->count == 19, "trail3d: length 20 guarda 19");
+    reject_live(0, "length", 601);
+    reject_live(0, "length", 0);
+    reject_live(0, "length_seconds", 1);
+}
+
 static const char *EFFECTS[] = {
     "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"particles\",\"life\":{\"min\":5,\"max\":10},"
     "\"speed\":{\"min\":100,\"max\":200},\"angle\":{\"min\":0,\"max\":360},\"scale\":{\"min\":1,\"max\":1}}]}",
     "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"flipbook\",\"sheet\":\"x\",\"frames\":2,\"fps\":30}]}",
     "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"flash\",\"color\":\"#ffffff\",\"frames\":3}]}",
     "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"trail\",\"width\":4,\"duration\":10}]}",
+    "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"particles3d\",\"life\":20}]}",
+    "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"trail3d\",\"length_seconds\":0.5}]}",
 };
-static const char *TYPES[] = {"particles", "flipbook", "flash", "trail"};
+static const char *TYPES[] = {"particles", "flipbook", "flash", "trail", "particles3d", "trail3d"};
 #define TYPE_COUNT ((int)(sizeof TYPES / sizeof TYPES[0]))
 
 static void test_schema(void)
 {
     cJSON *schema = cJSON_Parse(vfx_schema_json());
+    check(sizeof TYPES == sizeof EFFECTS, "TYPES e EFFECTS com mesmo tamanho");
     check(schema != NULL, "esquema é JSON válido");
     if (!schema) return;
     for (int i = 0; i < TYPE_COUNT; i++) {
@@ -144,6 +205,8 @@ int main(void)
     test_equivalence();
     test_rejects();
     test_trail_params();
+    test_particles3d_params();
+    test_trail3d_params();
     test_schema();
     return ok ? 0 : 1;
 }

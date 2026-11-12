@@ -11,6 +11,10 @@ var DICAS = {
   max_particles: "limite de partículas vivas", fps: "quadros por segundo", rotation: "rotação em graus",
   intensity: "intensidade (1 = normal)", width: "largura em px (na cabeça)", velocity: "velocidade em px/s",
   amplitude: "deslocamento inicial em px", decay: "fração perdida por quadro",
+  amount: "partículas por ciclo", explosiveness: "0 = nascem espalhadas no ciclo, 1 = todas de uma vez",
+  randomness: "aleatoriedade do instante de nascimento", life_random: "variação aleatória da vida",
+  spread: "meio-ângulo do cone em graus", radial_accel: "aceleração radial (afasta/atrai do emissor)",
+  damping: "freio da velocidade", length: "segmentos guardados na fita",
 };
 
 // Refaz o painel mantendo a rolagem: uma edição estrutural não deve jogar o usuário para o topo.
@@ -201,6 +205,7 @@ function definirCaminho(camada, caminho, valor) {
   var partes = caminho.split(".");
   if (partes.length === 1) {
     camada[caminho] = valor;
+    if (caminho === "length") delete camada.length_seconds; // senão vfx_load_json prefere length_seconds ao length editado
     return;
   }
   if (!camada[partes[0]]) camada[partes[0]] = parametroPadrao(camada, partes[0]);

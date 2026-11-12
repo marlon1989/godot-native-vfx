@@ -67,3 +67,14 @@ test("captura sem bytes mostra erro e não consulta nem publica o PNG", () => {
   assert.deepEqual(h.calls.map((call) => call.name), ["vfx_capture_strip"]);
   assert.equal(h.created.length, 0);
 });
+
+test("definirCaminho: ajustar length remove length_seconds da camada trail3d", () => {
+  const h = harness();
+  const camada = { type: "trail3d", length_seconds: 0.5 };
+  h.ctx.definirCaminho(camada, "length", 120);
+  assert.equal(camada.length, 120);
+  assert.equal("length_seconds" in camada, false);
+  const outra = { type: "trail3d", length_seconds: 0.5 };
+  h.ctx.definirCaminho(outra, "life", 30);
+  assert.equal(outra.length_seconds, 0.5, "outros caminhos preservam length_seconds");
+});
