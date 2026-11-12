@@ -4,7 +4,7 @@ title: "Bash tool corrompe escapes em heredoc"
 pinned: false
 tier: semantic
 abstract: "Na Bash tool deste ambiente, heredocs perdem `\n`, `\0` e `\\`; usar Edit/Write para editar código."
-summary: "Observado na Fase 3: ao gravar C por heredoc na Bash tool, sequências de escape viraram texto errado, quebrando um NUL em vfx.c e um `failed` não zerado. Corrigido à mão. Para editar arquivos, usar Edit ou Write, que não passam pelo shell."
+summary: "Observado na Fase 3: ao gravar C por heredoc na Bash tool, escapes viraram texto errado, quebrando um NUL em vfx.c e um `failed` não zerado. Corrigido à mão. Para editar arquivos, usar Edit ou Write, que não passam pelo shell."
 applies_to: [c, javascript, python]
 paths: ["src/**/*", "web/**/*", "server/**/*", "tests/**/*"]
 enforced_by: none

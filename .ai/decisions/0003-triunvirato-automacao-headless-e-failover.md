@@ -6,9 +6,9 @@ applies_to: ["tools/**/*", "task.md", ".ai/**/*"]
 paths: ["tools/dispatch.ps1", ".ai/_rules/model-routing.md"]
 enforced_by: none
 abstract: "Eliminação do humano como clipboard: Antigravity despacha subagentes via tools/dispatch.ps1 para Codex CLI (Sol/Terra) e Claude CLI (Fable/Sonnet) com failover em rate limit."
-summary: "Decisão de 2026-11-11 aprovada pelo usuário. O Antigravity formula tarefas e orquestra execuções em subprocessos sem intervenção manual. A esteira escala modelos e esforços pela matriz 2D (AA v5.0.1) e faz failover automático entre Anthropic e OpenAI."
-evidence_count: 5
-supporting_sessions: [2026-11-11-04, 2026-11-11-05, 2026-11-11-06, 2026-11-11-07]
+summary: "Decisão de 2026-11-11 aprovada pelo usuário: o Antigravity orquestra subprocessos sem intervenção manual, escala modelo e esforço pela matriz 2D (AA v5.0.1) e faz failover automático entre Anthropic e OpenAI."
+evidence_count: 11
+supporting_sessions: [2026-11-11-04, 2026-11-11-05, 2026-11-11-06, 2026-11-11-07, 2026-11-11-08, 2026-11-12-03, 2026-11-12-04, 2026-11-12-06, 2026-11-12-07, 2026-11-12-08]
 valid_from: 2026-11-11T00:00:00Z
 valid_to: null
 relations:

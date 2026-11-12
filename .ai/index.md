@@ -16,14 +16,15 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`_rules/teto-do-bastao-ed185fde.md`](.ai/_rules/teto-do-bastao-ed185fde.md) — **L0:** Bastão (`PROJECT_MEMORY.md` + `task.md`) <= 8.000 chars e prefixo total <= 18.500 chars; lote fechado vira 1 linha. (`enforced_by: none`)
 
 ## Decisões (`decisions/`)
-- [`decisions/0003-triunvirato-automacao-headless-e-failover.md`](.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md) [evidence_count: 5] — **L0:** Despacho headless via tools/dispatch.ps1 para Codex e Claude com escalação e failover em rate limit.
+- [`decisions/0003-triunvirato-automacao-headless-e-failover.md`](.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md) [evidence_count: 11] — **L0:** Despacho headless via tools/dispatch.ps1 para Codex e Claude com escalação e failover em rate limit.
 - [`decisions/0002-rollback-de-abertura-encadeada.md`](.ai/decisions/0002-rollback-de-abertura-encadeada.md) [evidence_count: 3] — **L0:** abrir(c) que falha sobre abrir(b)/irPara em voo volta ao estado a, anterior à cadeia.
 - [`decisions/0001-stack-architecture.md`](.ai/decisions/0001-stack-architecture.md) [evidence_count: 4] — **L0:** Runtime em C + raylib compilado para WebAssembly, painéis HTML/JS e servidor local Python.
   - *Relations:* `causes: []` | `fixes: []` | `contradicts: []`
   - *Links:* `cites: [_rules/critical-constraint.md]` | `cited_by: []`
 
 ## Armadilhas (`gotchas/`)
-- [`gotchas/falso-positivo-sem-mutante-morto.md`](.ai/gotchas/falso-positivo-sem-mutante-morto.md) — **L0:** Testes que passam de primeira sem mutante morto isolado são falsos positivos; exigir mutante. (`evidence_count: 3`)
+- [`gotchas/falso-positivo-sem-mutante-morto.md`](.ai/gotchas/falso-positivo-sem-mutante-morto.md) — **L0:** Testes que passam de primeira sem mutante morto isolado são falsos positivos; exigir mutante. (`evidence_count: 9`)
+- [`gotchas/sincronia-multi-camada-listas-manuais.md`](.ai/gotchas/sincronia-multi-camada-listas-manuais.md) — **L0:** Tipo de camada novo fica fora de CSS, `SCHEMA`, `TYPES` e JS; o teste deriva a lista de `src/vfx_json.c`. (`evidence_count: 2`)
 - [`gotchas/escrita-apos-await-sem-guarda-de-geracao.md`](.ai/gotchas/escrita-apos-await-sem-guarda-de-geracao.md) — **L0:** escrita de estado depois de await precisa reconferir a geração; cada linha é um ponto de corrida. (`evidence_count: 4`)
 - [`gotchas/preview-reuses-stale-server.md`](.ai/gotchas/preview-reuses-stale-server.md) — **L0:** preview_start reaproveita servidor antigo; após mudar serve.py, preview_stop + preview_start. (`evidence_count: 1`)
 - [`gotchas/bash-heredoc-corrompe-escapes.md`](.ai/gotchas/bash-heredoc-corrompe-escapes.md) — **L0:** Bash tool perde `\n`, `\0` e `\\` em heredoc; editar com Edit/Write. (`evidence_count: 1`)
@@ -33,18 +34,17 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/restauro-mutante-copy-item-mtime.md`](.ai/gotchas/restauro-mutante-copy-item-mtime.md) — **L0:** Copy-Item mantém a data antiga do backup; o build pula a recompilação. Depois de restaurar `src/`, `touch` antes do teste. (`evidence_count: 1`)
 
 ## Sessões (`sessions/`)
-- **Sessões anteriores (Fases 0–6H, Lotes B–K, N2, P1, R1, K2, Projectile, Sparks em `.ai/sessions/`):** ver `sessions/README.md` e `concepts/historico-e-decisoes.md`.
-- [`sessions/2026-11-12-08-compact-blindagem-web-wasm.md`](.ai/sessions/2026-11-12-08-compact-blindagem-web-wasm.md) — **L0:** Compact pós-blindagem Web/WASM e auditoria E2E WebGL2; portão 88/88 desktop e 2/2 web.
+- **Sessões anteriores (Fases 0–6H, Lotes B–K, N2, P1, R1, K2, Projectile, Sparks e compacts em `.ai/sessions/`):** ver `sessions/README.md` e `concepts/historico-e-decisoes.md`.
+- [`sessions/2026-11-12-09-reflect-fechamento-v0-1-0.md`](.ai/sessions/2026-11-12-09-reflect-fechamento-v0-1-0.md) — **L0:** /reflect de fechamento da v0.1.0: evidências de 0003, roteamento, mutante e ciclo; gotcha de sincronia multi-camada.
+- [`sessions/2026-11-12-08-lote-schema-3d-painel.md`](.ai/sessions/2026-11-12-08-lote-schema-3d-painel.md) — **L0:** Schema 3D `8836515`: `particles3d` e `trail3d` em `vfx_schema_json` e no painel; 3 mutantes mortos.
 - [`sessions/2026-11-12-07-lote-blindagem-web-dom-css3d.md`](.ai/sessions/2026-11-12-07-lote-blindagem-web-dom-css3d.md) — **L0:** Lote 2 Web `22f6d17`: correção CSS 3D (`particles3d`/`trail3d`), invariante em `test_exports.py` e `test_palco_tira.js`.
 - [`sessions/2026-11-12-06-lote-blindagem-web-wasm.md`](.ai/sessions/2026-11-12-06-lote-blindagem-web-wasm.md) — **L0:** Lote 1 WASM `8af9b0c`: `test_wasm_estresse.js` com 100 ciclos e heap estável (`22.675.456` bytes).
-- [`sessions/2026-11-12-05-compact-impactos-6-6.md`](.ai/sessions/2026-11-12-05-compact-impactos-6-6.md) — **L0:** Compact pós-paridade 6/6 Impactos Tardios em 144 seeds; portão 87/87 e teto do bastão.
 - [`sessions/2026-11-12-04-lote-impactos-runtime-comparador.md`](.ai/sessions/2026-11-12-04-lote-impactos-runtime-comparador.md) — **L0:** Paridade 6/6 Impactos `6a0646f`: runtime C99 e comparador estrito em [0.85, 1.15].
 - [`sessions/2026-11-12-03-lote-impactos-oraculo-tardio-144.md`](.ai/sessions/2026-11-12-03-lote-impactos-oraculo-tardio-144.md) — **L0:** Oráculo Impactos `e96962c`: 144 seeds, diagnóstico 13 nós extintos e SE <= 2.89%.
-- [`sessions/2026-11-11-07-reflect-triunvirato-e-mutacao.md`](.ai/sessions/2026-11-11-07-reflect-triunvirato-e-mutacao.md) — **L0:** /reflect formaliza decisão 0003, mutante morto e model-routing com base no AA v5.0.1.
 
 ## Procedimentos (`procedures/`)
-- [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância pré-fixada. (`evidence_count: 4`)
+- [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância e teto de SE pré-fixados. (`evidence_count: 15`)
 
 ## Conceitos (`concepts/`)
 - [`concepts/architecture-overview.md`](.ai/concepts/architecture-overview.md) — **L0:** Camadas de efeito, runtime wasm, painéis, servidor local e fases 0–5 do `PLANO_VFX.md`.
-- [`concepts/historico-e-decisoes.md`](.ai/concepts/historico-e-decisoes.md) — **L0:** Commits, portões por marco, histórico das Fases 0–6H e T1–T4 e todas as decisões técnicas (L2 do PROJECT_MEMORY).
+- [`concepts/historico-e-decisoes.md`](.ai/concepts/historico-e-decisoes.md) — **L0:** Commits, portões por marco, histórico das Fases 0–6H e T1–T4, fechamento da v0.1.0 e decisões técnicas (L2 do PROJECT_MEMORY).

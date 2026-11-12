@@ -4,10 +4,10 @@
 
 ## 1. Estado atual (v0.1.0)
 
-- **Produto:** Fases 0–6H, LOW A–D, T1–T4, fidelidade AoE, Projectile 12/12, VFX_Sparks 6/6, Impactos 3D Tardios 6/6 e Blindagem Web/WASM (Lotes 1 e 2) PASS; física contínua `step_one` (`a6d9fd3`) e eixos Gram-Schmidt (`f2ff3c1`).
+- **Produto:** Fases 0–6H, LOW A–D, T1–T4, fidelidade AoE, Projectile 12/12, VFX_Sparks 6/6, Impactos 3D Tardios 6/6, Blindagem Web/WASM (Lotes 1 e 2) e parâmetros 3D no painel PASS; física contínua `step_one` (`a6d9fd3`) e eixos Gram-Schmidt (`f2ff3c1`).
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON; CMake/Ninja; módulos JS globais em `web/`; servidor Python stdlib.
-- **Portão mais recente:** [measured] Blindagem Web/WASM e CSS 3D (`22f6d17`): desktop 88/88, web 2/2 e `check_rules.py` com 0 violações, todos exit 0.
-- **Repositório:** `master`, sem remoto. Cabeça `e27eb04`; Web DOM/CSS 3D `22f6d17`; WASM estresse `8af9b0c`; Impactos 6/6 `6a0646f`; Sparks 6/6 `f2ff3c1`; física `a6d9fd3`; Projectile `2ab6621`.
+- **Portão mais recente:** [measured] 2026-11-12, `bed9bdc` + memória do /reflect: desktop 88/88, web 2/2, `check_rules.py` 0 violações e `test_git_check.py` OK, todos exit 0.
+- **Repositório:** `master`, sem remoto. Cabeça `bed9bdc`; schema 3D `8836515`; esteira `22e4dfb`; Web DOM/CSS 3D `22f6d17`; WASM estresse `8af9b0c`; Impactos 6/6 `6a0646f`; Sparks 6/6 `f2ff3c1`; Projectile `2ab6621`.
 
 ## 2. Marcos e decisões consolidadas
 
@@ -21,8 +21,9 @@
 - **WebAssembly & Editor Web:**
   - `test_wasm_estresse.js` (`8af9b0c`) valida os 9 prefabs/cenas 6g, timeline, mutação viva, reflexão dos 5 shaders e 100 ciclos de recarga com heap estável (`22.675.456` bytes).
   - `22f6d17` corrige o fundo CSS de `particles3d` e `trail3d` em `web/shell.html`, sincroniza `tests/test_exports.py` com os tipos de `src/vfx_json.c` e blinda `#fundo`, `#alvo` e `#capturar` em `tests/test_palco_tira.js`.
+  - `8836515` expõe `particles3d` (16 caminhos) e `trail3d` (`life`, `length`) em `vfx_schema_json`, com `min <= max` nas 5 faixas; o painel apaga `length_seconds` ao editar `length`.
   - Máquinas `edicao_viva.js`, `historico.js`, `fila.js`, `abertura.js` e `carga_shaders.js` governadas por `efeitoDoPainel` (`2ee2ae1`).
-- **Qualidade/Anti-Burn:** sem skip silencioso; fixtures LF e repo CRLF; Triunvirato headless via `tools/dispatch.ps1` com failover automático.
+- **Qualidade/Anti-Burn:** sem skip silencioso; fixtures LF e repo CRLF; Triunvirato headless via `tools/dispatch.ps1`. Esteira `22e4dfb`: `auto` prioriza o Claude CLI (`fable`/`sonnet`), failover `fable -> sonnet -> sol`; `Gemini 3.8 Flash (high)` banido como juiz.
 
 ## 3. Histórico e relações
 
@@ -31,3 +32,4 @@
 - `cites: [.ai/sessions/]` — evidências por lote.
 - `cites: [.ai/gotchas/bash-heredoc-corrompe-escapes.md]` — editar código com ferramenta de patch, não heredoc.
 - `cites: [.ai/gotchas/load-json-mantem-frame.md]` — testes chamam `vfx_seek(0)` após load.
+- `cites: [.ai/gotchas/sincronia-multi-camada-listas-manuais.md]` — tipo de camada novo cruza parser, CSS, `SCHEMA` e JS.

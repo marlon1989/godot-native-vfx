@@ -4,7 +4,7 @@ title: "0001 — Runtime em C + raylib/wasm, painéis HTML e servidor Python"
 pinned: true
 tier: semantic
 abstract: "Runtime de VFX em C sobre raylib compilado para WebAssembly (WebGL2); painéis HTML/JS; servidor local Python; arquivos de texto no git."
-summary: "Ferramenta web para efeitos e shaders 2D. Simulação de partículas na CPU (parâmetro = min, max, curva), shaders em GLSL puro com anotações que geram sliders, cabeçalho de versão por plataforma. O mesmo vfx.c roda depois no jogo desktop."
+summary: "Ferramenta web para efeitos e shaders 2D. Partículas simuladas na CPU (parâmetro = min, max, curva), shaders em GLSL puro com anotações que geram sliders, cabeçalho de versão por plataforma. O mesmo vfx.c roda no jogo desktop."
 applies_to: [core, architecture]
 enforced_by: none
 evidence_count: 4

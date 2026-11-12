@@ -8,8 +8,8 @@ paths: ["task.md", "PLANO_VFX.md", ".ai/**/*"]
 enforced_by: none
 abstract: "Cada passo leva `rota:`; execução Inline-First (<=2 arquivos), checker Read-Only estático em 1 turno e tabela Fable 5.2 + GPT-6.1 Sol."
 summary: "Roteamento Pareto-ótimo (Engineering Index x Custo x Tempo) com travas Anti-Burn (-75% tokens): Inline-First, checker sem rebuilds e teto de 1 reauditoria."
-evidence_count: 12
-supporting_sessions: [2026-11-04-03, 2026-11-04-04, 2026-11-07-01, 2026-11-07-04, 2026-11-07-05, 2026-11-07-06, 2026-11-07-07, 2026-11-07-08, 2026-11-10-02, 2026-11-10-04, 2026-11-11-06, 2026-11-11-07]
+evidence_count: 15
+supporting_sessions: [2026-11-04-03, 2026-11-04-04, 2026-11-07-01, 2026-11-07-04, 2026-11-07-05, 2026-11-07-06, 2026-11-07-07, 2026-11-07-08, 2026-11-10-02, 2026-11-10-04, 2026-11-11-06, 2026-11-11-07, 2026-11-11-08, 2026-11-12-03, 2026-11-12-08]
 generated:
   by: agent:claude-fable-5-2
   at: 2026-11-10T00:00:00Z

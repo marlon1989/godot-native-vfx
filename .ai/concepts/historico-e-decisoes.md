@@ -256,3 +256,24 @@ Copia literal do task.md de e098926 (/reflect, Achado 0). Lotes fechados: ver ta
 - MF1 remedido (2026-11-10, comandos e saídas da sessão): `python tools/godot_ref/comparar_aoe.py <godot> <nossa>` exit 1; linhas: `c ImpactFlare q40: média nossa 1505.29 | média Godot 1804.21 (SE 2.58%) | razão 0.834 (aceita 1 ± 0.15) -> FALHA`; `c ImpactParticles q40: média nossa 6030.96 | média Godot 7310.83 (SE 3.42%) | razão 0.825 (aceita 1 ± 0.15) -> FALHA`; `c ImpactFlare q45: média nossa 0.00 | média Godot 0 (não mensurável) -> não mensurável`; `d AoE01 seed 1 q45: cor nossa (91.24, 127.44, 164.09) | cor Godot (81.11, 116.23, 153.32) | diferença (10.14, 11.21, 10.77) (aceita <= 6) -> FALHA`. Captura antiga do Godot (MF1): 50 quadros com todos os pixels (77,77,77).
 - BB1 (reportado pelo maker, Fable 5.2 medium, 2026-11-10; revertido sem commit): teste `billboard particles com mergulho`: vermelho `frente 102x102 (1.000), mergulho 110x92 (0.836)`, exit 8; verde `mergulho 102x102 (1.000)`. Portão desktop com a correção: exit 8, 78/79, só `baseline6g` (seis tiras: AoE01, AoE02, Projectile01 Impact e Muzzle, Projectile02 Impact e Muzzle). Descartado pelo usuário; reversão confirmada por `git status` limpo em `src/` e `tests/test_draw3d.c`.
 - Pós-workstream (reportado nas mensagens de commit, não re-medido): `3d10f70` portão desktop 75/75 exit 0, web 1/1 exit 0, check_rules 0; `827dc3a` ShockwaveRings erro de área 9,0%, HalfSphere 3,5% (24 seeds, Godot 4.7.2).
+
+## Fechamento da v0.1.0 (2026-11-11 a 2026-11-12)
+
+Consolidado no `/reflect` de 2026-11-12-09. Os portões são os reportados em cada página de sessão; a coluna de commit vem de `git log`.
+
+| Lote | Commit | Portão reportado | Sessão |
+|---|---|---|---|
+| Despachante do Triunvirato (`tools/dispatch.ps1`) | `98ca549`, `1ff7c27` (prompt via stdin no `codex exec`) | desktop 84/84, web 1/1 | `2026-11-11-07` |
+| Linearização do rastro 3D (`trail3d`) | `65a34a2` | sem página de sessão própria | — |
+| Oráculo VFX_Sparks em 144 seeds | `0d3d4bb` | desktop 85/85, web 1/1 | `2026-11-11-08` |
+| Paridade 6/6 VFX_Sparks | `f2ff3c1` | desktop 85/85 (web não registrado na sessão) | `2026-11-12-01` |
+| Oráculo tardio dos Impactos 3D em 144 seeds | `e96962c` | desktop 86/86, web 1/1 | `2026-11-12-03` |
+| Runtime C99 e comparador dos Impactos, paridade 6/6 | `6a0646f` | desktop 87/87, web 1/1 | `2026-11-12-04` |
+| Estresse e memória WASM | `8af9b0c` | desktop 87/87, web 2/2 | `2026-11-12-06` |
+| CSS 3D e blindagem de palco/tira | `22f6d17` | desktop 88/88, web 2/2 | `2026-11-12-07` |
+| Calibração da esteira | `22e4dfb` | só documentação e `tools/dispatch.ps1` | — |
+| Parâmetros 3D no esquema e no painel | `8836515` | desktop 88/88, web 2/2 | `2026-11-12-08` |
+
+- **Calibração da esteira (`22e4dfb`):** o modo `auto` do `tools/dispatch.ps1` passa a priorizar o Claude Code CLI (`fable` para arquitetura, oráculo e crítico; `sonnet` para implementação geral) com failover em cadeia `fable -> sonnet -> sol`; `Gemini 3.8 Flash (high)` fica banido como juiz de portão e o orquestrador na UI do Antigravity é `Gemini 4 Argon (medium)`. Detalhes em `.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md`.
+- **Oráculo estatístico:** semente canônica `100000k + 7`; 96 seeds deram SE 5,84% em `VFX_Sparks01` e a amostra subiu para 144 em vez de afrouxar o teto de 5%. Faixa de razão `[0,85, 1,15]` inclusiva nos dois comparadores.
+- **Invariante de sincronia multi-camada:** dois lotes seguidos (`22f6d17`, `8836515`) corrigiram superfícies que não conheciam `particles3d` e `trail3d`. Regra e lacunas abertas em `.ai/gotchas/sincronia-multi-camada-listas-manuais.md`.

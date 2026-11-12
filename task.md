@@ -2,8 +2,8 @@
 workstream_id: schema-3d-painel
 active_lote: null
 terminal_state: completed
-from_agent: coordinator (Antigravity)
-to_agent: next-maker
+from_agent: reflect (Claude Fable 5.2 high)
+to_agent: coordinator
 updated_at: 2026-11-12
 claim_policy: offer_not_claim
 last_commit: 8836515
@@ -12,38 +12,38 @@ last_commit: 8836515
 # Active Workstream Baton (`task.md` — Breakpoint 4)
 
 <handoff_baton workstream="schema-3d-painel" active_lote="null" terminal_state="completed" target_agent="coordinator">
-Exposição de parâmetros 3D (particles3d e trail3d) em vfx_schema_json e vfx_param_apply concluída, somada à Paridade 100% Godot 4.7.2 (8 prefabs + VFX_Sparks) e Blindagem WebAssembly / Editor WebGL2.
-Portões: desktop 88/88 PASS, web 2/2 PASS, check_rules 0 violações, git_check OK.
+v0.1.0 fechada: parâmetros 3D no painel (`8836515`), paridade Godot 4.7.2 medida (Projectile 12/12, Sparks 6/6, Impactos 6/6) e Blindagem Web/WASM. `/reflect` 2026-11-12-09 consolidou a memória SEM commit: árvore suja só em `.ai/`, `PROJECT_MEMORY.md` e `task.md`.
+Portão: [measured] 2026-11-12 sobre `bed9bdc` + memória do /reflect: desktop 88/88, web 2/2, `check_rules.py` 0 violações, `test_git_check.py` OK, todos exit 0.
 </handoff_baton>
 
 ## 1. Estado Terminal Consolidado
 
-- [x] [measured] **Exposição de Parâmetros 3D no Painel (`vfx_schema_json`)**: `particles3d_slots` (16 caminhos) e `trail3d_slots` (`life`, `length`) em `src/vfx_params.c`, `DICAS` e remoção de `length_seconds` em `web/painel.js`, testes em `tests/test_set_param.c` e `tests/test_palco_tira.js` (3 mutantes mortos); desktop 88/88, web 2/2. Detalhes: `.ai/sessions/2026-11-12-08-lote-schema-3d-painel.md`.
-- [x] [measured] **Blindagem Palco/Tira e CSS 3D Web** (`22f6d17`): correção de `particles3d`/`trail3d` em `web/shell.html`, invariante sincronizado com `src/vfx_json.c` em `tests/test_exports.py`, `tests/test_palco_tira.js` (17 mutantes mortos); desktop 88/88, web 2/2. Detalhes: `.ai/sessions/2026-11-12-07-lote-blindagem-web-dom-css3d.md`.
-- [x] [measured] **Suíte de Estresse e Memória WASM** (`8af9b0c`): `tests/test_wasm_estresse.js` (216L) cobrindo 9 fixtures 6g e 100 ciclos sem crescimento de heap (2 mutantes mortos); web 2/2. Detalhes: `.ai/sessions/2026-11-12-06-lote-blindagem-web-wasm.md`.
-- [x] [measured] **Impactos 3D Tardios 6/6 (144 seeds)** (`6a0646f`, `e96962c`), **Paridade 6/6 VFX_Sparks (144 seeds)** (`f2ff3c1`) e **Projectile 12/12** (`2ab6621`).
-- [x] [reported] Lotes anteriores consolidados em `PROJECT_MEMORY.md`, `.ai/concepts/historico-e-decisoes.md` e `.ai/sessions/`.
+- [x] [reported] **/reflect de fechamento** (sem commit): evidências somadas em decisão 0003 (11), `model-routing` (15), gotcha do mutante (9) e ciclo de lote (15); gotcha novo `sincronia-multi-camada-listas-manuais`. Detalhes: `.ai/sessions/2026-11-12-09-reflect-fechamento-v0-1-0.md`.
+- [x] [reported] **Parâmetros 3D no painel** (`8836515`): `particles3d_slots` e `trail3d_slots` em `src/vfx_params.c`, `length_seconds` apagado ao editar `length`; 3 mutantes mortos. Detalhes: `.ai/sessions/2026-11-12-08-lote-schema-3d-painel.md`.
+- [x] [reported] **CSS 3D e palco/tira** (`22f6d17`) e **estresse WASM** (`8af9b0c`): sessões `2026-11-12-07` e `2026-11-12-06`.
+- [x] [reported] **Impactos 6/6** (`6a0646f`, `e96962c`), **Sparks 6/6** (`f2ff3c1`), **Projectile 12/12** (`2ab6621`); lotes anteriores em `.ai/concepts/historico-e-decisoes.md`.
 
-## 2. Próximos Candidatos (Opcional)
+## 2. Próximos Candidatos (achados do /reflect, aguardam aprovação)
 
-1. Todos os marcos e candidatos opcionais da `v0.1.0` estão concluídos.
+1. **Paridade fora do portão:** o CTest roda só os testes unitários dos comparadores; nenhum `add_test` roda `medir_sparks_runtime` nem `medir_projectile_impact_late_runtime` contra as fixtures Godot. Regressão é pega pelo snapshot `baseline6g`, regravado em `f2ff3c1`.
+2. **Lacunas de sincronia:** `test_schema` não percorre as chaves de `vfx_schema_json()` (`screen` fora de `TYPES`); `TIPOS_DE_CAMADA` sem os tipos 3D (decisão ou esquecimento?).
+3. **Tabela de rotas defasada:** rotas `runtime-comparador` e `maker-sol` e o maker `sonnet` não existem em `.ai/_rules/model-routing.md`; `tools/dispatch.ps1` usa `gpt-5.6-sol`, a tabela diz `GPT-6.1 Sol`.
 
 ## 3. Portão e Regras
 
-- Portão: `ctest --test-dir build/desktop --output-on-failure`, `ctest --test-dir build/web --output-on-failure` e `python tools/check_rules.py`.
-- Limites: arquivos $\le 500$L, funções $\le 30$L, parâmetros $\le 4$, sem alocações dinâmicas no frame loop.
-- Anti-Burn: Triunvirato headless via `tools/dispatch.ps1`.
+- Portão: os 4 comandos do `<verbatim_residue>`, todos com exit 0.
+- Limites: arquivos $\le 500$L, funções $\le 30$L, parâmetros $\le 4$, sem alocação dinâmica no frame loop.
+- Anti-Burn: Triunvirato headless via `tools/dispatch.ps1` (`auto`: `fable -> sonnet -> sol`).
 
 ## 4. Verbatim Residue
 
 <verbatim_residue>
 - `cmake --workflow --preset desktop`
 - `cmake --workflow --preset web`
-- `ctest --test-dir build/desktop --output-on-failure`
-- `ctest --test-dir build/web --output-on-failure`
 - `python tools/check_rules.py`
 - `python tests/test_git_check.py`
-- `8af9b0c`
+- `8836515`
+- `22e4dfb`
 - `22f6d17`
-- `e27eb04`
+- `bed9bdc`
 </verbatim_residue>

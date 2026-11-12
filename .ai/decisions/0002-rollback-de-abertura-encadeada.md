@@ -6,7 +6,7 @@ applies_to: ["web/**/*.js"]
 paths: ["web/abertura.js", "web/fila.js"]
 enforced_by: none
 abstract: "abrir(c) que falha sobre um abrir(b) ou irPara em voo restaura o estado de antes do abrir(b) (o efeito a), nunca b.json com conteúdo parcial."
-summary: "Decisão do usuário em 2026-11-08, reafirmada em 2026-11-09. abrir usa emAbertura como anterior quando há abertura superada em voo, e a falha reaplica via restaurarAbertura, como o irPara. Consequência aceita: a cadeia de três aberturas não para em b."
+summary: "Decisão do usuário em 2026-11-08, reafirmada em 2026-11-09. abrir usa emAbertura como anterior quando há abertura superada em voo; a falha reaplica via restaurarAbertura, como o irPara. Aceito: a cadeia de três não para em b."
 evidence_count: 3
 supporting_sessions: [2026-11-08-07, 2026-11-08-08, 2026-11-09-01]
 valid_from: 2026-11-08T00:00:00Z

@@ -7,7 +7,7 @@ applies_to: ["*"]
 paths: ["**/*"]
 enforced_by: none
 abstract: "Tudo que a ferramenta grava é texto no git (vfx/*.json, shaders/*.fs); o mesmo vfx.c roda na web e no desktop; a mesma seed gera a mesma saída."
-summary: "Fonte da verdade são arquivos de texto versionados. O runtime em C é um só para web (wasm) e jogo nativo, sem conversão. Todo efeito tem seed e a pré-visualização roda a 60 frames fixos, para a tira de PNG ser comparável entre versões."
+summary: "Fonte da verdade são arquivos de texto versionados. O runtime em C é um só para web (wasm) e jogo nativo, sem conversão. Todo efeito tem seed e a prévia roda a 60 frames fixos, para a tira de PNG ser comparável entre versões."
 evidence_count: 4
 supporting_sessions: [2026-11-02-01, 2026-11-04-01, 2026-11-04-04, 2026-11-07-01]
 generated:
