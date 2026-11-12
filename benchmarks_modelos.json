@@ -1,0 +1,373 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "metadata": {
+    "title": "Catálogo de Benchmarks e Roteamento de Modelos para Esteiras Autônomas",
+    "version": "1.0.0",
+    "benchmark_source": "Artificial Analysis Intelligence & Engineering Index (AA v5.0.1)",
+    "sub_benchmarks": [
+      "Terminal-Bench 4.0",
+      "FrontierCode 2.0",
+      "CritPt v2 Hard",
+      "AA-PersonalityBench"
+    ],
+    "purpose": "Base de conhecimento estruturada para consulta via LLM/agentes autônomos na composição de esteiras de software multi-modelo",
+    "updated_at": "2026-11-12",
+    "core_principles": [
+      "Oráculo de auditoria pelo menos um degrau de Engineering Index acima do implementador",
+      "Execução Inline-First para lotes de até 2 arquivos com spec fechada",
+      "Juiz de portão e orquestrador exigem zero slop e alta transparência para não inchar o contexto",
+      "Divisão de fronteira de Pareto: família Sol na base econômica/estrutural e família Fable no topo analítico/GPU"
+    ]
+  },
+  "metrics_definitions": {
+    "engineering_index": "Capacidade analítica em C, shaders, terminal, mutação e código rigoroso (escala 0-100)",
+    "intelligence_index": "Índice geral composto cobrindo raciocínio multidomínio (escala 0-100)",
+    "cost_per_task_usd": "Custo médio em dólares por tarefa de desenvolvimento completa",
+    "time_per_task_min": "Tempo médio em minutos para conclusão ponta a ponta da tarefa",
+    "output_tokens_avg": "Média de tokens de saída gerados por tarefa",
+    "personality_traits": {
+      "transparency": "Fidelidade factual, rigor em distinguir medido de estimado e ausência de viés (0-100)",
+      "organization": "Aderência estrutural, respeito a formatos de arquivo e sintaxe (0-100)",
+      "slop": "Índice de prolixidade oca, overthinking conversacional e preenchimento desnecessário (0-100, menor é melhor)",
+      "warmth": "Tom conversacional amigável (0-100)"
+    }
+  },
+  "models": [
+    {
+      "id": "claude-fable-5-2-max",
+      "provider": "Anthropic",
+      "family": "Claude Fable 5.2",
+      "reasoning_effort": "max",
+      "pricing": { "input_per_m": 8.0, "output_per_m": 40.0, "cache_read_per_m": 0.2 },
+      "benchmarks": {
+        "engineering_index": 73,
+        "intelligence_index": 65,
+        "cost_per_task_usd": 26.54,
+        "time_per_task_min": 44.6,
+        "output_tokens_avg": 280000
+      },
+      "status": "restrito",
+      "recommended_roles": ["diagnostico_cego_critico", "deep_research"],
+      "pareto_verdict": "Teto absoluto de capacidade analítica, mas custa 2.9x mais e leva 45 minutos. Exige autorização explícita do usuário."
+    },
+    {
+      "id": "claude-fable-5-2-high",
+      "provider": "Anthropic",
+      "family": "Claude Fable 5.2",
+      "reasoning_effort": "high",
+      "pricing": { "input_per_m": 8.0, "output_per_m": 40.0, "cache_read_per_m": 0.2 },
+      "benchmarks": {
+        "engineering_index": 70,
+        "intelligence_index": 62,
+        "cost_per_task_usd": 9.08,
+        "time_per_task_min": 17.4,
+        "output_tokens_avg": 98000
+      },
+      "status": "ativo",
+      "recommended_roles": ["oraculo", "checker_critico", "reflect", "auditoria_seguranca"],
+      "pareto_verdict": "Rei da Auditoria Crítica e Oráculo (+11 pontos sobre Sol max em Engineering Index). Padrão ouro para /reflect e validação matemática de seeds."
+    },
+    {
+      "id": "claude-fable-5-2-medium",
+      "provider": "Anthropic",
+      "family": "Claude Fable 5.2",
+      "reasoning_effort": "medium",
+      "pricing": { "input_per_m": 8.0, "output_per_m": 40.0, "cache_read_per_m": 0.2 },
+      "benchmarks": {
+        "engineering_index": 65,
+        "intelligence_index": 56,
+        "cost_per_task_usd": 3.80,
+        "time_per_task_min": 8.3,
+        "output_tokens_avg": 43000
+      },
+      "status": "ativo",
+      "recommended_roles": ["manager", "contrato", "maker_c_critico", "checker_intermediario"],
+      "pareto_verdict": "Sweet Spot de Engenharia: empata com Opus 5.5 max (66) por 1/3 do tempo e fração do custo. Ideal para planejamento de fase e C crítico."
+    },
+    {
+      "id": "claude-fable-5-2-low",
+      "provider": "Anthropic",
+      "family": "Claude Fable 5.2",
+      "reasoning_effort": "low",
+      "pricing": { "input_per_m": 8.0, "output_per_m": 40.0, "cache_read_per_m": 0.2 },
+      "benchmarks": {
+        "engineering_index": 62,
+        "intelligence_index": 54,
+        "cost_per_task_usd": 3.10,
+        "time_per_task_min": 6.5,
+        "output_tokens_avg": 36000
+      },
+      "status": "ativo",
+      "recommended_roles": ["maker_gpu_shader", "maker_c99", "checker_refator"],
+      "pareto_verdict": "Supera Sol max (59) e Opus 5.5 high (58) em apenas 6.5 minutos. Piso de altíssima qualidade para código de GPU e C99."
+    },
+    {
+      "id": "claude-fable-5-2-xhigh",
+      "provider": "Anthropic",
+      "family": "Claude Fable 5.2",
+      "reasoning_effort": "xhigh",
+      "benchmarks": {
+        "engineering_index": 70,
+        "intelligence_index": 62,
+        "cost_per_task_usd": 14.83,
+        "time_per_task_min": 26.3,
+        "output_tokens_avg": 165000
+      },
+      "status": "banido",
+      "reason_for_ban": "Platô total: empata rigorosamente nos 70 de Engineering Index e 62 de Inteligência com o esforço high, mas custa +$5.75 e demora +8.9 min por tarefa."
+    },
+    {
+      "id": "gpt-6-1-sol-max",
+      "provider": "OpenAI",
+      "family": "GPT-6.1 Sol",
+      "reasoning_effort": "max",
+      "pricing": { "input_per_m": 2.0, "output_per_m": 10.0, "cache_read_per_m": 0.1 },
+      "benchmarks": {
+        "engineering_index": 59,
+        "intelligence_index": 55,
+        "cost_per_task_usd": 1.27,
+        "time_per_task_min": 20.0,
+        "output_tokens_avg": 68000
+      },
+      "personality": {
+        "transparency": 80,
+        "organization": 65,
+        "slop": 10,
+        "warmth": 5
+      },
+      "status": "ativo",
+      "recommended_roles": ["auditor_cross_provider_registro", "auditor_matematica_formulas"],
+      "pareto_verdict": "3x mais barato que Fable medium ($1.27 vs $3.80). Máxima transparência e slop quase nulo (10). Ótimo auditor numérico sem viés."
+    },
+    {
+      "id": "gpt-6-1-sol-xhigh",
+      "provider": "OpenAI",
+      "family": "GPT-6.1 Sol",
+      "reasoning_effort": "xhigh",
+      "pricing": { "input_per_m": 2.0, "output_per_m": 10.0, "cache_read_per_m": 0.1 },
+      "benchmarks": {
+        "engineering_index": 57,
+        "intelligence_index": 52,
+        "cost_per_task_usd": 0.76,
+        "time_per_task_min": 9.3,
+        "output_tokens_avg": 30000
+      },
+      "personality": {
+        "transparency": 78,
+        "organization": 65,
+        "slop": 10,
+        "warmth": 5
+      },
+      "status": "ativo",
+      "recommended_roles": ["maker_js_state_machines", "refator_complexo"],
+      "pareto_verdict": "Mesma nota de Engineering do Sonnet 5.5 xhigh (57), custando 5.4x menos ($0.76 vs $4.09) e sendo mais rápido (9.3m vs 15.0m)."
+    },
+    {
+      "id": "gpt-6-1-sol-high",
+      "provider": "OpenAI",
+      "family": "GPT-6.1 Sol",
+      "reasoning_effort": "high",
+      "pricing": { "input_per_m": 2.0, "output_per_m": 10.0, "cache_read_per_m": 0.1 },
+      "benchmarks": {
+        "engineering_index": 55,
+        "intelligence_index": 50,
+        "cost_per_task_usd": 0.59,
+        "time_per_task_min": 6.5,
+        "output_tokens_avg": 23000
+      },
+      "personality": {
+        "transparency": 75,
+        "organization": 65,
+        "slop": 10,
+        "warmth": 5
+      },
+      "status": "ativo",
+      "recommended_roles": ["maker_c99_analitico", "maker_refator", "bootstrap_memory"],
+      "pareto_verdict": "Supera Opus 5.5 medium (54) custando 4.1x menos ($0.59 vs $2.45). Excelente equilíbrio para lógica C99 estrita e rotinas determinísticas."
+    },
+    {
+      "id": "gpt-6-1-sol-medium",
+      "provider": "OpenAI",
+      "family": "GPT-6.1 Sol",
+      "reasoning_effort": "medium",
+      "pricing": { "input_per_m": 2.0, "output_per_m": 10.0, "cache_read_per_m": 0.1 },
+      "benchmarks": {
+        "engineering_index": 52,
+        "intelligence_index": 46,
+        "cost_per_task_usd": 0.36,
+        "time_per_task_min": 3.8,
+        "output_tokens_avg": 13000
+      },
+      "personality": {
+        "transparency": 70,
+        "organization": 65,
+        "slop": 10,
+        "warmth": 5
+      },
+      "status": "ativo",
+      "recommended_roles": ["memoria_compact", "manutencao_docs", "tarefas_estruturais"],
+      "pareto_verdict": "Operário ultrarrápido (3.8 min) e barato ($0.36). Slop 10 e Organização 65 garantem fidelidade absoluta em rotinas de compactação e hashes."
+    },
+    {
+      "id": "gpt-6-1-sol-low",
+      "provider": "OpenAI",
+      "family": "GPT-6.1 Sol",
+      "reasoning_effort": "low",
+      "pricing": { "input_per_m": 2.0, "output_per_m": 10.0, "cache_read_per_m": 0.1 },
+      "benchmarks": {
+        "engineering_index": 43,
+        "intelligence_index": 35,
+        "cost_per_task_usd": 0.16,
+        "time_per_task_min": 1.7,
+        "output_tokens_avg": 5800
+      },
+      "personality": {
+        "transparency": 65,
+        "organization": 60,
+        "slop": 15,
+        "warmth": 5
+      },
+      "status": "ativo",
+      "recommended_roles": ["leitura", "busca", "git_commits", "scout_descartavel"],
+      "pareto_verdict": "Mais rápido do benchmark (1.7 min) por centavos ($0.16). Substitui Claude Haiku 5.5 em tarefas mecânicas sem verbosidade."
+    },
+    {
+      "id": "gemini-4-argon-high",
+      "provider": "Google",
+      "family": "Gemini 4 Argon",
+      "reasoning_effort": "high",
+      "benchmarks": {
+        "engineering_index": 57,
+        "intelligence_index": 50,
+        "cost_per_task_usd": 9.95,
+        "time_per_task_min": 28.9,
+        "output_tokens_avg": 125000
+      },
+      "personality": {
+        "transparency": 15,
+        "organization": 40,
+        "slop": 65,
+        "warmth": 45
+      },
+      "status": "banido",
+      "reason_for_ban": "Maior outlier negativo de custo e tempo: custa $9.95 (13x mais caro que Sol xhigh) e leva 28.9m para entregar os mesmos 57 de Engineering. Slop de 65 e Transparência de 15 inviabilizam auditoria."
+    },
+    {
+      "id": "gemini-4-argon-medium",
+      "provider": "Google",
+      "family": "Gemini 4 Argon",
+      "reasoning_effort": "medium",
+      "status": "ativo",
+      "recommended_roles": ["inspecao_multimodal", "analise_visual_ui_diff", "orquestrador_reserva"],
+      "pareto_verdict": "Excelente capacidade visual e multimodal. Recomendado para conferência de PNGs, inspeção de telas e orquestração quando cotas nobres de Claude/Codex estiverem baixas."
+    },
+    {
+      "id": "gemini-3-8-flash-high",
+      "provider": "Google",
+      "family": "Gemini 3.8 Flash",
+      "reasoning_effort": "high",
+      "personality": {
+        "slop": 60,
+        "overthinking": "alto"
+      },
+      "status": "banido_como_juiz",
+      "reason_for_ban": "O esforço high em modelos Flash gera autojustificativa prolixa e alto slop, levando a viés de confirmação (aceitar falsos positivos) e inchaço do prompt cache em repositórios com memória persistente."
+    },
+    {
+      "id": "gemini-3-8-flash-low-medium",
+      "provider": "Google",
+      "family": "Gemini 3.8 Flash",
+      "reasoning_effort": "low/medium",
+      "status": "ativo",
+      "recommended_roles": ["scout_descartavel", "despachante_rapido"],
+      "pareto_verdict": "Custo irrisório e latência quase nula. Recomendado para checagens preliminares onde a saída é conferida por um portão rígido."
+    },
+    {
+      "id": "claude-opus-5-5-high",
+      "provider": "Anthropic",
+      "family": "Claude Opus 5.5",
+      "reasoning_effort": "high",
+      "benchmarks": {
+        "engineering_index": 58,
+        "intelligence_index": 52,
+        "cost_per_task_usd": 3.46,
+        "time_per_task_min": 9.5,
+        "output_tokens_avg": 35000
+      },
+      "status": "obsoleto",
+      "reason_for_obsolescence": "Estritamente dominado por Claude Fable 5.2 low (62 Eng, $3.10, 6.5 min) em qualidade, custo e velocidade."
+    },
+    {
+      "id": "claude-sonnet-5-5-xhigh",
+      "provider": "Anthropic",
+      "family": "Claude Sonnet 5.5",
+      "reasoning_effort": "xhigh",
+      "benchmarks": {
+        "engineering_index": 57,
+        "intelligence_index": 50,
+        "cost_per_task_usd": 4.09,
+        "time_per_task_min": 15.0,
+        "output_tokens_avg": 95000
+      },
+      "status": "obsoleto",
+      "reason_for_obsolescence": "Dominado por GPT-6.1 Sol xhigh ($0.76, 9.3 min, 57 Eng) no preço e por Claude Fable 5.2 low ($3.10, 6.5 min, 62 Eng) na capacidade."
+    }
+  ],
+  "pareto_frontiers": {
+    "economic_structural_tier": {
+      "budget_range_usd": "0.16 - 1.27",
+      "leader_model": "GPT-6.1 Sol",
+      "key_advantages": ["Slop mínimo (10)", "Transparência máxima (80)", "Velocidade alta (1.7m - 9.3m)", "Custo até 13x menor que alternativas"],
+      "optimal_effort_mapping": {
+        "leitura_busca_git": "low ($0.16 | 1.7m | 43 Eng)",
+        "memoria_compact": "medium ($0.36 | 3.8m | 52 Eng)",
+        "bootstrap_refator": "high ($0.59 | 6.5m | 55 Eng)",
+        "js_state_machines": "xhigh ($0.76 | 9.3m | 57 Eng)",
+        "auditoria_numerica": "max ($1.27 | 20.0m | 59 Eng)"
+      }
+    },
+    "high_engineering_gpu_tier": {
+      "budget_range_usd": "3.10 - 9.08",
+      "leader_model": "Claude Fable 5.2",
+      "key_advantages": ["Líder absoluto em Engineering Index (62 - 70)", "Baixa taxa de retrabalho em C99 e GPU", "Aderência rigorosa a restrições de arquitetura"],
+      "optimal_effort_mapping": {
+        "gpu_shader_c99": "low ($3.10 | 6.5m | 62 Eng)",
+        "manager_contrato_critico": "medium ($3.80 | 8.3m | 65 Eng)",
+        "oraculo_reflect_checker": "high ($9.08 | 17.4m | 70 Eng)",
+        "diagnostico_extremo": "max ($26.54 | 44.6m | 73 Eng, restrito)"
+      }
+    }
+  },
+  "pipeline_selection_heuristics": [
+    {
+      "criteria": "Se o orçamento for restrito (< $1.00 por tarefa) ou a tarefa for estrutural/memória",
+      "recommended_model": "GPT-6.1 Sol",
+      "recommended_effort": "medium ou xhigh",
+      "rationale": "Garante organização estrita e transparência com slop 10 sem drenar recursos."
+    },
+    {
+      "criteria": "Se a tarefa envolver matemática vetorial, interpolação de curvas, GPU, shaders ou C99 de alta fidelidade",
+      "recommended_model": "Claude Fable 5.2",
+      "recommended_effort": "low ou medium",
+      "rationale": "Engineering Index superior (62-65) previne retrabalho e quebra de portões estáticos."
+    },
+    {
+      "criteria": "Se a tarefa for o /reflect ou o Oráculo canônico (geração de fixtures de tolerância)",
+      "recommended_model": "Claude Fable 5.2",
+      "recommended_effort": "high",
+      "rationale": "Engineering Index 70 para cruzar evidências complexas sem atingir o custo proibitivo do esforço max."
+    },
+    {
+      "criteria": "Se a tarefa for inspeção visual de render, mapas de calor ou comparação de UI",
+      "recommended_model": "Gemini 4 Argon",
+      "recommended_effort": "medium",
+      "rationale": "Excelente percepção visual espacial mantendo custo e slop controlados."
+    },
+    {
+      "criteria": "Papel de Juiz de Portão / Orquestrador Mestre",
+      "recommended_model": "GPT-6.1 Sol ou Claude Fable/Sonnet",
+      "forbidden_model": "Gemini 3.8 Flash (high)",
+      "rationale": "Modelos com alto slop aceitam justificativas prolixas e aprovam falsos positivos sem mutante morto."
+    }
+  ]
+}
