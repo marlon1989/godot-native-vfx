@@ -6,7 +6,7 @@ from_agent: coordinator (Antigravity)
 to_agent: next-maker
 updated_at: 2026-11-12
 claim_policy: claim
-last_commit: 94e6d89
+last_commit: e96962c
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
