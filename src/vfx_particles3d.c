@@ -105,6 +105,10 @@ static void spawn_pose(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q, const fl
     for (int i = 0; i < 3; i++) q->vel[i] = v[i] * sp;
     mat3(c->transform, local, q->pos);
     for (int i = 0; i < 3; i++) q->pos[i] += org[i];
+    q->ex[0] = c->transform[0]; q->ex[1] = c->transform[3]; q->ex[2] = c->transform[6];
+    unit3(q->ex);
+    q->ey[0] = c->transform[1]; q->ey[1] = c->transform[4]; q->ey[2] = c->transform[7];
+    unit3(q->ey);
 }
 
 static float mix(float a, float b, float f) { return a + (b - a) * f; }
@@ -152,6 +156,26 @@ static void spawn_look(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q)
     q->speed_mul = 1.0f - c->turbulence.speed_random * uni(s);
 }
 
+static void align_axes(VfxP3d *q, const float *m)
+{
+    float z[3];
+    if (dot3(q->vel, q->vel) > 1e-6f) {
+        for (int i = 0; i < 3; i++) q->ey[i] = q->vel[i];
+        unit3(q->ey);
+    }
+    cross3(q->ex, q->ey, z);
+    if (dot3(z, z) > 1e-6f) {
+        unit3(z);
+        cross3(q->ey, z, q->ex);
+        unit3(q->ex);
+    } else {
+        float zb[3] = {m[2], m[5], m[8]};
+        unit3(zb);
+        cross3(q->ey, zb, q->ex);
+        unit3(q->ex);
+    }
+}
+
 static void spawn(VfxSim3d *s, const VfxParticles3d *c, const float *org, float age)
 {
     VfxP3d *q;
@@ -159,6 +183,7 @@ static void spawn(VfxSim3d *s, const VfxParticles3d *c, const float *org, float 
     q = &s->p[s->count++];
     spawn_pose(s, c, q, org);
     spawn_look(s, c, q);
+    if (c->align_y) align_axes(q, c->transform);
     q->age = age; /* idade fracionária do Godot; a vida sorteada pode já ter acabado: então não fica no pool */
     if (age >= q->life) s->count--;
     else look(q, c);
@@ -215,14 +240,17 @@ static void move(VfxP3d *q)
 /* Abaixo do chão do efeito a partícula volta para ele e quica: v.y = bounce·|v.y|; xz perde atrito. */
 static void collide(VfxP3d *q, const VfxEffect *e, const VfxParticles3d *c)
 {
-    float keep;
+    float keep, b = c->collision.bounce, cb = b + 1.0f, th;
     if (!e->has_floor || !c->collision.on || q->pos[1] >= e->floor_y) return;
     q->pos[1] = e->floor_y;
     if (q->vel[1] >= 0) return;
+    cb = cb < 1.0f ? 1.0f : (cb > 2.0f ? 2.0f : cb);
+    th = 2.0f / cb;
+    q->vel[1] = fabsf(q->vel[1]) >= th ? -q->vel[1] * b : 0.0f;
     keep = 1.0f - c->collision.friction;
-    q->vel[1] = -q->vel[1] * c->collision.bounce;
     q->vel[0] *= keep;
     q->vel[2] *= keep;
+    q->base *= 0.70f;
 }
 
 /* local_coords: a partícula anda com o emissor, v · dt por quadro; a soma dos passos é a origem que o emissor percorreu. */
@@ -243,6 +271,7 @@ static void step_one(VfxP3d *q, const VfxEffect *e, const VfxLayer *l, const flo
     move(q);
     if (c->local_coords && l->follow) carry(q, e);
     collide(q, e, c);
+    if (c->align_y) align_axes(q, c->transform);
     look(q, c);
 }
 

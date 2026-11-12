@@ -1,23 +1,32 @@
 ---
 workstream_id: fidelidade-godot
-active_lote: sparks-oraculo-144
+active_lote: sparks-paridade-6-6
 terminal_state: completed
 from_agent: coordinator (Antigravity)
 to_agent: next-maker
-updated_at: 2026-11-11
+updated_at: 2026-11-12
 claim_policy: offer_not_claim
 last_commit: 0d3d4bb
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="fidelidade-godot" active_lote="sparks-oraculo-144" terminal_state="completed" target_agent="coordinator">
-Oráculo oficial e comparador de VFX_Sparks em 144 seeds concluído: fixture tests/fixtures/godot_ref/sparks.json com 6 medições (SE <= 5%, 0 vazias), executável tools/godot_ref/medir_sparks_runtime.c, comparador tools/godot_ref/comparar_sparks.py, 20 testes em tests/test_comparar_sparks.py; auditoria Checker (GPT-5.6 Sol) corrigida e aprovada; portão 85/85 desktop, 1/1 web, check_rules 0 e test_git_check OK.
+<handoff_baton workstream="fidelidade-godot" active_lote="sparks-paridade-6-6" terminal_state="completed" target_agent="coordinator">
+Paridade visual e física completa de VFX_Sparks (VFX_Sparks01 e VFX_Sparks02) em 144 seeds canônicas concluída: 6/6 medições PASS em [0.85, 1.15] com SE <= 5%; persistência e alinhamento Gram-Schmidt dos eixos ex, ey em src/vfx_particles3d.c e src/vfx_3d.c; limiar e amortecimento de ricochete calibrados; fixture tests/fixtures/6h/baseline_srgb.txt atualizada; portão 85/85 desktop, check_rules 0 e test_git_check OK.
 </handoff_baton>
 
 ## 1. Estado terminal consolidado
 
-- [x] [measured] **Oráculo e Comparador VFX_Sparks (144 seeds)**: fixture canônica `sparks.json` em 144 seeds com $SE \le 5\%$ em todas as 6 medições (Sparks01 q36/38/40, Sparks02 q16/32/38); runtime C `medir_sparks_runtime.c`; comparador `comparar_sparks.py` com tipagem estrita; 20 testes unitários em `tests/test_comparar_sparks.py`; portão desktop 85/85, web 1/1, check_rules 0.
+- [x] [measured] **Paridade 6/6 VFX_Sparks nas 144 Seeds**:
+  - `VFX_Sparks01 q36`: nossa 703.31 vs Godot 707.73 -> razão **0.994** (PASS)
+  - `VFX_Sparks01 q38`: nossa 678.65 vs Godot 702.51 -> razão **0.966** (PASS)
+  - `VFX_Sparks01 q40`: nossa 678.27 vs Godot 720.04 -> razão **0.942** (PASS)
+  - `VFX_Sparks02 q16`: nossa 48.67 vs Godot 43.03 -> razão **1.131** (PASS)
+  - `VFX_Sparks02 q32`: nossa 45.18 vs Godot 45.24 -> razão **0.999** (PASS)
+  - `VFX_Sparks02 q38`: nossa 394.92 vs Godot 420.56 -> razão **0.939** (PASS)
+  - Arquivos: `src/vfx_particles3d.h` (eixos locais ex, ey), `src/vfx_particles3d.c` (`align_axes`, limiar/amortecimento de ricochete), `src/vfx_3d.c` (`flat_axes` direto de ex, ey), `tests/fixtures/6h/baseline_srgb.txt` (atualizado para física corrigida).
+  - Portão: 85/85 testes desktop PASS, `check_rules.py` 0 violações, `test_git_check.py` OK.
+- [x] [measured] **Oráculo e Comparador VFX_Sparks (144 seeds)**: fixture canônica `sparks.json` em 144 seeds com $SE \le 5\%$ em todas as 6 medições; runtime C `medir_sparks_runtime.c`; comparador `comparar_sparks.py` com tipagem estrita; 20 testes unitários em `tests/test_comparar_sparks.py`.
 - [x] [measured] **Linearização Trail3D** (`65a34a2`): rampa convertida com s2l antes da emissão de vértices em `src/vfx_trail3d.c`; variantes lineares de textura com wrap repeat em `src/vfx_3d.c`; shortcut removido; teste de compose e morte do mutante em `tests/test_draw_trail3d.c`; desktop 84/84, web 1/1, check_rules 0.
 - [x] [measured] **Física Partículas 3D (step_one)** (`a6d9fd3`): `accelerate()` e `damp()` amostram curvas via `curve_lerp()`; `test_curvas_radial_damping` em 1/64; `baseline_srgb.txt` atualizada; desktop 84/84, web 1/1, check_rules 0, Projectile 12/12. Detalhes: `.ai/sessions/2026-11-11-06-lote-step-one-interpolacao.md`.
 - [x] [measured] **Costuras Máquinas de Estado JS** (`2ee2ae1`): `descartarEdicaoViva()`, guarda de geração em `aplicar()`, seleção de gradiente corrigida; `test_abertura.js` em 460L; desktop 84/84, web 1/1, JS 54/54, check_rules 0. Detalhes: `.ai/sessions/2026-11-11-05-lote-costuras-maquinas-estado.md`.
@@ -26,13 +35,9 @@ Oráculo oficial e comparador de VFX_Sparks em 144 seeds concluído: fixture tes
 
 ## 2. Próximo alvo e pendências
 
-1. Workstream `fidelidade-godot` (Sparks):
-   - O harness de comparação acusou déficit sistemático no runtime em relação ao Godot 4.7.2:
-     - `VFX_Sparks01`: razões 0,57 a 0,66 (emissão contínua compactada na origem).
-     - `VFX_Sparks02`: razão 0,17 em q38 (2º burst abre menos/mais tarde que no Godot).
-   - Próximo passo recomendado: calibrar dinâmica/física de partículas e ricochete de `VFX_Sparks` para trazer as razões para `[0,85, 1,15]`.
-2. Outros prefabs residuais da Fase 6:
+1. Outros prefabs residuais da Fase 6:
    - `VFX_Aura`, `VFX_Impact`, `VFX_Slash`.
+2. Monitoramento de estabilidade do strip web (1/1).
 
 ## 3. Portão e regras
 
@@ -43,7 +48,12 @@ Oráculo oficial e comparador de VFX_Sparks em 144 seeds concluído: fixture tes
 ## 4. Verbatim residue
 
 <verbatim_residue>
-- Sparks Oráculo e Comparador: [measured] CMake desktop 85/85, web 1/1, python tools/check_rules.py 0 violações, tests/test_git_check.py OK.
-- Razões runtime Sparks 144 seeds: Sparks01 q36 0,658, q38 0,569, q40 0,590; Sparks02 q16 0,561, q32 0,829, q38 0,172.
-- Comandos: `cmake --build build/desktop`; `ctest --test-dir build/desktop --output-on-failure`; `ctest --test-dir build/web --output-on-failure`; `python tools/check_rules.py`; `build/desktop/medir_sparks_runtime.exe 1 144 > runtime_sparks144.csv`; `python tools/godot_ref/comparar_sparks.py tests/fixtures/godot_ref/sparks.json runtime_sparks144.csv`.
+- Paridade 6/6 VFX_Sparks (144 seeds):
+  - VFX_Sparks01 q36: nossa 703.31, Godot 707.73 (SE 4.716%), razao 0.994 (PASS)
+  - VFX_Sparks01 q38: nossa 678.65, Godot 702.51 (SE 4.827%), razao 0.966 (PASS)
+  - VFX_Sparks01 q40: nossa 678.27, Godot 720.04 (SE 4.942%), razao 0.942 (PASS)
+  - VFX_Sparks02 q16: nossa 48.67, Godot 43.03 (SE 2.366%), razao 1.131 (PASS)
+  - VFX_Sparks02 q32: nossa 45.18, Godot 45.24 (SE 1.938%), razao 0.999 (PASS)
+  - VFX_Sparks02 q38: nossa 394.92, Godot 420.56 (SE 2.855%), razao 0.939 (PASS)
+- Portão: CMake desktop 85/85 PASS, python tools/check_rules.py 0 violações, python tests/test_git_check.py OK.
 </verbatim_residue>

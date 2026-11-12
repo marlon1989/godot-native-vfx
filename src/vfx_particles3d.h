@@ -14,6 +14,7 @@ typedef struct {
     float angle;                /* graus */
     float radial, damp;         /* aceleração radial e damping sorteados */
     float influence, speed_mul; /* turbulência sorteada e fator de velocidade do ruído */
+    float ex[3], ey[3];         /* eixos locais x e y da quad (Godot TRANSFORM[0..1]) */
 } VfxP3d;
 
 /* Estado de uma camada particles3d: pool estático, sem malloc. */
