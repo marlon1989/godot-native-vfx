@@ -34,6 +34,9 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 ## Sessões (`sessions/`)
 - **Sessões anteriores (Fases 0–6H, Lotes B–K, N2, P1, R1, K2 em `.ai/sessions/`):** ver `sessions/README.md` e `concepts/historico-e-decisoes.md`.
+- [`sessions/2026-11-12-05-compact-impactos-6-6.md`](.ai/sessions/2026-11-12-05-compact-impactos-6-6.md) — **L0:** Compact pós-paridade 6/6 Impactos Tardios em 144 seeds; portão 87/87 e teto do bastão.
+- [`sessions/2026-11-12-04-lote-impactos-runtime-comparador.md`](.ai/sessions/2026-11-12-04-lote-impactos-runtime-comparador.md) — **L0:** Paridade 6/6 Impactos `6a0646f`: runtime C99 e comparador estrito em [0.85, 1.15].
+- [`sessions/2026-11-12-03-lote-impactos-oraculo-tardio-144.md`](.ai/sessions/2026-11-12-03-lote-impactos-oraculo-tardio-144.md) — **L0:** Oráculo Impactos `e96962c`: 144 seeds, diagnóstico 13 nós extintos e SE <= 2.89%.
 - [`sessions/2026-11-12-02-compact-sparks-6-6.md`](.ai/sessions/2026-11-12-02-compact-sparks-6-6.md) — **L0:** Compact pós-paridade 6/6 Sparks nas 144 seeds; portão 85/85 e teto do bastão.
 - [`sessions/2026-11-12-01-lote-sparks-paridade-6-6.md`](.ai/sessions/2026-11-12-01-lote-sparks-paridade-6-6.md) — **L0:** Paridade 6/6 `f2ff3c1`: alinhamento ex/ey e atenuação de piso calibrados em 144 seeds.
 - [`sessions/2026-11-11-08-lote-sparks-oraculo-144.md`](.ai/sessions/2026-11-11-08-lote-sparks-oraculo-144.md) — **L0:** Oráculo Sparks `0d3d4bb`: harness 144 seeds, fixture canônica e comparador estrito.
