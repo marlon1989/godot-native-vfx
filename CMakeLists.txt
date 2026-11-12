@@ -111,6 +111,7 @@ add_test(NAME git_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/
 add_test(NAME comparar_aoe COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_comparar_aoe.py)
 add_test(NAME comparar_projectile COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_comparar_projectile.py)
 add_test(NAME projectile_impact_late COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_projectile_impact_late.py)
+add_test(NAME comparar_projectile_impact_late COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_comparar_projectile_impact_late.py)
 add_test(NAME comparar_sparks COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_comparar_sparks.py)
 
 # Harness do oráculo Godot (MF1): grava os quadros do AoE01 para tools/godot_ref/comparar_aoe.py. Não é teste.
@@ -124,6 +125,12 @@ add_executable(medir_projectile_runtime tools/godot_ref/medir_projectile_runtime
 target_include_directories(medir_projectile_runtime PRIVATE tests)
 target_link_libraries(medir_projectile_runtime PRIVATE stage vfxcore)
 target_compile_options(medir_projectile_runtime PRIVATE ${VFX_WARNINGS})
+
+# Envelope tardio dos dois impactos Projectile nas 144 seeds canonicas.
+add_executable(medir_projectile_impact_late_runtime tools/godot_ref/medir_projectile_impact_late_runtime.c)
+target_include_directories(medir_projectile_impact_late_runtime PRIVATE tests)
+target_link_libraries(medir_projectile_impact_late_runtime PRIVATE stage vfxcore)
+target_compile_options(medir_projectile_impact_late_runtime PRIVATE ${VFX_WARNINGS})
 
 # Diagnostico S3: areas das duas camadas de VFX_Sparks para comparar com capturas Godot.
 add_executable(medir_sparks_runtime tools/godot_ref/medir_sparks_runtime.c)

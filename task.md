@@ -1,37 +1,39 @@
 ---
 workstream_id: paridade-impactos-3d
 active_lote: null
-terminal_state: in_progress
+terminal_state: completed
 from_agent: coordinator (Antigravity)
 to_agent: next-maker
 updated_at: 2026-11-12
 claim_policy: claim
-last_commit: e96962c
+last_commit: cb26ead
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="paridade-impactos-3d" active_lote="null" terminal_state="in_progress" target_agent="coordinator">
-Lote 1 (Diagnóstico e Oráculo Tardio dos Impactos em 144 seeds) concluído e auditado:
-Fixture projectile_impact_late.json e diagnóstico projectile_impact_late_diagnostic.md gerados.
-Todas as 6 medições do Godot 4.7.2 em q20, q25 e q30 cumpriram SE <= 2.89% (teto 5%) e 0/144 máscaras vazias.
-Dois mutantes mortos e comprovados. Portões desktop 86/86, web 1/1, check_rules 0 violações e git_check OK.
+<handoff_baton workstream="paridade-impactos-3d" active_lote="null" terminal_state="completed" target_agent="coordinator">
+Paridade 6/6 dos Impactos 3D no Envelope Tardio (vfx_Projectile01_Impact e vfx_Projectile02_Impact) concluída:
+Oráculo Godot 4.7.2 em 144 seeds (projectile_impact_late.json) com SE <= 2.89% (teto 5%) e 0 máscaras vazias.
+Runtime C99 (medir_projectile_impact_late_runtime) e comparador estrito (comparar_projectile_impact_late.py) implementados.
+Todas as 6 medições em q20, q25 e q30 alcançaram PASS em [0.85, 1.15] com razões entre 0.964 e 1.004 (desvio máximo <= 3.6%).
+Portões: desktop 87/87, web 1/1, check_rules 0 violações, git_check OK.
 </handoff_baton>
 
-## 1. Estado da Workstream Paridade dos Impactos 3D
+## 1. Estado Consolidado da Workstream
 
-- [x] [measured] **Lote 1: Diagnóstico e Oráculo Tardio 144 seeds**:
-  - Triagem dos nós: isolados os 4 nós ativos no envelope tardio (`ImpactParticlesBright` e `Fire` no 01; `ImpactParticlesBright1` e `ImpactParticlesBright2` no 02; demais 13 nós extintos em q20+).
-  - Fixture `projectile_impact_late.json`: 144 seeds ($100000k+7$), 6 medições em q20, q25 e q30 com $SE \le 2.89\%$ e 0 vazias.
-  - Testes: 11 testes em `tests/test_projectile_impact_late.py`, mutantes de limiar e semente mortos.
-  - Portão: desktop 86/86, web 1/1, check_rules 0 violações. Detalhes em `.ai/sessions/2026-11-12-03-lote-impactos-oraculo-tardio-144.md`.
+- [x] [measured] **Lote 1: Diagnóstico e Oráculo Tardio 144 seeds** (`e96962c`):
+  - 13/17 nós extintos nos quadros 20+; sinal mantido por Fire e ImpactParticlesBright.
+  - Fixture `projectile_impact_late.json` com SE $\le 2.89\%$ em 144 seeds. Detalhes em `.ai/sessions/2026-11-12-03-lote-impactos-oraculo-tardio-144.md`.
+- [x] [measured] **Lote 2: Runtime C99 e Comparador Estrito (Paridade 6/6)**:
+  - Runtime C99 `medir_projectile_impact_late_runtime.c` (buffer estático, 0 allocs).
+  - Comparador `comparar_projectile_impact_late.py` e 24 testes unitários em `tests/test_comparar_projectile_impact_late.py`.
+  - Medição real 144 seeds: razões 1.004, 0.993, 0.989 (Impact01) e 1.001, 0.964, 0.983 (Impact02).
+  - Portão: desktop 87/87, web 1/1, check_rules 0 violações. Detalhes em `.ai/sessions/2026-11-12-04-lote-impactos-runtime-comparador.md`.
 
 ## 2. Próximos Alvos
 
-1. **Lote 2: Runtime C99 e Comparador Estrito para Envelope Tardio dos Impactos**:
-   - Implementar medidor runtime C99 ou estender `medir_projectile_runtime.c` para q20, q25, q30.
-   - Criar comparador estrito (razão em [0.85, 1.15]) validando o runtime contra `projectile_impact_late.json`.
-2. **Lote 3: Calibração de física / colisão de partículas e prova de mutante morto**.
+1. Prefabs residuais da Fase 6: `VFX_Aura` e `VFX_Slash`.
+2. Monitoramento de estabilidade do strip web (1/1).
 
 ## 3. Portão e Regras
 
@@ -46,8 +48,8 @@ Dois mutantes mortos e comprovados. Portões desktop 86/86, web 1/1, check_rules
 - `ctest --test-dir build/web --output-on-failure`
 - `python tools/check_rules.py`
 - `python tests/test_git_check.py`
-- `python tests/test_projectile_impact_late.py`
-- `tests/fixtures/godot_ref/projectile_impact_late.json`
-- `tests/fixtures/godot_ref/projectile_impact_late_diagnostic.md`
-- `94e6d89`
+- `python tools/godot_ref/comparar_projectile_impact_late.py tests/fixtures/godot_ref/projectile_impact_late.json <csv>`
+- `build/desktop/medir_projectile_impact_late_runtime.exe 1 144`
+- `e96962c`
+- `cb26ead`
 </verbatim_residue>
