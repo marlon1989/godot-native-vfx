@@ -6,7 +6,7 @@ from_agent: reflect (Claude Fable 5.2 high)
 to_agent: coordinator
 updated_at: 2026-11-12
 claim_policy: offer_not_claim
-last_commit: 8836515
+last_commit: 325e1c3
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
