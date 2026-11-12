@@ -4,6 +4,10 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
+CAMADAS = {
+    "flipbook": "flipbook", "particles": "particles", "particles3d": "particles",
+    "flash": "flash", "shader": "shader", "trail": "trail", "trail3d": "trail", "screen": "screen",
+}
 
 
 def exportados(cmake):
@@ -36,6 +40,17 @@ class ExportsTest(unittest.TestCase):
         arquivos = {p.name for p in (RAIZ / "web").glob("*.js")}
         self.assertEqual(sorted(arquivos - carregados), [], "web/*.js copiado mas nunca carregado")
         self.assertEqual(sorted(carregados - arquivos), [], "<script src> sem arquivo em web/")
+
+    def test_toda_camada_tem_fundo_no_painel_e_timeline(self):
+        vfx_json = (RAIZ / "src" / "vfx_json.c").read_text(encoding="utf-8")
+        tipos_c = set(re.findall(r'strcmp\(type,\s*"([^"]+)"\)\s*==\s*0', vfx_json))
+        self.assertEqual(tipos_c, set(CAMADAS), "tipo de camada do parser C sem mapeamento de cor em CAMADAS")
+        shell = (RAIZ / "web" / "shell.html").read_text(encoding="utf-8")
+        for tipo, cor in CAMADAS.items():
+            for seletor in (rf"#painel\s+summary\.{tipo}", rf"#timeline\s+\.{tipo}"):
+                with self.subTest(tipo=tipo, seletor=seletor):
+                    regra = seletor + rf"\s*\{{[^}}]*background:\s*var\(--{cor}\)"
+                    self.assertRegex(shell, regra, f"{tipo} sem fundo em {seletor}")
 
     def test_extrator_le_nomes(self):
         self.assertEqual(exportados('"-sEXPORTED_FUNCTIONS=_main,_a,_b"'), {"a", "b"})
