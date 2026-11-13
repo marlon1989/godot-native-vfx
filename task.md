@@ -1,22 +1,23 @@
 ---
-workstream_id: routing-aa-v5-0-1
+workstream_id: paridade-godot-ctest
 active_lote: null
 terminal_state: completed
-from_agent: compact (Gemini 4 Hydrogen Medium)
+from_agent: Gemini 4 Hydrogen (High)
 to_agent: coordinator
 updated_at: 2026-11-13
 claim_policy: offer_not_claim
-last_commit: 32f8e46
+last_commit: dda867f
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="routing-aa-v5-0-1" active_lote="null" terminal_state="completed" target_agent="coordinator">
-Calibração da esteira AA v5.0.1 concluída em `32f8e46`: `CLAUDE.md`, `.ai/_rules/model-routing.md`, decisão `0003` e `tools/dispatch.ps1` integrados ao `advise.py` (Hydrogen/Fable/Sol, `xhigh`/`max` preservado no Codex, guarda anti-inversão no juiz). Portão [measured] 2026-11-13: desktop 88/88, web 2/2, `check_rules.py` 0 violações, `test_git_check.py` OK, todos exit 0.
+<handoff_baton workstream="paridade-godot-ctest" active_lote="null" terminal_state="completed" target_agent="coordinator">
+Paridade Godot integrada ao portão desktop em `dda867f`: `tests/run_paridade.py`, `tests/test_run_paridade.py`, `CMakeLists.txt` (`run_paridade`, `paridade_sparks`, `paridade_projectile`, `paridade_projectile_impact_late`) e `.ai/_rules/test-policy.md`. Maker `fable medium`, `@checker` `fable high` (`APPROVE`), mutantes mortos em `src/vfx_particles3d.c` (`collide()` e `move()`) e no runner. Portão [measured] 2026-11-13: desktop 92/92 (672,21 s), web 2/2 (1,43 s), `check_rules.py` 0 violações, `test_git_check.py` OK, todos exit 0.
 </handoff_baton>
 
 ## 1. Estado Terminal Consolidado
 
+- [x] [measured] **Paridade Godot no `CTest`** — `run_paridade`, `paridade_sparks` (33,71 s), `paridade_projectile` (222,81 s) e `paridade_projectile_impact_late` (250,07 s); desktop 92/92 e web 2/2 PASS — `dda867f`.
 - [x] [measured] **Esteira AA v5.0.1 e `tools/dispatch.ps1`** — integrado ao `advise.py` com guarda anti-inversão, Gemini CLI (`hydrogen`) e slugs `gpt-6.1-*` — `32f8e46` — detalhes em `.ai/sessions/2026-11-13-01-compact-routing-aa-v5.md`.
 - [x] [reported] **/reflect de fechamento v0.1.0** — consolidação de evidências e gotcha `sincronia-multi-camada-listas-manuais` — detalhes em `.ai/sessions/2026-11-12-09-reflect-fechamento-v0-1-0.md`.
 - [x] [reported] **Parâmetros 3D no painel** — `particles3d_slots` e `trail3d_slots` (`3` mutantes mortos) — `8836515` — detalhes em `.ai/sessions/2026-11-12-08-lote-schema-3d-painel.md`.
@@ -24,9 +25,9 @@ Calibração da esteira AA v5.0.1 concluída em `32f8e46`: `CLAUDE.md`, `.ai/_ru
 
 ## 2. Próximos Candidatos (aguardam aprovação)
 
-1. **Paridade fora do portão:** o CTest roda só os testes unitários dos comparadores; nenhum `add_test` roda `medir_sparks_runtime` nem `medir_projectile_impact_late_runtime` contra as fixtures Godot.
-2. **Lacunas de sincronia:** `test_schema` não percorre as chaves de `vfx_schema_json()` (`screen` fora de `TYPES`); `TIPOS_DE_CAMADA` sem os tipos 3D.
-3. **Validação em voo do `gemini -y -p " "`:** confirmado em `-DryRun` e `gemini --help`; validar execução real no primeiro lote `js`/`visual` via `tools/dispatch.ps1`.
+1. **Lacunas de sincronia:** `test_schema` não percorre as chaves de `vfx_schema_json()` (`screen` fora de `TYPES`); `TIPOS_DE_CAMADA` sem os tipos 3D.
+2. **Desbloqueio de provedores em `tools/dispatch.ps1`:** em voo real (`2026-11-13`), `hydrogen` (`gemini -y -p " "`) falhou por ausência de `GEMINI_API_KEY` e `sol` (`codex exec -m gpt-6.1-sol`) retornou `400 model_not_found` para conta ChatGPT; apenas `fable` rodou.
+3. **Tempo do portão Projectile:** `paridade_projectile` + `paridade_projectile_impact_late` somam ~473 s dos 672 s do `desktop` porque `load_effect()` chama `vfx_load_json()` a cada seed (`1..144`), recarregando texturas/malhas repetidamente.
 
 ## 3. Portão e Regras
 
@@ -41,6 +42,7 @@ Calibração da esteira AA v5.0.1 concluída em `32f8e46`: `CLAUDE.md`, `.ai/_ru
 - `cmake --workflow --preset web`
 - `python tools/check_rules.py`
 - `python tests/test_git_check.py`
+- `dda867f`
 - `32f8e46`
 - `8836515`
 </verbatim_residue>
