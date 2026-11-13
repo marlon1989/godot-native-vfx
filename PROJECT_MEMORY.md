@@ -1,35 +1,29 @@
 # Memória Consolidada do Projeto (`PROJECT_MEMORY.md`)
 
-> Panorama estável (Breakpoint 3), atualizado por `/compact`. Estado tático e resíduos literais ficam em `task.md`; detalhes e evidências vivem em `.ai/concepts/` e `.ai/sessions/`.
+> Breakpoint 3: panorama estável; tática em `task.md`, evidências em `.ai/sessions/` e histórico em `.ai/concepts/`.
 
 ## 1. Estado atual (v0.1.0)
 
-- **Produto:** Fases 0–6H, LOW A–D, T1–T4, fidelidade AoE, Projectile 12/12, VFX_Sparks 6/6, Impactos 3D Tardios 6/6, Blindagem Web/WASM (Lotes 1 e 2) e parâmetros 3D no painel PASS; física contínua `step_one` (`a6d9fd3`) e eixos Gram-Schmidt (`f2ff3c1`).
-- **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON; CMake/Ninja; módulos JS globais em `web/`; servidor Python stdlib.
-- **Portão mais recente:** [measured] 2026-11-13, `32f8e46`: desktop 88/88, web 2/2, `check_rules.py` 0 violações e `test_git_check.py` OK, todos exit 0.
-- **Repositório:** `master`, sem remoto. Cabeça `32f8e46` (esteira AA v5.0.1); schema 3D `8836515`; Web DOM/CSS 3D `22f6d17`; WASM estresse `8af9b0c`; Impactos 6/6 `6a0646f`; Sparks 6/6 `f2ff3c1`; Projectile `2ab6621`.
+- **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, blindagem Web/WASM e parâmetros 3D no painel PASS.
+- **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e servidor Python stdlib.
+- **Portão:** [measured] 2026-11-13, `a2e7bc9`: desktop 93/93 em `151,12 s`, web 2/2 em `1,38 s`; `check_rules.py` (0 violações, 0 exceções) e `test_git_check.py` (2 testes OK), todos exit 0.
+- **Repositório:** `master`, sem remoto; cabeça `a2e7bc9` (reseed), precedida por `dda867f` (paridade CTest) e `7787cf4` (headless Claude + Codex).
 
 ## 2. Marcos e decisões consolidadas
 
-- **Determinismo/parser:** simulação reexecutada do frame 0 em play/seek/loop/load/set_param; shader usa `elapsed`; parser recusa faixas inválidas e `start` fracionário.
-- **Cor e partículas 3D:** modo linear por efeito, sRGB→linear, HDR ÷8, teto tint 65504 e glow Godot 4.7.2; `start > 0` não desenha no quadro inicial; `look()`, `accelerate()` e `damp()` interpolam suavemente (`curve_lerp`); textura 3D linear é filtrada em linear com mipmaps em gama.
+- **Determinismo/parser:** ressimulação desde frame 0 em play/seek/loop/load/set_param; shader usa `elapsed`; parser recusa faixas inválidas e `start` fracionário.
+- **Cor/3D:** sRGB→linear, HDR ÷8, tint até 65504 e glow Godot; `start > 0` não desenha inicialmente; `look`, `accelerate` e `damp` usam `curve_lerp`; textura linear com mipmaps em gama.
 - **Fidelidade Godot 4.7.2:**
-  - **Impactos 3D Tardios:** 6/6 medidas em 144 seeds dentro de [0,85, 1,15] (razões 0,964 a 1,004) com SE <= 2,89% nos quadros 20, 25 e 30; 13 dos 17 nós extintos; `medir_projectile_impact_late_runtime.c` com buffer estático e zero alocações.
-  - **Projectile:** 12/12 medidas em 96 seeds dentro de [0,85, 1,15]; amostragem refinada de curvas Bézier e sidecar `.mips` canônico. `sizeof(VfxEffect)` permanece 216.880 bytes.
-  - **VFX_Sparks:** 6/6 medidas em 144 seeds dentro de [0,85, 1,15] com SE <= 5%; eixos da quad `ex, ey` persistidos e alinhados via Gram-Schmidt por velocidade; limiar de ricochete Godot e contato calibrados.
-  - **AoE:** AoE a–d fechado; normalização de escala e nascimento 3D alinhados.
-- **WebAssembly & Editor Web:**
-  - `test_wasm_estresse.js` (`8af9b0c`) valida os 9 prefabs/cenas 6g, timeline, mutação viva, reflexão dos 5 shaders e 100 ciclos de recarga com heap estável (`22.675.456` bytes).
-  - `22f6d17` corrige o fundo CSS de `particles3d` e `trail3d` em `web/shell.html`, sincroniza `tests/test_exports.py` com os tipos de `src/vfx_json.c` e blinda `#fundo`, `#alvo` e `#capturar` em `tests/test_palco_tira.js`.
-  - `8836515` expõe `particles3d` (16 caminhos) e `trail3d` (`life`, `length`) em `vfx_schema_json`, com `min <= max` nas 5 faixas; o painel apaga `length_seconds` ao editar `length`.
-  - Máquinas `edicao_viva.js`, `historico.js`, `fila.js`, `abertura.js` e `carga_shaders.js` governadas por `efeitoDoPainel` (`2ee2ae1`).
-- **Qualidade/Anti-Burn:** sem skip silencioso; fixtures LF e repo CRLF; Triunvirato headless via `tools/dispatch.ps1` (`32f8e46`, AA v5.0.1): `advise.py` roteia por papel/cotas (`Hydrogen`/`Fable`/`Sol`), preserva `xhigh`/`max` no Codex, aplica guarda anti-inversão no juiz e failover `fable->hydrogen->sol`; `Sonnet 5.5` obsoleto e `Argon`/`Gemini 3.8 Flash` fora de juiz/orquestração.
+  - Impactos Tardios: 6/6 em 144 seeds, razões 0,964–1,004 em [0,85, 1,15], SE <= 2,89% nos quadros 20/25/30; 13/17 nós extintos; medidor com buffer estático.
+  - Projectile: 12/12 em 96 seeds em [0,85, 1,15]; curvas Bézier e `.mips` canônico; `sizeof(VfxEffect)` = 216.880 bytes.
+  - Sparks: 6/6 em 144 seeds em [0,85, 1,15], SE <= 5%; quad Gram-Schmidt por velocidade, ricochete e contato calibrados. AoE a–d fechado.
+  - `dda867f`: `tests/run_paridade.py` e `tests/test_run_paridade.py` (4 testes) integram `run_paridade` e os três `paridade_*` ao CTest; política de portão atualizada; mutantes de `collide()`, `move()` e runner mortos.
+  - `a2e7bc9`: `vfx_reseed(seed)` preserva recursos carregados; os três medidores carregam só na primeira seed. `tests/test_reseed.c` prova RGBA idêntico ao load limpo em quatro efeitos, frame 0, limpeza de erro e no-op sem efeito; 6 mutantes mortos isoladamente.
+- **Web/Editor:** `8af9b0c` cobre 9 cenas/prefabs, timeline, mutação, 5 shaders e 100 recargas (heap 22.675.456 bytes); `22f6d17` blinda CSS/DOM 3D; `8836515` expõe partículas/trilhas 3D no schema/painel. Máquinas JS governadas por `efeitoDoPainel` (`2ee2ae1`).
+- **Qualidade/Anti-Burn:** sem skip silencioso; fixtures LF/repo CRLF. `7787cf4`: `tools/dispatch.ps1` headless Claude + Codex, `advise.py --google 0`, `codex-cli >= 0.169.0`, `gpt-6.1-sol`; Hydrogen só UI/Antigravity. Failover em rate limit, auth e `model_not_found`; maker Fable medium e checker Fable high → Sol high em voo: APPROVE, nenhum achado.
 
 ## 3. Histórico e relações
 
-- Fases 0–5: 2026-11-02/03; 6A–6H e T1–T4: 2026-11-03/04; costuras e fidelidade: 2026-11-07 a 2026-11-12; N2/P1/R1/K2: 2026-11-10; Projectile 12/12, Sparks 6/6 e Impactos 6/6: 2026-11-11/12.
-- `cites: [.ai/concepts/historico-e-decisoes.md]` — commits, portões e decisões completas.
-- `cites: [.ai/sessions/]` — evidências por lote.
-- `cites: [.ai/gotchas/bash-heredoc-corrompe-escapes.md]` — editar código com ferramenta de patch, não heredoc.
-- `cites: [.ai/gotchas/load-json-mantem-frame.md]` — testes chamam `vfx_seek(0)` após load.
-- `cites: [.ai/gotchas/sincronia-multi-camada-listas-manuais.md]` — tipo de camada novo cruza parser, CSS, `SCHEMA` e JS.
+- Fases 0–5: 02/03-11; 6A–6H/T1–T4: 03/04-11; fidelidade e costuras: 07–12-11; paridade/reseed e headless: 13-11-2026.
+- Histórico: `.ai/concepts/historico-e-decisoes.md`; evidências atuais: `.ai/sessions/2026-11-13-02-compact-paridade-reseed.md`.
+- Gotchas em `.ai/gotchas/`: escapes Bash, load mantendo frame (usar seek 0), sincronia parser/CSS/SCHEMA/JS e restauro de mutante com mtime antigo.
