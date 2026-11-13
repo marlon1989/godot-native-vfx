@@ -28,7 +28,7 @@ cited_by: []
 
 <routing_mechanism>
 - Autoriza o `@manager` a passar `model` e `effort` na chamada do subagente (vencendo o frontmatter de `~/.claude/agents/*.md`).
-- **Despacho Headless Triunvirato (`tools/dispatch.ps1`):** Execução autônoma de subprocessos via Claude Code CLI (`fable`/`haiku`/`sonnet`), Codex CLI (`gpt-6.1-sol`/`gpt-6.1-terra`/`gpt-6-luna`, preservando `xhigh`/`max`) e Gemini CLI (`hydrogen`), com roteamento determinístico via `pipeline-advisor` (`advise.py --json`) quando `-Role`/cotas forem informados, guarda anti-inversão de juiz e failover automático em rate limit.
+- **Despacho Headless Claude + Codex (`tools/dispatch.ps1`):** Execução autônoma de subprocessos via Claude Code CLI (`fable`/`haiku`/`sonnet`) e Codex CLI (`gpt-6.1-sol`/`gpt-6.1-terra`/`gpt-6-luna`, exigindo `codex-cli >= 0.169.0`, preservando `xhigh`/`max`). `Gemini 4 Hydrogen` fica restrito ao orquestrador/UI do Antigravity (`gemini` CLI está em `gemini-api-key` sem OAuth). O script consulta `advise.py --google 0 --json`, aplica guarda anti-inversão no juiz e failover em rate limit, auth ou `model_not_found`.
 - **Execução `Inline-First` (Trava Anti-Burn #1):** Se o lote toca $\le 2$ arquivos com spec fechada (`leitura`, `busca`, `git`, `memoria`, `refator`, `js` simples, ou ajuste pós-BLOCK), o agente principal executa **inline** (aproveitando o KV-Cache já quente, sem spawnar `@maker`). Subagente `@maker` separado só entra em lotes > 50L ou > 2 arquivos.
 - **Checker Estático em 1 Turno (Trava Anti-Burn #2):** O implementador roda o portão CMake (`rtk err`) e entrega a saída literal vermelha/verde + prova do mutante. O `@checker` audita `git diff` + evidência em **1 único turno Read-Only**, sem recompilar C nem rodar loop de mutantes no terminal.
 - **Teto de 1 Reauditoria (Trava Anti-Burn #3):** Máximo 1 chamada ao `@checker` por lote. Se der `BLOCK` apenas por lacuna de teste, documentação ou 1 mutante pontual, o `@manager` corrige inline, prova a morte do mutante no terminal e fecha sem reabrir o `@checker`.
@@ -43,8 +43,8 @@ Todo passo de plano ou contrato recebe `rota: <nome>`. Papéis mapeados ao catá
 | `memoria` | `memory_compactor`: `/compact`, `PROJECT_MEMORY.md`, `task.md`, sessão | `GPT-6.1 Sol (medium)` (52 Eng, Slop 10) ou `low` (43 Eng) | nenhum |
 | `bootstrap` | `/bootstrap-memory`, indexação L0/L1 | `Gemini 4 Hydrogen (high)` (57 Eng) ou `Fable 5.2 (low)` (62 Eng) | n/a |
 | `refator` / `maker-sol` | refatoração local coberta pelo portão (`check_rules`) | `Gemini 4 Hydrogen (high)` (57 Eng) ou `GPT-6.1 Sol (xhigh)` (57 Eng) | `Fable 5.2 (low)` (62 Eng) |
-| `js` | `standard_feature_coder`: `web/*.js`, painel, máquinas de estado, testes Web/Python | `Gemini 4 Hydrogen (high)` (57 Eng; `G:25%` → `Sol xhigh`) | `GPT-6.1 Sol (xhigh)` (57 Eng) ou `Fable 5.2 (low)` (62 Eng)* |
-| `visual` | `multimodal_visual_inspector`: PNGs Godot vs Wasm, CSS 3D (`web/shell.html`), palco/tira | `Gemini 4 Hydrogen (high)` (57 Eng, Omni 44) | `Fable 5.2 (medium)` (65 Eng) |
+| `js` | `standard_feature_coder`: `web/*.js`, painel, máquinas de estado, testes Web/Python | `Gemini 4 Hydrogen (high)` (UI) ou `GPT-6.1 Sol (xhigh)` (headless) | `GPT-6.1 Sol (xhigh)` (57 Eng) ou `Fable 5.2 (low)` (62 Eng)* |
+| `visual` | `multimodal_visual_inspector`: PNGs Godot vs Wasm, CSS 3D (`web/shell.html`), palco/tira | `Gemini 4 Hydrogen (high)` (57 Eng, Omni 44, UI/Antigravity) | `Fable 5.2 (medium)` (65 Eng) |
 | `gpu-cor` / `runtime-comparador` | `systems_critical_coder`: C99/GPU, shader, partículas 3D, glow, comparador runtime | `Fable 5.2 (medium)` (65 Eng; `F60%` → `low` 62 Eng; `F95%` → `Sol xhigh`) | `Fable 5.2 (medium)` (65 Eng) ou `high` (70 Eng) |
 | `critico` | `systems_critical_coder`: cor vs Godot, memória wasm, servidor/protocolo, parser | `Fable 5.2 (medium)` (65 Eng; `F60%` → `low` 62 Eng) | `Fable 5.2 (high)` (70 Eng) |
 | `oraculo` / `diagnostico` | `deep_oracle_reflect`: fixture/tolerância Godot, divergência de cor/forma | `Fable 5.2 (high)` (70 Eng; `C:10%/F95%` → `Hydrogen xhigh` 60 Eng) | `Fable 5.2 (high)` (70 Eng) |
@@ -62,6 +62,6 @@ Todo passo de plano ou contrato recebe `rota: <nome>`. Papéis mapeados ao catá
    - `Claude Sonnet 5.5` está marcado como `obsoleto` no catálogo v2.1.0 (33–58 Eng, Omni 19–30); o modo `auto` de `tools/dispatch.ps1` **não** usa mais `sonnet` como padrão (mantido apenas se passado explicitamente).
    - `Claude Fable 5.2 (max)` (`restrito`, 73 Eng) exige autorização explícita do usuário.
 3. **Regra Anti-Loop de Passos (Pareto):** em tarefas multi-arquivo ambiguas, não deixe `Hydrogen` ou `Haiku` girarem acima de 40–60 passos nem suba esforço para `max`/`xhigh` por reflexo: escale para `Fable 5.2 (low/medium)`.
-4. **Calibração por Assimetria de Reset:** quando a cota semanal OpenAI estiver baixa (`<= 25%` com dias até o reset) e Anthropic/Google tiverem folga ou reset próximo, poupe `GPT-6.1 Sol` para último failover e roteie auditoria/código por `Hydrogen` + `Fable`.
+4. **Calibração Headless e Assimetria de Reset:** no Codex CLI (`>= 0.169.0`) com conta ChatGPT Plus, `GPT-6.1 Sol` usa o slug `gpt-6.1-sol` (versões antigas `< 0.167` recebiam `400 model_not_found`). Quando a cota semanal OpenAI estiver baixa (`<= 25%` com dias até o reset) e Anthropic tiver folga, poupe `Sol` como failover e roteie auditoria/código headless por `Fable` + `Hydrogen` na UI.
 5. **Teto de Contexto e Registro:** no `GPT-6.1 Sol`, manter sessões `< 272K` via `/compact`. Ao fechar cada lote, anotar na sessão `rota`, modelo/esforço e rodadas.
 </routing_rules>

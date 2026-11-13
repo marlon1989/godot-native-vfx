@@ -1,18 +1,19 @@
 ﻿<#
 .SYNOPSIS
-    Despachante unificado multi-provedor com roteamento AA v5.0.1 e failover automático.
+    Despachante unificado Claude + Codex com roteamento AA v5.0.1 e failover automático.
 .DESCRIPTION
-    Despacha instruções headless para Claude Code CLI (Fable/Haiku/Sonnet), Codex CLI
-    (gpt-6.1-sol/gpt-6.1-terra/gpt-6-luna) ou Gemini CLI (Hydrogen), integrando o
-    pipeline-advisor (advise.py) por papel e cotas, guarda anti-inversão de juiz e
-    failover automático em caso de rate limit.
+    Despacha instruções headless exclusivamente para Claude Code CLI (Fable/Haiku/Sonnet) e
+    Codex CLI (gpt-6.1-sol/gpt-6.1-terra/gpt-6-luna; requer codex-cli >= 0.169.0), mantendo
+    Gemini 4 Hydrogen restrito ao orquestrador/UI do Antigravity. Consulta pipeline-advisor
+    (advise.py --google 0) por papel e cotas, aplica guarda anti-inversão no juiz e failover
+    em rate limit, auth ou model_not_found.
 #>
 param(
     [Parameter(Mandatory = $true, Position = 0)]
     [string]$Task,
 
     [Parameter(Position = 1)]
-    [ValidateSet("auto", "fable", "sonnet", "haiku", "sol", "terra", "luna", "hydrogen")]
+    [ValidateSet("auto", "fable", "sonnet", "haiku", "sol", "terra", "luna")]
     [string]$Agent = "auto",
 
     [Parameter(Position = 2)]
@@ -34,7 +35,6 @@ param(
     )]
     [string]$Role = "",
 
-    [string]$GoogleQuota = "",
     [string]$OpenAIQuota = "",
     [string]$ClaudeQuota = "",
     [string]$FableUsed = "",
@@ -71,20 +71,19 @@ function ConvertFrom-AdvisorId {
     if ($ModelId -like "gpt-*-sol-*") { return @{ Agent = "sol"; Effort = $parsedEffort } }
     if ($ModelId -like "gpt-*-terra-*") { return @{ Agent = "terra"; Effort = $parsedEffort } }
     if ($ModelId -like "gpt-*-luna-*") { return @{ Agent = "luna"; Effort = $parsedEffort } }
-    if ($ModelId -like "gemini-*-hydrogen-*") { return @{ Agent = "hydrogen"; Effort = $parsedEffort } }
     return $null
 }
 
 function Resolve-FallbackRoute {
     param([string]$TargetRole)
     switch ($TargetRole) {
-        "deep_oracle_reflect"         { return @{ Agent = "fable"; Effort = "high" } }
-        "architect_planner"           { return @{ Agent = "fable"; Effort = "medium" } }
-        "systems_critical_coder"      { return @{ Agent = "fable"; Effort = "medium" } }
-        "gate_judge_auditor"          { return @{ Agent = "fable"; Effort = "low" } }
-        "memory_compactor"            { return @{ Agent = "sol"; Effort = "medium" } }
-        "bulk_mechanical_worker"      { return @{ Agent = "hydrogen"; Effort = "low" } }
-        default                       { return @{ Agent = "hydrogen"; Effort = "high" } }
+        "deep_oracle_reflect"    { return @{ Agent = "fable"; Effort = "high" } }
+        "architect_planner"      { return @{ Agent = "fable"; Effort = "medium" } }
+        "systems_critical_coder" { return @{ Agent = "fable"; Effort = "medium" } }
+        "gate_judge_auditor"     { return @{ Agent = "fable"; Effort = "low" } }
+        "memory_compactor"       { return @{ Agent = "sol"; Effort = "medium" } }
+        "bulk_mechanical_worker" { return @{ Agent = "haiku"; Effort = "low" } }
+        default                  { return @{ Agent = "sol"; Effort = "xhigh" } }
     }
 }
 
@@ -96,8 +95,8 @@ function Resolve-AdvisorRoute {
         return Resolve-FallbackRoute -TargetRole $TargetRole
     }
 
-    $cliArgs = @($advisorScript, "--role", $TargetRole, "--json")
-    if ($GoogleQuota) { $cliArgs += @("--google", $GoogleQuota) }
+    # Google/Hydrogen fica restrito ao orquestrador/UI do Antigravity; headless usa apenas Claude + Codex.
+    $cliArgs = @($advisorScript, "--role", $TargetRole, "--google", "0", "--json")
     if ($OpenAIQuota) { $cliArgs += @("--openai", $OpenAIQuota) }
     if ($ClaudeQuota) { $cliArgs += @("--claude", $ClaudeQuota) }
     if ($FableUsed)   { $cliArgs += @("--fable-used", $FableUsed) }
@@ -136,19 +135,21 @@ function Invoke-ClaudeAgent {
     Write-Host "[dispatch] Executando Claude Code CLI (modelo: $TargetAgent, esforço: $TargetEffort)..." -ForegroundColor Green
     if ($DryRun) {
         Write-Host "DRY-RUN: `$TaskText | claude --model $TargetAgent --effort $TargetEffort -p - --dangerously-skip-permissions"
-        return @{ ExitCode = 0; Output = "DRY-RUN SUCCESS"; RateLimited = $false; Provider = "Anthropic"; Agent = $TargetAgent }
+        return @{ ExitCode = 0; Output = "DRY-RUN SUCCESS"; RateLimited = $false; Unavailable = $false; Provider = "Anthropic"; Agent = $TargetAgent }
     }
 
     $rawOutput = $TaskText | claude --model $TargetAgent --effort $TargetEffort -p - --dangerously-skip-permissions 2>&1
     $exitCode = $LASTEXITCODE
     $outStr = ($rawOutput | Out-String).Trim()
     $isRateLimited = ($exitCode -ne 0) -and ($outStr -match "(?i)(5-hour limit|rate limit|quota|overloaded|resets)")
-    return @{ ExitCode = $exitCode; Output = $outStr; RateLimited = $isRateLimited; Provider = "Anthropic"; Agent = $TargetAgent }
+    $isUnavailable = ($exitCode -ne 0) -and ($outStr -match "(?i)(not logged in|authentication|unauthorized|model.*not found|unsupported)")
+    return @{ ExitCode = $exitCode; Output = $outStr; RateLimited = $isRateLimited; Unavailable = $isUnavailable; Provider = "Anthropic"; Agent = $TargetAgent }
 }
 
 function Invoke-CodexAgent {
     param([string]$TargetAgent, [string]$TargetEffort, [string]$TaskText)
 
+    # Slugs validados para conta ChatGPT Plus com codex-cli >= 0.169.0.
     $codexModelMap = @{
         "sol"   = "gpt-6.1-sol"
         "terra" = "gpt-6.1-terra"
@@ -160,39 +161,21 @@ function Invoke-CodexAgent {
     Write-Host "[dispatch] Executando Codex CLI (modelo: $codexModel, esforço: $codexEffort)..." -ForegroundColor Green
     if ($DryRun) {
         Write-Host "DRY-RUN: `$TaskText | codex exec --dangerously-bypass-approvals-and-sandbox -m $codexModel -c model_reasoning_effort=`"$codexEffort`" -"
-        return @{ ExitCode = 0; Output = "DRY-RUN SUCCESS"; RateLimited = $false; Provider = "OpenAI"; Agent = $TargetAgent }
+        return @{ ExitCode = 0; Output = "DRY-RUN SUCCESS"; RateLimited = $false; Unavailable = $false; Provider = "OpenAI"; Agent = $TargetAgent }
     }
 
     $rawOutput = $TaskText | codex exec --dangerously-bypass-approvals-and-sandbox -m $codexModel -c model_reasoning_effort="$codexEffort" - 2>&1
     $exitCode = $LASTEXITCODE
     $outStr = ($rawOutput | Out-String).Trim()
     $isRateLimited = ($exitCode -ne 0) -and ($outStr -match "(?i)(rate limit|quota|exceeded limit)")
-    return @{ ExitCode = $exitCode; Output = $outStr; RateLimited = $isRateLimited; Provider = "OpenAI"; Agent = $TargetAgent }
-}
-
-function Invoke-GeminiAgent {
-    param([string]$TargetAgent, [string]$TargetEffort, [string]$TaskText)
-
-    Write-Host "[dispatch] Executando Gemini CLI (perfil: $TargetAgent, esforço alvo: $TargetEffort)..." -ForegroundColor Green
-    if ($DryRun) {
-        Write-Host "DRY-RUN: `$TaskText | gemini -y -p `" `""
-        return @{ ExitCode = 0; Output = "DRY-RUN SUCCESS"; RateLimited = $false; Provider = "Google"; Agent = $TargetAgent }
-    }
-
-    $rawOutput = $TaskText | gemini -y -p " " 2>&1
-    $exitCode = $LASTEXITCODE
-    $outStr = ($rawOutput | Out-String).Trim()
-    $isRateLimited = ($exitCode -ne 0) -and ($outStr -match "(?i)(rate limit|quota|resource_exhausted|429)")
-    return @{ ExitCode = $exitCode; Output = $outStr; RateLimited = $isRateLimited; Provider = "Google"; Agent = $TargetAgent }
+    $isUnavailable = ($exitCode -ne 0) -and ($outStr -match "(?i)(model_not_found|not supported when using Codex|unsupported|authentication|unauthorized)")
+    return @{ ExitCode = $exitCode; Output = $outStr; RateLimited = $isRateLimited; Unavailable = $isUnavailable; Provider = "OpenAI"; Agent = $TargetAgent }
 }
 
 function Invoke-Agent {
     param([string]$TargetAgent, [string]$TargetEffort, [string]$TaskText)
     if ($TargetAgent -in @("fable", "sonnet", "haiku")) {
         return Invoke-ClaudeAgent -TargetAgent $TargetAgent -TargetEffort $TargetEffort -TaskText $TaskText
-    }
-    if ($TargetAgent -eq "hydrogen") {
-        return Invoke-GeminiAgent -TargetAgent $TargetAgent -TargetEffort $TargetEffort -TaskText $TaskText
     }
     return Invoke-CodexAgent -TargetAgent $TargetAgent -TargetEffort $TargetEffort -TaskText $TaskText
 }
@@ -209,18 +192,19 @@ if ($Agent -eq "auto") {
 
 $res = Invoke-Agent -TargetAgent $Agent -TargetEffort $Effort -TaskText $Task
 
-if ($res.RateLimited -and -not $NoFallback) {
+if (($res.RateLimited -or $res.Unavailable) -and -not $NoFallback) {
     $fallbacks = switch ($res.Agent) {
-        "fable"    { @("hydrogen", "sol") }
-        "hydrogen" { @("fable", "sol") }
-        "sol"      { @("hydrogen", "fable") }
-        default    { @("hydrogen", "fable", "sol") }
+        "fable"  { @("sol", "haiku") }
+        "haiku"  { @("fable", "sol") }
+        "sonnet" { @("fable", "sol") }
+        default  { @("fable", "haiku") }
     }
     foreach ($fb in $fallbacks) {
-        Write-Warning "[dispatch] Agente $($res.Agent) acusou limite de taxa/cota: $($res.Output)"
+        $reason = if ($res.RateLimited) { "limite de taxa/cota" } else { "indisponibilidade/modelo" }
+        Write-Warning "[dispatch] Agente $($res.Agent) acusou ${reason}: $($res.Output)"
         Write-Host "[dispatch] Acionando failover automático para $fb..." -ForegroundColor Yellow
         $res = Invoke-Agent -TargetAgent $fb -TargetEffort $Effort -TaskText $Task
-        if (-not $res.RateLimited) { break }
+        if (-not ($res.RateLimited -or $res.Unavailable)) { break }
     }
 }
 
