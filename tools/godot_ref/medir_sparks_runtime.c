@@ -95,7 +95,8 @@ static int measure_layer(const cJSON *scene, int index, int first, int last)
     for (int k = first; k <= last; k++) {
         unsigned int seed = 100000u * (unsigned int)k + 7u;
         int values[3];
-        if (!load_effect(scene, index, seed)) return 0;
+        if (k > first) vfx_reseed(seed); /* a carga (texturas e malhas) so na primeira seed */
+        else if (!load_effect(scene, index, seed)) return 0;
         for (int i = 0; i < 3; i++) values[i] = measure_frame(frames[index][i], names[index], seed);
         if (values[0] < 0 || values[1] < 0 || values[2] < 0) return 0;
         printf("%s,%u,%d,%d,%d\n", names[index], seed, values[0], values[1], values[2]);

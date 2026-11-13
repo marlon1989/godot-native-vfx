@@ -226,6 +226,8 @@ const char *vfx_shader_uniforms_json(int layer);            /* anotações do sh
 void vfx_play(int loop);                        /* recomeça do frame 0; depois de vfx_pause, continua do frame atual */
 void vfx_pause(void);                           /* congela o frame; vfx_tick não avança */
 void vfx_seek(int frame);
+/* Nova seed no efeito carregado e nas camadas particles3d com "seed", sem recarregar; volta ao frame 0. Sem efeito, nada. */
+void vfx_reseed(unsigned int seed);
 void vfx_tick(void);                            /* avança 1 frame (60 fps fixos) */
 int  vfx_frame(void);
 /* Camadas (menos screen) no alvo atual, por cima do que já está lá (o palco, numa render texture). */

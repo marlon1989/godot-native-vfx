@@ -104,7 +104,8 @@ static int measure_prefab(const cJSON *scene, const char *name, int first, int l
     if (!prefab) return 0;
     for (int k = first; k <= last; k++) {
         int seed = 100000 * k + 7, values[3];
-        if (!load_effect(prefab, scene, seed)) { cJSON_Delete(prefab); return 0; }
+        if (k > first) vfx_reseed((unsigned int)seed); /* a carga (texturas e malhas) so na primeira seed */
+        else if (!load_effect(prefab, scene, seed)) { cJSON_Delete(prefab); return 0; }
         for (int i = 0; i < 3; i++) values[i] = measure_frame(frames[i], name, seed);
         if (values[0] < 0 || values[1] < 0 || values[2] < 0) { cJSON_Delete(prefab); return 0; }
         printf("%s,%d,%d,%d,%d\n", name, seed, values[0], values[1], values[2]);

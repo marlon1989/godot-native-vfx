@@ -227,6 +227,21 @@ void vfx_seek(int f)
     resim();
 }
 
+/* Troca a seed do efeito carregado (e a das camadas particles3d com "seed") sem recarregar texturas, malhas nem
+ * shaders: o resto do estado é função de (efeito, frame), refeito pelo resim. */
+void vfx_reseed(unsigned int seed)
+{
+    if (!has_effect) return;
+    last_error[0] = '\0';
+    effect.seed = seed;
+    for (int i = 0; i < effect.layer_count; i++) {
+        VfxParticles3d *c = &effect.layers[i].as.particles3d;
+        if (effect.layers[i].type == VFX_LAYER_PARTICLES3D && c->has_seed) c->seed = seed;
+    }
+    frame = 0;
+    resim();
+}
+
 int vfx_frame(void) { return frame; }
 
 void vfx_tick(void)
