@@ -1,39 +1,38 @@
 ---
-workstream_id: schema-3d-painel
+workstream_id: routing-aa-v5-0-1
 active_lote: null
 terminal_state: completed
-from_agent: reflect (Claude Fable 5.2 high)
+from_agent: compact (Gemini 4 Hydrogen Medium)
 to_agent: coordinator
-updated_at: 2026-11-12
+updated_at: 2026-11-13
 claim_policy: offer_not_claim
-last_commit: ae9822d
+last_commit: 32f8e46
 ---
 
 # Active Workstream Baton (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="schema-3d-painel" active_lote="null" terminal_state="completed" target_agent="coordinator">
-v0.1.0 fechada: parâmetros 3D no painel (`8836515`), paridade Godot 4.7.2 medida (Projectile 12/12, Sparks 6/6, Impactos 6/6) e Blindagem Web/WASM. `/reflect` 2026-11-12-09 consolidou a memória SEM commit: árvore suja só em `.ai/`, `PROJECT_MEMORY.md` e `task.md`.
-Portão: [measured] 2026-11-12 sobre `bed9bdc` + memória do /reflect: desktop 88/88, web 2/2, `check_rules.py` 0 violações, `test_git_check.py` OK, todos exit 0.
+<handoff_baton workstream="routing-aa-v5-0-1" active_lote="null" terminal_state="completed" target_agent="coordinator">
+Calibração da esteira AA v5.0.1 concluída em `32f8e46`: `CLAUDE.md`, `.ai/_rules/model-routing.md`, decisão `0003` e `tools/dispatch.ps1` integrados ao `advise.py` (Hydrogen/Fable/Sol, `xhigh`/`max` preservado no Codex, guarda anti-inversão no juiz). Portão [measured] 2026-11-13: desktop 88/88, web 2/2, `check_rules.py` 0 violações, `test_git_check.py` OK, todos exit 0.
 </handoff_baton>
 
 ## 1. Estado Terminal Consolidado
 
-- [x] [reported] **/reflect de fechamento** (sem commit): evidências somadas em decisão 0003 (11), `model-routing` (15), gotcha do mutante (9) e ciclo de lote (15); gotcha novo `sincronia-multi-camada-listas-manuais`. Detalhes: `.ai/sessions/2026-11-12-09-reflect-fechamento-v0-1-0.md`.
-- [x] [reported] **Parâmetros 3D no painel** (`8836515`): `particles3d_slots` e `trail3d_slots` em `src/vfx_params.c`, `length_seconds` apagado ao editar `length`; 3 mutantes mortos. Detalhes: `.ai/sessions/2026-11-12-08-lote-schema-3d-painel.md`.
-- [x] [reported] **CSS 3D e palco/tira** (`22f6d17`) e **estresse WASM** (`8af9b0c`): sessões `2026-11-12-07` e `2026-11-12-06`.
-- [x] [reported] **Impactos 6/6** (`6a0646f`, `e96962c`), **Sparks 6/6** (`f2ff3c1`), **Projectile 12/12** (`2ab6621`); lotes anteriores em `.ai/concepts/historico-e-decisoes.md`.
+- [x] [measured] **Esteira AA v5.0.1 e `tools/dispatch.ps1`** — integrado ao `advise.py` com guarda anti-inversão, Gemini CLI (`hydrogen`) e slugs `gpt-6.1-*` — `32f8e46` — detalhes em `.ai/sessions/2026-11-13-01-compact-routing-aa-v5.md`.
+- [x] [reported] **/reflect de fechamento v0.1.0** — consolidação de evidências e gotcha `sincronia-multi-camada-listas-manuais` — detalhes em `.ai/sessions/2026-11-12-09-reflect-fechamento-v0-1-0.md`.
+- [x] [reported] **Parâmetros 3D no painel** — `particles3d_slots` e `trail3d_slots` (`3` mutantes mortos) — `8836515` — detalhes em `.ai/sessions/2026-11-12-08-lote-schema-3d-painel.md`.
+- [x] [reported] **Blindagem Web/WASM e Paridade Godot 4.7.2** — `22f6d17`, `8af9b0c`, `6a0646f`, `f2ff3c1`, `2ab6621` — detalhes em `.ai/concepts/historico-e-decisoes.md`.
 
-## 2. Próximos Candidatos (achados do /reflect, aguardam aprovação)
+## 2. Próximos Candidatos (aguardam aprovação)
 
-1. **Paridade fora do portão:** o CTest roda só os testes unitários dos comparadores; nenhum `add_test` roda `medir_sparks_runtime` nem `medir_projectile_impact_late_runtime` contra as fixtures Godot. Regressão é pega pelo snapshot `baseline6g`, regravado em `f2ff3c1`.
-2. **Lacunas de sincronia:** `test_schema` não percorre as chaves de `vfx_schema_json()` (`screen` fora de `TYPES`); `TIPOS_DE_CAMADA` sem os tipos 3D (decisão ou esquecimento?).
-3. **Tabela de rotas defasada:** rotas `runtime-comparador` e `maker-sol` e o maker `sonnet` não existem em `.ai/_rules/model-routing.md`; `tools/dispatch.ps1` usa `gpt-5.6-sol`, a tabela diz `GPT-6.1 Sol`.
+1. **Paridade fora do portão:** o CTest roda só os testes unitários dos comparadores; nenhum `add_test` roda `medir_sparks_runtime` nem `medir_projectile_impact_late_runtime` contra as fixtures Godot.
+2. **Lacunas de sincronia:** `test_schema` não percorre as chaves de `vfx_schema_json()` (`screen` fora de `TYPES`); `TIPOS_DE_CAMADA` sem os tipos 3D.
+3. **Validação em voo do `gemini -y -p " "`:** confirmado em `-DryRun` e `gemini --help`; validar execução real no primeiro lote `js`/`visual` via `tools/dispatch.ps1`.
 
 ## 3. Portão e Regras
 
 - Portão: os 4 comandos do `<verbatim_residue>`, todos com exit 0.
 - Limites: arquivos $\le 500$L, funções $\le 30$L, parâmetros $\le 4$, sem alocação dinâmica no frame loop.
-- Anti-Burn: Triunvirato headless via `tools/dispatch.ps1` (`auto`: `fable -> sonnet -> sol`).
+- Anti-Burn: Triunvirato headless via `tools/dispatch.ps1` (`advise.py`, failover `fable -> hydrogen -> sol`).
 
 ## 4. Verbatim Residue
 
@@ -42,8 +41,6 @@ Portão: [measured] 2026-11-12 sobre `bed9bdc` + memória do /reflect: desktop 8
 - `cmake --workflow --preset web`
 - `python tools/check_rules.py`
 - `python tests/test_git_check.py`
+- `32f8e46`
 - `8836515`
-- `22e4dfb`
-- `22f6d17`
-- `bed9bdc`
 </verbatim_residue>

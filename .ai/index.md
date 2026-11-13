@@ -12,11 +12,11 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`_rules/critical-constraint.md`](.ai/_rules/critical-constraint.md) — **L0:** Arquivos de texto no git são a fonte da verdade; mesmo `vfx.c` na web e no desktop; saída determinística por seed. (`enforced_by: none`)
 - [`_rules/coding-standards.md`](.ai/_rules/coding-standards.md) — **L0:** C99 sem warnings, funções ≤ 30L, arquivos ≤ 500L, ≤ 4 parâmetros, early return. (`enforced_by: compiler-wx-and-linter`)
 - [`_rules/test-policy.md`](.ai/_rules/test-policy.md) — **L0:** TDD Red-Green-Refactor, zero falso positivo, portão verde: workflows CMake `desktop` e `web`. (`enforced_by: test-gate`)
-- [`_rules/model-routing.md`](.ai/_rules/model-routing.md) — **L0:** Cada passo leva `rota:`; `Inline-First` (<=2 arq), checker estático em 1 turno e tabela Fable 5.2 + GPT-6.1 Sol. (`enforced_by: none`)
+- [`_rules/model-routing.md`](.ai/_rules/model-routing.md) — **L0:** Cada passo leva `rota:`; `Inline-First` (<=2 arq), checker 1 turno e tabela AA v5.0.1 (`Hydrogen` + `Fable 5.2` + `GPT-6.1 Sol`) anti-inversão. (`enforced_by: none`)
 - [`_rules/teto-do-bastao-ed185fde.md`](.ai/_rules/teto-do-bastao-ed185fde.md) — **L0:** Bastão (`PROJECT_MEMORY.md` + `task.md`) <= 8.000 chars e prefixo total <= 18.500 chars; lote fechado vira 1 linha. (`enforced_by: none`)
 
 ## Decisões (`decisions/`)
-- [`decisions/0003-triunvirato-automacao-headless-e-failover.md`](.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md) [evidence_count: 11] — **L0:** Despacho headless via tools/dispatch.ps1 para Codex e Claude com escalação e failover em rate limit.
+- [`decisions/0003-triunvirato-automacao-headless-e-failover.md`](.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md) [evidence_count: 12] — **L0:** Despacho headless via tools/dispatch.ps1 (Claude/Codex/Gemini) com advise.py, anti-inversão e failover em rate limit.
 - [`decisions/0002-rollback-de-abertura-encadeada.md`](.ai/decisions/0002-rollback-de-abertura-encadeada.md) [evidence_count: 3] — **L0:** abrir(c) que falha sobre abrir(b)/irPara em voo volta ao estado a, anterior à cadeia.
 - [`decisions/0001-stack-architecture.md`](.ai/decisions/0001-stack-architecture.md) [evidence_count: 4] — **L0:** Runtime em C + raylib compilado para WebAssembly, painéis HTML/JS e servidor local Python.
   - *Relations:* `causes: []` | `fixes: []` | `contradicts: []`
@@ -35,6 +35,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 
 ## Sessões (`sessions/`)
 - **Sessões anteriores (Fases 0–6H, Lotes B–K, N2, P1, R1, K2, Projectile, Sparks e compacts em `.ai/sessions/`):** ver `sessions/README.md` e `concepts/historico-e-decisoes.md`.
+- [`sessions/2026-11-13-01-compact-routing-aa-v5.md`](.ai/sessions/2026-11-13-01-compact-routing-aa-v5.md) — **L0:** Compact esteira AA v5.0.1 (`32f8e46`): `advise.py` + `dispatch.ps1` (`Hydrogen`/`Fable`/`Sol`), anti-inversão e portão 88/88 + 2/2 PASS.
 - [`sessions/2026-11-12-09-reflect-fechamento-v0-1-0.md`](.ai/sessions/2026-11-12-09-reflect-fechamento-v0-1-0.md) — **L0:** /reflect de fechamento da v0.1.0: evidências de 0003, roteamento, mutante e ciclo; gotcha de sincronia multi-camada.
 - [`sessions/2026-11-12-08-lote-schema-3d-painel.md`](.ai/sessions/2026-11-12-08-lote-schema-3d-painel.md) — **L0:** Schema 3D `8836515`: `particles3d` e `trail3d` em `vfx_schema_json` e no painel; 3 mutantes mortos.
 - [`sessions/2026-11-12-07-lote-blindagem-web-dom-css3d.md`](.ai/sessions/2026-11-12-07-lote-blindagem-web-dom-css3d.md) — **L0:** Lote 2 Web `22f6d17`: correção CSS 3D (`particles3d`/`trail3d`), invariante em `test_exports.py` e `test_palco_tira.js`.

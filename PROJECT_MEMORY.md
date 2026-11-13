@@ -6,8 +6,8 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, fidelidade AoE, Projectile 12/12, VFX_Sparks 6/6, Impactos 3D Tardios 6/6, Blindagem Web/WASM (Lotes 1 e 2) e parâmetros 3D no painel PASS; física contínua `step_one` (`a6d9fd3`) e eixos Gram-Schmidt (`f2ff3c1`).
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON; CMake/Ninja; módulos JS globais em `web/`; servidor Python stdlib.
-- **Portão mais recente:** [measured] 2026-11-12, `bed9bdc` + memória do /reflect: desktop 88/88, web 2/2, `check_rules.py` 0 violações e `test_git_check.py` OK, todos exit 0.
-- **Repositório:** `master`, sem remoto. Cabeça `bed9bdc`; schema 3D `8836515`; esteira `22e4dfb`; Web DOM/CSS 3D `22f6d17`; WASM estresse `8af9b0c`; Impactos 6/6 `6a0646f`; Sparks 6/6 `f2ff3c1`; Projectile `2ab6621`.
+- **Portão mais recente:** [measured] 2026-11-13, `32f8e46`: desktop 88/88, web 2/2, `check_rules.py` 0 violações e `test_git_check.py` OK, todos exit 0.
+- **Repositório:** `master`, sem remoto. Cabeça `32f8e46` (esteira AA v5.0.1); schema 3D `8836515`; Web DOM/CSS 3D `22f6d17`; WASM estresse `8af9b0c`; Impactos 6/6 `6a0646f`; Sparks 6/6 `f2ff3c1`; Projectile `2ab6621`.
 
 ## 2. Marcos e decisões consolidadas
 
@@ -23,7 +23,7 @@
   - `22f6d17` corrige o fundo CSS de `particles3d` e `trail3d` em `web/shell.html`, sincroniza `tests/test_exports.py` com os tipos de `src/vfx_json.c` e blinda `#fundo`, `#alvo` e `#capturar` em `tests/test_palco_tira.js`.
   - `8836515` expõe `particles3d` (16 caminhos) e `trail3d` (`life`, `length`) em `vfx_schema_json`, com `min <= max` nas 5 faixas; o painel apaga `length_seconds` ao editar `length`.
   - Máquinas `edicao_viva.js`, `historico.js`, `fila.js`, `abertura.js` e `carga_shaders.js` governadas por `efeitoDoPainel` (`2ee2ae1`).
-- **Qualidade/Anti-Burn:** sem skip silencioso; fixtures LF e repo CRLF; Triunvirato headless via `tools/dispatch.ps1`. Esteira `22e4dfb`: `auto` prioriza o Claude CLI (`fable`/`sonnet`), failover `fable -> sonnet -> sol`; `Gemini 3.8 Flash (high)` banido como juiz.
+- **Qualidade/Anti-Burn:** sem skip silencioso; fixtures LF e repo CRLF; Triunvirato headless via `tools/dispatch.ps1` (`32f8e46`, AA v5.0.1): `advise.py` roteia por papel/cotas (`Hydrogen`/`Fable`/`Sol`), preserva `xhigh`/`max` no Codex, aplica guarda anti-inversão no juiz e failover `fable->hydrogen->sol`; `Sonnet 5.5` obsoleto e `Argon`/`Gemini 3.8 Flash` fora de juiz/orquestração.
 
 ## 3. Histórico e relações
 
