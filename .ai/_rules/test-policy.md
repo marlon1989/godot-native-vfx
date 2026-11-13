@@ -33,7 +33,7 @@ cited_by: [gotchas/escrita-apos-await-sem-guarda-de-geracao.md]
 <verification_gate>
 Comando oficial e único de saída verde (`exit 0`), executado na raiz do repositório:
 `cmake --workflow --preset desktop && cmake --workflow --preset web`
-1. **Desktop (`ctest --output-on-failure`):** Compila `libvfxcore` com `-Wall -Wextra -Werror`, executa cada teste C (`test_*.c`), as suítes individuais JS (`js_*`), os validadores de efeitos (`efeito_*`) e os auditores Python (`serve_watcher`, `check_rules`, `exports`, `git_check`).
+1. **Desktop (`ctest --output-on-failure`):** Compila `libvfxcore` com `-Wall -Wextra -Werror`, executa cada teste C (`test_*.c`), as suítes individuais JS (`js_*`), os validadores de efeitos (`efeito_*`), os auditores Python (`serve_watcher`, `check_rules`, `exports`, `git_check`, `run_paridade`) e a paridade Godot (`paridade_sparks`, `paridade_projectile`, `paridade_projectile_impact_late`).
 2. **Web (`emsdk` + `ctest`):** Compila `index.wasm` sem warnings e executa `wasm_paridade` no CTest, confrontando o módulo Wasm real com o `parse_check` nativo (`--schema` e corpus de paridade).
 </verification_gate>
 

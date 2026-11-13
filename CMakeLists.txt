@@ -142,6 +142,12 @@ target_include_directories(medir_sparks_runtime PRIVATE tests)
 target_link_libraries(medir_sparks_runtime PRIVATE stage vfxcore)
 target_compile_options(medir_sparks_runtime PRIVATE ${VFX_WARNINGS})
 
+# Paridade Godot no portão: cada medidor roda nas seeds canônicas e o comparador decide o exit.
+add_test(NAME run_paridade COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_run_paridade.py)
+add_test(NAME paridade_sparks COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/run_paridade.py $<TARGET_FILE:medir_sparks_runtime> 1 144 ${CMAKE_SOURCE_DIR}/tools/godot_ref/comparar_sparks.py ${CMAKE_SOURCE_DIR}/tests/fixtures/godot_ref/sparks.json WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME paridade_projectile COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/run_paridade.py $<TARGET_FILE:medir_projectile_runtime> 1 96 ${CMAKE_SOURCE_DIR}/tools/godot_ref/comparar_projectile.py ${CMAKE_SOURCE_DIR}/tests/fixtures/godot_ref/projectile.json WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME paridade_projectile_impact_late COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/run_paridade.py $<TARGET_FILE:medir_projectile_impact_late_runtime> 1 144 ${CMAKE_SOURCE_DIR}/tools/godot_ref/comparar_projectile_impact_late.py ${CMAKE_SOURCE_DIR}/tests/fixtures/godot_ref/projectile_impact_late.json WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
 # Auxiliar dos testes JS: o parser C real valida o que a página gera.
 add_executable(parse_check tests/parse_check.c)
 target_link_libraries(parse_check PRIVATE vfxcore)
