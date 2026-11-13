@@ -9,9 +9,9 @@ Teto de SessionStart: bastão mutável (`PROJECT_MEMORY.md` + `task.md`) <= 8.00
 </cache_prefix_order>
 
 <model_routing_pro_plan>
-- **Claude Fable 5.2:** `@manager` (`medium`), `@oraculo`/`/reflect`/`checker-critical` (`high`), `@checker` (`low`/`medium`), `@maker` em C/GPU (`low`/`medium`). Proibido `xhigh` e `Fast Mode`.
-- **GPT-6.1 Sol / Haiku 5.5:** `@maker` em JS/refator (`Sol high/xhigh` ou `Fable low`), `@scout`/`/compact`/`/add` (`Sol low/medium` ou `Haiku low/medium`). Manter ctx < 272K.
-- **Anti-Burn:** Execução `Inline-First` ($\le 2$ arq com spec fechada sem spawnar `@maker`); `@checker` estático em 1 turno Read-Only (sem rebuilds CMake); teto de 1 reauditoria.
+- **Claude Fable 5.2:** `@manager` / `architect_planner` (`medium`, `F60%` → `low`), `@oraculo`/`/reflect`/`checker-critical` (`high`), `@checker` (`low`/`medium`, anti-inversão $\ge$ maker), `@maker` em C/GPU (`medium`/`low`). Proibido `xhigh`, `Fast Mode` e `Sonnet 5.5` (`obsoleto`).
+- **Gemini 4 Hydrogen / GPT-6.1 Sol:** `@maker` JS/testes/visual e orquestrador UI em `Hydrogen high` (`G:25%` → `Sol xhigh`), `@scout` em `Hydrogen low` (ou `Haiku low`); `@checker` padrão e `/compact` em `Sol xhigh`/`medium` (`O:25%` → promover `@checker` para `Fable low` e poupar OpenAI). Manter ctx Sol `< 272K`.
+- **Anti-Burn:** Execução `Inline-First` ($\le 2$ arq com spec fechada sem `@maker`); `@checker` estático em 1 turno Read-Only; teto de 1 reauditoria; `tools/dispatch.ps1` via `advise.py`.
 </model_routing_pro_plan>
 
 <precedence_pyramid>
