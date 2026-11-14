@@ -191,7 +191,7 @@ function Invoke-ClaudeAgent {
     param([string]$TargetAgent, [string]$TargetEffort, [string]$TaskText, [string]$ExplicitRole)
 
     $useReadOnly = Test-ReadOnlyMode -ExplicitRole $ExplicitRole
-    $toolArgs = if ($useReadOnly) { @("--tools", "Read,Grep,Glob", "--strict-mcp-config", "--disallowedTools", "Write,Edit,NotebookEdit,Bash,PowerShell") } else { @() }
+    [string[]]$toolArgs = if ($useReadOnly) { @("--tools", "Read,Grep,Glob", "--strict-mcp-config", "--disallowedTools", "Write,Edit,NotebookEdit,Bash,PowerShell") } else { @() }
     $payload = Format-ClaudePrompt -TaskText $TaskText -ExplicitRole $ExplicitRole -IsReadOnly $useReadOnly
     $toolLabel = if ($useReadOnly) { "read-only (--tools Read,Grep,Glob --strict-mcp-config)" } else { "read-write" }
 
@@ -221,7 +221,7 @@ function Invoke-CodexAgent {
     $codexModel = if ($codexModelMap[$TargetAgent]) { $codexModelMap[$TargetAgent] } else { "gpt-6.1-sol" }
     $codexEffort = if ($TargetEffort -in @("low", "medium", "high", "xhigh", "max")) { $TargetEffort } else { "medium" }
     $useReadOnly = Test-ReadOnlyMode -ExplicitRole $ExplicitRole
-    $sandboxArgs = if ($useReadOnly) { @("-s", "read-only") } else { @("--dangerously-bypass-approvals-and-sandbox") }
+    [string[]]$sandboxArgs = if ($useReadOnly) { @("-s", "read-only") } else { @("--dangerously-bypass-approvals-and-sandbox") }
     $payload = Format-CodexPrompt -TaskText $TaskText -ExplicitRole $ExplicitRole -IsReadOnly $useReadOnly
 
     Write-Host "[dispatch] Executando Codex CLI (modelo: $codexModel, esforço: $codexEffort, sandbox: $($sandboxArgs -join ' '))..." -ForegroundColor Green
