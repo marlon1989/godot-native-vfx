@@ -165,14 +165,19 @@ test("parser C: recusa o que está errado (o juiz não aceita tudo)", () => {
 test("parser C: aceita o efeito Novo e uma camada nova de cada tipo", () => {
   const r = parseNoC(serializar(novoEfeito("meu_efeito")));
   assert.equal(r.status, 0, r.stdout);
-  const tipos = ["flipbook", "flash", "particles", "shader", "trail", "screen"];
-  for (const tipo of tipos) {
+  const fonte = fs.readFileSync(path.join(__dirname, "..", "src", "vfx_json.c"), "utf8");
+  const tiposDoC = Array.from(fonte.matchAll(/strcmp\(type, "([^"]+)"\) == 0/g), (m) => m[1]);
+  assert.equal(tiposDoC.length, 8);
+  assert.ok(tiposDoC.includes("particles3d") && tiposDoC.includes("trail3d"));
+  assert.deepEqual(TIPOS_DE_CAMADA.slice().sort(), tiposDoC.sort());
+  for (const tipo of TIPOS_DE_CAMADA) {
     const camada = camadaPadrao(tipo, "fx_teste", "onda_choque");
     const saida = parseNoC(serializar(efeitoCom([camada])));
     assert.equal(saida.status, 0, tipo + ": " + saida.stdout);
   }
-  const todas = tipos.map((t) => camadaPadrao(t, "fx_teste", "onda_choque"));
-  assert.equal(parseNoC(serializar(efeitoCom(todas))).status, 0);
+  const todas = TIPOS_DE_CAMADA.map((t) => camadaPadrao(t, "fx_teste", "onda_choque"));
+  const saida = parseNoC(serializar(efeitoCom(todas)));
+  assert.equal(saida.status, 0, saida.stdout);
 });
 
 function particulasCom(curva, gradiente) {

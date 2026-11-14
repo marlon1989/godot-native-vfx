@@ -39,10 +39,12 @@ function camadaPadrao(tipo, folha, shader) {
     flipbook: { type: "flipbook", start: 0, sheet: folha, frames: 8, fps: 10, scale: 1, blend: "alpha" },
     flash: { type: "flash", start: 0, color: "#ffffff", intensity: 1, frames: 12 },
     particles: { type: "particles", start: 0, burst: 20, life: { min: 20, max: 40 }, speed: { min: 60, max: 180 } },
+    particles3d: { type: "particles3d", start: 0, life: 30, amount: 8 },
     shader: { type: "shader", start: 0, shader: shader },
     trail: { type: "trail", start: 0, width: 8, duration: 40, velocity: { x: 180, y: -120 }, gravity: 240,
       gradient: [[0, "#ffffff"], [1, "#ffffff00"]] },
     screen: { type: "screen", start: 0, amplitude: 12, decay: 0.3 }, /* shake curto; sem shader até escolher um */
+    trail3d: { type: "trail3d", start: 0, life: 60, length: 100 },
   };
   return padroes[tipo];
 }

@@ -1,7 +1,7 @@
 // Timeline: uma barra por camada (de start até o fim), régua numerada com o fim do efeito, cabeça de reprodução
 // em todas as faixas e controles de tempo. Arrastar a barra muda o start; clicar nela seleciona a camada.
 var TIMELINE_FPS = 60;
-var TIPOS_DE_CAMADA = ["flipbook", "particles", "flash", "shader", "trail", "screen"];
+var TIPOS_DE_CAMADA = ["flipbook", "particles", "flash", "shader", "trail", "screen", "particles3d", "trail3d"];
 var PASSOS_DA_REGUA = [6, 12, 24, 60, 120];
 var DICA_DA_ORDEM = "ordem de desenho: a de baixo fica por cima";
 
