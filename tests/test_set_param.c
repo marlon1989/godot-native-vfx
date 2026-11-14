@@ -181,16 +181,27 @@ static const char *EFFECTS[] = {
     "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"trail\",\"width\":4,\"duration\":10}]}",
     "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"particles3d\",\"life\":20}]}",
     "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"trail3d\",\"length_seconds\":0.5}]}",
+    "{\"id\":\"s\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"screen\",\"amplitude\":12}]}",
 };
-static const char *TYPES[] = {"particles", "flipbook", "flash", "trail", "particles3d", "trail3d"};
+static const char *TYPES[] = {"particles", "flipbook", "flash", "trail", "particles3d", "trail3d", "screen"};
 #define TYPE_COUNT ((int)(sizeof TYPES / sizeof TYPES[0]))
+
+static int has_type(const char *name)
+{
+    for (int i = 0; i < TYPE_COUNT; i++)
+        if (strcmp(TYPES[i], name) == 0) return 1;
+    return 0;
+}
 
 static void test_schema(void)
 {
     cJSON *schema = cJSON_Parse(vfx_schema_json());
+    const cJSON *entry;
     check(sizeof TYPES == sizeof EFFECTS, "TYPES e EFFECTS com mesmo tamanho");
     check(schema != NULL, "esquema é JSON válido");
     if (!schema) return;
+    check(cJSON_GetArraySize(schema) == TYPE_COUNT, "schema cobre todos os tipos");
+    cJSON_ArrayForEach(entry, schema) check(entry->string && has_type(entry->string), entry->string);
     for (int i = 0; i < TYPE_COUNT; i++) {
         const cJSON *fields = cJSON_GetObjectItem(schema, TYPES[i]);
         check(cJSON_IsArray(fields) && cJSON_GetArraySize(fields) > 0, TYPES[i]);
