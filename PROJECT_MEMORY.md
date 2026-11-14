@@ -6,10 +6,12 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, blindagem Web/WASM e parâmetros 3D no painel PASS.
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e servidor Python stdlib.
-- **Portão:** [measured] 2026-11-13, `a2e7bc9`: desktop 93/93 em `151,12 s`, web 2/2 em `1,38 s`; `check_rules.py` (0 violações, 0 exceções) e `test_git_check.py` (2 testes OK), todos exit 0.
-- **Repositório:** `master`, sem remoto; cabeça `a2e7bc9` (reseed), precedida por `dda867f` (paridade CTest) e `7787cf4` (headless Claude + Codex).
+- **Portão:** [measured] `1d682ac` (Lote 1B): desktop 93/93 (172.95s), web 2/2 (1.55s), exit 0; check_rules 0 violações; test_git_check 2 OK (0.364s); auditor Sol xhigh read-only: APPROVE.
+- **Repositório:** `master`, sem remoto; cabeça `1d682ac` (Lote 1B), após `90282db` (harness) e `44641de` (schema).
 
 ## 2. Marcos e decisões consolidadas
+
+- **Sincronia Lote 1 / Candidato 1 fechado:** [measured] `44641de` cobre as 7 chaves do schema, incluindo `screen`; `90282db` corrige arrays unitários no dispatch; `1d682ac` inclui os dois tipos 3D no JS e defaults válidos, com parser C como oráculo. Red/Green, 4 mutantes mortos/revertidos e auditorias APPROVE; detalhes em `.ai/sessions/2026-11-14-01-compact-lote1-sincronia.md`.
 
 - **Determinismo/parser:** ressimulação desde frame 0 em play/seek/loop/load/set_param; shader usa `elapsed`; parser recusa faixas inválidas e `start` fracionário.
 - **Cor/3D:** sRGB→linear, HDR ÷8, tint até 65504 e glow Godot; `start > 0` não desenha inicialmente; `look`, `accelerate` e `damp` usam `curve_lerp`; textura linear com mipmaps em gama.
@@ -25,5 +27,5 @@
 ## 3. Histórico e relações
 
 - Fases 0–5: 02/03-11; 6A–6H/T1–T4: 03/04-11; fidelidade e costuras: 07–12-11; paridade/reseed e headless: 13-11-2026.
-- Histórico: `.ai/concepts/historico-e-decisoes.md`; evidências atuais: `.ai/sessions/2026-11-13-02-compact-paridade-reseed.md`.
+- Histórico: `.ai/concepts/historico-e-decisoes.md`; evidências atuais: `.ai/sessions/2026-11-14-01-compact-lote1-sincronia.md`.
 - Gotchas em `.ai/gotchas/`: escapes Bash, load mantendo frame (usar seek 0), sincronia parser/CSS/SCHEMA/JS e restauro de mutante com mtime antigo.

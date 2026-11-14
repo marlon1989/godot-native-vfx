@@ -1,8 +1,8 @@
+# Mapa de Conhecimento (.ai/index.md — Tier L0/L1)
+
 ---
 okf_version: "0.2"
 ---
-
-# Mapa de Conhecimento (.ai/index.md — Tier L0/L1)
 
 <index_footer_rule id="1000">
 REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 bytes). NUNCA tome decisões arquiteturais ou edite um subsistema confiando apenas no resumo de uma linha; abra e leia o arquivo completo (Tier L2) quando sua tarefa tocar naquele módulo.
@@ -16,7 +16,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`_rules/teto-do-bastao-ed185fde.md`](.ai/_rules/teto-do-bastao-ed185fde.md) — **L0:** Bastão (`PROJECT_MEMORY.md` + `task.md`) <= 8.000 chars e prefixo total <= 18.500 chars; lote fechado vira 1 linha. (`enforced_by: none`)
 
 ## Decisões (`decisions/`)
-- [`decisions/0003-triunvirato-automacao-headless-e-failover.md`](.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md) [evidence_count: 13] — **L0:** Claude + Codex headless (`codex-cli >= 0.169.0`); Hydrogen na UI; failover em rate limit, auth e model_not_found.
+- [`decisions/0003-triunvirato-automacao-headless-e-failover.md`](.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md) [evidence_count: 12] — **L0:** Claude + Codex headless (`codex-cli >= 0.169.0`); Hydrogen na UI; failover em rate limit, auth e model_not_found.
 - [`decisions/0002-rollback-de-abertura-encadeada.md`](.ai/decisions/0002-rollback-de-abertura-encadeada.md) [evidence_count: 3] — **L0:** abrir(c) que falha sobre abrir(b)/irPara em voo volta ao estado a, anterior à cadeia.
 - [`decisions/0001-stack-architecture.md`](.ai/decisions/0001-stack-architecture.md) [evidence_count: 4] — **L0:** Runtime em C + raylib compilado para WebAssembly, painéis HTML/JS e servidor local Python.
   - *Relations:* `causes: []` | `fixes: []` | `contradicts: []`
@@ -34,7 +34,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/restauro-mutante-copy-item-mtime.md`](.ai/gotchas/restauro-mutante-copy-item-mtime.md) — **L0:** Copy-Item mantém a data antiga do backup; o build pula a recompilação. Depois de restaurar `src/`, `touch` antes do teste. (`evidence_count: 1`)
 
 ## Sessões (`sessions/`)
-- [`sessions/2026-11-13-02-compact-paridade-reseed.md`](.ai/sessions/2026-11-13-02-compact-paridade-reseed.md) — **L0:** `7787cf4`, `dda867f`, `a2e7bc9`: headless Claude/Codex, paridade no CTest e reseed; failover fable → sol; desktop 93/93 (151,12 s), web 2/2 (1,38 s).
+- [`sessions/2026-11-14-01-compact-lote1-sincronia.md`](.ai/sessions/2026-11-14-01-compact-lote1-sincronia.md) — **L0:** Lote 1: schema `44641de`, harness `90282db`, JS 3D pendente de commit; 4 mutantes mortos, auditorias APPROVE; desktop 93/93, web 2/2.
 - **Sessões anteriores (Fases 0–6H, Lotes B–K, N2, P1, R1, K2, Projectile, Sparks e compacts em `.ai/sessions/`):** ver `sessions/README.md` e `concepts/historico-e-decisoes.md`.
 - [`sessions/2026-11-13-01-compact-routing-aa-v5.md`](.ai/sessions/2026-11-13-01-compact-routing-aa-v5.md) — **L0:** Compact esteira AA v5.0.1 (`32f8e46`): `advise.py` + `dispatch.ps1` (`Hydrogen`/`Fable`/`Sol`), anti-inversão e portão 88/88 + 2/2 PASS.
 - [`sessions/2026-11-12-09-reflect-fechamento-v0-1-0.md`](.ai/sessions/2026-11-12-09-reflect-fechamento-v0-1-0.md) — **L0:** /reflect de fechamento da v0.1.0: evidências de 0003, roteamento, mutante e ciclo; gotcha de sincronia multi-camada.
