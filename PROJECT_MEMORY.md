@@ -6,12 +6,13 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, blindagem Web/WASM e parâmetros 3D no painel PASS.
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e servidor Python stdlib.
-- **Portão:** [measured] `1d682ac` (Lote 1B): desktop 93/93 (172.95s), web 2/2 (1.55s), exit 0; check_rules 0 violações; test_git_check 2 OK (0.364s); auditor Sol xhigh read-only: APPROVE.
-- **Repositório:** `master`, sem remoto; cabeça `1d682ac` (Lote 1B), após `90282db` (harness) e `44641de` (schema).
+- **Portão:** [measured] `f32644b` (Lote 2A): desktop 93/93 (348.80s), web 2/2 (2.72s), exit 0; check_rules 0 violações; test_git_check 2 OK (1.010s).
+- **Repositório:** `master`, sem remoto; cabeça `f32644b` (Lote 2A), após `2ca0331` (compact Lote 1) e `1d682ac` (Lote 1B).
 
 ## 2. Marcos e decisões consolidadas
 
-- **Sincronia Lote 1 / Candidato 1 fechado:** [measured] `44641de` cobre as 7 chaves do schema, incluindo `screen`; `90282db` corrige arrays unitários no dispatch; `1d682ac` inclui os dois tipos 3D no JS e defaults válidos, com parser C como oráculo. Red/Green, 4 mutantes mortos/revertidos e auditorias APPROVE; detalhes em `.ai/sessions/2026-11-14-01-compact-lote1-sincronia.md`.
+- **Lote 2A / `R-H3-02` fechado (`f32644b`):** [measured] `trail3d` em linear usa conversão simples (`vfx_s2l_byte` em `color_ramp` e `red_as_alpha`, alinhado a `tex : source_color` de `trail_draw_pass.gdshader`), e `load_3d` ignora `.mips` quando `red=1` (achado BLOCK do `@checker` `gpt-6.1-sol xhigh`, corrigido inline com 2 REDs e mutante morto em `draw_trail3d`). Detalhes em `.ai/sessions/2026-11-14-02-lote-2a-trail3d-linear.md`.
+- **Sincronia Lote 1 / Candidato 1 fechado:** [measured] `44641de` cobre as 7 chaves do schema, incluindo `screen`; `90282db` corrige arrays unitários no dispatch; `1d682ac` inclui os dois tipos 3D no JS e defaults válidos, com parser C como oráculo. Detalhes em `.ai/sessions/2026-11-14-01-compact-lote1-sincronia.md`.
 
 - **Determinismo/parser:** ressimulação desde frame 0 em play/seek/loop/load/set_param; shader usa `elapsed`; parser recusa faixas inválidas e `start` fracionário.
 - **Cor/3D:** sRGB→linear, HDR ÷8, tint até 65504 e glow Godot; `start > 0` não desenha inicialmente; `look`, `accelerate` e `damp` usam `curve_lerp`; textura linear com mipmaps em gama.
