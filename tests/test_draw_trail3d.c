@@ -12,6 +12,7 @@
 #define PNG_PRETO "sprites/teste7e_preto.png"
 #define PNG_MEIO "sprites/teste7e_meio.png"
 #define PNG_GRADIENTE "sprites/teste7e_gradiente.png"
+#define PNG_MIPS_RED "sprites/teste7e_mips_red.png"
 #define TRAIL_N15 "\"type\":\"trail3d\",\"length\":15"
 
 static int ck(int cond, const char *what)
@@ -49,6 +50,8 @@ static void apagar_texturas(void)
     remove(PNG_PRETO);
     remove(PNG_MEIO);
     remove(PNG_GRADIENTE);
+    remove(PNG_MIPS_RED);
+    remove(PNG_MIPS_RED ".mips");
 }
 
 /* Câmera padrão do efeito, escrita à mão: position (0,2,6), target (0,-0.5,0), fov 50. */
@@ -235,8 +238,60 @@ static int test_linear(void)
              "carregar trail linear com textura meia vermelha");
     vfx_seek(20);
     c = pixel_de((Vector3){1, 0, 0});
-    return ok & ck(c.r >= 126 && c.r <= 130 && c.g <= 2 && c.b <= 2,
-                   "linear: textura R = 128 volta a ≈ 128 após compose");
+    ok &= ck(c.r >= 126 && c.r <= 130 && c.g <= 2 && c.b <= 2,
+             "linear: textura R = 128 volta a ≈ 128 após compose");
+    ok &= ck(load_cena("\"color_space\":\"linear\",",
+                       TRAIL ",\"color_ramp\":[[0,\"#808080\"],[1,\"#808080\"]],\"texture\":\"teste7e_meio.png\""),
+             "carregar trail linear com rampa e textura");
+    vfx_seek(20);
+    c = pixel_de((Vector3){1, 0, 0});
+    return ok & ck(c.r >= 59 && c.r <= 63 && c.g <= 2 && c.b <= 2,
+                   "linear: rampa #808080 * textura R = 128 da ≈ 61 após compose");
+}
+
+/* Em linear, use_red_as_alpha converte T.r via s2l (como tex : source_color no Godot): R = 128 vira alfa ≈ 0,216 (≈ 128). */
+static int test_linear_red_as_alpha(void)
+{
+    Color c;
+    int ok = ck(load_cena("\"color_space\":\"linear\",", TRAIL ",\"texture\":\"teste7e_meio.png\",\"use_red_as_alpha\":true"),
+                "carregar trail linear com use_red_as_alpha");
+    vfx_seek(20);
+    c = pixel_de((Vector3){1, 0, 0});
+    return ok & ck(c.r >= 126 && c.r <= 130 && c.g >= 126 && c.g <= 130 && c.b >= 126 && c.b <= 130,
+                   "linear use_red_as_alpha: R = 128 vira alfa s2l ≈ 0,216 (≈ 128 sobre preto após compose)");
+}
+
+/* Escreve um .mips 1x1 verde opaco para testar que use_red_as_alpha não usa .mips sem transformar. */
+static void escrever_mips_verde(const char *path)
+{
+    Image g = GenImageColor(1, 1, (Color){0, 255, 0, 255});
+    int png_len = 0, b64_len = 0;
+    unsigned char *png = ExportImageToMemory(g, ".png", &png_len);
+    char *b64 = EncodeDataBase64(png, png_len, &b64_len);
+    FILE *f = fopen(path, "wb");
+    if (f) {
+        fprintf(f, "1 1\n%s\n", b64);
+        fclose(f);
+    }
+    MemFree(b64);
+    MemFree(png);
+    UnloadImage(g);
+}
+
+/* Em linear, use_red_as_alpha com .mips presente ainda aplica red_as_alpha (branco com alfa s2l(R), não o .mips verde). */
+static int test_linear_red_ignora_mips(void)
+{
+    Image m = GenImageColor(4, 4, (Color){128, 0, 0, 255});
+    ExportImage(m, PNG_MIPS_RED);
+    UnloadImage(m);
+    escrever_mips_verde(PNG_MIPS_RED ".mips");
+    int ok = ck(load_cena("\"color_space\":\"linear\",",
+                          TRAIL ",\"texture\":\"teste7e_mips_red.png\",\"use_red_as_alpha\":true"),
+                "carregar trail linear use_red_as_alpha com .mips");
+    vfx_seek(20);
+    Color c = pixel_de((Vector3){1, 0, 0});
+    return ok & ck(c.r >= 126 && c.r <= 130 && c.g >= 126 && c.g <= 130 && c.b >= 126 && c.b <= 130,
+                   "linear use_red_as_alpha ignora .mips (mantem branco e alfa s2l ≈ 128)");
 }
 
 /* Largura do billboard: com a base identidade, a meia largura é |h| = 1, então z = 0,8 está dentro da fita e z = 1,4
@@ -266,6 +321,8 @@ int main(void)
     ok &= test_sinal_do_scroll_x();
     ok &= test_mistura_alfa();
     ok &= test_linear();
+    ok &= test_linear_red_as_alpha();
+    ok &= test_linear_red_ignora_mips();
     ok &= test_largura_do_billboard();
     apagar_texturas();
     CloseWindow();

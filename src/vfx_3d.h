@@ -19,5 +19,7 @@ Texture2D vfx_3d_trail_texture(const char *name, int red_alpha);
 void vfx_3d_free_textures(void);
 
 Texture2D vfx_texture_linear(const Image *img, const char *png_path);
+/* Converte um byte sRGB [0, 255] para linear [0, 255] arredondado. */
+unsigned char vfx_s2l_byte(unsigned char b);
 
 #endif

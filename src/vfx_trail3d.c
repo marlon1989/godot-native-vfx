@@ -21,7 +21,7 @@ static VfxTrailVtx strip_buf[6 * (VFX_TRAIL3D_MAX - 1)];
 
 static float len3(const float *a) { return sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
 
-static unsigned char s2l_byte(unsigned char b)
+unsigned char vfx_s2l_byte(unsigned char b)
 {
     float x = b / 255.0f;
     float y = x < 0.04045f ? x / 12.92f : powf((x + 0.055f) / 1.055f, 2.4f);
@@ -85,9 +85,9 @@ static void point(const VfxTrailView *v, int i, VfxTrailVtx out[2])
     if (t->curve.has_curve) w = t->curve.curve[k];
     if (t->color_ramp.has_gradient) c = t->color_ramp.samples[k];
     if (vfx_mat3d_linear()) {
-        c.r = s2l_byte(c.r);
-        c.g = s2l_byte(c.g);
-        c.b = s2l_byte(c.b);
+        c.r = vfx_s2l_byte(c.r);
+        c.g = vfx_s2l_byte(c.g);
+        c.b = vfx_s2l_byte(c.b);
     }
     half_width(v, i, w, half);
     for (int s = 0; s < 2; s++) {

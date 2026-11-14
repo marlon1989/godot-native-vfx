@@ -117,6 +117,7 @@ static Texture2D read_mips(char *text)
 static Texture2D imported_mips(const char *png_path)
 {
     char path[160];
+    if (!png_path || !png_path[0]) return (Texture2D){0};
     int n = snprintf(path, sizeof path, "%s.mips", png_path);
     if (n < 0 || (size_t)n >= sizeof path || !FileExists(path)) return (Texture2D){0};
     char *text = LoadFileText(path);

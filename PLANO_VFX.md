@@ -169,7 +169,7 @@ Camada `particles3d` (um `GPUParticles3D`):
 
 #### Fase 6H-H1: pipeline linear
 
-- **Modo linear:** `"color_space": "linear"` na raiz (ausente ou `"srgb"` = o comportamento de sempre). A cena fica linear em half float; o albedo e a cor do vértice (com `material.vertex_srgb`) entram em linear, e o encode para sRGB roda no `compose`, com ou sem glow e screen. Camadas 2D (flipbook, flash, particles, trail, shader) são recusadas em linear; `trail3d` ainda não é linearizado (shortcut, fica para H2).
+- **Modo linear:** `"color_space": "linear"` na raiz (ausente ou `"srgb"` = o comportamento de sempre). A cena fica linear em half float; o albedo e a cor do vértice (com `material.vertex_srgb`) entram em linear, e o encode para sRGB roda no `compose`, com ou sem glow e screen. Camadas 2D (flipbook, flash, particles, trail, shader) são recusadas em linear; `trail3d` converte `texture` (incluindo `use_red_as_alpha`, como `source_color` no `trail_draw_pass.gdshader`) e `color_ramp` via `s2l`.
 - **Teto (C-H1-03):** o tint linear fica em ≤ s2l(8) = 131,447, porque o vértice satura em 8. Acima de 65504 o half float estoura para Inf: o encode trata Inf como 1 e NaN como 0; o glow trata NaN como 0 e Inf como 65504 (C-H2-08, R-H1-03 fechado em H2). O acúmulo aditivo de camadas também pode passar de 65504 e vira Inf com a mesma regra (encode: 1). Um blend alfa sobre Inf (Inf × 0 = NaN, que o encode leva a 0) não tem teste nem medição em WebGL: [reported], não medido.
 - **Vértice de 8 bits (R-H1-04):** o passo HDR é 0,031 por canal; depois do pow, cores HDR escuras ficam grosseiras. Pré-existente, não corrigido em H1.
 
@@ -177,7 +177,7 @@ Camada `particles3d` (um `GPUParticles3D`):
 
 - **Dupla conversão (C-H3-02..06):** em linear, a cor da camada entra como `u_hdr = s2l(clamp(cor, 0, 8))` (uniform `vec3`, setado em todo shader que o declara; em srgb vale 8). O vértice leva só a rampa (`rgba / cor`, 0 se cor ≤ 0). O shader padrão linear faz `tint = u_hdr × colDiffuse × fragColor`, e com `material.vertex_srgb` aplica a 2ª conversão.
 - **Tetos (C-H3-07):** a base é ≤ s2l(8) = 131,447; a 2ª conversão dá até 107 061, que estoura o half float, então o tint do padrão é limitado a 65504, o máximo do half float. Os portados (`godot_scroll`, `godot_dissolve`) usam `* u_hdr` e não fazem a 2ª conversão.
-- **Fora (R-H3-02):** `trail3d` continua sem dupla conversão (shortcut em `vfx_3d.c`, corrigir junto ao gate do Projectile). Shader do usuário sem `u_hdr` vê só a rampa em linear.
+- **Fechado (`R-H3-02`):** `trail3d` usa conversão simples (`s2l` em `texture`/`use_red_as_alpha` e `color_ramp`), alinhado ao `trail_draw_pass.gdshader` (`source_color`, sem `COLOR` de vértice / dupla conversão). HDR em `color_ramp` (`use_hdr`) segue clampado a `[0, 1]` no importador/`VfxGradient`. Shader do usuário sem `u_hdr` vê só a rampa em linear.
 - **Testes:** o N1 usa `sprites/testes/bandas_h3.png` (256 px, faixas 255/120/31/12), porque o `load_3d` reduz texturas acima de 512 px e a Beam01 deixaria de ser oráculo. A tabela `tests/fixtures/6h3/h3_tabela.txt` não tem R7 nos shaders portados (o teto 65504 é só do shader padrão).
 
 ## Quem faz o quê
