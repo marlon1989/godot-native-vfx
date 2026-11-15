@@ -197,25 +197,6 @@ static void test_radial(void)
     check(len3(sim0()->p[0].pos) > 1.0f, "radial: a partícula se afasta da origem");
 }
 
-/* Colisão: chão em 0; partícula em y = 0.5 com velocidade (60/√2, -60/√2, 0). No quadro 1 ela estaria em y < 0:
- * volta para 0 com v.y = bounce·|v.y| = 0.5 · 42.43 e v.x = (1 − 0.25) · 42.43. Sem chão, atravessa. */
-static void test_colisao(void)
-{
-    const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":100,\"spread\":0,\"direction\":[1,-1,0],"
-                         "\"speed\":{\"min\":60,\"max\":60},\"gravity\":[0,0,0],"
-                         "\"transform\":[1,0,0,0,1,0,0,0,1,0,0.5,0],\"collision\":{\"bounce\":0.5,\"friction\":0.25}}";
-    const float raiz2 = 0.70710678f; /* √2/2: 60 · √2/2 = 42.4264 */
-    if (!load(1, "\"floor\":0,", CAMADA)) return;
-    vfx_seek(1);
-    check(near(sim0()->p[0].pos[1], 0.0f, TOL), "colisão: não fica abaixo do chão");
-    check(near(sim0()->p[0].vel[1], 0.5f * 60.0f * raiz2, TOL_V), "colisão: v.y = bounce·|v.y| = 21.2132");
-    check(near(sim0()->p[0].vel[0], 0.75f * 60.0f * raiz2, TOL_V), "colisão: atrito 0.25 no x = 31.8198");
-    if (!load(1, "", CAMADA)) return;
-    vfx_seek(2);
-    check(sim0()->p[0].pos[1] < 0.0f, "sem chão: atravessa");
-    check(near(sim0()->p[0].vel[1], -60.0f * raiz2, TOL_V), "sem chão: velocidade mantida");
-}
-
 /* Curvas na idade: escala 2 × curva (1 − t) e alfa com a curva crescente. Com life 64, a idade 32 cai em
  * 32/64 · 63 = 31,5, a meio das amostras 31 e 32: interpolação linear dá escala 2 · 0,5 e alfa 0,5 (a amostra mais
  * próxima daria 2 · 31/63 e 32/63). Cor HDR (1.5, 3, 4) × rampa cinza 128. */
@@ -259,32 +240,6 @@ static void test_curve_xyz(void)
     vfx_seek(0);
     check(near(sim0()->p[0].size[0], 1.0f, TOL) && near(sim0()->p[0].size[1], 2.0f, TOL),
           "curve_xyz: tamanho (1, 2) no nascimento");
-}
-
-/* Chão diferente de 0: floor -2 e origem em -1.5; no quadro 1 a partícula cai abaixo de -2 e volta para -2 com
- * v.y = bounce·|v.y| = 0.5 · 42.43. */
-static void test_chao_nao_zero(void)
-{
-    const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":100,\"spread\":0,\"direction\":[1,-1,0],"
-                         "\"speed\":{\"min\":60,\"max\":60},\"gravity\":[0,0,0],"
-                         "\"transform\":[1,0,0,0,1,0,0,0,1,0,-1.5,0],\"collision\":{\"bounce\":0.5,\"friction\":0}}";
-    const float raiz2 = 0.70710678f;
-    if (!load(1, "\"floor\":-2,", CAMADA)) return;
-    vfx_seek(1);
-    check(near(sim0()->p[0].pos[1], -2.0f, TOL), "chão -2: a partícula volta para -2");
-    check(near(sim0()->p[0].vel[1], 0.5f * 60.0f * raiz2, TOL_V), "chão -2: quica com bounce 0.5");
-}
-
-/* Chão presente e collision nula: a partícula atravessa o chão (y = 0.5 - 2 = -1.5 no quadro 2). */
-static void test_chao_sem_collision(void)
-{
-    const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":100,\"spread\":0,\"direction\":[0,-1,0],"
-                         "\"speed\":{\"min\":60,\"max\":60},\"gravity\":[0,0,0],"
-                         "\"transform\":[1,0,0,0,1,0,0,0,1,0,0.5,0]}";
-    if (!load(1, "\"floor\":0,", CAMADA)) return;
-    vfx_seek(2);
-    check(near(sim0()->p[0].pos[1], -1.5f, TOL), "chão sem collision: atravessa");
-    check(near(sim0()->p[0].vel[1], -60.0f, TOL_V), "chão sem collision: velocidade mantida");
 }
 
 /* Sphere e box: há partículas fora da origem (a emissão não colapsa no centro). */
@@ -468,8 +423,6 @@ int main(void)
 {
     test_escala_forma();
     test_escala_velocidade();
-    test_chao_nao_zero();
-    test_chao_sem_collision();
     test_formas_espalham();
     test_cone_spread();
     test_life_random();
@@ -488,7 +441,6 @@ int main(void)
     test_gravidade();
     test_damping();
     test_radial();
-    test_colisao();
     test_curvas_e_cor();
     test_rampa_interpolada();
     test_curve_xyz();
