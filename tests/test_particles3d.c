@@ -1,4 +1,4 @@
-/* Fase 6C: simulação das particles3d em CPU (sem GPU): emissão, forma, física, colisão e curvas. Os valores
+/* Fase 6C: simulação das particles3d em CPU (sem GPU): emissão, forma, física e curvas. Os valores
  * esperados são calculados à mão a partir do modelo (passo de 1/60 s e tabela de 64 amostras), não pela simulação. */
 #include <math.h>
 #include <stdio.h>

@@ -102,8 +102,33 @@ static void test_colisao_deslizante_abaixo_do_chao(void)
     vfx_seek(1);
     check(near(sim0()->p[0].pos[1], 0.0f, TOL), "fronteira v.y == 0: corrige y para 0");
     check(near(sim0()->p[0].vel[0], 6.0f, TOL_V), "fronteira v.y == 0: mantém v.x = 6 sem atrito");
-    check(near(sim0()->p[0].vel[1], 0.0f, TOL_V), "fronteira v.y == 0: mantém v.y = 0");
+    check(sim0()->p[0].vel[1] == 0.0f, "fronteira v.y == 0: mantém v.y = 0");
     check(near(sim0()->p[0].size[0], 2.0f, TOL), "fronteira v.y == 0: preserva escala 2");
+}
+
+/* Limiar de ricochete th = 2 / (bounce + 1): com bounce 0.5 (th = 4/3), speed 1.3 zera e 1.4 quica (0.70);
+ * com bounce 1.0 (th = 1.0), speed 1.0 (|v.y| == th) quica para 1.0. */
+static void test_colisao_limiar_quique(void)
+{
+    const char *FMT = "{\"type\":\"particles3d\",\"amount\":1,\"life\":100,\"spread\":0,\"direction\":[0,-1,0],"
+                      "\"speed\":{\"min\":%.1f,\"max\":%.1f},\"gravity\":[0,0,0],"
+                      "\"transform\":[1,0,0,0,1,0,0,0,1,0,-0.01,0],\"collision\":{\"bounce\":%.1f,\"friction\":0}}";
+    char c[320];
+    snprintf(c, sizeof c, FMT, 1.3, 1.3, 0.5);
+    if (load("\"floor\":0,", c)) {
+        vfx_seek(1);
+        check(sim0()->p[0].vel[1] == 0.0f, "limiar bounce 0.5, |v.y| = 1.3 < 4/3: zera v.y");
+    }
+    snprintf(c, sizeof c, FMT, 1.4, 1.4, 0.5);
+    if (load("\"floor\":0,", c)) {
+        vfx_seek(1);
+        check(near(sim0()->p[0].vel[1], 0.70f, TOL_V), "limiar bounce 0.5, |v.y| = 1.4 >= 4/3: quica 0.70");
+    }
+    snprintf(c, sizeof c, FMT, 1.0, 1.0, 1.0);
+    if (load("\"floor\":0,", c)) {
+        vfx_seek(1);
+        check(near(sim0()->p[0].vel[1], 1.0f, TOL_V), "limiar bounce 1.0, |v.y| = 1.0 == th: quica 1.0");
+    }
 }
 
 int main(void)
@@ -113,5 +138,6 @@ int main(void)
     test_chao_sem_collision();
     test_colisao_subindo_abaixo_do_chao();
     test_colisao_deslizante_abaixo_do_chao();
+    test_colisao_limiar_quique();
     return ok ? 0 : 1;
 }
