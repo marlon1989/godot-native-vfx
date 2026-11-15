@@ -34,10 +34,10 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/restauro-mutante-copy-item-mtime.md`](.ai/gotchas/restauro-mutante-copy-item-mtime.md) — **L0:** Copy-Item mantém a data antiga do backup; o build pula a recompilação. Depois de restaurar `src/`, `touch` antes do teste. (`evidence_count: 1`)
 
 ## Sessões (`sessions/`)
+- [`sessions/2026-11-15-03-lote-2d-colisao3d-limiar.md`](.ai/sessions/2026-11-15-03-lote-2d-colisao3d-limiar.md) — **L0:** Lote 2D (`f977b81`): limiar de ricochete e limpeza; 3 mutantes mortos, fila 3D fechada; 94/94 + 2/2.
 - [`sessions/2026-11-15-02-lote-2c-colisao3d-fronteira.md`](.ai/sessions/2026-11-15-02-lote-2c-colisao3d-fronteira.md) — **L0:** Lote 2C (`0fb1c13`): cobre fronteira `vel.y == 0` abaixo do chão; 1 mutante morto, portão 94/94 + 2/2.
 - [`sessions/2026-11-15-01-lote-2b-colisao3d.md`](.ai/sessions/2026-11-15-01-lote-2b-colisao3d.md) — **L0:** Lote 2B (`5e98bf1`): extrai `colisao3d`, cobre `base *= 0.70` e subida abaixo do chão; 3 mutantes mortos, portão 94/94 + 2/2.
 - [`sessions/2026-11-14-02-lote-2a-trail3d-linear.md`](.ai/sessions/2026-11-14-02-lote-2a-trail3d-linear.md) — **L0:** Lote 2A (`f32644b`): fecha `R-H3-02` (`use_red_as_alpha` linear + guarda `.mips`); Red/Green, mutante morto, portão 93/93 + 2/2.
-- [`sessions/2026-11-14-01-compact-lote1-sincronia.md`](.ai/sessions/2026-11-14-01-compact-lote1-sincronia.md) — **L0:** Lote 1: schema `44641de`, harness `90282db`, JS 3D `1d682ac`; 4 mutantes mortos, auditorias APPROVE; desktop 93/93, web 2/2.
 - **Sessões anteriores (Fases 0–6H, Schema 3D `8836515`, Lotes B–K, N2, P1, R1, K2, Projectile, Sparks e compacts em `.ai/sessions/`):** ver `sessions/README.md` e `concepts/historico-e-decisoes.md`.
 
 ## Procedimentos (`procedures/`)
