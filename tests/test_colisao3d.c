@@ -92,11 +92,26 @@ static void test_colisao_subindo_abaixo_do_chao(void)
     check(near(sim0()->p[0].size[0], 2.0f, TOL), "subindo abaixo do chão: preserva escala 2");
 }
 
+/* Partícula abaixo do chão na fronteira v.y == 0: fixa pos.y no chão sem atrito em xz nem reduzir base. */
+static void test_colisao_deslizante_abaixo_do_chao(void)
+{
+    const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":100,\"spread\":0,\"direction\":[1,0,0],"
+                         "\"speed\":{\"min\":6,\"max\":6},\"gravity\":[0,0,0],\"scale\":{\"min\":2,\"max\":2},"
+                         "\"transform\":[1,0,0,0,1,0,0,0,1,0,-0.5,0],\"collision\":{\"bounce\":0.5,\"friction\":0.25}}";
+    if (!load("\"floor\":0,", CAMADA)) return;
+    vfx_seek(1);
+    check(near(sim0()->p[0].pos[1], 0.0f, TOL), "fronteira v.y == 0: corrige y para 0");
+    check(near(sim0()->p[0].vel[0], 6.0f, TOL_V), "fronteira v.y == 0: mantém v.x = 6 sem atrito");
+    check(near(sim0()->p[0].vel[1], 0.0f, TOL_V), "fronteira v.y == 0: mantém v.y = 0");
+    check(near(sim0()->p[0].size[0], 2.0f, TOL), "fronteira v.y == 0: preserva escala 2");
+}
+
 int main(void)
 {
     test_colisao();
     test_chao_nao_zero();
     test_chao_sem_collision();
     test_colisao_subindo_abaixo_do_chao();
+    test_colisao_deslizante_abaixo_do_chao();
     return ok ? 0 : 1;
 }
