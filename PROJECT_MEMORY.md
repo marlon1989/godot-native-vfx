@@ -6,11 +6,12 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, blindagem Web/WASM e parâmetros 3D no painel PASS.
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e servidor Python stdlib.
-- **Portão:** [measured] `f32644b` (Lote 2A): desktop 93/93 (348.80s), web 2/2 (2.72s), exit 0; check_rules 0 violações; test_git_check 2 OK (1.010s).
-- **Repositório:** `master`, sem remoto; cabeça `f32644b` (Lote 2A), após `2ca0331` (compact Lote 1) e `1d682ac` (Lote 1B).
+- **Portão:** [measured] `5e98bf1` (Lote 2B): desktop 94/94 (406.00s), web 2/2 (3.25s), exit 0; check_rules 0 violações; test_git_check 2 OK (0.955s).
+- **Repositório:** `master`, sem remoto; cabeça `5e98bf1` (Lote 2B), após `3781f4b` (compact Lote 2A) e `f32644b` (Lote 2A).
 
 ## 2. Marcos e decisões consolidadas
 
+- **Lote 2B / Candidato 2B fechado (`5e98bf1`):** [measured] `colisao3d` extraído; `base *= 0.70` e subida abaixo do chão com mutantes mortos; APPROVE. Detalhes em `.ai/sessions/2026-11-15-01-lote-2b-colisao3d.md`.
 - **Lote 2A / `R-H3-02` fechado (`f32644b`):** [measured] `trail3d` em linear usa conversão simples (`vfx_s2l_byte` em `color_ramp` e `red_as_alpha`, alinhado a `tex : source_color` de `trail_draw_pass.gdshader`), e `load_3d` ignora `.mips` quando `red=1` (achado BLOCK do `@checker` `gpt-6.1-sol xhigh`, corrigido inline com 2 REDs e mutante morto em `draw_trail3d`). Detalhes em `.ai/sessions/2026-11-14-02-lote-2a-trail3d-linear.md`.
 - **Sincronia Lote 1 / Candidato 1 fechado:** [measured] `44641de` cobre as 7 chaves do schema, incluindo `screen`; `90282db` corrige arrays unitários no dispatch; `1d682ac` inclui os dois tipos 3D no JS e defaults válidos, com parser C como oráculo. Detalhes em `.ai/sessions/2026-11-14-01-compact-lote1-sincronia.md`.
 
