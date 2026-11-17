@@ -1,47 +1,46 @@
 ---
-workstream_id: colisao3d-limiar-lote-2d
+workstream_id: esteira-codex-gemini
 active_lote: null
 terminal_state: completed
-from_agent: compact (GPT-6.1 Sol failover)
+from_agent: compact (GPT-6.1 Sol medium)
 to_agent: coordinator
-updated_at: 2026-11-15
+updated_at: 2026-11-17
 claim_policy: offer_not_claim
-last_commit: f977b81
+last_commit: 073f9dc
 ---
 
 # Bastão da Sessão (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="colisao3d-limiar-lote-2d" active_lote="null" terminal_state="completed" target_agent="coordinator">
-Lote 2D fechado em `f977b81`; fila de colisão 3D zerada. Evidências em `.ai/sessions/2026-11-15-03-lote-2d-colisao3d-limiar.md`.
+<handoff_baton workstream="esteira-codex-gemini" active_lote="null" terminal_state="completed" target_agent="coordinator">
+Esteira Codex + Gemini e dispatch enxuto concluídos em `073f9dc`, após `f9215a6` e `425c91b`. Evidências em `.ai/sessions/2026-11-17-01-compact-esteira-codex-gemini.md`.
 </handoff_baton>
 
 ## Lotes fechados
 
-- [x] [measured] Lote 2D — limiar de ricochete, zero exato e limpeza — `f977b81` — `.ai/sessions/2026-11-15-03-lote-2d-colisao3d-limiar.md`.
-- [x] [measured] Lote 2C (Candidato 1) — fronteira `vel.y == 0` abaixo do chão — `0fb1c13` — `.ai/sessions/2026-11-15-02-lote-2c-colisao3d-fronteira.md`.
-- [x] [measured] Lote 2B (Candidato 2B) — `colisao3d`, `base *= 0.70`, subida abaixo do chão — `5e98bf1` — `.ai/sessions/2026-11-15-01-lote-2b-colisao3d.md`.
-- [x] [measured] Lote 2A (`R-H3-02`) — `trail3d` linear + guarda `.mips` — `f32644b` — `.ai/sessions/2026-11-14-02-lote-2a-trail3d-linear.md`.
-- [x] Lote 1 / Candidato 1 — sincronia schema/JS — `1d682ac` — `.ai/sessions/2026-11-14-01-compact-lote1-sincronia.md`.
-- [x] Reseed, paridade CTest e headless — `.ai/sessions/2026-11-13-02-compact-paridade-reseed.md`.
-- [x] Esteira AA v5.0.1 e v0.1.0 — `.ai/sessions/2026-11-13-01-compact-routing-aa-v5.md`.
+- [x] [measured] Dispatch enxuto e diff inline — `073f9dc`; smoke `5.105` tokens — `.ai/sessions/2026-11-17-01-compact-esteira-codex-gemini.md`.
+- [x] [measured] Codex + Gemini sem Claude Code — `f9215a6`; BLOCK corrigido — `.ai/sessions/2026-11-17-01-compact-esteira-codex-gemini.md`.
+- [x] Lote 2D — `f977b81` — `.ai/sessions/2026-11-15-03-lote-2d-colisao3d-limiar.md`.
+- [x] Lote 2C — `0fb1c13` — `.ai/sessions/2026-11-15-02-lote-2c-colisao3d-fronteira.md`.
+
+Histórico em `.ai/sessions/`; referência: `.ai/sessions/README.md`.
 
 ## Candidatos abertos
 
-Nenhum candidato aberto; todos os candidatos da fila de colisão 3D fechados.
+Nenhum lote ativo nesta workstream.
 
 ## Próximos Passos & Instruções Condicionais
 
-Nenhum candidato aberto nem próximo lote ativo; devolver ao coordenador. Clamp defensivo de `cb` mantido intencionalmente (R01).
+Devolver ao coordenador. [measured] `.claude/commands/` permanece `untracked` fora dos commits; decisão do usuário pendente junto a `graphify-out/`.
 
 ## Access & Verification
 
-[measured] `f977b81`: desktop 94/94 (`181.42s`), web 2/2 (`1.50s`), `check_rules` 0 violações/0 exceções, `test_git_check` 2 OK (`0.462s`).
+[measured] Portão `task-453` em `073f9dc`: desktop `94/94 PASS` (`151.90s`), web `2/2 PASS` (`1.44s`), `check_rules` `0` violações, `test_git_check` `2 OK` (`0.359s` pre-commit; `0.779s` pós-commit). Portão histórico fornecido; compact verificado por Python e `git diff --check`.
 
 <verbatim_residue>
-- `f977b81`
-- `0fb1c13`
-- `cmake --workflow --preset desktop`
-- `cmake --workflow --preset web`
-- `python tools/check_rules.py`
-- `python tests/test_git_check.py`
+- `f9215a6`
+- `073f9dc`
+- `--ignore-user-config -s read-only`
+- `-c windows.sandbox="elevated"`
+- `--enable omit_skill_descriptions`
+- `--ephemeral`
 </verbatim_residue>

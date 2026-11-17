@@ -6,11 +6,12 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, blindagem Web/WASM e parâmetros 3D no painel PASS.
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e servidor Python stdlib.
-- **Portão:** [measured] `f977b81` (Lote 2D): desktop 94/94 (181.42s), web 2/2 (1.50s), exit 0; check_rules 0 violações, 0 exceções; test_git_check 2 OK (0.462s).
-- **Repositório:** `master`, sem remoto; cabeça `f977b81` (Lote 2D), após `29ae947` (compact Lote 2C) e `0fb1c13` (Lote 2C). Fila de colisão 3D zerada.
+- **Portão:** [measured] `073f9dc`, `task-453`: desktop `94/94 PASS` (`151.90s`), web `2/2 PASS` (`1.44s`), `check_rules` `0` violações, `test_git_check` `2 OK` (`0.359s` pre-commit; `0.779s` pós-commit).
+- **Repositório:** cabeça `073f9dc` após `f9215a6` e `425c91b`. [measured] `.claude/commands/` permanece `untracked` fora dos commits; decisão do usuário pendente junto a `graphify-out/`.
 
 ## 2. Marcos e decisões consolidadas
 
+- **Codex + Gemini + lean dispatch:** [measured] `f9215a6` remove Claude Code e consolida AA v5.0.1 (Antigravity Hydrogen/Argon condicional + Codex CLI Sol); 6 achados do BLOCK corrigidos. `073f9dc` ativa boot enxuto e diff inline; smoke `task-446`: `5.105` tokens em 1 passada. Detalhes em `.ai/sessions/2026-11-17-01-compact-esteira-codex-gemini.md`.
 - **Lote 2D (`f977b81`):** [measured] limiar de ricochete, zero exato e cabeçalho corrigidos; 3 mutantes mortos, APPROVE sem achados; clamp defensivo mantido (R01). Detalhes em `.ai/sessions/2026-11-15-03-lote-2d-colisao3d-limiar.md`.
 - **Lote 2C (`0fb1c13`):** [measured] fronteira `vel.y == 0` abaixo do chão protegida; 1 mutante morto (`vel[1] > 0`); APPROVE. Detalhes em `.ai/sessions/2026-11-15-02-lote-2c-colisao3d-fronteira.md`.
 - **Lote 2B (`5e98bf1`):** [measured] `colisao3d` extraído; `base *= 0.70` e subida abaixo do chão protegidos. Detalhes em `.ai/sessions/2026-11-15-01-lote-2b-colisao3d.md`.
@@ -30,5 +31,5 @@
 ## 3. Histórico e relações
 
 - Fases 0–5: 02/03-11; 6A–6H/T1–T4: 03/04-11; fidelidade e costuras: 07–12-11; paridade/reseed e headless: 13-11-2026.
-- Histórico: `.ai/concepts/historico-e-decisoes.md`; evidências atuais: `.ai/sessions/2026-11-15-03-lote-2d-colisao3d-limiar.md`.
+- Histórico: `.ai/concepts/historico-e-decisoes.md`; evidências atuais: `.ai/sessions/2026-11-17-01-compact-esteira-codex-gemini.md`.
 - Gotchas em `.ai/gotchas/`: escapes Bash, load mantendo frame (usar seek 0), sincronia parser/CSS/SCHEMA/JS e restauro de mutante com mtime antigo.
