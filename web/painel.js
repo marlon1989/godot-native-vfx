@@ -16,6 +16,11 @@ var DICAS = {
   spread: "meio-ângulo do cone em graus", radial_accel: "aceleração radial (afasta/atrai do emissor)",
   damping: "freio da velocidade", length: "segmentos guardados na fita",
 };
+var DICAS_3D = { speed: "velocidade em m/s", radial_accel: "aceleração radial em m/s² (afasta/atrai)" };
+
+function dicaDoCampo(tipo, base) {
+  return (tipo === "particles3d" && DICAS_3D[base]) || DICAS[base];
+}
 
 // Refaz o painel mantendo a rolagem: uma edição estrutural não deve jogar o usuário para o topo.
 function montarPainel() {
@@ -240,7 +245,7 @@ function parametro(camada_i, camada, spec) {
   ligarPar(s, n, function (v) { ajustar(camada_i, camada, spec.path, v); }, ler);
   var par = elemento("span", "par");
   par.append(s, n);
-  return campo(spec.path, par, DICAS[spec.path.split(".")[0]]);
+  return campo(spec.path, par, dicaDoCampo(camada.type, spec.path.split(".")[0]));
 }
 
 // Mínimo e máximo de um parâmetro num só trilho com dois cursores; cada número edita o seu cursor.
@@ -256,7 +261,7 @@ function faixa(camada_i, camada, pmin, pmax) {
     numeros.append(rotulo);
   });
   var raiz = elemento("div", "faixa");
-  raiz.append(nomeDoCampo(base, DICAS[base]), trilho, numeros);
+  raiz.append(nomeDoCampo(base, dicaDoCampo(camada.type, base)), trilho, numeros);
   return raiz;
 }
 

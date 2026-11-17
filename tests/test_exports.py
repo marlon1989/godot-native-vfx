@@ -63,6 +63,25 @@ class ExportsTest(unittest.TestCase):
                 '<script>var x = 1;</script>\n')
         self.assertEqual(scripts_carregados(html), ["a.js", "b.js", "c.js"])
 
+    def test_schema_tem_dica_no_painel(self):
+        params_c = (RAIZ / "src" / "vfx_params.c").read_text(encoding="utf-8")
+        caminhos = {p.split(".")[0] for p in re.findall(r'\\"path\\":\\"([^\\"]+)\\"', params_c)}
+        self.assertTrue(caminhos, "nenhum caminho lido de SCHEMA em src/vfx_params.c")
+        painel = (RAIZ / "web" / "painel.js").read_text(encoding="utf-8")
+        bloco = re.search(r"var DICAS = \{([^}]+)\};", painel)
+        self.assertIsNotNone(bloco, "bloco DICAS ausente em web/painel.js")
+        dicas = set(re.findall(r"\b(\w+)\s*:", bloco.group(1)))
+        self.assertEqual(sorted(caminhos - dicas), [], "parâmetro do SCHEMA sem dica em DICAS")
+
+    def test_timeline_cobre_tipos_do_parser(self):
+        vfx_json = (RAIZ / "src" / "vfx_json.c").read_text(encoding="utf-8")
+        tipos_c = set(re.findall(r'strcmp\(type,\s*"([^"]+)"\)\s*==\s*0', vfx_json))
+        timeline = (RAIZ / "web" / "timeline.js").read_text(encoding="utf-8")
+        bloco = re.search(r"var TIPOS_DE_CAMADA = \[([^\]]+)\];", timeline)
+        self.assertIsNotNone(bloco, "TIPOS_DE_CAMADA ausente em web/timeline.js")
+        tipos_js = set(re.findall(r'"([^"]+)"', bloco.group(1)))
+        self.assertEqual(sorted(tipos_c - tipos_js), [], "tipo do parser C ausente em TIPOS_DE_CAMADA")
+
 
 if __name__ == "__main__":
     unittest.main()

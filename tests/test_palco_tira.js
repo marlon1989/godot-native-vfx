@@ -78,3 +78,11 @@ test("definirCaminho: ajustar length remove length_seconds da camada trail3d", (
   h.ctx.definirCaminho(outra, "life", 30);
   assert.equal(outra.length_seconds, 0.5, "outros caminhos preservam length_seconds");
 });
+
+test("dicaDoCampo: speed usa px/s em 2D e m/s em particles3d", () => {
+  const h = harness();
+  assert.equal(h.ctx.dicaDoCampo("particles", "speed"), "velocidade em px/s");
+  assert.equal(h.ctx.dicaDoCampo("particles3d", "speed"), "velocidade em m/s");
+  assert.equal(h.ctx.dicaDoCampo("particles3d", "radial_accel"), "aceleração radial em m/s² (afasta/atrai)");
+  assert.equal(h.ctx.dicaDoCampo("trail3d", "length"), "segmentos guardados na fita");
+});
