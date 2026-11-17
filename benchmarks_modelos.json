@@ -3,11 +3,11 @@
   "metadata": {
     "title": "Catálogo Universal de Benchmarks e Roteamento para Esteiras Autônomas",
     "version": "2.1.0",
-    "benchmark_source": "Artificial Analysis Release Comparison & Engineering Index (AA v5.0.1, runs 2026-11-10 e 2026-11-12) + AA-PersonalityBench (prior)",
-    "updated_at": "2026-11-12",
+    "benchmark_source": "Artificial Analysis Release Comparison & Engineering Index (AA v5.0.1, runs 2026-11-10, 2026-11-12 e 2026-11-17) + AA-PersonalityBench (prior)",
+    "updated_at": "2026-11-17",
     "coverage": {
-      "total_configurations": 54,
-      "model_families": 12,
+      "total_configurations": 64,
+      "model_families": 14,
       "providers": [
         "Anthropic",
         "OpenAI",
@@ -226,6 +226,914 @@
     }
   ],
   "models": [
+    {
+      "id": "gpt-6-2-astra-max",
+      "provider": "OpenAI",
+      "family": "GPT-6.2 Astra",
+      "reasoning_effort": "max",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-17)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 8.0,
+        "output": 40.0,
+        "cache_hit": 0.4,
+        "cache_write": 10.0
+      },
+      "benchmarks": {
+        "intelligence_index": 62,
+        "engineering_index": 67,
+        "domain_scores": {
+          "finance_accounting": 61,
+          "strategy_ops": 63,
+          "legal": 59,
+          "healthcare_medical": 57,
+          "economics": 61
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": 68,
+          "science": 75,
+          "reasoning": 72,
+          "agentic_coding": 55,
+          "agentic_knowledge_work": 57
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1643,
+          "automation_bench_aa_pct": 77.2,
+          "terminal_bench_4_0_pct": 64.1,
+          "frontiercode_aa_2_0_pct": 45.4,
+          "aa_omniscience_v1_1": 50,
+          "gdp_pdf_pct": 29.8,
+          "hle_diamond_pct": 72.2,
+          "critpt_v2_hard_pct": 71.5,
+          "terminal_bench_science_0_1_pct": 78.1
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 4.0,
+          "time_min": 10.4
+        },
+        "engineering_task": {
+          "cost_usd": 2.93,
+          "time_min": 8.3,
+          "output_tokens_total": 33000,
+          "reasoning_tokens": 22000,
+          "answer_tokens": 11000
+        },
+        "speed": {
+          "output_tok_per_s": 66,
+          "ttft_s": 134.86,
+          "end_to_end_s": 290.43
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "frontier_leader",
+        "recommended_roles": [
+          "deep_oracle_reflect"
+        ],
+        "anti_patterns": [
+          "routine_coding",
+          "bulk_mechanical_worker"
+        ],
+        "verdict": "Topo absoluto em Eng (67), Omni (50), TB (64.1%) e HLE-D (72.2%) com 33k tokens Eng; usar quando xhigh não bastar."
+      }
+    },
+    {
+      "id": "gpt-6-2-astra-xhigh",
+      "provider": "OpenAI",
+      "family": "GPT-6.2 Astra",
+      "reasoning_effort": "xhigh",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-17)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 8.0,
+        "output": 40.0,
+        "cache_hit": 0.4,
+        "cache_write": 10.0
+      },
+      "benchmarks": {
+        "intelligence_index": 62,
+        "engineering_index": 65,
+        "domain_scores": {
+          "finance_accounting": 60,
+          "strategy_ops": 62,
+          "legal": 57,
+          "healthcare_medical": 55,
+          "economics": 59
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": null,
+          "science": null,
+          "reasoning": null,
+          "agentic_coding": null,
+          "agentic_knowledge_work": null
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1594,
+          "automation_bench_aa_pct": 76.1,
+          "terminal_bench_4_0_pct": 64.1,
+          "frontiercode_aa_2_0_pct": 49.0,
+          "aa_omniscience_v1_1": 48,
+          "gdp_pdf_pct": 28.0,
+          "hle_diamond_pct": 67.3,
+          "critpt_v2_hard_pct": 70.5,
+          "terminal_bench_science_0_1_pct": 78.6
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 2.52,
+          "time_min": 5.9
+        },
+        "engineering_task": {
+          "cost_usd": null,
+          "time_min": null,
+          "output_tokens_total": null,
+          "reasoning_tokens": null,
+          "answer_tokens": null
+        },
+        "speed": {
+          "output_tok_per_s": 63,
+          "ttft_s": 35.96,
+          "end_to_end_s": 115.64
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "frontier_leader",
+        "recommended_roles": [
+          "deep_oracle_reflect",
+          "systems_critical_coder",
+          "gate_judge_auditor"
+        ],
+        "anti_patterns": [
+          "bulk_mechanical_worker"
+        ],
+        "verdict": "Pico absoluto em FrontierCode (49.0%) e TB (64.1%) com 65 Eng, 48 Omni em 5.9m. Melhor oráculo/auditor/crítico pesado."
+      }
+    },
+    {
+      "id": "gpt-6-2-astra-high",
+      "provider": "OpenAI",
+      "family": "GPT-6.2 Astra",
+      "reasoning_effort": "high",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-17)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 8.0,
+        "output": 40.0,
+        "cache_hit": 0.4,
+        "cache_write": 10.0
+      },
+      "benchmarks": {
+        "intelligence_index": 60,
+        "engineering_index": 64,
+        "domain_scores": {
+          "finance_accounting": 59,
+          "strategy_ops": 62,
+          "legal": 56,
+          "healthcare_medical": 54,
+          "economics": 58
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": null,
+          "science": null,
+          "reasoning": null,
+          "agentic_coding": null,
+          "agentic_knowledge_work": null
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1570,
+          "automation_bench_aa_pct": 76.0,
+          "terminal_bench_4_0_pct": 60.1,
+          "frontiercode_aa_2_0_pct": 47.1,
+          "aa_omniscience_v1_1": 47,
+          "gdp_pdf_pct": 28.6,
+          "hle_diamond_pct": 65.9,
+          "critpt_v2_hard_pct": 71.5,
+          "terminal_bench_science_0_1_pct": 75.2
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 2.07,
+          "time_min": 4.8
+        },
+        "engineering_task": {
+          "cost_usd": null,
+          "time_min": null,
+          "output_tokens_total": null,
+          "reasoning_tokens": null,
+          "answer_tokens": null
+        },
+        "speed": {
+          "output_tok_per_s": 62,
+          "ttft_s": 15.01,
+          "end_to_end_s": 97.91
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "pareto_sweet_spot",
+        "recommended_roles": [
+          "architect_planner",
+          "systems_critical_coder",
+          "gate_judge_auditor"
+        ],
+        "anti_patterns": [
+          "bulk_mechanical_worker"
+        ],
+        "verdict": "64 Eng, 47.1% FC, 47 Omni em 4.8m; excelente para arquitetura e auditoria crítica quando xhigh for desnecessário."
+      }
+    },
+    {
+      "id": "gpt-6-2-astra-medium",
+      "provider": "OpenAI",
+      "family": "GPT-6.2 Astra",
+      "reasoning_effort": "medium",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-17)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 8.0,
+        "output": 40.0,
+        "cache_hit": 0.4,
+        "cache_write": 10.0
+      },
+      "benchmarks": {
+        "intelligence_index": 57,
+        "engineering_index": 60,
+        "domain_scores": {
+          "finance_accounting": 55,
+          "strategy_ops": 57,
+          "legal": 53,
+          "healthcare_medical": 50,
+          "economics": 53
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": null,
+          "science": null,
+          "reasoning": null,
+          "agentic_coding": null,
+          "agentic_knowledge_work": null
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1409,
+          "automation_bench_aa_pct": 72.8,
+          "terminal_bench_4_0_pct": 58.6,
+          "frontiercode_aa_2_0_pct": 46.6,
+          "aa_omniscience_v1_1": 45,
+          "gdp_pdf_pct": 28.4,
+          "hle_diamond_pct": 56.0,
+          "critpt_v2_hard_pct": 67.5,
+          "terminal_bench_science_0_1_pct": 74.8
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 1.62,
+          "time_min": 3.7
+        },
+        "engineering_task": {
+          "cost_usd": null,
+          "time_min": null,
+          "output_tokens_total": null,
+          "reasoning_tokens": null,
+          "answer_tokens": null
+        },
+        "speed": {
+          "output_tok_per_s": 60,
+          "ttft_s": 2.68,
+          "end_to_end_s": 54.51
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "pareto_sweet_spot",
+        "recommended_roles": [
+          "architect_planner",
+          "gate_judge_auditor",
+          "memory_compactor"
+        ],
+        "anti_patterns": [
+          "bulk_mechanical_worker"
+        ],
+        "verdict": "Pareto de alta precisão: 60 Eng, 46.6% FC, 45 Omni em 3.7m (supera Hydrogen xhigh 14.9m com muito menos tokens)."
+      }
+    },
+    {
+      "id": "gpt-6-2-astra-low",
+      "provider": "OpenAI",
+      "family": "GPT-6.2 Astra",
+      "reasoning_effort": "low",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-17)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 8.0,
+        "output": 40.0,
+        "cache_hit": 0.4,
+        "cache_write": 10.0
+      },
+      "benchmarks": {
+        "intelligence_index": 46,
+        "engineering_index": 51,
+        "domain_scores": {
+          "finance_accounting": 45,
+          "strategy_ops": 49,
+          "legal": 46,
+          "healthcare_medical": 42,
+          "economics": 44
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": null,
+          "science": null,
+          "reasoning": null,
+          "agentic_coding": null,
+          "agentic_knowledge_work": null
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1038,
+          "automation_bench_aa_pct": 68.6,
+          "terminal_bench_4_0_pct": 51.0,
+          "frontiercode_aa_2_0_pct": 32.7,
+          "aa_omniscience_v1_1": 39,
+          "gdp_pdf_pct": 28.0,
+          "hle_diamond_pct": 47.7,
+          "critpt_v2_hard_pct": 61.0,
+          "terminal_bench_science_0_1_pct": 51.0
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 0.66,
+          "time_min": 1.4
+        },
+        "engineering_task": {
+          "cost_usd": null,
+          "time_min": null,
+          "output_tokens_total": null,
+          "reasoning_tokens": null,
+          "answer_tokens": null
+        },
+        "speed": {
+          "output_tok_per_s": 60,
+          "ttft_s": 2.38,
+          "end_to_end_s": 74.45
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "pareto_sweet_spot",
+        "recommended_roles": [
+          "standard_feature_coder"
+        ],
+        "anti_patterns": [
+          "bulk_mechanical_worker"
+        ],
+        "verdict": "1.4m e 51 Eng, mas queima base maior em prompts triviais (16k no smoke) e custa 3.7x mais que Sol low."
+      }
+    },
+    {
+      "id": "gpt-6-2-sol-max",
+      "provider": "OpenAI",
+      "family": "GPT-6.2 Sol",
+      "reasoning_effort": "max",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-17)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 2.0,
+        "output": 10.0,
+        "cache_hit": 0.1,
+        "cache_write": 2.5
+      },
+      "benchmarks": {
+        "intelligence_index": 57,
+        "engineering_index": 61,
+        "domain_scores": {
+          "finance_accounting": 57,
+          "strategy_ops": 59,
+          "legal": 55,
+          "healthcare_medical": 53,
+          "economics": 57
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": 64,
+          "science": 65,
+          "reasoning": 64,
+          "agentic_coding": 52,
+          "agentic_knowledge_work": 56
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1612,
+          "automation_bench_aa_pct": 71.3,
+          "terminal_bench_4_0_pct": 60.1,
+          "frontiercode_aa_2_0_pct": 44.4,
+          "aa_omniscience_v1_1": 40,
+          "gdp_pdf_pct": 30.0,
+          "hle_diamond_pct": 64.0,
+          "critpt_v2_hard_pct": 62.5,
+          "terminal_bench_science_0_1_pct": 67.6
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 1.01,
+          "time_min": 7.9
+        },
+        "engineering_task": {
+          "cost_usd": 0.75,
+          "time_min": 6.4,
+          "output_tokens_total": 32000,
+          "reasoning_tokens": 19000,
+          "answer_tokens": 13000
+        },
+        "speed": {
+          "output_tok_per_s": 85,
+          "ttft_s": 57.55,
+          "end_to_end_s": 136.37
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "frontier_leader",
+        "recommended_roles": [
+          "systems_critical_coder",
+          "gate_judge_auditor",
+          "deep_oracle_reflect"
+        ],
+        "anti_patterns": [
+          "bulk_mechanical_worker"
+        ],
+        "verdict": "61 Eng, 44.4% FC, 60.1% TB, 40 Omni por $1.01 ($0.75 Eng / 32k tokens) em 7.9m; supera 6.1 Sol max em tudo."
+      }
+    },
+    {
+      "id": "gpt-6-2-sol-xhigh",
+      "provider": "OpenAI",
+      "family": "GPT-6.2 Sol",
+      "reasoning_effort": "xhigh",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-17)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 2.0,
+        "output": 10.0,
+        "cache_hit": 0.1,
+        "cache_write": 2.5
+      },
+      "benchmarks": {
+        "intelligence_index": 56,
+        "engineering_index": 60,
+        "domain_scores": {
+          "finance_accounting": 55,
+          "strategy_ops": 58,
+          "legal": 53,
+          "healthcare_medical": 52,
+          "economics": 55
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": null,
+          "science": null,
+          "reasoning": null,
+          "agentic_coding": null,
+          "agentic_knowledge_work": null
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1577,
+          "automation_bench_aa_pct": 70.6,
+          "terminal_bench_4_0_pct": 56.1,
+          "frontiercode_aa_2_0_pct": 42.8,
+          "aa_omniscience_v1_1": 39,
+          "gdp_pdf_pct": 28.4,
+          "hle_diamond_pct": 61.8,
+          "critpt_v2_hard_pct": 62.5,
+          "terminal_bench_science_0_1_pct": 66.7
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 0.65,
+          "time_min": 5.1
+        },
+        "engineering_task": {
+          "cost_usd": null,
+          "time_min": null,
+          "output_tokens_total": null,
+          "reasoning_tokens": null,
+          "answer_tokens": null
+        },
+        "speed": {
+          "output_tok_per_s": 80,
+          "ttft_s": 18.95,
+          "end_to_end_s": 65.93
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "frontier_leader",
+        "recommended_roles": [
+          "systems_critical_coder",
+          "gate_judge_auditor",
+          "architect_planner"
+        ],
+        "anti_patterns": [
+          "bulk_mechanical_worker"
+        ],
+        "verdict": "60 Eng, 42.8% FC, 39 Omni em 5.1m por $0.65: melhor custo-benefício em código crítico e auditoria diária."
+      }
+    },
+    {
+      "id": "gpt-6-2-sol-high",
+      "provider": "OpenAI",
+      "family": "GPT-6.2 Sol",
+      "reasoning_effort": "high",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-17)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 2.0,
+        "output": 10.0,
+        "cache_hit": 0.1,
+        "cache_write": 2.5
+      },
+      "benchmarks": {
+        "intelligence_index": 55,
+        "engineering_index": 59,
+        "domain_scores": {
+          "finance_accounting": 55,
+          "strategy_ops": 58,
+          "legal": 51,
+          "healthcare_medical": 51,
+          "economics": 55
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": null,
+          "science": null,
+          "reasoning": null,
+          "agentic_coding": null,
+          "agentic_knowledge_work": null
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1540,
+          "automation_bench_aa_pct": 69.9,
+          "terminal_bench_4_0_pct": 58.6,
+          "frontiercode_aa_2_0_pct": 40.2,
+          "aa_omniscience_v1_1": 38,
+          "gdp_pdf_pct": 28.8,
+          "hle_diamond_pct": 58.3,
+          "critpt_v2_hard_pct": 61.5,
+          "terminal_bench_science_0_1_pct": 67.6
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 0.56,
+          "time_min": 4.3
+        },
+        "engineering_task": {
+          "cost_usd": null,
+          "time_min": null,
+          "output_tokens_total": null,
+          "reasoning_tokens": null,
+          "answer_tokens": null
+        },
+        "speed": {
+          "output_tok_per_s": 78,
+          "ttft_s": 5.6,
+          "end_to_end_s": 32.23
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "pareto_sweet_spot",
+        "recommended_roles": [
+          "standard_feature_coder",
+          "terminal_automation_agent",
+          "memory_compactor"
+        ],
+        "anti_patterns": [
+          "deep_oracle_reflect"
+        ],
+        "verdict": "Sweet spot diário OpenAI: 59 Eng, 58.6% TB, 40.2% FC, 38 Omni (>=35) em 4.3m por $0.56. Excelente para features, terminal e /compact."
+      }
+    },
+    {
+      "id": "gpt-6-2-sol-medium",
+      "provider": "OpenAI",
+      "family": "GPT-6.2 Sol",
+      "reasoning_effort": "medium",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-17)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 2.0,
+        "output": 10.0,
+        "cache_hit": 0.1,
+        "cache_write": 2.5
+      },
+      "benchmarks": {
+        "intelligence_index": 53,
+        "engineering_index": 56,
+        "domain_scores": {
+          "finance_accounting": 52,
+          "strategy_ops": 56,
+          "legal": 49,
+          "healthcare_medical": 48,
+          "economics": 51
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": null,
+          "science": null,
+          "reasoning": null,
+          "agentic_coding": null,
+          "agentic_knowledge_work": null
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1498,
+          "automation_bench_aa_pct": 70.3,
+          "terminal_bench_4_0_pct": 56.1,
+          "frontiercode_aa_2_0_pct": 41.4,
+          "aa_omniscience_v1_1": 34,
+          "gdp_pdf_pct": 29.2,
+          "hle_diamond_pct": 50.7,
+          "critpt_v2_hard_pct": 64.0,
+          "terminal_bench_science_0_1_pct": 60.5
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 0.41,
+          "time_min": 3.1
+        },
+        "engineering_task": {
+          "cost_usd": null,
+          "time_min": null,
+          "output_tokens_total": null,
+          "reasoning_tokens": null,
+          "answer_tokens": null
+        },
+        "speed": {
+          "output_tok_per_s": 74,
+          "ttft_s": 2.65,
+          "end_to_end_s": 21.08
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "pareto_sweet_spot",
+        "recommended_roles": [
+          "standard_feature_coder",
+          "terminal_automation_agent"
+        ],
+        "anti_patterns": [
+          "gate_judge_auditor",
+          "memory_compactor",
+          "systems_critical_coder"
+        ],
+        "verdict": "56 Eng, 41.4% FC em 3.1m, mas Omni 34 (<35): proibido em auditoria, /compact e código crítico."
+      }
+    },
+    {
+      "id": "gpt-6-2-sol-low",
+      "provider": "OpenAI",
+      "family": "GPT-6.2 Sol",
+      "reasoning_effort": "low",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-17)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 2.0,
+        "output": 10.0,
+        "cache_hit": 0.1,
+        "cache_write": 2.5
+      },
+      "benchmarks": {
+        "intelligence_index": 41,
+        "engineering_index": 44,
+        "domain_scores": {
+          "finance_accounting": 42,
+          "strategy_ops": 48,
+          "legal": 40,
+          "healthcare_medical": 41,
+          "economics": 41
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": null,
+          "science": null,
+          "reasoning": null,
+          "agentic_coding": null,
+          "agentic_knowledge_work": null
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1230,
+          "automation_bench_aa_pct": 63.2,
+          "terminal_bench_4_0_pct": 37.9,
+          "frontiercode_aa_2_0_pct": 31.4,
+          "aa_omniscience_v1_1": 25,
+          "gdp_pdf_pct": 28.6,
+          "hle_diamond_pct": 34.5,
+          "critpt_v2_hard_pct": 58.0,
+          "terminal_bench_science_0_1_pct": 37.1
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 0.18,
+          "time_min": 1.4
+        },
+        "engineering_task": {
+          "cost_usd": null,
+          "time_min": null,
+          "output_tokens_total": null,
+          "reasoning_tokens": null,
+          "answer_tokens": null
+        },
+        "speed": {
+          "output_tok_per_s": 71,
+          "ttft_s": 1.72,
+          "end_to_end_s": 68.59
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "pareto_sweet_spot",
+        "recommended_roles": [
+          "bulk_mechanical_worker"
+        ],
+        "anti_patterns": [
+          "gate_judge_auditor",
+          "memory_compactor",
+          "systems_critical_coder"
+        ],
+        "verdict": "1.4m por $0.18 (TTFT 1.72s) com 44 Eng e 31.4% FC, mas Omni 25: restrito a tarefas mecânicas."
+      }
+    },
     {
       "id": "claude-fable-5-2-max",
       "provider": "Anthropic",
@@ -1909,7 +2817,7 @@
         "warmth": 5
       },
       "routing": {
-        "status": "ativo",
+        "status": "obsoleto",
         "pareto_tier": "economic_structural",
         "recommended_roles": [
           "gate_judge_auditor",
@@ -1919,7 +2827,7 @@
         "anti_patterns": [
           "ultra_low_latency_dispatch"
         ],
-        "verdict": "Rei do custo-benefício analítico ($1.27 Intel / $0.95 Eng): 59 Eng, Slop 10, Transparência 80. Único porém é latência alta (20.1m / 56 tok/s)."
+        "verdict": "Substituído por GPT-6.2 Sol/Astra (AA 2026-11-17)."
       }
     },
     {
@@ -2001,7 +2909,7 @@
         "warmth": 5
       },
       "routing": {
-        "status": "ativo",
+        "status": "obsoleto",
         "pareto_tier": "economic_structural",
         "recommended_roles": [
           "standard_feature_coder",
@@ -2011,7 +2919,7 @@
         "anti_patterns": [
           "low_level_gpu_math_extreme"
         ],
-        "verdict": "Sweet spot da série Sol: 57 Eng e 38.5% FrontierCode por $0.76 em 9.0m, com Slop 10 e Transparência 78."
+        "verdict": "Substituído por GPT-6.2 Sol/Astra (AA 2026-11-17)."
       }
     },
     {
@@ -2093,7 +3001,7 @@
         "warmth": 5
       },
       "routing": {
-        "status": "ativo",
+        "status": "obsoleto",
         "pareto_tier": "economic_structural",
         "recommended_roles": [
           "standard_feature_coder",
@@ -2103,7 +3011,7 @@
         "anti_patterns": [
           "trivial_grep_commits"
         ],
-        "verdict": "Equilíbrio sólido de lógica e código estrutural (55 Eng, 32.0% GDP.pdf) por $0.59 em 6.6m, com Slop 10."
+        "verdict": "Substituído por GPT-6.2 Sol/Astra (AA 2026-11-17)."
       }
     },
     {
@@ -2185,7 +3093,7 @@
         "warmth": 5
       },
       "routing": {
-        "status": "ativo",
+        "status": "obsoleto",
         "pareto_tier": "economic_structural",
         "recommended_roles": [
           "memory_compactor",
@@ -2195,7 +3103,7 @@
         "anti_patterns": [
           "deep_oracle_reflect"
         ],
-        "verdict": "Campeão de /compact e auditoria documental: 52 Eng em 3.8m por $0.36 com Slop 10, Transparência 70 e Organização 65."
+        "verdict": "Substituído por GPT-6.2 Sol/Astra (AA 2026-11-17)."
       }
     },
     {
@@ -2277,7 +3185,7 @@
         "warmth": 5
       },
       "routing": {
-        "status": "ativo",
+        "status": "obsoleto",
         "pareto_tier": null,
         "recommended_roles": [
           "repo_reader_scout",
@@ -2286,7 +3194,7 @@
         "anti_patterns": [
           "multi_file_coding"
         ],
-        "verdict": "Operário confiável para leitura e git ($0.16, 1.7m, 38 Omniscience, Slop 15), embora GPT-6.1 Terra medium ($0.17) entregue 38 vs 35 Intel."
+        "verdict": "Substituído por GPT-6.2 Sol/Astra (AA 2026-11-17)."
       }
     },
     {
@@ -2307,7 +3215,8 @@
         ]
       },
       "data_sources": [
-        "AA v5.0.1 (2026-11-12)"
+        "AA v5.0.1 (2026-11-12)",
+        "AA v5.0.1 (2026-11-17)"
       ],
       "pricing_usd_per_1m": {
         "input": 1.5,
@@ -2333,7 +3242,7 @@
           "agentic_knowledge_work": 53
         },
         "evaluations": {
-          "aa_briefcase_v1_1": 1567,
+          "aa_briefcase_v1_1": 1568,
           "automation_bench_aa_pct": 76.1,
           "terminal_bench_4_0_pct": 53.5,
           "frontiercode_aa_2_0_pct": 39.0,
@@ -2347,19 +3256,19 @@
       "cost_and_latency": {
         "intelligence_task": {
           "cost_usd": 3.16,
-          "time_min": 13.0
+          "time_min": 14.9
         },
         "engineering_task": {
           "cost_usd": 2.42,
-          "time_min": 11.1,
+          "time_min": 12.8,
           "output_tokens_total": 132000,
           "reasoning_tokens": 89000,
           "answer_tokens": 43000
         },
         "speed": {
-          "output_tok_per_s": 198,
-          "ttft_s": 41.11,
-          "end_to_end_s": 83.94
+          "output_tok_per_s": 172,
+          "ttft_s": 43.78,
+          "end_to_end_s": 107.75
         }
       },
       "personality": {
@@ -2400,7 +3309,8 @@
         ]
       },
       "data_sources": [
-        "AA v5.0.1 (2026-11-12)"
+        "AA v5.0.1 (2026-11-12)",
+        "AA v5.0.1 (2026-11-17)"
       ],
       "pricing_usd_per_1m": {
         "input": 1.5,
@@ -2440,7 +3350,7 @@
       "cost_and_latency": {
         "intelligence_task": {
           "cost_usd": 1.87,
-          "time_min": 6.0
+          "time_min": 7.9
         },
         "engineering_task": {
           "cost_usd": null,
@@ -2450,9 +3360,9 @@
           "answer_tokens": null
         },
         "speed": {
-          "output_tok_per_s": 236,
-          "ttft_s": 14.96,
-          "end_to_end_s": 39.83
+          "output_tok_per_s": 179,
+          "ttft_s": 15.03,
+          "end_to_end_s": 44.02
         }
       },
       "personality": {
@@ -2494,7 +3404,8 @@
         ]
       },
       "data_sources": [
-        "AA v5.0.1 (2026-11-12)"
+        "AA v5.0.1 (2026-11-12)",
+        "AA v5.0.1 (2026-11-17)"
       ],
       "pricing_usd_per_1m": {
         "input": 1.5,
@@ -2534,7 +3445,7 @@
       "cost_and_latency": {
         "intelligence_task": {
           "cost_usd": 0.8,
-          "time_min": 3.7
+          "time_min": 4.0
         },
         "engineering_task": {
           "cost_usd": null,
@@ -2544,9 +3455,9 @@
           "answer_tokens": null
         },
         "speed": {
-          "output_tok_per_s": 177,
-          "ttft_s": 12.33,
-          "end_to_end_s": 26.07
+          "output_tok_per_s": 166,
+          "ttft_s": 12.38,
+          "end_to_end_s": 31.66
         }
       },
       "personality": {
@@ -2587,7 +3498,8 @@
         ]
       },
       "data_sources": [
-        "AA v5.0.1 (2026-11-12)"
+        "AA v5.0.1 (2026-11-12)",
+        "AA v5.0.1 (2026-11-17)"
       ],
       "pricing_usd_per_1m": {
         "input": 1.5,
@@ -2627,7 +3539,7 @@
       "cost_and_latency": {
         "intelligence_task": {
           "cost_usd": 0.29,
-          "time_min": 1.3
+          "time_min": 1.5
         },
         "engineering_task": {
           "cost_usd": null,
@@ -2637,9 +3549,9 @@
           "answer_tokens": null
         },
         "speed": {
-          "output_tok_per_s": 186,
-          "ttft_s": 5.81,
-          "end_to_end_s": 20.55
+          "output_tok_per_s": 162,
+          "ttft_s": 5.9,
+          "end_to_end_s": 20.14
         }
       },
       "personality": {

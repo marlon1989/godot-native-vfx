@@ -9,9 +9,9 @@ Teto de SessionStart: bastão mutável (`PROJECT_MEMORY.md` + `task.md`) <= 8.00
 </cache_prefix_order>
 
 <model_routing>
-- **Gemini 4 Hydrogen (Antigravity UI/subagentes):** `@manager`, `@contrato`, `js`/refactor/terminal e `visual` (`high`, 57 Eng, 236 tok/s), `@scout` (`low`, 36 Eng) e `@oraculo`/`/reflect`/auditoria crítica (`xhigh`, 60 Eng, Omni 46). Condicionais no balde Argon: `Orchestrator (Argon)` só como `@manager` na queda de cota `Hydrogen` (`< 35%`) e `Argon (medium)` só visual/UI com portão; **proibidos** `Argon (high)` (Slop 65) e `3.8 Flash` juiz.
-- **GPT-6.2 Sol / Astra (Codex CLI `>= 0.169.0` via `tools/dispatch.ps1`):** `GPT-6.2 Sol` (`gpt-6.2-sol`, `500K` ctx) assume `systems_critical_coder` e `@checker` Read-Only (`xhigh`), coder headless (`high`) e `/compact` (`medium`). `GPT-6.2 Astra` (`gpt-6.2-astra`, `272K` ctx) fica reservado a `deep_oracle_reflect` e `-Agent astra` explícito. `Terra` restrito (`Omni < 35`); manter `Astra` `< 272K`.
-- **Anti-Burn:** Execução `Inline-First` ($\le 2$ arq com spec fechada sem `@maker`); `@checker` estático em 1 turno Read-Only; teto de 1 reauditoria; `dispatch.ps1` consulta `advise.py --google 0` com anti-inversão e handoff para Antigravity.
+- **Gemini 4 Hydrogen (Antigravity UI/subagentes):** `@manager`, `@contrato`, `js`/refactor/terminal e `visual` (`high`, 57 Eng, 179 tok/s), `@scout` (`low`, 36 Eng) e `@oraculo`/auditoria (`xhigh`, 60 Eng, Omni 46, 132k Eng tokens). Condicionais no balde Argon: `Orchestrator (Argon)` só como `@manager` na queda de cota `Hydrogen` (`< 35%`) e `Argon (medium)` só visual/UI com portão; **proibidos** `Argon (high)` (Slop 65) e `3.8 Flash` juiz.
+- **GPT-6.2 Astra / Sol (Codex CLI `>= 0.169.0` via `tools/dispatch.ps1`):** `Astra` (`272K` ctx) assume `systems_critical_coder`, `@contrato`, `deep_oracle_reflect` (`xhigh`: 65 Eng, 49.0% FC, Omni 48, 5.9m) e `@checker` (`high`/`xhigh`, 64/65 Eng). `Sol` (`500K` ctx) assume feature/terminal e `/compact` em **`high`** (`59 Eng`, `Omni 38`, `4.3m`); `Sol low/medium` (`Omni 25/34 < 35`) e `Terra` (`Omni < 35`) **proibidos** em papéis estritos.
+- **Anti-Burn:** Execução `Inline-First` ($\le 2$ arq com spec fechada sem `@maker`); `@checker` estático em 1 turno Read-Only; teto de 1 reauditoria; `dispatch.ps1` consulta `advise.py --google 0` com guarda `Omni >= 35`, anti-inversão (`67 Eng`) e handoff.
 </model_routing>
 
 <precedence_pyramid>

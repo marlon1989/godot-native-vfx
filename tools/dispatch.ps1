@@ -78,10 +78,10 @@ function Resolve-FallbackRoute {
     param([string]$TargetRole)
     switch ($TargetRole) {
         "deep_oracle_reflect"    { return @{ Agent = "astra"; Effort = "xhigh" } }
-        "architect_planner"      { return @{ Agent = "sol"; Effort = "xhigh" } }
-        "systems_critical_coder" { return @{ Agent = "sol"; Effort = "xhigh" } }
-        "gate_judge_auditor"     { return @{ Agent = "sol"; Effort = "xhigh" } }
-        "memory_compactor"       { return @{ Agent = "sol"; Effort = "medium" } }
+        "architect_planner"      { return @{ Agent = "astra"; Effort = "xhigh" } }
+        "systems_critical_coder" { return @{ Agent = "astra"; Effort = "xhigh" } }
+        "gate_judge_auditor"     { return @{ Agent = "astra"; Effort = "high" } }
+        "memory_compactor"       { return @{ Agent = "sol"; Effort = "high" } }
         "bulk_mechanical_worker" { return @{ Agent = "luna"; Effort = "low" } }
         default                  { return @{ Agent = "sol"; Effort = "high" } }
     }
@@ -89,18 +89,30 @@ function Resolve-FallbackRoute {
 
 function Get-EstimatedEng {
     param([string]$TargetAgent, [string]$TargetEffort)
-    $solMap = @{ "low" = 43; "medium" = 52; "high" = 55; "xhigh" = 57; "max" = 59; "ultra" = 59 }
-    $astraMap = @{ "low" = 50; "medium" = 57; "high" = 58; "xhigh" = 59; "max" = 59; "ultra" = 59 }
+    $solMap = @{ "low" = 44; "medium" = 56; "high" = 59; "xhigh" = 60; "max" = 61; "ultra" = 61 }
+    $astraMap = @{ "low" = 51; "medium" = 60; "high" = 64; "xhigh" = 65; "max" = 67; "ultra" = 67 }
     if ($TargetAgent -eq "sol" -and $solMap.ContainsKey($TargetEffort)) { return $solMap[$TargetEffort] }
     if ($TargetAgent -eq "astra" -and $astraMap.ContainsKey($TargetEffort)) { return $astraMap[$TargetEffort] }
     if ($TargetAgent -eq "terra") { return 35 }
     if ($TargetAgent -eq "luna") { return 19 }
-    return 52
+    return 56
+}
+
+function Get-EstimatedOmni {
+    param([string]$TargetAgent, [string]$TargetEffort)
+    $solMap = @{ "low" = 25; "medium" = 34; "high" = 38; "xhigh" = 39; "max" = 40; "ultra" = 40 }
+    $astraMap = @{ "low" = 39; "medium" = 45; "high" = 47; "xhigh" = 48; "max" = 50; "ultra" = 50 }
+    if ($TargetAgent -eq "sol" -and $solMap.ContainsKey($TargetEffort)) { return $solMap[$TargetEffort] }
+    if ($TargetAgent -eq "astra" -and $astraMap.ContainsKey($TargetEffort)) { return $astraMap[$TargetEffort] }
+    if ($TargetAgent -eq "terra") { return 28 }
+    if ($TargetAgent -eq "luna") { return -18 }
+    return 34
 }
 
 function Get-RequiredStrictEng {
     param([string]$TargetRole, [string]$TaskText, [int]$MakerEngValue)
     if ($TargetRole -eq "systems_critical_coder") { return 57 }
+    if ($TargetRole -in @("memory_compactor", "architect_planner")) { return 51 }
     $isCritical = ($TargetRole -eq "deep_oracle_reflect") -or ($TaskText -match "(?i)(gpu|shader|wasm|parser|c99|critico|crítico|oraculo|oráculo)")
     $minFloor = if ($isCritical) { 57 } else { 55 }
     return [Math]::Max($minFloor, $MakerEngValue)
@@ -108,15 +120,21 @@ function Get-RequiredStrictEng {
 
 function Assert-StrictRouteGuard {
     param([string]$TargetRole, [string]$TargetAgent, [string]$TargetEffort, [string]$TaskText, [int]$MakerEngValue)
-    if ($TargetRole -notin @("systems_critical_coder", "gate_judge_auditor", "deep_oracle_reflect")) { return }
+    $strictRoles = @("systems_critical_coder", "gate_judge_auditor", "deep_oracle_reflect", "architect_planner", "memory_compactor")
+    if ($TargetRole -notin $strictRoles) { return }
+    $omni = Get-EstimatedOmni -TargetAgent $TargetAgent -TargetEffort $TargetEffort
+    if ($omni -lt 35) {
+        Write-Error "[dispatch] Omni < 35: '$TargetAgent ($TargetEffort)' (Omni $omni) e proibido no papel estrito '$TargetRole'. Use sol (high/xhigh) ou astra (medium/high/xhigh)."
+        exit 2
+    }
     $requiredEng = Get-RequiredStrictEng -TargetRole $TargetRole -TaskText $TaskText -MakerEngValue $MakerEngValue
-    if ($requiredEng -gt 59) {
-        Write-Error "[dispatch] Anti-inversao: MakerEng=$requiredEng excede teto calibrado do Codex (59). Execute/audite com Gemini 4 Hydrogen (xhigh, Eng 60) no Antigravity."
+    if ($requiredEng -gt 67) {
+        Write-Error "[dispatch] Anti-inversao: MakerEng=$requiredEng excede teto calibrado do Codex (67)."
         exit 2
     }
     $eng = Get-EstimatedEng -TargetAgent $TargetAgent -TargetEffort $TargetEffort
     if ($eng -lt $requiredEng) {
-        Write-Error "[dispatch] Anti-inversao/piso: '$TargetAgent ($TargetEffort)' (piso Eng $eng) < requerido ($requiredEng) para '$TargetRole'. Use xhigh/max ou Gemini 4 Hydrogen no Antigravity."
+        Write-Error "[dispatch] Anti-inversao/piso: '$TargetAgent ($TargetEffort)' (Eng $eng) < requerido ($requiredEng) para '$TargetRole'. Promova para astra (high/xhigh/max) ou sol (xhigh/max)."
         exit 2
     }
 }
@@ -150,24 +168,31 @@ function Resolve-AdvisorRoute {
         return Resolve-FallbackRoute -TargetRole $TargetRole
     }
 
-    # Teto Pareto em coders/terminal: limita Sol maker em auto para high, preservando xhigh em critico/juiz;
-    # deep_oracle_reflect em modo auto escala para Astra (xhigh) quando o advisor recomenda Sol >= 55 Eng.
+    # Teto Pareto em coders/terminal de rotina: limita Sol em auto para high (59 Eng, 4.3m), evitando xhigh/max desnecessario.
     $capSolMaker = ($mapped.Agent -eq "sol") -and ($mapped.Effort -in @("xhigh", "max", "ultra")) -and ($TargetRole -in @("standard_feature_coder", "terminal_automation_agent"))
     if ($capSolMaker) {
         $mapped.Effort = "high"
     }
+
     $currentEng = Get-EstimatedEng -TargetAgent $mapped.Agent -TargetEffort $mapped.Effort
-
-    if ($TargetRole -eq "deep_oracle_reflect" -and $mapped.Agent -eq "sol" -and $currentEng -ge 55) {
-        $mapped = @{ Agent = "astra"; Effort = "xhigh" }
-    }
-
     if ($TargetRole -in @("gate_judge_auditor", "deep_oracle_reflect")) {
         $requiredEng = Get-RequiredStrictEng -TargetRole $TargetRole -TaskText $TaskText -MakerEngValue $MakerEng
-        if ($requiredEng -le 59 -and $currentEng -lt $requiredEng -and $mapped.Agent -eq "sol") {
-            $promotedEffort = if ($requiredEng -le 55) { "high" } elseif ($requiredEng -le 57) { "xhigh" } else { "max" }
-            Write-Host "[dispatch] Anti-inversao: $($top.id) (Eng $currentEng) < requerido ($requiredEng); promovendo para sol ($promotedEffort)." -ForegroundColor Yellow
-            return @{ Agent = "sol"; Effort = $promotedEffort }
+        if ($currentEng -lt $requiredEng -and $requiredEng -le 67) {
+            if ($mapped.Agent -eq "astra") {
+                $promoted = if ($requiredEng -le 60) { "medium" } elseif ($requiredEng -le 64) { "high" } elseif ($requiredEng -le 65) { "xhigh" } else { "max" }
+                Write-Host "[dispatch] Anti-inversao: $($top.id) (Eng $currentEng) < requerido ($requiredEng); promovendo para astra ($promoted)." -ForegroundColor Yellow
+                return @{ Agent = "astra"; Effort = $promoted }
+            }
+            if ($mapped.Agent -eq "sol" -and $requiredEng -le 61) {
+                $promoted = if ($requiredEng -le 59) { "high" } elseif ($requiredEng -le 60) { "xhigh" } else { "max" }
+                Write-Host "[dispatch] Anti-inversao: $($top.id) (Eng $currentEng) < requerido ($requiredEng); promovendo para sol ($promoted)." -ForegroundColor Yellow
+                return @{ Agent = "sol"; Effort = $promoted }
+            }
+            if ($mapped.Agent -eq "sol") {
+                $promoted = if ($requiredEng -le 64) { "high" } elseif ($requiredEng -le 65) { "xhigh" } else { "max" }
+                Write-Host "[dispatch] Anti-inversao: $($top.id) (Eng $currentEng) < requerido ($requiredEng); promovendo para astra ($promoted)." -ForegroundColor Yellow
+                return @{ Agent = "astra"; Effort = $promoted }
+            }
         }
     }
 
@@ -278,7 +303,7 @@ if ($Agent -eq "auto") {
         Write-Error "[dispatch] Agente '$Agent' (Omni < 35) e proibido no papel estrito '$resolvedRole'. Use 'sol', 'astra' ou Gemini 4 Hydrogen no Antigravity."
         exit 2
     }
-    if (-not $Effort) { $Effort = if ($Agent -eq "astra") { "xhigh" } else { "medium" } }
+    if (-not $Effort) { $Effort = if ($Agent -eq "astra") { "xhigh" } elseif ($Agent -eq "sol") { "high" } else { "medium" } }
 }
 
 Assert-StrictRouteGuard -TargetRole $resolvedRole -TargetAgent $Agent -TargetEffort $Effort -TaskText $Task -MakerEngValue $MakerEng
@@ -289,9 +314,9 @@ if (($res.RateLimited -or $res.Unavailable) -and -not $NoFallback) {
     Write-Warning "[dispatch] Agente $($res.Agent) acusou ${reason}: $($res.Output)"
     if ($res.Agent -eq "astra") {
         $solFallbackEffort = "high"
-        if ($resolvedRole -in @("systems_critical_coder", "gate_judge_auditor", "deep_oracle_reflect")) {
+        if ($resolvedRole -in @("systems_critical_coder", "gate_judge_auditor", "deep_oracle_reflect", "architect_planner", "memory_compactor")) {
             $reqEng = Get-RequiredStrictEng -TargetRole $resolvedRole -TaskText $Task -MakerEngValue $MakerEng
-            $solFallbackEffort = if ($reqEng -le 55) { "high" } elseif ($reqEng -le 57) { "xhigh" } elseif ($reqEng -le 59) { "max" } else { "" }
+            $solFallbackEffort = if ($reqEng -le 59) { "high" } elseif ($reqEng -le 60) { "xhigh" } elseif ($reqEng -le 61) { "max" } else { "" }
         }
         if ($solFallbackEffort) {
             Write-Host "[dispatch] Tentando fallback Codex de astra para sol ($solFallbackEffort)..." -ForegroundColor Yellow
