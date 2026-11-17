@@ -1,5 +1,5 @@
-/* Fase 6E: desenho do rastro 3D na GPU. Precisa de GPU: sem ela o teste sai com SKIP. Cria dois PNGs em sprites/ e os
- * apaga no fim. Os pixels são projetados com GetWorldToScreenEx, não com vfx.c. Emissor com velocity (6,0,0) na raiz:
+/* Fase 6E: desenho do rastro 3D na GPU. Cria texturas em sprites/ e as apaga no fim.
+ * Os pixels são projetados com GetWorldToScreenEx. Emissor com velocity (6,0,0) na raiz:
  * 0,1 por quadro em x; trail de 0,5 s = 30 segmentos. No quadro 20 a fita vai de x = 0 a x = 2. */
 #include <stdio.h>
 #include <string.h>
@@ -14,7 +14,16 @@
 #define PNG_MEIO "sprites/teste7e_meio.png"
 #define PNG_GRADIENTE "sprites/teste7e_gradiente.png"
 #define PNG_MIPS_RED "sprites/teste7e_mips_red.png"
+#define PNG_R06 "sprites/teste7e_r06.png"
+#define PNG_R11 "sprites/teste7e_r11.png"
 #define TRAIL_N15 "\"type\":\"trail3d\",\"length\":15"
+#define LINEAR "\"color_space\":\"linear\","
+#define RED_ALPHA ",\"use_red_as_alpha\":true"
+#define RGBA ",\"use_red_as_alpha\":false"
+#define TRAIL_EM_Y(textura, y, alfa) \
+    TRAIL ",\"texture\":\"" textura "\",\"transform\":[1,0,0,0,1,0,0,0,1,0," y ",0]" alfa
+#define DUAS_CAMADAS(textura, cima, baixo) \
+    TRAIL_EM_Y(textura, "1.25", cima) "},{" TRAIL_EM_Y(textura, "-1.25", baixo)
 
 static int ck(int cond, const char *what)
 {
@@ -22,25 +31,27 @@ static int ck(int cond, const char *what)
     return cond;
 }
 
-/* Vermelho sólido 4x4 e listras 1x2 (linha de cima branca, de baixo preta) para os testes de textura. */
+static void criar_vermelho(const char *path, unsigned char r)
+{
+    Image img = GenImageColor(4, 4, (Color){r, 0, 0, 255});
+    ExportImage(img, path);
+    UnloadImage(img);
+}
+
 static void criar_texturas(void)
 {
-    Image r = GenImageColor(4, 4, (Color){255, 0, 0, 255});
     Image l = GenImageColor(1, 2, BLACK);
-    Image p = GenImageColor(4, 4, (Color){0, 0, 0, 255});
-    Image m = GenImageColor(4, 4, (Color){128, 0, 0, 255});
     Image g = GenImageColor(2, 1, BLACK);
     ImageDrawPixel(&l, 0, 0, WHITE);
     ImageDrawPixel(&g, 1, 0, WHITE);
-    ExportImage(r, PNG_VERMELHO);
+    criar_vermelho(PNG_VERMELHO, 255);
+    criar_vermelho(PNG_PRETO, 0);
+    criar_vermelho(PNG_MEIO, 128);
+    criar_vermelho(PNG_R06, 6);
+    criar_vermelho(PNG_R11, 11);
     ExportImage(l, PNG_LISTRAS);
-    ExportImage(p, PNG_PRETO);
-    ExportImage(m, PNG_MEIO);
     ExportImage(g, PNG_GRADIENTE);
-    UnloadImage(r);
     UnloadImage(l);
-    UnloadImage(p);
-    UnloadImage(m);
     UnloadImage(g);
 }
 
@@ -53,6 +64,8 @@ static void apagar_texturas(void)
     remove(PNG_GRADIENTE);
     remove(PNG_MIPS_RED);
     remove(PNG_MIPS_RED ".mips");
+    remove(PNG_R06);
+    remove(PNG_R11);
 }
 
 /* Câmera padrão do efeito, escrita à mão: position (0,2,6), target (0,-0.5,0), fov 50. */
@@ -60,8 +73,7 @@ static Camera3D camera_padrao(void) { return (Camera3D){{0, 2, 6}, {0, -0.5f, 0}
 
 static Vector2 projetar(Camera3D cam, Vector3 p) { return GetWorldToScreenEx(p, cam, WIDTH, HEIGHT); }
 
-/* Cor do pixel (x, y) (origem no canto de cima) do quadro atual, desenhado sobre o fundo dado. */
-static Color quadro_sobre(Color fundo, int x, int y)
+static Image render_quadro(Color fundo)
 {
     RenderTexture2D scene = LoadRenderTextureEx(WIDTH, HEIGHT, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16);
     RenderTexture2D out = LoadRenderTexture(WIDTH, HEIGHT);
@@ -71,22 +83,31 @@ static Color quadro_sobre(Color fundo, int x, int y)
     EndTextureMode();
     vfx_post_draw(scene, out);
     Image img = LoadImageFromTexture(out.texture);
-    Color c = GetImageColor(img, x, HEIGHT - 1 - y); /* a imagem de uma render texture vem de cabeça para baixo */
-    UnloadImage(img);
     UnloadRenderTexture(scene);
     UnloadRenderTexture(out);
+    return img;
+}
+
+/* A imagem de uma render texture vem de cabeça para baixo. */
+static Color cor_quadro(Image img, int x, int y) { return GetImageColor(img, x, HEIGHT - 1 - y); }
+
+static Color quadro_sobre(Color fundo, int x, int y)
+{
+    Image img = render_quadro(fundo);
+    Color c = cor_quadro(img, x, y);
+    UnloadImage(img);
     return c;
 }
 
 static Color quadro_em(int x, int y) { return quadro_sobre(BLACK, x, y); }
 
-/* Efeito de duração 60 com velocity (6,0,0) na raiz, os campos extras da raiz (texto com vírgula final, ou vazio) e
- * uma camada (campos dentro das chaves). Erro de carga devolve 0. */
-static int load_cena(const char *extra, const char *camada)
+/* Efeito de duração 60 com velocity (6,0,0) na raiz, campos extras da raiz (com vírgula final, ou vazio) e
+ * camadas (campos da primeira à última, sem as chaves externas). Erro de carga devolve 0. */
+static int load_cena(const char *extra, const char *camadas)
 {
     char json[1000];
     snprintf(json, sizeof json,
-             "{\"id\":\"t\",\"duration\":60,\"seed\":1,%s\"motion\":{\"velocity\":[6,0,0]},\"layers\":[{%s}]}", extra, camada);
+             "{\"id\":\"t\",\"duration\":60,\"seed\":1,%s\"motion\":{\"velocity\":[6,0,0]},\"layers\":[{%s}]}", extra, camadas);
     return vfx_load_json(json) == 0;
 }
 
@@ -312,6 +333,35 @@ static int test_linear_red_as_alpha(void)
                    "linear use_red_as_alpha: R = 128 vira alfa s2l ≈ 0,216 (≈ 128 sobre preto após compose)");
 }
 
+/* As duas fitas consecutivas ocupam faixas distintas do mesmo quadro. */
+static int testar_duas_camadas(const char *extra, const char *camadas, Color cima, Color baixo)
+{
+    if (!ck(load_cena(extra, camadas), "carregar duas camadas trail3d")) return 0;
+    vfx_seek(20);
+    Image img = render_quadro(BLACK);
+    Camera3D cam = camera_padrao();
+    Vector2 a = projetar(cam, (Vector3){1, 1.25f, 0});
+    Vector2 b = projetar(cam, (Vector3){1, -1.25f, 0});
+    int ok = same_rgb(cor_quadro(img, (int)a.x, (int)a.y), cima, "trail3d camada 1 apos compose");
+    ok &= same_rgb(cor_quadro(img, (int)b.x, (int)b.y), baixo, "trail3d camada 2 apos compose");
+    UnloadImage(img);
+    return ok;
+}
+
+static int test_linear_red_dark(void)
+{
+    int ok = testar_duas_camadas(LINEAR, DUAS_CAMADAS("teste7e_r06.png", RED_ALPHA, RGBA),
+                                  (Color){6, 6, 6, 255}, (Color){6, 0, 0, 255});
+    return ok & testar_duas_camadas(LINEAR, DUAS_CAMADAS("teste7e_r11.png", RGBA, RED_ALPHA),
+                                    (Color){11, 0, 0, 255}, (Color){11, 11, 11, 255});
+}
+
+static int test_srgb_red_layers(void)
+{
+    return testar_duas_camadas(SEM_CAMERA, DUAS_CAMADAS("teste7e_meio.png", RED_ALPHA, RGBA),
+                              (Color){128, 128, 128, 255}, (Color){128, 0, 0, 255});
+}
+
 /* Escreve um .mips 1x1 verde opaco para testar que use_red_as_alpha não usa .mips sem transformar. */
 static void escrever_mips_verde(const char *path)
 {
@@ -329,20 +379,13 @@ static void escrever_mips_verde(const char *path)
     UnloadImage(g);
 }
 
-/* Em linear, use_red_as_alpha com .mips presente ainda aplica red_as_alpha (branco com alfa s2l(R), não o .mips verde). */
+/* Só a camada com use_red_as_alpha ignora o .mips verde, mesmo com ambas usando o mesmo PNG. */
 static int test_linear_red_ignora_mips(void)
 {
-    Image m = GenImageColor(4, 4, (Color){128, 0, 0, 255});
-    ExportImage(m, PNG_MIPS_RED);
-    UnloadImage(m);
+    criar_vermelho(PNG_MIPS_RED, 128);
     escrever_mips_verde(PNG_MIPS_RED ".mips");
-    int ok = ck(load_cena("\"color_space\":\"linear\",",
-                          TRAIL ",\"texture\":\"teste7e_mips_red.png\",\"use_red_as_alpha\":true"),
-                "carregar trail linear use_red_as_alpha com .mips");
-    vfx_seek(20);
-    Color c = pixel_de((Vector3){1, 0, 0});
-    return ok & ck(c.r >= 126 && c.r <= 130 && c.g >= 126 && c.g <= 130 && c.b >= 126 && c.b <= 130,
-                   "linear use_red_as_alpha ignora .mips (mantem branco e alfa s2l ≈ 128)");
+    return testar_duas_camadas(LINEAR, DUAS_CAMADAS("teste7e_mips_red.png", RED_ALPHA, RGBA),
+                              (Color){128, 128, 128, 255}, (Color){0, 255, 0, 255});
 }
 
 /* Largura do billboard: com a base identidade, a meia largura é |h| = 1, então z = 0,8 está dentro da fita e z = 1,4
@@ -372,6 +415,8 @@ static int test_all(void)
     ok &= test_internal_slots();
     ok &= test_linear_dark();
     ok &= test_linear_red_as_alpha();
+    ok &= test_linear_red_dark();
+    ok &= test_srgb_red_layers();
     ok &= test_linear_red_ignora_mips();
     ok &= test_largura_do_billboard();
     return ok;
@@ -379,12 +424,15 @@ static int test_all(void)
 
 int main(int argc, char **argv)
 {
+    const char *caso = argc == 2 ? argv[1] : "";
     int ok;
     if (!gpu_open("test_draw_trail3d")) return SKIP_CODE;
     criar_texturas();
-    ok = argc == 2 && strcmp(argv[1], "--linear-dark") == 0 ? test_linear_dark() : test_all();
+    if (strcmp(caso, "--linear-dark") == 0) ok = test_linear_dark();
+    else if (strcmp(caso, "--linear-red-dark") == 0) ok = test_linear_red_dark();
+    else ok = test_all();
     apagar_texturas();
     CloseWindow();
-    if (ok) printf("PASS test_draw_trail3d%s\n", argc == 2 ? " --linear-dark" : "");
+    if (ok) printf("PASS test_draw_trail3d%s%s\n", caso[0] ? " " : "", caso);
     return ok ? 0 : 1;
 }

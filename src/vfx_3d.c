@@ -35,14 +35,11 @@ static void fit_side(int w, int h, int *ow, int *oh)
     if (*oh < 1) *oh = 1;
 }
 
-/* use_red_as_alpha do GPUTrail: rgb branco e alfa = vermelho (em linear, s2l como source_color no Godot). */
-static void red_as_alpha(Image *img, int linear)
+/* use_red_as_alpha em sRGB: RGB branco e alfa = vermelho. */
+static void red_as_alpha(Image *img)
 {
     Color *px = img->data;
-    for (int i = 0; i < img->width * img->height; i++) {
-        unsigned char a = linear ? vfx_s2l_byte(px[i].r) : px[i].r;
-        px[i] = (Color){255, 255, 255, a};
-    }
+    for (int i = 0; i < img->width * img->height; i++) px[i] = (Color){255, 255, 255, px[i].r};
 }
 /* Carrega sprites/<name> reduzido. Arquivo ausente = id 0. Rastro: repete (a rolagem sai de 0..1). */
 static Texture2D load_3d(const char *name, int mode)
@@ -58,8 +55,8 @@ static Texture2D load_3d(const char *name, int mode)
     fit_side(img.width, img.height, &w, &h);
     if (w != img.width || h != img.height) ImageResize(&img, w, h);
     if (red || linear) ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
-    if (red) red_as_alpha(&img, linear);
-    /* red_as_alpha altera img na CPU; pular .mips para nao descartar a transformacao. */
+    if (red && !linear) red_as_alpha(&img);
+    /* Em linear com red, usar o PNG como fonte do vermelho para o shader (R-H3-02). */
     Texture2D tex = linear ? vfx_texture_linear(&img, red ? "" : file) : LoadTextureFromImage(img);
     if (linear && !trail) {
         SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR); /* a cadeia de mipmaps já foi enviada */

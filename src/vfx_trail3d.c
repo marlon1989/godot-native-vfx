@@ -28,12 +28,14 @@ static const char *TRAIL_LIN_SRC =
 "in vec4 fragColor;\n"
 "out vec4 finalColor;\n"
 "uniform highp sampler2D texture0;\n"
+"uniform float u_red_alpha;\n"
 "float s2l1(float x) {\n"
 "  return x < 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4);\n"
 "}\n"
 "vec3 s2l(vec3 x) { return vec3(s2l1(x.r), s2l1(x.g), s2l1(x.b)); }\n"
 "void main() {\n"
 "  vec4 tx = texture(texture0, fragTexCoord);\n"
+"  if (u_red_alpha > 0.5) tx = vec4(1.0, 1.0, 1.0, tx.r);\n"
 "  finalColor = vec4(tx.rgb * s2l(fragColor.rgb), tx.a * fragColor.a);\n"
 "}\n";
 
@@ -50,13 +52,6 @@ static const Shader *linear_shader(void)
 }
 
 static float len3(const float *a) { return sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
-
-unsigned char vfx_s2l_byte(unsigned char b)
-{
-    float x = b / 255.0f;
-    float y = x < 0.04045f ? x / 12.92f : powf((x + 0.055f) / 1.055f, 2.4f);
-    return (unsigned char)(y * 255.0f + 0.5f);
-}
 
 static void cross3(const float *a, const float *b, float *out)
 {
@@ -155,10 +150,13 @@ static void emit(const VfxTrailVtx *q)
 }
 
 /* O flush ainda no shader da fita envia texture0 e os triangulos antes de restaurar o estado do rlgl. */
-static void draw_strip(Texture2D tex, int m, const Shader *sh)
+static void draw_strip(Texture2D tex, int m, const Shader *sh, float red_alpha)
 {
     BeginBlendMode(BLEND_ALPHA);
-    if (sh) BeginShaderMode(*sh);
+    if (sh) {
+        BeginShaderMode(*sh);
+        SetShaderValue(*sh, GetShaderLocation(*sh, "u_red_alpha"), &red_alpha, SHADER_UNIFORM_FLOAT);
+    }
     rlDisableBackfaceCulling();
     rlSetTexture(tex.id);
     rlBegin(RL_TRIANGLES);
@@ -182,10 +180,11 @@ void vfx_trail3d_draw(const VfxTrail3d *t, const VfxTrailSim3d *s, Camera3D cam,
     if (m == 0) return;
     tex = t->texture[0] ? vfx_3d_trail_texture(t->texture, t->use_red_as_alpha) : vfx_mat3d_white();
     if (tex.id == 0) return;
+    /* Envia o batch anterior antes de configurar o shader e o uniform desta camada. */
     rlDrawRenderBatchActive();
     if (vfx_mat3d_linear()) {
         sh = linear_shader();
         if (!sh) return;
     }
-    draw_strip(tex, m, sh);
+    draw_strip(tex, m, sh, t->texture[0] && t->use_red_as_alpha ? 1.0f : 0.0f);
 }
