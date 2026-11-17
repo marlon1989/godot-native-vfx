@@ -289,10 +289,15 @@ static int test_internal_slots(void)
     ok &= ck(load_cena(glow, particle), "carregar material linear e glow");
     vfx_seek(20);
     pixel_de((Vector3){1, 0, 0});
+    ok &= ck(vfx_last_error()[0] == '\0', "materiais e glow sem erro de shader");
+    ok &= ck(load_cena(LINEAR, TRAIL), "carregar trail linear");
+    vfx_seek(20);
+    pixel_de((Vector3){1, 0, 0});
     ok &= ck(vfx_shader_source("__vfx_hdr") && vfx_shader_source("__vfx_hdr_lin") &&
              vfx_shader_source("__vfx_glow_blur") && vfx_shader_source("__vfx_glow_up") &&
-             vfx_shader_source("__vfx_glow_add") && vfx_shader_source("__vfx_encode"), "seis shaders internos carregados");
-    return ok & ck(vfx_last_error()[0] == '\0', "materiais e glow sem erro de shader");
+             vfx_shader_source("__vfx_glow_add") && vfx_shader_source("__vfx_encode") &&
+             vfx_shader_source("__vfx_trail_lin"), "sete shaders internos carregados");
+    return ok & ck(vfx_last_error()[0] == '\0', "trail linear sem erro de shader");
 }
 
 /* Valores sRGB esperados apos compose: sem quantizacao linear em byte, inclusive com textura, alfa e recarga srgb. */
@@ -403,7 +408,8 @@ static int test_largura_do_billboard(void)
 
 static int test_all(void)
 {
-    int ok = test_cobre();
+    int ok = test_internal_slots();
+    ok &= test_cobre();
     ok &= test_vermelho_vira_alfa();
     ok &= test_rampa();
     ok &= test_billboard();
@@ -412,7 +418,6 @@ static int test_all(void)
     ok &= test_sinal_do_scroll_x();
     ok &= test_mistura_alfa();
     ok &= test_linear();
-    ok &= test_internal_slots();
     ok &= test_linear_dark();
     ok &= test_linear_red_as_alpha();
     ok &= test_linear_red_dark();
@@ -430,6 +435,7 @@ int main(int argc, char **argv)
     criar_texturas();
     if (strcmp(caso, "--linear-dark") == 0) ok = test_linear_dark();
     else if (strcmp(caso, "--linear-red-dark") == 0) ok = test_linear_red_dark();
+    else if (strcmp(caso, "--internal-slots") == 0) ok = test_internal_slots();
     else ok = test_all();
     apagar_texturas();
     CloseWindow();
