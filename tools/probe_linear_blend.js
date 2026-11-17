@@ -18,10 +18,13 @@ function blendShader(gl, type, src) {
 }
 
 function blendProgram(gl, fs) {
-    const p = gl.createProgram();
-    gl.attachShader(p, blendShader(gl, gl.VERTEX_SHADER, BLEND_VS));
-    gl.attachShader(p, blendShader(gl, gl.FRAGMENT_SHADER, '#version 300 es\n' + fs));
+    const p = gl.createProgram(), vs = blendShader(gl, gl.VERTEX_SHADER, BLEND_VS);
+    const frag = blendShader(gl, gl.FRAGMENT_SHADER, '#version 300 es\n' + fs);
+    gl.attachShader(p, vs);
+    gl.attachShader(p, frag);
     gl.linkProgram(p);
+    gl.deleteShader(vs);
+    gl.deleteShader(frag);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
     return p;
 }
@@ -102,12 +105,22 @@ function blendSample(ctx, mode, alpha) {
     return {mode, alpha, before: Array.from(before, String), raw: Array.from(raw, String), encode: blendEncoded(ctx)};
 }
 
+function blendCleanup(ctx) {
+    const {gl, solid, inf, post, scene, out} = ctx;
+    for (const p of [solid, inf, post]) gl.deleteProgram(p);
+    for (const t of [scene, out]) { gl.deleteFramebuffer(t.fbo); gl.deleteTexture(t.tex); }
+}
+
 function probeLinearBlend({encode}) {
     const ctx = blendPrepare(encode), {gl} = ctx, rows = [];
     const debug = gl.getExtension('WEBGL_debug_renderer_info');
-    for (const mode of ['direct-inf', 'add-overflow']) {
-        for (const a of [1, 0.5, 0]) rows.push(blendSample(ctx, mode, a));
+    try {
+        for (const mode of ['direct-inf', 'add-overflow']) {
+            for (const a of [1, 0.5, 0]) rows.push(blendSample(ctx, mode, a));
+        }
+        return {version: gl.getParameter(gl.VERSION), renderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+            format: 'RGBA16F', blend: 'SRC_ALPHA, ONE_MINUS_SRC_ALPHA / FUNC_ADD', rows};
+    } finally {
+        blendCleanup(ctx);
     }
-    return {version: gl.getParameter(gl.VERSION), renderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
-        format: 'RGBA16F', blend: 'SRC_ALPHA, ONE_MINUS_SRC_ALPHA / FUNC_ADD', rows};
 }
