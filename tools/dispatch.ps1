@@ -154,20 +154,47 @@ function Test-ReadOnlyMode {
     return [bool]$ReadOnly -or ($ExplicitRole -eq "gate_judge_auditor")
 }
 
+function Get-AuditDiffContext {
+    param([string]$TaskText)
+    if ($TaskText -match "(?m)^diff --git ") { return "" }
+    $stOut = & git status --short 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "[dispatch] Falha ao executar 'git status --short' (exit $LASTEXITCODE): $($stOut | Out-String)"
+        exit 2
+    }
+    $dfOut = & git --no-pager diff HEAD 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "[dispatch] Falha ao executar 'git diff HEAD' (exit $LASTEXITCODE): $($dfOut | Out-String)"
+        exit 2
+    }
+    $st = ($stOut | Out-String).Trim()
+    $df = ($dfOut | Out-String).Trim()
+    if (-not $st -and -not $df) { return "" }
+    $untrackedNote = if ($st -match "(?m)^\?\? ") { "`n[nota: arquivos nao rastreados (??) listados acima nao constam no git diff HEAD; leia-os diretamente se estiverem no escopo]" } else { "" }
+    if ($df.Length -gt 30000) {
+        $patchPath = Join-Path ([System.IO.Path]::GetTempPath()) "dispatch_audit_$PID.patch"
+        Set-Content -Path $patchPath -Value $df -Encoding UTF8
+        $df = $df.Substring(0, 30000) + "`n... [diff inline limitado a 30000 chars; diff completo em $patchPath]"
+    }
+    return "`n<pasted_content>`n### git status --short`n$st$untrackedNote`n`n### git diff HEAD`n$df`n</pasted_content>"
+}
+
 function Format-CodexPrompt {
     param([string]$TaskText, [string]$ExplicitRole, [bool]$IsReadOnly)
     if ($RawPrompt -or ($TaskText -match "(?i)\A\s*(Done when:|<task>)")) { return $TaskText }
+    $noBloat = "Ignore graphify, graphify-out/, tokensave and caveman skills; read only files strictly needed for scope."
     if ($ExplicitRole -eq "gate_judge_auditor") {
-        return "Goal: $TaskText`nConstraints: Static read-only audit of git diff and provided gate outputs in 1 pass; do not recompile, run extra tests, or edit files; act without pausing to ask.`nDone when: Return APPROVE or BLOCK followed by the findings table (Severidade | Escopo | Arquivo:Linha | Problema | Correcao)."
+        $diffBlock = Get-AuditDiffContext -TaskText $TaskText
+        return "Goal: $TaskText$diffBlock`nConstraints: Static read-only audit of the provided git diff and gate outputs in 1 pass; $noBloat Do not read full JSON catalogs (query advise.py if needed), do not recompile, run extra tests, or edit files; act without pausing to ask.`nDone when: Return APPROVE or BLOCK followed by the findings table (Severidade | Escopo | Arquivo:Linha | Problema | Correcao)."
     }
     if ($IsReadOnly) {
-        return "Goal: $TaskText`nConstraints: Read-only lookup via rg and direct file reads; do not edit files or pause to ask.`nDone when: Return exact file paths, symbol names, line numbers, and observed facts only."
+        return "Goal: $TaskText`nConstraints: Read-only lookup via rg and direct file reads; $noBloat Do not edit files or pause to ask.`nDone when: Return exact file paths, symbol names, line numbers, and observed facts only."
     }
     if (-not $ExplicitRole) { return $TaskText }
     if ($ExplicitRole -in @("standard_feature_coder", "systems_critical_coder")) {
-        return "Goal: $TaskText`nConstraints: Act autonomously within requested scope without pausing for minor assumptions; limit testing to direct changes and the required gate (no redundant over-testing); no commit or push.`nDone when: Edits applied, targeted red-green check and required gate pass (exit 0), returning only touched files and measured results."
+        return "Goal: $TaskText`nConstraints: Act autonomously within requested scope without pausing for minor assumptions; $noBloat Limit testing to direct changes and the required gate (no redundant over-testing); no commit or push.`nDone when: Edits applied, targeted red-green check and required gate pass (exit 0), returning only touched files and measured results."
     }
-    return "Goal: $TaskText`nConstraints: Act autonomously within requested scope without overengineering; only run tests/gate if code files were edited.`nDone when: Requested task completed cleanly, returning only touched files and measured results."
+    return "Goal: $TaskText`nConstraints: Act autonomously within requested scope without overengineering; $noBloat Only run tests/gate if code files were edited.`nDone when: Requested task completed cleanly, returning only touched files and measured results."
 }
 
 function Invoke-CodexAgent {
@@ -183,15 +210,26 @@ function Invoke-CodexAgent {
     $codexEffort = if ($TargetEffort -in @("low", "medium", "high", "xhigh", "max")) { $TargetEffort } else { "medium" }
     $useReadOnly = Test-ReadOnlyMode -ExplicitRole $ExplicitRole
     [string[]]$sandboxArgs = if ($useReadOnly) { @("-s", "read-only") } else { @("--dangerously-bypass-approvals-and-sandbox") }
+    # Boot enxuto (~14.7k vs ~19.3k/turno no baseline): evita carregar 10 plugins, MCPs e skills globais em chamadas efemeras,
+    # preservando windows.sandbox="elevated" necessario para comandos read-only no Windows.
+    [string[]]$leanArgs = @(
+        "--ephemeral",
+        "--ignore-user-config",
+        "--disable", "plugins",
+        "--disable", "apps",
+        "--enable", "skip_host_skill_discovery",
+        "--enable", "omit_skill_descriptions",
+        "-c", 'windows.sandbox="elevated"'
+    )
     $payload = Format-CodexPrompt -TaskText $TaskText -ExplicitRole $ExplicitRole -IsReadOnly $useReadOnly
 
-    Write-Host "[dispatch] Executando Codex CLI (modelo: $codexModel, esforço: $codexEffort, sandbox: $($sandboxArgs -join ' '))..." -ForegroundColor Green
+    Write-Host "[dispatch] Executando Codex CLI (modelo: $codexModel, esforço: $codexEffort, sandbox: $($sandboxArgs -join ' '), lean: on)..." -ForegroundColor Green
     if ($DryRun) {
-        Write-Host "DRY-RUN: `$payload | codex exec $($sandboxArgs -join ' ') -m $codexModel -c model_reasoning_effort=`"$codexEffort`" -"
+        Write-Host "DRY-RUN: `$payload | codex exec $($leanArgs -join ' ') $($sandboxArgs -join ' ') -m $codexModel -c model_reasoning_effort=`"$codexEffort`" -"
         return @{ ExitCode = 0; Output = "DRY-RUN SUCCESS"; RateLimited = $false; Unavailable = $false; Provider = "OpenAI"; Agent = $TargetAgent }
     }
 
-    $rawOutput = $payload | codex exec @sandboxArgs -m $codexModel -c model_reasoning_effort="$codexEffort" - 2>&1
+    $rawOutput = $payload | codex exec @leanArgs @sandboxArgs -m $codexModel -c model_reasoning_effort="$codexEffort" - 2>&1
     $exitCode = $LASTEXITCODE
     $outStr = ($rawOutput | Out-String).Trim()
     $isRateLimited = ($exitCode -ne 0) -and ($outStr -match "(?i)(rate limit|quota|exceeded limit)")
