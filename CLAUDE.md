@@ -9,8 +9,8 @@ Teto de SessionStart: bastão mutável (`PROJECT_MEMORY.md` + `task.md`) <= 8.00
 </cache_prefix_order>
 
 <model_routing>
-- **Gemini 4 Hydrogen (Antigravity UI/subagentes):** `@manager`, `@contrato`, `js`/refactor/terminal e `visual` (`high`, 57 Eng, 236 tok/s), `@scout` (`low`, 36 Eng) e `@oraculo`/`/reflect`/auditoria crítica (`xhigh`, 60 Eng, Omni 46). `Gemini 4 Argon (medium)` apenas condicional multimodal/fallback; **proibido** `Argon (high)` (Slop 65) e `3.8 Flash` como juiz.
-- **GPT-6.1 Sol (Codex CLI `>= 0.169.0` via `tools/dispatch.ps1`):** `systems_critical_coder` e `@checker` Read-Only (`xhigh`, 57 Eng, Slop 10), coder headless (`high`, 55 Eng) e `/compact` (`medium`, 52 Eng, Org 65). `Terra` restrito (`Omni < 35`); manter ctx Sol `< 272K`. Sem Claude Code / `Gemini 4 Carbon`.
+- **Gemini 4 Hydrogen (Antigravity UI/subagentes):** `@manager`, `@contrato`, `js`/refactor/terminal e `visual` (`high`, 57 Eng, 236 tok/s), `@scout` (`low`, 36 Eng) e `@oraculo`/`/reflect`/auditoria crítica (`xhigh`, 60 Eng, Omni 46). Condicionais no balde Argon: `Orchestrator (Argon)` só como `@manager` na queda de cota `Hydrogen` (`< 35%`) e `Argon (medium)` só visual/UI com portão; **proibidos** `Argon (high)` (Slop 65) e `3.8 Flash` juiz.
+- **GPT-6.2 Sol / Astra (Codex CLI `>= 0.169.0` via `tools/dispatch.ps1`):** `GPT-6.2 Sol` (`gpt-6.2-sol`, `500K` ctx) assume `systems_critical_coder` e `@checker` Read-Only (`xhigh`), coder headless (`high`) e `/compact` (`medium`). `GPT-6.2 Astra` (`gpt-6.2-astra`, `272K` ctx) fica reservado a `deep_oracle_reflect` e `-Agent astra` explícito. `Terra` restrito (`Omni < 35`); manter `Astra` `< 272K`.
 - **Anti-Burn:** Execução `Inline-First` ($\le 2$ arq com spec fechada sem `@maker`); `@checker` estático em 1 turno Read-Only; teto de 1 reauditoria; `dispatch.ps1` consulta `advise.py --google 0` com anti-inversão e handoff para Antigravity.
 </model_routing>
 

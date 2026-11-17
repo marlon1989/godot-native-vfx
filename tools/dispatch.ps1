@@ -2,23 +2,23 @@
 .SYNOPSIS
     Despachante Codex CLI (AA v5.0.1) integrado ao ecossistema Gemini Antigravity.
 .DESCRIPTION
-    Executa workers headless via Codex CLI (gpt-6.1-sol/gpt-6.1-terra/gpt-6-luna; requer
-    codex-cli >= 0.169.0), enquanto Gemini 4 Hydrogen (e Argon medium condicional) operam na
-    UI e nos subagentes do Antigravity (gemini CLI em modo gemini-api-key sem chave).
-    Consulta pipeline-advisor (advise.py --google 0 --json), limita coders Sol a high em auto,
-    aplica guarda anti-inversao no juiz, modo read-only (-s read-only) e handoff explicito
-    para o Antigravity se a cota Codex falhar.
+    Executa workers headless via Codex CLI (gpt-6.2-sol/gpt-6.2-astra/gpt-6.1-terra/gpt-6-luna; requer
+    codex-cli >= 0.169.0), enquanto Gemini 4 Hydrogen (e Argon medium / Orchestrator Argon condicionais)
+    operam na UI e nos subagentes do Antigravity (gemini CLI em modo gemini-api-key sem chave).
+    Consulta pipeline-advisor (advise.py --google 0 --json), promove sol 6.1 -> gpt-6.2-sol, reserva
+    gpt-6.2-astra para deep_oracle_reflect ou -Agent astra explicito, aplica guarda anti-inversao no juiz,
+    modo read-only (-s read-only) e handoff explicito para o Antigravity se a cota Codex falhar.
 #>
 param(
     [Parameter(Mandatory = $true, Position = 0)]
     [string]$Task,
 
     [Parameter(Position = 1)]
-    [ValidateSet("auto", "sol", "terra", "luna")]
+    [ValidateSet("auto", "sol", "astra", "terra", "luna")]
     [string]$Agent = "auto",
 
     [Parameter(Position = 2)]
-    [ValidateSet("", "low", "medium", "high", "xhigh", "max")]
+    [ValidateSet("", "low", "medium", "high", "xhigh", "max", "ultra")]
     [string]$Effort = "",
 
     [ValidateSet(
@@ -68,6 +68,7 @@ function ConvertFrom-AdvisorId {
     $parts = $ModelId -split "-"
     $parsedEffort = $parts[-1]
     if ($ModelId -like "gpt-*-sol-*") { return @{ Agent = "sol"; Effort = $parsedEffort } }
+    if ($ModelId -like "gpt-*-astra-*") { return @{ Agent = "astra"; Effort = $parsedEffort } }
     if ($ModelId -like "gpt-*-terra-*") { return @{ Agent = "terra"; Effort = $parsedEffort } }
     if ($ModelId -like "gpt-*-luna-*") { return @{ Agent = "luna"; Effort = $parsedEffort } }
     return $null
@@ -76,13 +77,47 @@ function ConvertFrom-AdvisorId {
 function Resolve-FallbackRoute {
     param([string]$TargetRole)
     switch ($TargetRole) {
-        "deep_oracle_reflect"    { return @{ Agent = "sol"; Effort = "max" } }
+        "deep_oracle_reflect"    { return @{ Agent = "astra"; Effort = "xhigh" } }
         "architect_planner"      { return @{ Agent = "sol"; Effort = "xhigh" } }
         "systems_critical_coder" { return @{ Agent = "sol"; Effort = "xhigh" } }
         "gate_judge_auditor"     { return @{ Agent = "sol"; Effort = "xhigh" } }
         "memory_compactor"       { return @{ Agent = "sol"; Effort = "medium" } }
         "bulk_mechanical_worker" { return @{ Agent = "luna"; Effort = "low" } }
         default                  { return @{ Agent = "sol"; Effort = "high" } }
+    }
+}
+
+function Get-EstimatedEng {
+    param([string]$TargetAgent, [string]$TargetEffort)
+    $solMap = @{ "low" = 43; "medium" = 52; "high" = 55; "xhigh" = 57; "max" = 59; "ultra" = 59 }
+    $astraMap = @{ "low" = 50; "medium" = 57; "high" = 58; "xhigh" = 59; "max" = 59; "ultra" = 59 }
+    if ($TargetAgent -eq "sol" -and $solMap.ContainsKey($TargetEffort)) { return $solMap[$TargetEffort] }
+    if ($TargetAgent -eq "astra" -and $astraMap.ContainsKey($TargetEffort)) { return $astraMap[$TargetEffort] }
+    if ($TargetAgent -eq "terra") { return 35 }
+    if ($TargetAgent -eq "luna") { return 19 }
+    return 52
+}
+
+function Get-RequiredStrictEng {
+    param([string]$TargetRole, [string]$TaskText, [int]$MakerEngValue)
+    if ($TargetRole -eq "systems_critical_coder") { return 57 }
+    $isCritical = ($TargetRole -eq "deep_oracle_reflect") -or ($TaskText -match "(?i)(gpu|shader|wasm|parser|c99|critico|crítico|oraculo|oráculo)")
+    $minFloor = if ($isCritical) { 57 } else { 55 }
+    return [Math]::Max($minFloor, $MakerEngValue)
+}
+
+function Assert-StrictRouteGuard {
+    param([string]$TargetRole, [string]$TargetAgent, [string]$TargetEffort, [string]$TaskText, [int]$MakerEngValue)
+    if ($TargetRole -notin @("systems_critical_coder", "gate_judge_auditor", "deep_oracle_reflect")) { return }
+    $requiredEng = Get-RequiredStrictEng -TargetRole $TargetRole -TaskText $TaskText -MakerEngValue $MakerEngValue
+    if ($requiredEng -gt 59) {
+        Write-Error "[dispatch] Anti-inversao: MakerEng=$requiredEng excede teto calibrado do Codex (59). Execute/audite com Gemini 4 Hydrogen (xhigh, Eng 60) no Antigravity."
+        exit 2
+    }
+    $eng = Get-EstimatedEng -TargetAgent $TargetAgent -TargetEffort $TargetEffort
+    if ($eng -lt $requiredEng) {
+        Write-Error "[dispatch] Anti-inversao/piso: '$TargetAgent ($TargetEffort)' (piso Eng $eng) < requerido ($requiredEng) para '$TargetRole'. Use xhigh/max ou Gemini 4 Hydrogen no Antigravity."
+        exit 2
     }
 }
 
@@ -115,33 +150,23 @@ function Resolve-AdvisorRoute {
         return Resolve-FallbackRoute -TargetRole $TargetRole
     }
 
-    # Teto Pareto em coders/terminal: limita Sol maker em auto para high (55 Eng, 6.6m), preservando xhigh em critico/juiz.
-    $capSolMaker = ($mapped.Agent -eq "sol") -and ($mapped.Effort -in @("xhigh", "max")) -and ($TargetRole -in @("standard_feature_coder", "terminal_automation_agent"))
+    # Teto Pareto em coders/terminal: limita Sol maker em auto para high, preservando xhigh em critico/juiz;
+    # deep_oracle_reflect em modo auto escala para Astra (xhigh) quando o advisor recomenda Sol >= 55 Eng.
+    $capSolMaker = ($mapped.Agent -eq "sol") -and ($mapped.Effort -in @("xhigh", "max", "ultra")) -and ($TargetRole -in @("standard_feature_coder", "terminal_automation_agent"))
     if ($capSolMaker) {
         $mapped.Effort = "high"
     }
+    $currentEng = Get-EstimatedEng -TargetAgent $mapped.Agent -TargetEffort $mapped.Effort
 
-    $solEngMap = @{ "low" = 43; "medium" = 52; "high" = 55; "xhigh" = 57; "max" = 59 }
-    $currentEng = if ($mapped.Agent -eq "sol" -and $solEngMap.ContainsKey($mapped.Effort)) { $solEngMap[$mapped.Effort] } else { [int]$top.eng }
-
-    # Piso de codigo critico: O:25% derruba Sol para medium (Eng 52 < 57); conforme model-routing, entregar para Hydrogen high no Antigravity.
-    if ($TargetRole -eq "systems_critical_coder" -and $currentEng -lt 57) {
-        Write-Error "[dispatch] BLOCK/HANDOFF: cota OpenAI rebaixou '$TargetRole' para $($top.id) (Eng $currentEng < 57). Execute via Gemini 4 Hydrogen (high) no Antigravity (ou force -Agent sol -Effort xhigh)."
-        exit 2
+    if ($TargetRole -eq "deep_oracle_reflect" -and $mapped.Agent -eq "sol" -and $currentEng -ge 55) {
+        $mapped = @{ Agent = "astra"; Effort = "xhigh" }
     }
 
-    # Anti-inversao estrita: juiz precisa de Eng >= max(55, MakerEng); se exceder o teto Codex (59), exige Hydrogen xhigh (60).
-    if ($TargetRole -eq "gate_judge_auditor") {
-        $isCritical = ($TaskText -match "(?i)(gpu|shader|wasm|parser|c99|critico|crítico|oraculo|oráculo)")
-        $minFloor = if ($isCritical) { 57 } else { 55 }
-        $requiredEng = [Math]::Max($minFloor, $MakerEng)
-        if ($requiredEng -gt 59) {
-            Write-Error "[dispatch] Anti-inversao: MakerEng=$requiredEng excede teto Codex (Sol max=59). Audite com Gemini 4 Hydrogen (xhigh, Eng 60) no Antigravity."
-            exit 2
-        }
-        if ($currentEng -lt $requiredEng) {
+    if ($TargetRole -in @("gate_judge_auditor", "deep_oracle_reflect")) {
+        $requiredEng = Get-RequiredStrictEng -TargetRole $TargetRole -TaskText $TaskText -MakerEngValue $MakerEng
+        if ($requiredEng -le 59 -and $currentEng -lt $requiredEng -and $mapped.Agent -eq "sol") {
             $promotedEffort = if ($requiredEng -le 55) { "high" } elseif ($requiredEng -le 57) { "xhigh" } else { "max" }
-            Write-Host "[dispatch] Anti-inversao: $($top.id) (Eng $currentEng) < requerido ($requiredEng); promovendo para sol ($promotedEffort). Em cota critica OpenAI, audite via Hydrogen no Antigravity." -ForegroundColor Yellow
+            Write-Host "[dispatch] Anti-inversao: $($top.id) (Eng $currentEng) < requerido ($requiredEng); promovendo para sol ($promotedEffort)." -ForegroundColor Yellow
             return @{ Agent = "sol"; Effort = $promotedEffort }
         }
     }
@@ -202,12 +227,13 @@ function Invoke-CodexAgent {
 
     # Slugs validados para conta ChatGPT Plus com codex-cli >= 0.169.0.
     $codexModelMap = @{
-        "sol"   = "gpt-6.1-sol"
+        "sol"   = "gpt-6.2-sol"
+        "astra" = "gpt-6.2-astra"
         "terra" = "gpt-6.1-terra"
         "luna"  = "gpt-6-luna"
     }
-    $codexModel = if ($codexModelMap[$TargetAgent]) { $codexModelMap[$TargetAgent] } else { "gpt-6.1-sol" }
-    $codexEffort = if ($TargetEffort -in @("low", "medium", "high", "xhigh", "max")) { $TargetEffort } else { "medium" }
+    $codexModel = if ($codexModelMap[$TargetAgent]) { $codexModelMap[$TargetAgent] } else { "gpt-6.2-sol" }
+    $codexEffort = if ($TargetEffort -in @("low", "medium", "high", "xhigh", "max", "ultra")) { $TargetEffort } else { "medium" }
     $useReadOnly = Test-ReadOnlyMode -ExplicitRole $ExplicitRole
     [string[]]$sandboxArgs = if ($useReadOnly) { @("-s", "read-only") } else { @("--dangerously-bypass-approvals-and-sandbox") }
     # Boot enxuto (~14.7k vs ~19.3k/turno no baseline): evita carregar 10 plugins, MCPs e skills globais em chamadas efemeras,
@@ -249,19 +275,31 @@ if ($Agent -eq "auto") {
     Write-Host "[dispatch] Rota '$resolvedRole' -> $Agent ($Effort)" -ForegroundColor Cyan
 } else {
     if ($Agent -in @("terra", "luna") -and ($resolvedRole -notin $nonStrictRoles)) {
-        Write-Error "[dispatch] Agente '$Agent' (Omni < 35) e proibido no papel estrito '$resolvedRole'. Use 'sol' ou Gemini 4 Hydrogen no Antigravity."
+        Write-Error "[dispatch] Agente '$Agent' (Omni < 35) e proibido no papel estrito '$resolvedRole'. Use 'sol', 'astra' ou Gemini 4 Hydrogen no Antigravity."
         exit 2
     }
-    if (-not $Effort) { $Effort = "medium" }
+    if (-not $Effort) { $Effort = if ($Agent -eq "astra") { "xhigh" } else { "medium" } }
 }
 
+Assert-StrictRouteGuard -TargetRole $resolvedRole -TargetAgent $Agent -TargetEffort $Effort -TaskText $Task -MakerEngValue $MakerEng
 $res = Invoke-CodexAgent -TargetAgent $Agent -TargetEffort $Effort -TaskText $Task -ExplicitRole $explicitRole
 
 if (($res.RateLimited -or $res.Unavailable) -and -not $NoFallback) {
     $reason = if ($res.RateLimited) { "limite de taxa/cota" } else { "indisponibilidade/modelo" }
     Write-Warning "[dispatch] Agente $($res.Agent) acusou ${reason}: $($res.Output)"
-    if ($res.Agent -eq "sol" -and ($resolvedRole -in $nonStrictRoles)) {
-        $terraEffort = if ($Effort -in @("xhigh", "max")) { "max" } elseif ($Effort -eq "high") { "high" } else { "medium" }
+    if ($res.Agent -eq "astra") {
+        $solFallbackEffort = "high"
+        if ($resolvedRole -in @("systems_critical_coder", "gate_judge_auditor", "deep_oracle_reflect")) {
+            $reqEng = Get-RequiredStrictEng -TargetRole $resolvedRole -TaskText $Task -MakerEngValue $MakerEng
+            $solFallbackEffort = if ($reqEng -le 55) { "high" } elseif ($reqEng -le 57) { "xhigh" } elseif ($reqEng -le 59) { "max" } else { "" }
+        }
+        if ($solFallbackEffort) {
+            Write-Host "[dispatch] Tentando fallback Codex de astra para sol ($solFallbackEffort)..." -ForegroundColor Yellow
+            $res = Invoke-CodexAgent -TargetAgent "sol" -TargetEffort $solFallbackEffort -TaskText $Task -ExplicitRole $explicitRole
+        }
+    }
+    if (($res.RateLimited -or $res.Unavailable) -and $res.Agent -eq "sol" -and ($resolvedRole -in $nonStrictRoles)) {
+        $terraEffort = if ($Effort -in @("xhigh", "max", "ultra")) { "max" } elseif ($Effort -eq "high") { "high" } else { "medium" }
         Write-Host "[dispatch] Tentando fallback Codex nao-estrito para terra ($terraEffort)..." -ForegroundColor Yellow
         $res = Invoke-CodexAgent -TargetAgent "terra" -TargetEffort $terraEffort -TaskText $Task -ExplicitRole $explicitRole
     }
