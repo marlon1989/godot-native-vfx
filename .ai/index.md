@@ -34,6 +34,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/restauro-mutante-copy-item-mtime.md`](.ai/gotchas/restauro-mutante-copy-item-mtime.md) — **L0:** Copy-Item mantém a data antiga do backup; o build pula a recompilação. Depois de restaurar `src/`, `touch` antes do teste. (`evidence_count: 1`)
 
 ## Sessões (`sessions/`)
+- [`sessions/2026-11-17-04-compact-dividas-tecnicas.md`](.ai/sessions/2026-11-17-04-compact-dividas-tecnicas.md) — **L0:** DT-1–DT-4 fechados em `fd1c93a`; slots de trail3d, DICAS 3D, limpeza WebGL2 e documentação. Portão 94/94 + 2/2.
 - [`sessions/2026-11-17-03-compact-lote3-e-calibracao-62.md`](.ai/sessions/2026-11-17-03-compact-lote3-e-calibracao-62.md) — **L0:** Lote 3 `ad34a6d`, esteira `67e6dc9` e AA `1dcecde`. Portão `task-290`: 94/94 + 2/2.
 - [`sessions/2026-11-17-02-compact-v020-hdr-c-h1-03-r-h1-04.md`](.ai/sessions/2026-11-17-02-compact-v020-hdr-c-h1-03-r-h1-04.md) — **L0:** v0.2.0-dev: C-H1-03 `05800ee`, trail3d linear R-H1-04 `2a5d1fb`; 94/94 + 2/2.
 - [`sessions/2026-11-17-01-compact-esteira-codex-gemini.md`](.ai/sessions/2026-11-17-01-compact-esteira-codex-gemini.md) — **L0:** Codex+Gemini `f9215a6`; dispatch enxuto `073f9dc`: smoke 5.105 tokens; portão 94/94 + 2/2.

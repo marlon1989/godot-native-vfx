@@ -1,42 +1,37 @@
 ---
-workstream_id: v020-hdr-linear
+workstream_id: dividas-tecnicas-v020
 active_lote: null
 terminal_state: completed
-from_agent: compact (GPT-6.2 Sol high)
+from_agent: compact (Codex)
 to_agent: coordinator
 updated_at: 2026-11-17
 claim_policy: offer_not_claim
-last_commit: 1dcecde
+last_commit: fd1c93a
 ---
 
 # Bastão da Sessão (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="v020-hdr-linear" active_lote="null" terminal_state="completed" target_agent="coordinator">
-Lotes 1–3 da v0.2.0-dev e calibração AA concluídos. HEAD `1dcecde`. Evidências em `.ai/sessions/2026-11-17-03-compact-lote3-e-calibracao-62.md`.
+<handoff_baton workstream="dividas-tecnicas-v020" active_lote="null" terminal_state="completed" target_agent="coordinator">
+Dívidas técnicas DT-1–DT-4 concluídas. HEAD `fd1c93a`. Evidências em `.ai/sessions/2026-11-17-04-compact-dividas-tecnicas.md`.
 </handoff_baton>
 
 ## Lotes fechados
 
-- [x] Lote 1 — C-H1-03: medir e cobrir BLEND_ALPHA sobre +Inf — `05800ee` — detalhes em `.ai/sessions/2026-11-17-02-compact-v020-hdr-c-h1-03-r-h1-04.md`.
-- [x] Lote 2 — R-H1-04: color_ramp de trail3d linear convertido em float highp — `2a5d1fb` — detalhes em `.ai/sessions/2026-11-17-02-compact-v020-hdr-c-h1-03-r-h1-04.md`.
-- [x] Lote 3 — R-H3-02: `use_red_as_alpha` linear em RGBA16F e `u_red_alpha` — `ad34a6d` — detalhes em `.ai/sessions/2026-11-17-03-compact-lote3-e-calibracao-62.md`.
-- [x] Calibração AA 2026-11-17 — esteira GPT-6.2 Sol/Astra e Argon condicional — `67e6dc9` e `1dcecde` — detalhes em `.ai/sessions/2026-11-17-03-compact-lote3-e-calibracao-62.md`.
+- [x] DT-1 — `__vfx_trail_lin` coberto em `test_internal_slots` — `33bfaf0` — detalhes em `.ai/sessions/2026-11-17-04-compact-dividas-tecnicas.md`.
+- [x] DT-2 — DICAS 3D e contratos do schema e da timeline — `e73c44f` — detalhes em `.ai/sessions/2026-11-17-04-compact-dividas-tecnicas.md`.
+- [x] DT-3 — liberação dos recursos da sonda WebGL2 — `236acc4` — detalhes em `.ai/sessions/2026-11-17-04-compact-dividas-tecnicas.md`.
+- [x] DT-4 — documentação das dívidas já resolvidas — `fd1c93a` — detalhes em `.ai/sessions/2026-11-17-04-compact-dividas-tecnicas.md`.
 
 Histórico em `.ai/sessions/README.md`.
 
-## Candidatos abertos
-
-Ofertas ao coordenador, sem reivindicar execução nem abrir lote:
-
-- Low opcional de `test_internal_slots` em `tests/test_draw_trail3d.c`.
-- DICAS em `web/painel.js`.
-
 ## Access & Verification
 
-[measured, fornecido] Portão histórico `task-290` em `ad34a6d`: desktop `94/94 PASS` (`250.25s`), web `2/2 PASS` (`3.09s`). Calibração `task-367`: dry-runs OK e paridade JSON de 64 modelos.
+[measured, fornecido] Portão histórico DT-2 + DT-3: desktop `94/94 PASS` (`296.40s`), web `2/2 PASS` (`2.48s`). DT-4: `check_rules` 0 violações e `test_git_check` 2 OK (`0.674s`).
 
 <verbatim_residue>
-- `ad34a6d`
-- `1dcecde`
-- `cmake --workflow --preset desktop && cmake --workflow --preset web` (portão histórico)
+- `236acc4`
+- `fd1c93a`
+- `python tools/probe_linear_blend.py --use-angle=d3d11 --ignore-gpu-blocklist`
+- `cmake --workflow --preset desktop && cmake --workflow --preset web` (portão histórico DT-2 + DT-3)
+- `python tools/check_rules.py` e `python tests/test_git_check.py` (DT-4)
 </verbatim_residue>
