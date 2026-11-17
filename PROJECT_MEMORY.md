@@ -7,7 +7,7 @@
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, blindagem Web/WASM e parâmetros 3D no painel PASS.
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e servidor Python stdlib.
 - **Portão:** [measured] `073f9dc`, `task-453`: desktop `94/94 PASS` (`151.90s`), web `2/2 PASS` (`1.44s`), `check_rules` `0` violações, `test_git_check` `2 OK` (`0.359s` pre-commit; `0.779s` pós-commit).
-- **Repositório:** cabeça `073f9dc` após `f9215a6` e `425c91b`. [measured] `.claude/commands/` permanece `untracked` fora dos commits; decisão do usuário pendente junto a `graphify-out/`.
+- **Repositório:** cabeça `bb5abdd` (memória) / `073f9dc` (`dispatch`) após `f9215a6` e `425c91b`. [measured] `.claude/commands/` (`untracked`) removido por decisão do usuário; `graphify-out/` permanece ignorado em `.gitignore`.
 
 ## 2. Marcos e decisões consolidadas
 

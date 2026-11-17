@@ -30,7 +30,7 @@ Nenhum lote ativo nesta workstream.
 
 ## Próximos Passos & Instruções Condicionais
 
-Devolver ao coordenador. [measured] `.claude/commands/` permanece `untracked` fora dos commits; decisão do usuário pendente junto a `graphify-out/`.
+Devolver ao coordenador; sem pendências abertas (`.claude/commands/` removido por decisão do usuário; `graphify-out/` já ignorado em `.gitignore`).
 
 ## Access & Verification
 
