@@ -193,7 +193,7 @@ Camada `particles3d` (um `GPUParticles3D`):
 
 ### Próximos passos
 
-- [ ] Confirmar o build com CMake e Emscripten
-- [ ] Escolher três efeitos de referência (por exemplo: impacto, aura, projétil)
-- [ ] Separar uma spritesheet de efeito para o primeiro flipbook
-- [ ] Começar a Fase 0 com `vfx.h` e as structs de camada
+- [x] Confirmar o build com CMake e Emscripten
+- [x] Escolher três efeitos de referência (por exemplo: impacto, aura, projétil)
+- [x] Separar uma spritesheet de efeito para o primeiro flipbook
+- [x] Começar a Fase 0 com `vfx.h` e as structs de camada

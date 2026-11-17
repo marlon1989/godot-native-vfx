@@ -65,7 +65,7 @@ cited_by: []
 - **Auditoria por contrato** (`contrato-6f.md`, C-01..C-38, T-01..T-11): o checker reprovou o commit `9906e53` com HIGH e MEDIUM reproduzidos na GPU; a correção foi um patch, não uma reversão.
 - **Tira do editor sobre o palco** (`vfx_capture_strip(every, 1)`): pós-processamento precisa de fundo opaco; com `on_stage = 0` a tira continua transparente. `vfxcore` depende de `stage`.
 
-- **`start` fracionário segue recusado no parser;** o importador arredonda com `Math.round` antes de emitir (`quadros()`). `start + life > 1e6` não é checado: decisão pendente.
+- **`start` fracionário segue recusado no parser;** o importador arredonda com `Math.round` antes de emitir (`quadros()`). `start + life > VFX_LIMIT` (`1e6`) é validado em `src/vfx_json_layer.c` (`particles`, `particles3d`, `trail3d`).
 - **`follow` só existe em `particles3d` e `trail3d`;** remarcar remove a chave (ausente = `true`), para o round-trip não ganhar chave redundante. `end` vazio remove a chave, nunca grava `0`.
 - **Recargas concorrentes:** a última requisição vence, por contador de geração (`geracao`, `geracaoShaders`) com guarda depois de cada `await`. `novo()` e `importarGodot()` ainda não incrementam o contador (`shortcut:`).
 - **Pacote web sem `sprites/testes`:** `--exclude-file` vai via `SHELL:` em `target_link_options`, porque o CMake deduplica tokens repetidos sem ele.

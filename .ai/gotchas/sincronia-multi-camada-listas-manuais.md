@@ -31,10 +31,10 @@ cited_by: []
 | Superfície | Arquivo | Guarda atual |
 |---|---|---|
 | Cor no painel e na timeline | `web/shell.html` | `test_toda_camada_tem_fundo_no_painel_e_timeline` em `tests/test_exports.py` extrai os tipos de `src/vfx_json.c` por regex (`22f6d17`) |
-| Sliders do esquema | `SCHEMA`, `find_slot`, `min_le_max` em `src/vfx_params.c` | `tests/test_set_param.c` com `TYPES`/`EFFECTS` manuais (`8836515`) |
+| Sliders do esquema | `SCHEMA`, `find_slot`, `min_le_max` em `src/vfx_params.c` | `tests/test_set_param.c` com os 7 tipos do `SCHEMA` (`8836515`) |
 | Campo sombreado | `definirCaminho` em `web/painel.js` apaga `length_seconds` ao editar `length` | `tests/test_palco_tira.js` (`8836515`) |
-| Seletor de camada nova | `TIPOS_DE_CAMADA` em `web/timeline.js` | `includes` avulsos em `tests/test_web.js` |
-| Dicas de unidade | `DICAS` em `web/painel.js` | nenhuma |
+| Seletor de camada nova | `TIPOS_DE_CAMADA` em `web/timeline.js` | `test_timeline_cobre_tipos_do_parser` em `tests/test_exports.py` (`e73c44f`) |
+| Dicas de unidade | `DICAS` e `DICAS_3D` em `web/painel.js` | `test_schema_tem_dica_no_painel` em `tests/test_exports.py` (`e73c44f`) |
 
 ## Como aplicar
 
@@ -43,8 +43,8 @@ cited_by: []
 3. Campo com dois nomes para o mesmo valor: a edição apaga o nome que o parser prefere e o teste recarrega o JSON para conferir.
 4. O mutante da prova remove o tipo de uma cópia só e o teste tem de morrer sozinho.
 
-## Lacunas abertas (lidas no código em 2026-11-12, sem correção neste /reflect)
+## Lacunas fechadas
 
-- `tests/test_set_param.c`: `TYPES` tem 6 entradas e `SCHEMA` tem 7 chaves (`screen` fica fora). `sizeof TYPES == sizeof EFFECTS` compara as duas listas manuais; uma chave nova no `SCHEMA` sem entrada em `TYPES` passa sem teste.
-- `web/timeline.js`: `TIPOS_DE_CAMADA` lista os 6 tipos 2D. Não há registro de que deixar `particles3d` e `trail3d` fora do seletor seja decisão; confirmar com o usuário antes de mexer.
-- `DICAS` não é cruzado com os caminhos do esquema; caminho sem dica só perde o texto de ajuda.
+- `tests/test_set_param.c` (`8836515`): `TYPES` cobre os 7 tipos do `SCHEMA` (incluindo `screen`) e `test_schema` valida `cJSON_GetArraySize(schema) == TYPE_COUNT`.
+- `web/timeline.js` (`e73c44f`): `TIPOS_DE_CAMADA` lista os 8 tipos (incluindo `particles3d` e `trail3d`) e `test_timeline_cobre_tipos_do_parser` deriva a lista de `src/vfx_json.c`.
+- `web/painel.js` (`e73c44f`): `test_schema_tem_dica_no_painel` deriva os caminhos-base de `src/vfx_params.c` e exige entrada em `DICAS`; `DICAS_3D` diferencia unidades `m/s` e `m/s²` em `particles3d`.
