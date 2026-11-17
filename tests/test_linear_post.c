@@ -31,7 +31,7 @@ static int carga_falhou;
 static Shader hdr, nan_sh, inf_sh, zero_g_sh;
 #define ZERO_G_FS "#version 330\nin vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\n" \
                   "void main() { finalColor = vec4(0.3, 0.0, 0.3, 1.0); }\n"
-static Texture2D sprite;
+static Texture2D sprite, blend_scene;
 
 static void ck(int cond, const char *what)
 {
@@ -121,6 +121,7 @@ static Image render(const char *json, void (*draw)(void))
     vfx_seek(0);
     BeginTextureMode(scene);
     ClearBackground(BLACK);
+    blend_scene = scene.texture; /* leitura half float da sonda C-H1-03 */
     draw();
     EndTextureMode();
     vfx_post_draw(scene, out);
@@ -391,7 +392,19 @@ static int test_tira(void)
     return a && b;
 }
 
-int main(void)
+#include "linear_post_blend.h"
+
+static void libera_teste(void)
+{
+    UnloadShader(hdr);
+    UnloadShader(nan_sh);
+    UnloadShader(inf_sh);
+    UnloadShader(zero_g_sh);
+    UnloadTexture(sprite);
+    CloseWindow();
+}
+
+int main(int argc, char **argv)
 {
     Image sem;
     if (!gpu_open("test_linear_post")) return SKIP_CODE;
@@ -401,6 +414,12 @@ int main(void)
     zero_g_sh = LoadShaderFromMemory(NULL, ZERO_G_FS);
     inf_sh = LoadShaderFromMemory(NULL, INF_FS);
     ok &= vfx_load_shader("passa", PASSA) == 0;
+    test_blend_inf();
+    test_blend_layers();
+    if (argc == 2 && strcmp(argv[1], "--blend-inf") == 0) {
+        libera_teste();
+        return ok && !carga_falhou ? 0 : 1;
+    }
     sem = test_encode(); /* a referência do encode: o caso sem glow nem screen */
     ok &= test_glow_noop(sem);
     ok &= test_screen(sem);
@@ -408,10 +427,6 @@ int main(void)
     ok &= test_clamp() & test_nan_inf() & test_nan_halo() & test_formato_ida_volta();
     ok &= test_palco() & test_tira();
     ck(!carga_falhou, "todas as cargas do teste foram aceitas");
-    UnloadShader(hdr);
-    UnloadShader(nan_sh);
-    UnloadShader(inf_sh);
-    UnloadTexture(sprite);
-    CloseWindow();
+    libera_teste();
     return ok ? 0 : 1;
 }
