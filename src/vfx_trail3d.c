@@ -13,11 +13,41 @@
 #include "vfx_material3d.h"
 #include "vfx_particles.h" /* vfx_curve_index */
 #include "vfx_particles3d.h" /* vfx_p3d_origin */
+#include "vfx_shader.h"
 #include "vfx_trail3d.h"
 #include "rlgl.h" /* depois do raylib.h, que define Matrix; rlgl.h só reaproveita o tipo */
 
 /* Vértices da fita para o desenho: static, a pilha do wasm é pequena. */
 static VfxTrailVtx strip_buf[6 * (VFX_TRAIL3D_MAX - 1)];
+
+#define TRAIL_LIN_SLOT "__vfx_trail_lin"
+/* O vertice conserva sRGB em byte; a textura ja e linear. Converter em float preserva os tons escuros da rampa. */
+static const char *TRAIL_LIN_SRC =
+"precision highp float;\n"
+"in vec2 fragTexCoord;\n"
+"in vec4 fragColor;\n"
+"out vec4 finalColor;\n"
+"uniform highp sampler2D texture0;\n"
+"float s2l1(float x) {\n"
+"  return x < 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4);\n"
+"}\n"
+"vec3 s2l(vec3 x) { return vec3(s2l1(x.r), s2l1(x.g), s2l1(x.b)); }\n"
+"void main() {\n"
+"  vec4 tx = texture(texture0, fragTexCoord);\n"
+"  finalColor = vec4(tx.rgb * s2l(fragColor.rgb), tx.a * fragColor.a);\n"
+"}\n";
+
+/* Fontes internos persistem entre cargas; consultar o registro evita um ready separado do estado do slot. */
+static const Shader *linear_shader(void)
+{
+    static VfxShader slot = {.shader = TRAIL_LIN_SLOT};
+    char err[VFX_ERR_LEN];
+    if (!vfx_shader_source(TRAIL_LIN_SLOT) && vfx_shader_store(TRAIL_LIN_SLOT, TRAIL_LIN_SRC, err, sizeof err)) {
+        TraceLog(LOG_WARNING, "%s", err);
+        return NULL;
+    }
+    return vfx_shader_use(&slot, 0);
+}
 
 static float len3(const float *a) { return sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
 
@@ -84,11 +114,6 @@ static void point(const VfxTrailView *v, int i, VfxTrailVtx out[2])
     k = vfx_curve_index(u);
     if (t->curve.has_curve) w = t->curve.curve[k];
     if (t->color_ramp.has_gradient) c = t->color_ramp.samples[k];
-    if (vfx_mat3d_linear()) {
-        c.r = vfx_s2l_byte(c.r);
-        c.g = vfx_s2l_byte(c.g);
-        c.b = vfx_s2l_byte(c.b);
-    }
     half_width(v, i, w, half);
     for (int s = 0; s < 2; s++) {
         float sg = s == 0 ? 1.0f : -1.0f;
@@ -129,18 +154,11 @@ static void emit(const VfxTrailVtx *q)
     rlVertex3f(q->p.x, q->p.y, q->p.z);
 }
 
-/* Sem culling (a fita aparece dos dois lados) e sem escrita de profundidade, que o chamador já desligou. A textura que
- * não carregou não desenha, como o flipbook. */
-void vfx_trail3d_draw(const VfxTrail3d *t, const VfxTrailSim3d *s, Camera3D cam, int elapsed)
+/* O flush ainda no shader da fita envia texture0 e os triangulos antes de restaurar o estado do rlgl. */
+static void draw_strip(Texture2D tex, int m, const Shader *sh)
 {
-    VfxTrailView v = {t, s, cam.position, elapsed};
-    Texture2D tex;
-    int m = vfx_trail3d_strip(&v, strip_buf);
-    if (m == 0) return;
-    tex = t->texture[0] ? vfx_3d_trail_texture(t->texture, t->use_red_as_alpha) : vfx_mat3d_white();
-    if (tex.id == 0) return;
-    rlDrawRenderBatchActive();
     BeginBlendMode(BLEND_ALPHA);
+    if (sh) BeginShaderMode(*sh);
     rlDisableBackfaceCulling();
     rlSetTexture(tex.id);
     rlBegin(RL_TRIANGLES);
@@ -149,5 +167,25 @@ void vfx_trail3d_draw(const VfxTrail3d *t, const VfxTrailSim3d *s, Camera3D cam,
     rlDrawRenderBatchActive();
     rlSetTexture(0);
     rlEnableBackfaceCulling();
+    if (sh) EndShaderMode();
     EndBlendMode();
+}
+
+/* Sem culling (a fita aparece dos dois lados) e sem escrita de profundidade, que o chamador ja desligou. A textura que
+ * nao carregou nao desenha, como o flipbook. O caminho srgb conserva o shader padrao do rlgl. */
+void vfx_trail3d_draw(const VfxTrail3d *t, const VfxTrailSim3d *s, Camera3D cam, int elapsed)
+{
+    VfxTrailView v = {t, s, cam.position, elapsed};
+    Texture2D tex;
+    const Shader *sh = NULL;
+    int m = vfx_trail3d_strip(&v, strip_buf);
+    if (m == 0) return;
+    tex = t->texture[0] ? vfx_3d_trail_texture(t->texture, t->use_red_as_alpha) : vfx_mat3d_white();
+    if (tex.id == 0) return;
+    rlDrawRenderBatchActive();
+    if (vfx_mat3d_linear()) {
+        sh = linear_shader();
+        if (!sh) return;
+    }
+    draw_strip(tex, m, sh);
 }

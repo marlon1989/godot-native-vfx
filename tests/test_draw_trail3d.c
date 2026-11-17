@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "harness.h"
+#include "vfx_shader.h"
 
 #define PNG_VERMELHO "sprites/teste7e_vermelho.png"
 #define PNG_LISTRAS "sprites/teste7e_listras.png"
@@ -249,6 +250,56 @@ static int test_linear(void)
                    "linear: rampa #808080 * textura R = 128 da ≈ 61 após compose");
 }
 
+/* Os sete shaders internos coexistem mesmo com todos os slots do usuario ocupados. */
+static int test_internal_slots(void)
+{
+    const char *particle = "\"type\":\"particles3d\",\"life\":60,\"amount\":1,\"one_shot\":true,\"gravity\":[0,0,0]";
+    const char *glow = "\"color_space\":\"linear\",\"glow\":{\"enabled\":true,\"levels\":[1,0,0,0,0,0,0]},";
+    char name[32];
+    int ok = 1;
+    for (int i = 0; i < VFX_MAX_LAYERS; i++) {
+        snprintf(name, sizeof name, "trail_user_%d", i);
+        ok &= ck(vfx_load_shader(name, "out vec4 finalColor; void main() { finalColor = vec4(1.0); }") == 0,
+                 "slot do usuario continua disponivel");
+    }
+    ok &= ck(load_cena(SEM_CAMERA, particle), "carregar material srgb");
+    vfx_seek(20);
+    pixel_de((Vector3){1, 0, 0});
+    ok &= ck(load_cena(glow, particle), "carregar material linear e glow");
+    vfx_seek(20);
+    pixel_de((Vector3){1, 0, 0});
+    ok &= ck(vfx_shader_source("__vfx_hdr") && vfx_shader_source("__vfx_hdr_lin") &&
+             vfx_shader_source("__vfx_glow_blur") && vfx_shader_source("__vfx_glow_up") &&
+             vfx_shader_source("__vfx_glow_add") && vfx_shader_source("__vfx_encode"), "seis shaders internos carregados");
+    return ok & ck(vfx_last_error()[0] == '\0', "materiais e glow sem erro de shader");
+}
+
+/* Valores sRGB esperados apos compose: sem quantizacao linear em byte, inclusive com textura, alfa e recarga srgb. */
+static int test_linear_dark(void)
+{
+    static const struct { const char *space, *ramp, *texture; Color want; } cases[] = {
+        {"linear", "#060606", "", {6, 6, 6, 255}},
+        {"linear", "#0b0b0b", "", {11, 11, 11, 255}},
+        {"linear", "#0b0b0b", ",\"texture\":\"teste7e_meio.png\"", {2, 0, 0, 255}},
+        {"linear", "#06060680", "", {3, 3, 3, 255}},
+        {"srgb", "#0b0b0b", ",\"texture\":\"teste7e_meio.png\"", {6, 0, 0, 255}},
+        {"srgb", "#060606", "", {6, 6, 6, 255}},
+        {"linear", "#060606", "", {6, 6, 6, 255}}
+    };
+    char layer[256], label[128], extra[40];
+    int ok = 1;
+    for (int i = 0; i < (int)(sizeof cases / sizeof cases[0]); i++) {
+        snprintf(layer, sizeof layer, TRAIL ",\"color_ramp\":[[0,\"%s\"],[1,\"%s\"]]%s",
+                 cases[i].ramp, cases[i].ramp, cases[i].texture);
+        snprintf(extra, sizeof extra, "\"color_space\":\"%s\",", cases[i].space);
+        ok &= ck(load_cena(extra, layer), "carregar trail escuro");
+        vfx_seek(20);
+        snprintf(label, sizeof label, "%s dark %s%s", cases[i].space, cases[i].ramp, cases[i].texture);
+        ok &= same_rgb(pixel_de((Vector3){1, 0, 0}), cases[i].want, label);
+    }
+    return ok;
+}
+
 /* Em linear, use_red_as_alpha converte T.r via s2l (como tex : source_color no Godot): R = 128 vira alfa ≈ 0,216 (≈ 128). */
 static int test_linear_red_as_alpha(void)
 {
@@ -307,12 +358,9 @@ static int test_largura_do_billboard(void)
     return ok & ck(quadro_em((int)fora.x, (int)fora.y).r == 0, "billboard: z = 1,4 está fora da meia largura 1");
 }
 
-int main(void)
+static int test_all(void)
 {
-    int ok;
-    if (!gpu_open("test_draw_trail3d")) return SKIP_CODE;
-    criar_texturas();
-    ok = test_cobre();
+    int ok = test_cobre();
     ok &= test_vermelho_vira_alfa();
     ok &= test_rampa();
     ok &= test_billboard();
@@ -321,10 +369,22 @@ int main(void)
     ok &= test_sinal_do_scroll_x();
     ok &= test_mistura_alfa();
     ok &= test_linear();
+    ok &= test_internal_slots();
+    ok &= test_linear_dark();
     ok &= test_linear_red_as_alpha();
     ok &= test_linear_red_ignora_mips();
     ok &= test_largura_do_billboard();
+    return ok;
+}
+
+int main(int argc, char **argv)
+{
+    int ok;
+    if (!gpu_open("test_draw_trail3d")) return SKIP_CODE;
+    criar_texturas();
+    ok = argc == 2 && strcmp(argv[1], "--linear-dark") == 0 ? test_linear_dark() : test_all();
     apagar_texturas();
     CloseWindow();
+    if (ok) printf("PASS test_draw_trail3d%s\n", argc == 2 ? " --linear-dark" : "");
     return ok ? 0 : 1;
 }
