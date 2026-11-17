@@ -12,11 +12,11 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`_rules/critical-constraint.md`](.ai/_rules/critical-constraint.md) — **L0:** Arquivos de texto no git são a fonte da verdade; mesmo `vfx.c` na web e no desktop; saída determinística por seed. (`enforced_by: none`)
 - [`_rules/coding-standards.md`](.ai/_rules/coding-standards.md) — **L0:** C99 sem warnings, funções ≤ 30L, arquivos ≤ 500L, ≤ 4 parâmetros, early return. (`enforced_by: compiler-wx-and-linter`)
 - [`_rules/test-policy.md`](.ai/_rules/test-policy.md) — **L0:** TDD Red-Green-Refactor, zero falso positivo, portão verde: workflows CMake `desktop` e `web`. (`enforced_by: test-gate`)
-- [`_rules/model-routing.md`](.ai/_rules/model-routing.md) — **L0:** AA v5.0.1, anti-inversão e Inline-First; headless Claude + Codex (`codex-cli >= 0.169.0`, `advise.py --google 0`); Hydrogen na UI. (`enforced_by: none`)
+- [`_rules/model-routing.md`](.ai/_rules/model-routing.md) — **L0:** AA v5.0.1 Dual-Engine sem Claude: Gemini 4 Hydrogen/Argon condicional (Antigravity) + Codex CLI (`gpt-6.1-sol`, `dispatch.ps1`), revisão cruzada e Inline-First. (`enforced_by: none`)
 - [`_rules/teto-do-bastao-ed185fde.md`](.ai/_rules/teto-do-bastao-ed185fde.md) — **L0:** Bastão (`PROJECT_MEMORY.md` + `task.md`) <= 8.000 chars e prefixo total <= 18.500 chars; lote fechado vira 1 linha. (`enforced_by: none`)
 
 ## Decisões (`decisions/`)
-- [`decisions/0003-triunvirato-automacao-headless-e-failover.md`](.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md) [evidence_count: 12] — **L0:** Claude + Codex headless (`codex-cli >= 0.169.0`); Hydrogen na UI; failover em rate limit, auth e model_not_found.
+- [`decisions/0003-triunvirato-automacao-headless-e-failover.md`](.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md) [evidence_count: 13] — **L0:** Dual-Engine sem Claude: Antigravity (Hydrogen/Argon) + Codex CLI, anti-inversão e handoff.
 - [`decisions/0002-rollback-de-abertura-encadeada.md`](.ai/decisions/0002-rollback-de-abertura-encadeada.md) [evidence_count: 3] — **L0:** abrir(c) que falha sobre abrir(b)/irPara em voo volta ao estado a, anterior à cadeia.
 - [`decisions/0001-stack-architecture.md`](.ai/decisions/0001-stack-architecture.md) [evidence_count: 4] — **L0:** Runtime em C + raylib compilado para WebAssembly, painéis HTML/JS e servidor local Python.
   - *Relations:* `causes: []` | `fixes: []` | `contradicts: []`

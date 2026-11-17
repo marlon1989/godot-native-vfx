@@ -1,20 +1,20 @@
 ﻿<#
 .SYNOPSIS
-    Despachante unificado Claude + Codex com roteamento AA v5.0.1 e failover automático.
+    Despachante Codex CLI (AA v5.0.1) integrado ao ecossistema Gemini Antigravity.
 .DESCRIPTION
-    Despacha instruções headless exclusivamente para Claude Code CLI (Fable/Haiku/Sonnet) e
-    Codex CLI (gpt-6.1-sol/gpt-6.1-terra/gpt-6-luna; requer codex-cli >= 0.169.0), mantendo
-    Gemini 4 Hydrogen restrito ao orquestrador/UI do Antigravity. Consulta pipeline-advisor
-    (advise.py --google 0) por papel e cotas, aplica guarda anti-inversão no juiz, modo
-    read-only explícito (-Role gate_judge_auditor ou -ReadOnly) em Claude (--tools Read,Grep,Glob)
-    e Codex (-s read-only), envelopes calibrados (Claude / GPT-6) e failover em rate limit, auth ou model_not_found.
+    Executa workers headless via Codex CLI (gpt-6.1-sol/gpt-6.1-terra/gpt-6-luna; requer
+    codex-cli >= 0.169.0), enquanto Gemini 4 Hydrogen (e Argon medium condicional) operam na
+    UI e nos subagentes do Antigravity (gemini CLI em modo gemini-api-key sem chave).
+    Consulta pipeline-advisor (advise.py --google 0 --json), limita coders Sol a high em auto,
+    aplica guarda anti-inversao no juiz, modo read-only (-s read-only) e handoff explicito
+    para o Antigravity se a cota Codex falhar.
 #>
 param(
     [Parameter(Mandatory = $true, Position = 0)]
     [string]$Task,
 
     [Parameter(Position = 1)]
-    [ValidateSet("auto", "fable", "sonnet", "haiku", "sol", "terra", "luna")]
+    [ValidateSet("auto", "sol", "terra", "luna")]
     [string]$Agent = "auto",
 
     [Parameter(Position = 2)]
@@ -37,8 +37,7 @@ param(
     [string]$Role = "",
 
     [string]$OpenAIQuota = "",
-    [string]$ClaudeQuota = "",
-    [string]$FableUsed = "",
+    [int]$MakerEng = 0,
 
     [switch]$ReadOnly,
     [switch]$RawPrompt,
@@ -68,9 +67,6 @@ function ConvertFrom-AdvisorId {
     param([string]$ModelId)
     $parts = $ModelId -split "-"
     $parsedEffort = $parts[-1]
-    if ($ModelId -like "claude-fable-*") { return @{ Agent = "fable"; Effort = $parsedEffort } }
-    if ($ModelId -like "claude-haiku-*") { return @{ Agent = "haiku"; Effort = $parsedEffort } }
-    if ($ModelId -like "claude-sonnet-*") { return @{ Agent = "sonnet"; Effort = $parsedEffort } }
     if ($ModelId -like "gpt-*-sol-*") { return @{ Agent = "sol"; Effort = $parsedEffort } }
     if ($ModelId -like "gpt-*-terra-*") { return @{ Agent = "terra"; Effort = $parsedEffort } }
     if ($ModelId -like "gpt-*-luna-*") { return @{ Agent = "luna"; Effort = $parsedEffort } }
@@ -80,12 +76,12 @@ function ConvertFrom-AdvisorId {
 function Resolve-FallbackRoute {
     param([string]$TargetRole)
     switch ($TargetRole) {
-        "deep_oracle_reflect"    { return @{ Agent = "fable"; Effort = "high" } }
-        "architect_planner"      { return @{ Agent = "fable"; Effort = "medium" } }
-        "systems_critical_coder" { return @{ Agent = "fable"; Effort = "medium" } }
-        "gate_judge_auditor"     { return @{ Agent = "fable"; Effort = "low" } }
+        "deep_oracle_reflect"    { return @{ Agent = "sol"; Effort = "max" } }
+        "architect_planner"      { return @{ Agent = "sol"; Effort = "xhigh" } }
+        "systems_critical_coder" { return @{ Agent = "sol"; Effort = "xhigh" } }
+        "gate_judge_auditor"     { return @{ Agent = "sol"; Effort = "xhigh" } }
         "memory_compactor"       { return @{ Agent = "sol"; Effort = "medium" } }
-        "bulk_mechanical_worker" { return @{ Agent = "haiku"; Effort = "low" } }
+        "bulk_mechanical_worker" { return @{ Agent = "luna"; Effort = "low" } }
         default                  { return @{ Agent = "sol"; Effort = "high" } }
     }
 }
@@ -98,11 +94,9 @@ function Resolve-AdvisorRoute {
         return Resolve-FallbackRoute -TargetRole $TargetRole
     }
 
-    # Google/Hydrogen fica restrito ao orquestrador/UI do Antigravity; headless usa apenas Claude + Codex.
+    # Gemini atua na UI/subagentes do Antigravity; headless em CLI usa Codex (google=0, Anthropic desabilitado no perfil).
     $cliArgs = @($advisorScript, "--role", $TargetRole, "--google", "0", "--json")
     if ($OpenAIQuota) { $cliArgs += @("--openai", $OpenAIQuota) }
-    if ($ClaudeQuota) { $cliArgs += @("--claude", $ClaudeQuota) }
-    if ($FableUsed)   { $cliArgs += @("--fable-used", $FableUsed) }
 
     $rawJson = & python @cliArgs 2>$null
     if ($LASTEXITCODE -ne 0 -or -not $rawJson) {
@@ -121,18 +115,35 @@ function Resolve-AdvisorRoute {
         return Resolve-FallbackRoute -TargetRole $TargetRole
     }
 
-    # Anti-over-testing / cota OpenAI: limita coder/terminal Sol em auto para no maximo high (auditor preserva xhigh).
+    # Teto Pareto em coders/terminal: limita Sol maker em auto para high (55 Eng, 6.6m), preservando xhigh em critico/juiz.
     $capSolMaker = ($mapped.Agent -eq "sol") -and ($mapped.Effort -in @("xhigh", "max")) -and ($TargetRole -in @("standard_feature_coder", "terminal_automation_agent"))
     if ($capSolMaker) {
         $mapped.Effort = "high"
     }
 
-    # Anti-inversao: nao usar Sol medium (Eng < 57) como juiz se Claude estiver saudavel.
-    $claudeHealthy = (-not $ClaudeQuota) -or ($ClaudeQuota -notin @("red", "empty"))
-    if ($TargetRole -eq "gate_judge_auditor" -and $top.eng -lt 57 -and $claudeHealthy) {
-        $judgeEffort = if ($TaskText -match "(?i)(gpu|shader|wasm|parser|c99|critico|crítico)") { "medium" } else { "low" }
-        Write-Host "[dispatch] Anti-inversao: promovendo auditor ($($top.id), Eng $($top.eng)) para fable ($judgeEffort)." -ForegroundColor Yellow
-        return @{ Agent = "fable"; Effort = $judgeEffort }
+    $solEngMap = @{ "low" = 43; "medium" = 52; "high" = 55; "xhigh" = 57; "max" = 59 }
+    $currentEng = if ($mapped.Agent -eq "sol" -and $solEngMap.ContainsKey($mapped.Effort)) { $solEngMap[$mapped.Effort] } else { [int]$top.eng }
+
+    # Piso de codigo critico: O:25% derruba Sol para medium (Eng 52 < 57); conforme model-routing, entregar para Hydrogen high no Antigravity.
+    if ($TargetRole -eq "systems_critical_coder" -and $currentEng -lt 57) {
+        Write-Error "[dispatch] BLOCK/HANDOFF: cota OpenAI rebaixou '$TargetRole' para $($top.id) (Eng $currentEng < 57). Execute via Gemini 4 Hydrogen (high) no Antigravity (ou force -Agent sol -Effort xhigh)."
+        exit 2
+    }
+
+    # Anti-inversao estrita: juiz precisa de Eng >= max(55, MakerEng); se exceder o teto Codex (59), exige Hydrogen xhigh (60).
+    if ($TargetRole -eq "gate_judge_auditor") {
+        $isCritical = ($TaskText -match "(?i)(gpu|shader|wasm|parser|c99|critico|crítico|oraculo|oráculo)")
+        $minFloor = if ($isCritical) { 57 } else { 55 }
+        $requiredEng = [Math]::Max($minFloor, $MakerEng)
+        if ($requiredEng -gt 59) {
+            Write-Error "[dispatch] Anti-inversao: MakerEng=$requiredEng excede teto Codex (Sol max=59). Audite com Gemini 4 Hydrogen (xhigh, Eng 60) no Antigravity."
+            exit 2
+        }
+        if ($currentEng -lt $requiredEng) {
+            $promotedEffort = if ($requiredEng -le 55) { "high" } elseif ($requiredEng -le 57) { "xhigh" } else { "max" }
+            Write-Host "[dispatch] Anti-inversao: $($top.id) (Eng $currentEng) < requerido ($requiredEng); promovendo para sol ($promotedEffort). Em cota critica OpenAI, audite via Hydrogen no Antigravity." -ForegroundColor Yellow
+            return @{ Agent = "sol"; Effort = $promotedEffort }
+        }
     }
 
     return $mapped
@@ -141,34 +152,6 @@ function Resolve-AdvisorRoute {
 function Test-ReadOnlyMode {
     param([string]$ExplicitRole)
     return [bool]$ReadOnly -or ($ExplicitRole -eq "gate_judge_auditor")
-}
-
-function Get-AuditDiffContext {
-    param([string]$TaskText)
-    if ($TaskText -match "(?m)^diff --git ") { return "" }
-    $st = (& git status --short 2>$null | Out-String).Trim()
-    $df = (& git --no-pager diff HEAD 2>$null | Out-String).Trim()
-    if (-not $st -and -not $df) { return "" }
-    if ($df.Length -gt 40000) {
-        $patchPath = Join-Path ([System.IO.Path]::GetTempPath()) "dispatch_audit_$PID.patch"
-        Set-Content -Path $patchPath -Value $df -Encoding UTF8
-        $df = $df.Substring(0, 40000) + "`n... [diff inline limitado a 40000 chars; diff completo em $patchPath]"
-    }
-    return "`n<pasted_content>`n### git status --short`n$st`n`n### git diff HEAD`n$df`n</pasted_content>"
-}
-
-function Format-ClaudePrompt {
-    param([string]$TaskText, [string]$ExplicitRole, [bool]$IsReadOnly)
-    if ($RawPrompt -or ($TaskText -match "(?i)\A\s*(Done when:|<task>|<context>)")) { return $TaskText }
-    if ($ExplicitRole -eq "gate_judge_auditor") {
-        $diffBlock = Get-AuditDiffContext -TaskText $TaskText
-        return "<context>`n$TaskText`n</context>$diffBlock`nAudite estaticamente o git diff e a evidência literal do portão em 1 único turno read-only, sem editar arquivos nem recompilar.`nAbra a resposta com APPROVE ou BLOCK na primeira linha, seguida da tabela de achados (Severidade | Escopo | Arquivo:Linha | Problema | Correção) e um resumo curto (found / verified / next) legível sem contexto prévio."
-    }
-    if ($IsReadOnly) {
-        return "<context>`n$TaskText`n</context>`nFaça busca e leitura sob demanda apenas no escopo necessário (sem varreduras amplas desnecessárias e sem editar arquivos).`nConclua todos os itens pedidos antes de encerrar e entregue apenas caminhos exatos, símbolos, linhas e fatos verificados."
-    }
-    if (-not $ExplicitRole) { return $TaskText }
-    return "<context>`n$TaskText`n</context>`nAssuma responsabilidade completa apenas dentro do escopo e arquivos solicitados, preservando código adjacente sem overengineering.`nContinue sequencialmente até concluir tudo sem parar por premissas menores; se editar código, rode os testes/portão exigidos antes de reportar conclusão e abra a resposta com um resumo curto e autossuficiente (found / done / verified / next) com saídas literais medidas."
 }
 
 function Format-CodexPrompt {
@@ -185,28 +168,6 @@ function Format-CodexPrompt {
         return "Goal: $TaskText`nConstraints: Act autonomously within requested scope without pausing for minor assumptions; limit testing to direct changes and the required gate (no redundant over-testing); no commit or push.`nDone when: Edits applied, targeted red-green check and required gate pass (exit 0), returning only touched files and measured results."
     }
     return "Goal: $TaskText`nConstraints: Act autonomously within requested scope without overengineering; only run tests/gate if code files were edited.`nDone when: Requested task completed cleanly, returning only touched files and measured results."
-}
-
-function Invoke-ClaudeAgent {
-    param([string]$TargetAgent, [string]$TargetEffort, [string]$TaskText, [string]$ExplicitRole)
-
-    $useReadOnly = Test-ReadOnlyMode -ExplicitRole $ExplicitRole
-    [string[]]$toolArgs = if ($useReadOnly) { @("--tools", "Read,Grep,Glob", "--strict-mcp-config", "--disallowedTools", "Write,Edit,NotebookEdit,Bash,PowerShell") } else { @() }
-    $payload = Format-ClaudePrompt -TaskText $TaskText -ExplicitRole $ExplicitRole -IsReadOnly $useReadOnly
-    $toolLabel = if ($useReadOnly) { "read-only (--tools Read,Grep,Glob --strict-mcp-config)" } else { "read-write" }
-
-    Write-Host "[dispatch] Executando Claude Code CLI (modelo: $TargetAgent, esforço: $TargetEffort, modo: $toolLabel)..." -ForegroundColor Green
-    if ($DryRun) {
-        Write-Host "DRY-RUN: `$payload | claude --model $TargetAgent --effort $TargetEffort -p - --dangerously-skip-permissions $($toolArgs -join ' ')"
-        return @{ ExitCode = 0; Output = "DRY-RUN SUCCESS"; RateLimited = $false; Unavailable = $false; Provider = "Anthropic"; Agent = $TargetAgent }
-    }
-
-    $rawOutput = $payload | claude --model $TargetAgent --effort $TargetEffort -p - --dangerously-skip-permissions @toolArgs 2>&1
-    $exitCode = $LASTEXITCODE
-    $outStr = ($rawOutput | Out-String).Trim()
-    $isRateLimited = ($exitCode -ne 0) -and ($outStr -match "(?i)(5-hour limit|rate limit|quota|overloaded|resets)")
-    $isUnavailable = ($exitCode -ne 0) -and ($outStr -match "(?i)(not logged in|authentication|unauthorized|model.*not found|unsupported)")
-    return @{ ExitCode = $exitCode; Output = $outStr; RateLimited = $isRateLimited; Unavailable = $isUnavailable; Provider = "Anthropic"; Agent = $TargetAgent }
 }
 
 function Invoke-CodexAgent {
@@ -238,48 +199,36 @@ function Invoke-CodexAgent {
     return @{ ExitCode = $exitCode; Output = $outStr; RateLimited = $isRateLimited; Unavailable = $isUnavailable; Provider = "OpenAI"; Agent = $TargetAgent }
 }
 
-function Invoke-Agent {
-    param([string]$TargetAgent, [string]$TargetEffort, [string]$TaskText, [string]$ExplicitRole)
-    if ($TargetAgent -in @("fable", "sonnet", "haiku")) {
-        return Invoke-ClaudeAgent -TargetAgent $TargetAgent -TargetEffort $TargetEffort -TaskText $TaskText -ExplicitRole $ExplicitRole
-    }
-    return Invoke-CodexAgent -TargetAgent $TargetAgent -TargetEffort $TargetEffort -TaskText $TaskText -ExplicitRole $ExplicitRole
-}
-
 $explicitRole = $Role
+$resolvedRole = if ($explicitRole) { $explicitRole } else { Resolve-RoleFromTask -TaskText $Task }
+# Terra (Omni 28-30) e Luna (Omni -18) tem Omni < 35: proibidos em papéis factuais estritos mesmo por selecao explicita.
+$nonStrictRoles = @("standard_feature_coder", "terminal_automation_agent", "bulk_mechanical_worker")
+
 if ($Agent -eq "auto") {
-    $resolvedRole = if ($explicitRole) { $explicitRole } else { Resolve-RoleFromTask -TaskText $Task }
     $route = Resolve-AdvisorRoute -TargetRole $resolvedRole -TaskText $Task
     $Agent = $route.Agent
     if (-not $Effort) { $Effort = $route.Effort }
     Write-Host "[dispatch] Rota '$resolvedRole' -> $Agent ($Effort)" -ForegroundColor Cyan
-} elseif (-not $Effort) {
-    $Effort = "medium"
+} else {
+    if ($Agent -in @("terra", "luna") -and ($resolvedRole -notin $nonStrictRoles)) {
+        Write-Error "[dispatch] Agente '$Agent' (Omni < 35) e proibido no papel estrito '$resolvedRole'. Use 'sol' ou Gemini 4 Hydrogen no Antigravity."
+        exit 2
+    }
+    if (-not $Effort) { $Effort = "medium" }
 }
 
-$res = Invoke-Agent -TargetAgent $Agent -TargetEffort $Effort -TaskText $Task -ExplicitRole $explicitRole
-
-function Get-FailoverEffort {
-    param([string]$FallbackAgent, [string]$RequestedEffort)
-    if ($FallbackAgent -eq "fable" -and $RequestedEffort -in @("xhigh", "max")) { return "high" }
-    if ($FallbackAgent -eq "haiku" -and $RequestedEffort -in @("high", "xhigh", "max")) { return "medium" }
-    return $RequestedEffort
-}
+$res = Invoke-CodexAgent -TargetAgent $Agent -TargetEffort $Effort -TaskText $Task -ExplicitRole $explicitRole
 
 if (($res.RateLimited -or $res.Unavailable) -and -not $NoFallback) {
-    $fallbacks = switch ($res.Agent) {
-        "fable"  { @("sol", "haiku") }
-        "haiku"  { @("fable", "sol") }
-        "sonnet" { @("fable", "sol") }
-        default  { @("fable", "haiku") }
+    $reason = if ($res.RateLimited) { "limite de taxa/cota" } else { "indisponibilidade/modelo" }
+    Write-Warning "[dispatch] Agente $($res.Agent) acusou ${reason}: $($res.Output)"
+    if ($res.Agent -eq "sol" -and ($resolvedRole -in $nonStrictRoles)) {
+        $terraEffort = if ($Effort -in @("xhigh", "max")) { "max" } elseif ($Effort -eq "high") { "high" } else { "medium" }
+        Write-Host "[dispatch] Tentando fallback Codex nao-estrito para terra ($terraEffort)..." -ForegroundColor Yellow
+        $res = Invoke-CodexAgent -TargetAgent "terra" -TargetEffort $terraEffort -TaskText $Task -ExplicitRole $explicitRole
     }
-    foreach ($fb in $fallbacks) {
-        $reason = if ($res.RateLimited) { "limite de taxa/cota" } else { "indisponibilidade/modelo" }
-        $fbEffort = Get-FailoverEffort -FallbackAgent $fb -RequestedEffort $Effort
-        Write-Warning "[dispatch] Agente $($res.Agent) acusou ${reason}: $($res.Output)"
-        Write-Host "[dispatch] Acionando failover automático para $fb ($fbEffort)..." -ForegroundColor Yellow
-        $res = Invoke-Agent -TargetAgent $fb -TargetEffort $fbEffort -TaskText $Task -ExplicitRole $explicitRole
-        if (-not ($res.RateLimited -or $res.Unavailable)) { break }
+    if ($res.RateLimited -or $res.Unavailable) {
+        Write-Warning "[dispatch] HANDOFF -> Antigravity: execute o papel '$resolvedRole' via Gemini 4 Hydrogen (high/xhigh) na UI/subagente."
     }
 }
 

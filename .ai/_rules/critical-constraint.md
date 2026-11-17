@@ -30,5 +30,5 @@ cited_by:
 Tudo o que a ferramenta grava são arquivos de texto no git (`vfx/*.json`, `shaders/*.fs`, `sprites/`). O runtime `vfx.c` é um só, compilado para wasm e para desktop, sem fork de lógica por plataforma (só o cabeçalho GLSL muda). Todo efeito tem `seed` e a simulação roda a fps fixo: a mesma seed deve gerar a mesma tira de PNG.
 </domain_invariant>
 
-## Critério de Bloqueio para o `@checker` (Claude Sonnet 5.5)
+## Critério de Bloqueio para o `@checker`
 Qualquer diff que grave estado fora de arquivos de texto, bifurque a lógica do runtime por plataforma ou use aleatoriedade sem seed deve ser rejeitado com `BLOCK (HIGH)`, mesmo que os testes passem.
