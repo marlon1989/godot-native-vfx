@@ -110,9 +110,17 @@ function emissao3d(camada, sec) {
     }), ...vetor3d(camada, "emission.extents", [1, 1, 1], POSITIVO_3D));
 }
 
+function atalhosDirecao3d(camada) {
+  var caixa = elemento("div", "atalhos-dir");
+  [["+X", [1, 0, 0]], ["-X", [-1, 0, 0]], ["+Y", [0, 1, 0]], ["-Y", [0, -1, 0]], ["+Z", [0, 0, 1]], ["-Z", [0, 0, -1]]]
+    .forEach(function (par) { caixa.append(botaoDo(par[0], function () { gravarCampo3d(camada, "direction", par[1].slice()); })); });
+  return campo("direção rápida", caixa);
+}
+
 function campos3d(_i, camada, sec) {
   if (camada.type === "particles3d") {
     sec.append(caixa3d(camada, "one_shot"),
+      atalhosDirecao3d(camada),
       ...vetor3d(camada, "direction", [1, 0, 0], NUMERO_3D),
       ...vetor3d(camada, "gravity", [0, -9.8, 0], NUMERO_3D));
     emissao3d(camada, sec);

@@ -56,8 +56,11 @@ test("fundo e alvo enviam os três índices selecionados ao runtime", () => {
 
 test("captura bem-sucedida revoga a URL anterior e publica a fatia PNG exata", async () => {
   const h = harness();
+  const painel = h.ctx.document.getElementById("painel");
+  painel.scrollTop = 420;
   h.ctx.document.getElementById("tira").src = "blob:anterior";
   h.elements.capturar.onclick();
+  assert.equal(painel.scrollTop, 0);
   assert.deepEqual(h.calls.slice(-2).map((call) => call.name), ["vfx_capture_strip", "vfx_strip_png"]);
   assert.deepEqual([...h.calls.at(-2).values], [12, 1]);
   assert.deepEqual(h.revoked, ["blob:anterior"]);

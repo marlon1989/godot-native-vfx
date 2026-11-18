@@ -274,3 +274,11 @@ test("particles 2D alterna blend pela UI", async () => {
   await mudar(ctx, "blend", "alpha");
   assert.equal(validar(ctx).blend, "alpha");
 });
+
+test("particles3d aplica atalho cardinal de direção em um clique", async () => {
+  const ctx = await editor("particles3d");
+  const btnMaisY = secao(ctx).querySelectorAll("button").find((b) => b.textContent === "+Y");
+  btnMaisY.onclick();
+  await ctx.filaDeEdicoes;
+  assert.deepEqual(validar(ctx).direction, [0, 1, 0]);
+});

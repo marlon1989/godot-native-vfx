@@ -486,4 +486,6 @@ document.getElementById("capturar").onclick = function () {
   var img = document.getElementById("tira");
   limparTira();
   img.src = URL.createObjectURL(new Blob([Module.HEAPU8.slice(ptr, ptr + n)], { type: "image/png" }));
+  var painel = document.getElementById("painel");
+  if (painel) painel.scrollTop = 0;
 };
