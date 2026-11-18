@@ -6,9 +6,11 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, blindagem Web/WASM e inspetor completo 2D `(x,y)`/`blend` + 3D/HDR PASS.
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e servidor Python stdlib.
-- **Repositório:** HEAD `d664493` em `master` [measured, git].
+- **Repositório:** HEAD `5851cd3` em `master` [measured, git].
 
 ## 2. Marcos e decisões consolidadas
+
+- [x] Fatiamento 500L (`fatiamento-500l-v020`) — extração de `vfx_json_trail.c`/`test_vfx_json_trail.c`, `vfx_json_curve.c`, `godot_shader.js`, `painel_uniforms.js` e `app_entrada.js` (todos `<= 412L`, `99/99` desktop, `2/2` web, `0` violações) — `5851cd3` — `.ai/tasks/fatiamento-500l-lotes-1-3.md`.
 
 - [x] QA Edge + Lotes 1–3 (`qa-edge-ui-e-paridade-editor-v020`) — `#erro`/`#tira`/foco, faixas min/max, `painel3d.js`, `(x, y)`/`blend` 2D, blindagem GLFW/Tab/polimentos e `vfx/fogos_artificio.json` — `84a32c7`..`d664493` — `.ai/sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md`.
 - [x] Auditoria pós-Lote 4 (`auditoria-oraculo-demo-v020`) — `VFX_Sparks`, `AoE01` (`33/33`), triagem `Impact`/`Muzzle` e gotchas — `c9a8e69` — `.ai/sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md`.
