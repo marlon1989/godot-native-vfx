@@ -15,3 +15,7 @@
 - Lote 3 de `paridade-trail3d-hdr-v020` concluído em `68d6cfe` em 2026-11-18. [Compact do Lote 3](2026-11-18-03-compact-lote3-trail3d-hdr.md)
 - Lote 2 de `paridade-projectile-beaminside-v020` concluído em `c5fbe1c` em 2026-11-18. [Compact do Lote 2](2026-11-18-02-compact-lote2-beaminside.md)
 - Lote 1 de `paridade-shockwave-randomness-v020` concluído em `a2a781b` em 2026-11-18. [Compact do Lote 1](2026-11-18-01-compact-lote1-shockwave-randomness.md)
+- DT-1–DT-4 concluídas em `fd1c93a` em 2026-11-17. [Compact Dívidas Técnicas](2026-11-17-04-compact-dividas-tecnicas.md)
+- `R-H3-02` (`ad34a6d`), esteira `67e6dc9` e calibração AA (`1dcecde`) em 2026-11-17. [Compact Lote 3 e AA](2026-11-17-03-compact-lote3-e-calibracao-62.md)
+- `C-H1-03` (`05800ee`) e `R-H1-04` (`2a5d1fb`) em 2026-11-17. [Compact v0.2.0 HDR](2026-11-17-02-compact-v020-hdr-c-h1-03-r-h1-04.md)
+- Esteira Codex+Gemini (`f9215a6`) e dispatch (`073f9dc`) em 2026-11-17. [Compact Esteira](2026-11-17-01-compact-esteira-codex-gemini.md)

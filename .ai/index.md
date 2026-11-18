@@ -41,14 +41,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md`](sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md) — **L0:** QA Edge, blindagem GLFW/DOM (`07f1cb4`), Lotes 1–3 (`84a32c7`..`29e3e54`), `fogos_artificio` e polimentos (`4bdd679`).
 - [`sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md`](sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md) — **L0:** Oráculo 24 seeds (`VFX_Sparks`, `AoE01`), triagem `Impact`/`Muzzle` e gotchas em `c9a8e69`.
 - [`sessions/2026-11-18-04-compact-lote4-trail3d-priority.md`](sessions/2026-11-18-04-compact-lote4-trail3d-priority.md) — **L0:** Lote 4 `a232bc5`, ordem por `priority` para `trail3d` e `particles3d`. Oráculo de 24 seeds.
-- [`sessions/2026-11-18-03-compact-lote3-trail3d-hdr.md`](sessions/2026-11-18-03-compact-lote3-trail3d-hdr.md) — **L0:** Lote 3 `68d6cfe`, `color_ramp` linear HDR em `trail3d`.
-- [`sessions/2026-11-18-02-compact-lote2-beaminside.md`](sessions/2026-11-18-02-compact-lote2-beaminside.md) — **L0:** Lote 2 `c5fbe1c`, `BeamInside` sem gravidade. Paridade de `AoE02` em 24 seeds.
-- [`sessions/2026-11-18-01-compact-lote1-shockwave-randomness.md`](sessions/2026-11-18-01-compact-lote1-shockwave-randomness.md) — **L0:** Lote 1 `a2a781b`, randomness determinístico em `ShockwaveRings`.
-- [`sessions/2026-11-17-04-compact-dividas-tecnicas.md`](sessions/2026-11-17-04-compact-dividas-tecnicas.md) — **L0:** DT-1–DT-4 em `fd1c93a`.
-- [`sessions/2026-11-17-03-compact-lote3-e-calibracao-62.md`](sessions/2026-11-17-03-compact-lote3-e-calibracao-62.md) — **L0:** `ad34a6d` (`R-H3-02`), esteira `67e6dc9` e AA `1dcecde`.
-- [`sessions/2026-11-17-02-compact-v020-hdr-c-h1-03-r-h1-04.md`](sessions/2026-11-17-02-compact-v020-hdr-c-h1-03-r-h1-04.md) — **L0:** `05800ee` (`C-H1-03`), `2a5d1fb` (`R-H1-04`).
-- [`sessions/2026-11-17-01-compact-esteira-codex-gemini.md`](sessions/2026-11-17-01-compact-esteira-codex-gemini.md) — **L0:** Codex+Gemini `f9215a6` e dispatch `073f9dc`.
-- **Histórico:** [Arquivo de sessões](sessions/README.md) e [decisões](concepts/historico-e-decisoes.md).
+- **Histórico completo (`2026-11-17`..`2026-11-18`):** [Arquivo de sessões](sessions/README.md) e [decisões](concepts/historico-e-decisoes.md).
 
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância e teto de SE pré-fixados. (`evidence_count: 15`)
