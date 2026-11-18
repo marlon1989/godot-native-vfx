@@ -26,21 +26,14 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/falso-positivo-sem-mutante-morto.md`](.ai/gotchas/falso-positivo-sem-mutante-morto.md) — **L0:** Testes que passam de primeira sem mutante morto isolado são falsos positivos; exigir mutante. (`evidence_count: 9`)
 - [`gotchas/sincronia-multi-camada-listas-manuais.md`](.ai/gotchas/sincronia-multi-camada-listas-manuais.md) — **L0:** Tipo de camada novo fica fora de CSS, `SCHEMA`, `TYPES` e JS; o teste deriva a lista de `src/vfx_json.c`. (`evidence_count: 2`)
 - [`gotchas/escrita-apos-await-sem-guarda-de-geracao.md`](.ai/gotchas/escrita-apos-await-sem-guarda-de-geracao.md) — **L0:** escrita de estado depois de await precisa reconferir a geração; cada linha é um ponto de corrida. (`evidence_count: 4`)
-- [`gotchas/preview-reuses-stale-server.md`](.ai/gotchas/preview-reuses-stale-server.md) — **L0:** preview_start reaproveita servidor antigo; após mudar serve.py, preview_stop + preview_start. (`evidence_count: 1`)
-- [`gotchas/bash-heredoc-corrompe-escapes.md`](.ai/gotchas/bash-heredoc-corrompe-escapes.md) — **L0:** Bash tool perde `\n`, `\0` e `\\` em heredoc; editar com Edit/Write. (`evidence_count: 1`)
-- [`gotchas/edit-write-cortam-espaco-final.md`](.ai/gotchas/edit-write-cortam-espaco-final.md) — **L0:** Edit/Write aparam espaço no fim da linha; mutante de espaço sobrando usa `printf` com append e confere os bytes. (`evidence_count: 1`)
-- [`gotchas/graphify-nao-modela-variaveis.md`](.ai/gotchas/graphify-nao-modela-variaveis.md) — **L0:** graphify acha funções, não variáveis nem campos de estado; costura de estado se confirma lendo o arquivo. (`evidence_count: 2`)
 - [`gotchas/load-json-mantem-frame.md`](.ai/gotchas/load-json-mantem-frame.md) — **L0:** vfx_load_json não volta ao frame 0; testes de GPU dependentes do tempo chamam vfx_seek(0) depois do load. (`evidence_count: 3`)
-- [`gotchas/restauro-mutante-copy-item-mtime.md`](.ai/gotchas/restauro-mutante-copy-item-mtime.md) — **L0:** Copy-Item mantém a data antiga do backup; o build pula a recompilação. Depois de restaurar `src/`, `touch` antes do teste. (`evidence_count: 1`)
-- [`gotchas/seed-identica-irmao-godot-oraculo.md`](.ai/gotchas/seed-identica-irmao-godot-oraculo.md) — **L0:** Mesma seed fixa em irmãos `GPUParticles3D` no Godot faz emissores idênticos colidirem pixel a pixel; variar por filho. (`evidence_count: 1`)
-- [`gotchas/ablacao-remover-layers-desloca-seed.md`](.ai/gotchas/ablacao-remover-layers-desloca-seed.md) — **L0:** Deletar itens de `layers[]` em ablações desloca o índice de `vfx_layer_seed`; neutralizar mantendo posições. (`evidence_count: 1`)
 - [`gotchas/emscripten-glfw-window-keydown-ui.md`](.ai/gotchas/emscripten-glfw-window-keydown-ui.md) — **L0:** GLFW.onKeydown no Emscripten bloqueia Tab/Backspace em inputs e vaza `t`; filtrar capture listeners fora do canvas. (`evidence_count: 1`)
 - [`gotchas/remontagem-painel-blur-no-tab-e-clique.md`](.ai/gotchas/remontagem-painel-blur-no-tab-e-clique.md) — **L0:** remontarPainel na microtask do blur/change engole Tab e cliques em summary; adiar enquanto cliqueAtivo/tabAtivo. (`evidence_count: 1`)
+- **Catálogo completo (`13` armadilhas — oráculo, seed, tooling):** [Catálogo de armadilhas](.ai/gotchas/README.md).
 
 ## Sessões (`sessions/`)
 - [`sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md`](sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md) — **L0:** QA Edge, blindagem GLFW/DOM (`07f1cb4`), Lotes 1–3 (`84a32c7`..`29e3e54`), `fogos_artificio` e polimentos (`4bdd679`).
 - [`sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md`](sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md) — **L0:** Oráculo 24 seeds (`VFX_Sparks`, `AoE01`), triagem `Impact`/`Muzzle` e gotchas em `c9a8e69`.
-- [`sessions/2026-11-18-04-compact-lote4-trail3d-priority.md`](sessions/2026-11-18-04-compact-lote4-trail3d-priority.md) — **L0:** Lote 4 `a232bc5`, ordem por `priority` para `trail3d` e `particles3d`. Oráculo de 24 seeds.
 - **Histórico completo (`2026-11-17`..`2026-11-18`):** [Arquivo de sessões](sessions/README.md) e [decisões](concepts/historico-e-decisoes.md).
 
 ## Procedimentos (`procedures/`)
