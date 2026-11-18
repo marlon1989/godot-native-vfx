@@ -6,11 +6,11 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, blindagem Web/WASM e parâmetros 3D no painel PASS.
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e servidor Python stdlib.
-- **Portão:** [measured, fornecido] DT-2 + DT-3: desktop `94/94 PASS` (`296.40s`), web `2/2 PASS` (`2.48s`). DT-4: `check_rules` 0 violações e `test_git_check` 2 OK (`0.674s`).
-- **Repositório:** HEAD `fd1c93a` em `master` [measured, git].
+- **Repositório:** HEAD `a2a781b` em `master` [measured, git].
 
 ## 2. Marcos e decisões consolidadas
 
+- [x] Lote 1 (`paridade-shockwave-randomness-v020`) — randomness determinístico por ciclo e slot em particles3d — `a2a781b` — detalhes em `.ai/sessions/2026-11-18-01-compact-lote1-shockwave-randomness.md`.
 - **Dívidas técnicas DT-1–DT-4:** cobertura dos sete shaders internos, unidades 3D e contratos do painel/timeline, liberação de recursos da sonda WebGL2 e atualização das pendências documentadas. Evidências em `.ai/sessions/2026-11-17-04-compact-dividas-tecnicas.md`.
 - **v0.2.0 Lote 1 — C-H1-03 (`05800ee`):** [measured, fornecido] BLEND_ALPHA sobre +Inf medido em desktop/WebGL2; frente opaca preservada, sem NaN; `src/` intocado. Mutante isolado morto; checker APPROVE. Detalhes e ressalva SwiftShader no snapshot dos Lotes 1 e 2.
 - **v0.2.0 Lote 2 — R-H1-04 (`2a5d1fb`):** [measured, fornecido] trail3d mantém bytes sRGB no vértice e converte color_ramp em float highp no shader linear; `VFX_INTERNAL_SLOTS=7`. RED e mutante isolado falharam; checker APPROVE.
