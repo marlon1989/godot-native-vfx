@@ -1,31 +1,30 @@
 ---
-workstream_id: auditoria-oraculo-demo-v020
+workstream_id: qa-edge-ui-e-paridade-editor-v020
 active_lote: null
 terminal_state: completed
-from_agent: compact (Antigravity)
+from_agent: compact (Gemini)
 to_agent: coordinator
 updated_at: 2026-11-18
 claim_policy: offer_not_claim
-last_commit: c9a8e69
+last_commit: 4bdd679
 ---
 
 # Bastão da Sessão (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="auditoria-oraculo-demo-v020" active_lote="null" terminal_state="completed" target_agent="coordinator">
-Histórico em `.ai/sessions/README.md`.
+<handoff_baton workstream="qa-edge-ui-e-paridade-editor-v020" active_lote="null" terminal_state="completed" target_agent="coordinator">
+Histórico em `.ai/sessions/README.md`. Portão `4bdd679`: `97/97` desktop, `2/2` web, `0` violações.
 </handoff_baton>
 
 ## Marcos e lotes fechados
 
-- [x] Auditoria Oráculo (`VFX_Sparks`, `AoE01`, `Impact`/`Muzzle`) e 2 gotchas — `895e7d2`..`c9a8e69` — detalhes em `.ai/sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md`.
-- [x] Lote 4 — `trail3d` e `particles3d` ordenados juntos por `priority` — `a232bc5` — detalhes em `.ai/sessions/2026-11-18-04-compact-lote4-trail3d-priority.md`.
-- [x] Lote 3 — `color_ramp` linear HDR em `trail3d` — `68d6cfe` — detalhes em `.ai/sessions/2026-11-18-03-compact-lote3-trail3d-hdr.md`.
-- [x] Lote 2 — gravidade zero em `BeamInside` sem `process_material` — `c5fbe1c` — detalhes em `.ai/sessions/2026-11-18-02-compact-lote2-beaminside.md`.
-- [x] Lote 1 — randomness determinístico por ciclo e slot em particles3d — `a2a781b` — detalhes em `.ai/sessions/2026-11-18-01-compact-lote1-shockwave-randomness.md`.
+- [x] Polimentos UX pós-`fogos_artificio` — painel `380px`/`145px`, scroll `#tira`, atalhos direção `+X/-X/+Y/-Y/+Z/-Z` — `4bdd679` — detalhes em `.ai/sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md`.
+- [x] Lote 3 — `painel3d.js`, rampa HDR em `gradiente.js`, `/sprites` recursivo, `(x, y)` em 2D e `blend` em `particles` — `29e3e54` — detalhes em `.ai/sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md`.
+- [x] Blindagem Edge real + Lotes 1 e 2 — `isolarTeclasDoCanvas`, adiamento em `Tab`/clique, `#erro`, `#tira`, `faixa.js`, histórico e duplicação — `84a32c7`..`07f1cb4` — detalhes em `.ai/sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md`.
+- [x] Auditoria Oráculo (`auditoria-oraculo-demo-v020`) e Lotes 1–4 `paridade-v020` — `a2a781b`..`c9a8e69` — detalhes em `.ai/sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md`.
 
 <verbatim_residue>
-- `a232bc5`
-- `c9a8e69`
+- `29e3e54` feat(vfx,web): inspetor 3D completo, rampas HDR, posicao (x,y) e blend 2D (Lote 3)
+- `4bdd679` fix(web): alargar painel 3D, rolar para #tira e adicionar atalhos de direcao
 - `cmake --workflow --preset desktop && cmake --workflow --preset web`
 - `python tools/check_rules.py` e `python tests/test_git_check.py`
 </verbatim_residue>

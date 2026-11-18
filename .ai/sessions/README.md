@@ -6,6 +6,8 @@
 
 ## Sessões recentes
 
+- QA Edge, blindagem DOM/GLFW (`07f1cb4`), Lotes 1–3 do inspetor 3D/2D + `(x, y)`/`blend` (`84a32c7`..`29e3e54`), reconstrução de `fogos_artificio` e polimentos UX (`4bdd679`) em 2026-11-18. [Compact QA Edge e Lotes 1–3](2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md)
+
 - Auditoria 24 seeds (`VFX_Sparks`, `AoE01`), triagem `Impact`/`Muzzle` e 2 gotchas de seed concluídos em `c9a8e69` em 2026-11-18. [Compact Auditoria Oráculo](2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md)
 
 - Lote 4 de `paridade-trail3d-priority-v020` concluído em `a232bc5` em 2026-11-18. [Compact do Lote 4](2026-11-18-04-compact-lote4-trail3d-priority.md)

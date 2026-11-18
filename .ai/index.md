@@ -34,8 +34,11 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/restauro-mutante-copy-item-mtime.md`](.ai/gotchas/restauro-mutante-copy-item-mtime.md) — **L0:** Copy-Item mantém a data antiga do backup; o build pula a recompilação. Depois de restaurar `src/`, `touch` antes do teste. (`evidence_count: 1`)
 - [`gotchas/seed-identica-irmao-godot-oraculo.md`](.ai/gotchas/seed-identica-irmao-godot-oraculo.md) — **L0:** Mesma seed fixa em irmãos `GPUParticles3D` no Godot faz emissores idênticos colidirem pixel a pixel; variar por filho. (`evidence_count: 1`)
 - [`gotchas/ablacao-remover-layers-desloca-seed.md`](.ai/gotchas/ablacao-remover-layers-desloca-seed.md) — **L0:** Deletar itens de `layers[]` em ablações desloca o índice de `vfx_layer_seed`; neutralizar mantendo posições. (`evidence_count: 1`)
+- [`gotchas/emscripten-glfw-window-keydown-ui.md`](.ai/gotchas/emscripten-glfw-window-keydown-ui.md) — **L0:** GLFW.onKeydown no Emscripten bloqueia Tab/Backspace em inputs e vaza `t`; filtrar capture listeners fora do canvas. (`evidence_count: 1`)
+- [`gotchas/remontagem-painel-blur-no-tab-e-clique.md`](.ai/gotchas/remontagem-painel-blur-no-tab-e-clique.md) — **L0:** remontarPainel na microtask do blur/change engole Tab e cliques em summary; adiar enquanto cliqueAtivo/tabAtivo. (`evidence_count: 1`)
 
 ## Sessões (`sessions/`)
+- [`sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md`](sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md) — **L0:** QA Edge, blindagem GLFW/DOM (`07f1cb4`), Lotes 1–3 (`84a32c7`..`29e3e54`), `fogos_artificio` e polimentos (`4bdd679`).
 - [`sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md`](sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md) — **L0:** Oráculo 24 seeds (`VFX_Sparks`, `AoE01`), triagem `Impact`/`Muzzle` e gotchas em `c9a8e69`.
 - [`sessions/2026-11-18-04-compact-lote4-trail3d-priority.md`](sessions/2026-11-18-04-compact-lote4-trail3d-priority.md) — **L0:** Lote 4 `a232bc5`, ordem por `priority` para `trail3d` e `particles3d`. Oráculo de 24 seeds.
 - [`sessions/2026-11-18-03-compact-lote3-trail3d-hdr.md`](sessions/2026-11-18-03-compact-lote3-trail3d-hdr.md) — **L0:** Lote 3 `68d6cfe`, `color_ramp` linear HDR em `trail3d`.
