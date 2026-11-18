@@ -6,10 +6,11 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, blindagem Web/WASM e parâmetros 3D no painel PASS.
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e servidor Python stdlib.
-- **Repositório:** HEAD `a232bc5` em `master` [measured, git].
+- **Repositório:** HEAD `c9a8e69` em `master` [measured, git].
 
 ## 2. Marcos e decisões consolidadas
 
+- [x] Auditoria pós-Lote 4 (`auditoria-oraculo-demo-v020`) — `VFX_Sparks` (`ALL` 0 falhas), `AoE01` (`33/33`), triagem `Impact`/`Muzzle` e 2 gotchas de seed — `c9a8e69` — `.ai/sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md`.
 - [x] Lote 4 (`paridade-trail3d-priority-v020`) — `trail3d` e `particles3d` ordenados juntos por `priority` — `a232bc5` — detalhes em `.ai/sessions/2026-11-18-04-compact-lote4-trail3d-priority.md`.
 - **Roteamento AA:** Sol `high` para rotina e `/compact`, Astra para crítico, juiz e oráculo. Regras em `CLAUDE.md` e `.ai/_rules/model-routing.md`.
 

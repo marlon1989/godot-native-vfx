@@ -6,6 +6,8 @@
 
 ## Sessões recentes
 
+- Auditoria 24 seeds (`VFX_Sparks`, `AoE01`), triagem `Impact`/`Muzzle` e 2 gotchas de seed concluídos em `c9a8e69` em 2026-11-18. [Compact Auditoria Oráculo](2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md)
+
 - Lote 4 de `paridade-trail3d-priority-v020` concluído em `a232bc5` em 2026-11-18. [Compact do Lote 4](2026-11-18-04-compact-lote4-trail3d-priority.md)
 
 - Lote 3 de `paridade-trail3d-hdr-v020` concluído em `68d6cfe` em 2026-11-18. [Compact do Lote 3](2026-11-18-03-compact-lote3-trail3d-hdr.md)

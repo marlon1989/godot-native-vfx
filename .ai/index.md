@@ -36,6 +36,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/ablacao-remover-layers-desloca-seed.md`](.ai/gotchas/ablacao-remover-layers-desloca-seed.md) — **L0:** Deletar itens de `layers[]` em ablações desloca o índice de `vfx_layer_seed`; neutralizar mantendo posições. (`evidence_count: 1`)
 
 ## Sessões (`sessions/`)
+- [`sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md`](sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md) — **L0:** Oráculo 24 seeds (`VFX_Sparks`, `AoE01`), triagem `Impact`/`Muzzle` e gotchas em `c9a8e69`.
 - [`sessions/2026-11-18-04-compact-lote4-trail3d-priority.md`](sessions/2026-11-18-04-compact-lote4-trail3d-priority.md) — **L0:** Lote 4 `a232bc5`, ordem por `priority` para `trail3d` e `particles3d`. Oráculo de 24 seeds.
 - [`sessions/2026-11-18-03-compact-lote3-trail3d-hdr.md`](sessions/2026-11-18-03-compact-lote3-trail3d-hdr.md) — **L0:** Lote 3 `68d6cfe`, `color_ramp` linear HDR em `trail3d`.
 - [`sessions/2026-11-18-02-compact-lote2-beaminside.md`](sessions/2026-11-18-02-compact-lote2-beaminside.md) — **L0:** Lote 2 `c5fbe1c`, `BeamInside` sem gravidade. Paridade de `AoE02` em 24 seeds.
