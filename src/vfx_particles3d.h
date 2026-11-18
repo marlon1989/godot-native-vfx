@@ -6,6 +6,7 @@
 /* Partícula 3D viva (Fase 6C): posição e velocidade no mundo; idade e vida em frames. Os campos de aparência
  * (size, rgba, angle) são recalculados a cada passo, na idade atual. */
 typedef struct {
+    int slot;                   /* índice de emissão no ciclo; o próximo nascimento neste índice substitui o anterior */
     float pos[3], vel[3];
     float age, life;
     float base;                 /* escala sorteada, antes da curva */

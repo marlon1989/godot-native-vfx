@@ -1,14 +1,19 @@
 /* Simulação das camadas particles3d (Fase 6C/6E) em CPU: passo de 1/60 s, RNG da camada, pool estático.
  * Modelo simplificado do ParticleProcessMaterial do Godot 4.4; as simplificações estão em PLANO_VFX.md.
- * A origem do emissor anda com a velocidade da raiz (vfx_p3d_origin). shortcut: randomness é lido e guardado, mas não
- * muda a emissão (ela não é embaralhada). */
+ * A origem do emissor anda com a velocidade da raiz (vfx_p3d_origin). */
 #include <math.h>
+#include <stdint.h>
 #include "vfx_particles.h"
 #include "vfx_particles3d.h"
 
 #define DT (1.0f / 60.0f)
 #define DEG (3.14159265f / 180.0f)
 #define TAU 6.28318530f
+
+typedef struct {
+    float org[3];
+    float birth_age[VFX_MAX_PARTICLES]; /* idade fracionária no nascimento, ou -1 se o índice não reinicia */
+} EmissionFrame;
 
 /* Sorteio uniforme em [0, 1) e em [lo, hi). Cada chamada consome um valor do RNG da camada. */
 static float uni(VfxSim3d *s) { return (float)(vfx_rng_next(&s->rng) >> 8) / 16777216.0f; }
@@ -36,10 +41,25 @@ static void mat3(const float *m, const float *v, float *out)
     for (int i = 0; i < 3; i++) out[i] = m[3 * i] * v[0] + m[3 * i + 1] * v[1] + m[3 * i + 2] * v[2];
 }
 
-/* Instante (em quadros, fracionário) do ciclo em que a partícula i é emitida: i/amount · life · (1 − explosiveness). */
-static float instant(const VfxParticles3d *c, int i)
+/* Hash de fase do shader de GPUParticles3D do Godot 4.7.2, com aritmética módulo 2^32. */
+static float phase_random(uint32_t x)
 {
-    return (float)i * (float)c->life * (1.0f - c->explosiveness) / (float)c->amount;
+    x = ((x >> 16) ^ x) * 0x45d9f3bu;
+    x = ((x >> 16) ^ x) * 0x45d9f3bu;
+    return (((x >> 16) ^ x) & 0xffffu) / 65536.0f;
+}
+
+/* O shader escolhe o ciclo pela fase de i antes de comprimir a emissão por explosiveness.
+ * O quadro inteiro inclui o nascimento em sua borda direita (ceil em birth_age). */
+static float instant(const VfxParticles3d *c, int i, int elapsed)
+{
+    float slot = (float)i;
+    if (c->randomness > 0.0f && c->explosiveness < 1.0f) {
+        uint32_t cycle = (uint32_t)(elapsed / c->life);
+        if (i * c->life > (elapsed % c->life) * c->amount) cycle--;
+        slot += c->randomness * phase_random(cycle * (uint32_t)c->amount + (uint32_t)i);
+    }
+    return slot * (float)c->life * (1.0f - c->explosiveness) / (float)c->amount;
 }
 
 /* Ponto de emissão no espaço da camada. Sempre três sorteios, qualquer que seja a forma. */
@@ -176,16 +196,17 @@ static void align_axes(VfxP3d *q, const float *m)
     }
 }
 
-static void spawn(VfxSim3d *s, const VfxParticles3d *c, const float *org, float age)
+static void spawn(VfxSim3d *s, const VfxParticles3d *c, const EmissionFrame *frame, int slot)
 {
     VfxP3d *q;
     if (s->count >= VFX_MAX_PARTICLES) return; /* pool cheio: a partícula extra não nasce */
     q = &s->p[s->count++];
-    spawn_pose(s, c, q, org);
+    q->slot = slot;
+    spawn_pose(s, c, q, frame->org);
     spawn_look(s, c, q);
     if (c->align_y) align_axes(q, c->transform);
-    q->age = age; /* idade fracionária do Godot; a vida sorteada pode já ter acabado: então não fica no pool */
-    if (age >= q->life) s->count--;
+    q->age = frame->birth_age[slot];
+    if (q->age >= q->life) s->count--;
     else look(q, c);
 }
 
@@ -276,32 +297,27 @@ static void step_one(VfxP3d *q, const VfxEffect *e, const VfxLayer *l, const flo
 }
 
 /* Envelhece e move as vivas; compacta pela ordem, então a ordem de nascimento se mantém. */
-static void advance(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, const float *org)
+static void advance(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, const EmissionFrame *frame)
 {
     int n = 0;
     for (int i = 0; i < s->count; i++) {
         VfxP3d q = s->p[i];
         q.age += 1.0f;
-        if (q.age >= q.life) continue;
-        step_one(&q, e, l, org);
+        if (q.age >= q.life || frame->birth_age[q.slot] >= 0.0f) continue;
+        step_one(&q, e, l, frame->org);
         s->p[n++] = q;
     }
     s->count = n;
 }
 
-/* Nascimentos do quadro `elapsed`: a partícula i de cada ciclo k aparece em ceil(t_i) + k·life com idade ceil(t_i) − t_i;
- * one_shot só no ciclo 0 e sem a de 0 < t_i no último quadro do ciclo (t_i >= life − 1): regra
- * inferida de medição contra o Godot 4.7.2 (mecanismo não lido no fonte). */
-static void emit(VfxSim3d *s, const VfxParticles3d *c, int elapsed, const float *org)
+/* O índice i nasce em ceil(t) com a idade residual. Em one_shot, a janela de virada já encerrou a emissão. */
+static float birth_age(const VfxParticles3d *c, int i, int elapsed)
 {
-    for (int i = 0; i < c->amount; i++) {
-        float t = instant(c, i);
-        int b = (int)ceilf(t);
-        if (elapsed < b || (elapsed - b) % c->life != 0) continue;
-        /* a de t = 0 nasce no primeiro quadro, fora da janela de virada do ciclo */
-        if (c->one_shot && (elapsed != b || (t > 0.0f && t >= (float)c->life - 1.0f))) continue;
-        spawn(s, c, org, (float)b - t);
-    }
+    float t = instant(c, i, elapsed);
+    int b = (int)ceilf(t);
+    if (elapsed < b || (elapsed - b) % c->life != 0) return -1.0f;
+    if (c->one_shot && (elapsed != b || (t > 0.0f && t >= (float)c->life - 1.0f))) return -1.0f;
+    return (float)b - t;
 }
 
 void vfx_p3d_reset(VfxSim3d *s, unsigned int effect_seed, int layer)
@@ -326,8 +342,10 @@ void vfx_p3d_step(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame)
 {
     const VfxParticles3d *c = &l->as.particles3d;
     int elapsed = frame - l->start;
-    float org[3];
-    vfx_p3d_origin(c->transform, vfx_layer_velocity(e, l), frame, org);
-    if (elapsed > 0) advance(s, e, l, org);
-    emit(s, c, elapsed, org);
+    EmissionFrame emission_frame;
+    vfx_p3d_origin(c->transform, vfx_layer_velocity(e, l), frame, emission_frame.org);
+    for (int i = 0; i < c->amount; i++) emission_frame.birth_age[i] = birth_age(c, i, elapsed);
+    if (elapsed > 0) advance(s, e, l, &emission_frame);
+    for (int i = 0; i < c->amount; i++)
+        if (emission_frame.birth_age[i] >= 0.0f) spawn(s, c, &emission_frame, i);
 }

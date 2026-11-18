@@ -342,6 +342,26 @@ static void test_explosiveness_meio(void)
     check(sim0()->p[2].age == 5.0f && sim0()->p[3].age == 0.0f, "explosiveness 0.5: idades 5 e 0");
 }
 
+/* A sonda de GPUParticles3D no Godot 4.7.2 mediu estes instantes dentro dos dois primeiros ciclos. */
+static void test_randomness_emissao(void)
+{
+    const float instantes[2][5] = {{0, 3.95983f, 7.80591f, 9.90007f, 13.11816f},
+                                   {0.22411f, 3.22684f, 7.20253f, 10.72487f, 12.30509f}};
+    if (!load(100007, "", "{\"type\":\"particles3d\",\"amount\":5,\"life\":30,\"explosiveness\":0.5,\"randomness\":0.7}"))
+        return;
+    vfx_seek(12);
+    check(sim0()->count == 4, "randomness: o quinto anel ainda nao nasceu no quadro 12");
+    vfx_seek(43);
+    check(sim0()->count == 5, "randomness: o quinto anel reinicia no quadro 43");
+    for (int ciclo = 0; ciclo < 2; ciclo++) {
+        vfx_seek(30 * ciclo + 15);
+        int confere = sim0()->count == 5;
+        for (int i = 0; confere && i < 5; i++)
+            confere = near(sim0()->p[i].age, 15 - instantes[ciclo][i], TOL) && sim0()->p[i].life == 30;
+        check(confere, ciclo ? "randomness: idades do Godot no quadro 45" : "randomness: idades do Godot no quadro 15");
+    }
+}
+
 /* A gravidade é do mundo: com a base girada 90° em z, a queda continua em -y (vel.y = -1 no quadro 6) e x fica 0. */
 static void test_gravidade_com_transform(void)
 {
@@ -428,6 +448,7 @@ int main(void)
     test_life_random();
     test_curvas_radial_damping();
     test_explosiveness_meio();
+    test_randomness_emissao();
     test_gravidade_com_transform();
     test_sinal_da_rotacao();
     test_tick_igual_ao_seek();
