@@ -34,13 +34,14 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/restauro-mutante-copy-item-mtime.md`](.ai/gotchas/restauro-mutante-copy-item-mtime.md) — **L0:** Copy-Item mantém a data antiga do backup; o build pula a recompilação. Depois de restaurar `src/`, `touch` antes do teste. (`evidence_count: 1`)
 
 ## Sessões (`sessions/`)
-- [`sessions/2026-11-18-02-compact-lote2-beaminside.md`](sessions/2026-11-18-02-compact-lote2-beaminside.md) — **L0:** Lote 2 `c5fbe1c` zerou a gravidade de `BeamInside` sem `process_material`. `AoE02` aprovado em 24 seeds.
-- [`sessions/2026-11-18-01-compact-lote1-shockwave-randomness.md`](sessions/2026-11-18-01-compact-lote1-shockwave-randomness.md) — **L0:** Lote 1 `a2a781b` implementou randomness determinístico por ciclo e slot em particles3d, com paridade de ShockwaveRings em 24 seeds.
-- [`sessions/2026-11-17-04-compact-dividas-tecnicas.md`](.ai/sessions/2026-11-17-04-compact-dividas-tecnicas.md) — **L0:** DT-1–DT-4 fechados em `fd1c93a`; slots de trail3d, DICAS 3D, limpeza WebGL2 e documentação. Portão 94/94 + 2/2.
-- [`sessions/2026-11-17-03-compact-lote3-e-calibracao-62.md`](.ai/sessions/2026-11-17-03-compact-lote3-e-calibracao-62.md) — **L0:** Lote 3 `ad34a6d`, esteira `67e6dc9` e AA `1dcecde`. Portão `task-290`: 94/94 + 2/2.
-- [`sessions/2026-11-17-02-compact-v020-hdr-c-h1-03-r-h1-04.md`](.ai/sessions/2026-11-17-02-compact-v020-hdr-c-h1-03-r-h1-04.md) — **L0:** v0.2.0-dev: C-H1-03 `05800ee`, trail3d linear R-H1-04 `2a5d1fb`; 94/94 + 2/2.
-- [`sessions/2026-11-17-01-compact-esteira-codex-gemini.md`](.ai/sessions/2026-11-17-01-compact-esteira-codex-gemini.md) — **L0:** Codex+Gemini `f9215a6`; dispatch enxuto `073f9dc`: smoke 5.105 tokens; portão 94/94 + 2/2.
-- **Sessões anteriores (Fases 0–6H, Schema 3D `8836515`, Lotes B–K, N2, P1, R1, K2, Projectile, Sparks e compacts em `.ai/sessions/`):** ver `sessions/README.md` e `concepts/historico-e-decisoes.md`.
+- [`sessions/2026-11-18-03-compact-lote3-trail3d-hdr.md`](sessions/2026-11-18-03-compact-lote3-trail3d-hdr.md) — **L0:** Lote 3 `68d6cfe`, `color_ramp` linear HDR em `trail3d`.
+- [`sessions/2026-11-18-02-compact-lote2-beaminside.md`](sessions/2026-11-18-02-compact-lote2-beaminside.md) — **L0:** Lote 2 `c5fbe1c`, `BeamInside` sem gravidade. Paridade de `AoE02` em 24 seeds.
+- [`sessions/2026-11-18-01-compact-lote1-shockwave-randomness.md`](sessions/2026-11-18-01-compact-lote1-shockwave-randomness.md) — **L0:** Lote 1 `a2a781b`, randomness determinístico em `ShockwaveRings`.
+- [`sessions/2026-11-17-04-compact-dividas-tecnicas.md`](sessions/2026-11-17-04-compact-dividas-tecnicas.md) — **L0:** DT-1–DT-4 em `fd1c93a`.
+- [`sessions/2026-11-17-03-compact-lote3-e-calibracao-62.md`](sessions/2026-11-17-03-compact-lote3-e-calibracao-62.md) — **L0:** `ad34a6d` (`R-H3-02`), esteira `67e6dc9` e AA `1dcecde`.
+- [`sessions/2026-11-17-02-compact-v020-hdr-c-h1-03-r-h1-04.md`](sessions/2026-11-17-02-compact-v020-hdr-c-h1-03-r-h1-04.md) — **L0:** `05800ee` (`C-H1-03`), `2a5d1fb` (`R-H1-04`).
+- [`sessions/2026-11-17-01-compact-esteira-codex-gemini.md`](sessions/2026-11-17-01-compact-esteira-codex-gemini.md) — **L0:** Codex+Gemini `f9215a6` e dispatch `073f9dc`.
+- **Histórico:** [Arquivo de sessões](sessions/README.md) e [decisões](concepts/historico-e-decisoes.md).
 
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância e teto de SE pré-fixados. (`evidence_count: 15`)
