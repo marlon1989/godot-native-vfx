@@ -32,6 +32,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/graphify-nao-modela-variaveis.md`](.ai/gotchas/graphify-nao-modela-variaveis.md) — **L0:** graphify acha funções, não variáveis nem campos de estado; costura de estado se confirma lendo o arquivo. (`evidence_count: 2`)
 - [`gotchas/load-json-mantem-frame.md`](.ai/gotchas/load-json-mantem-frame.md) — **L0:** vfx_load_json não volta ao frame 0; testes de GPU dependentes do tempo chamam vfx_seek(0) depois do load. (`evidence_count: 3`)
 - [`gotchas/restauro-mutante-copy-item-mtime.md`](.ai/gotchas/restauro-mutante-copy-item-mtime.md) — **L0:** Copy-Item mantém a data antiga do backup; o build pula a recompilação. Depois de restaurar `src/`, `touch` antes do teste. (`evidence_count: 1`)
+- [`gotchas/seed-identica-irmao-godot-oraculo.md`](.ai/gotchas/seed-identica-irmao-godot-oraculo.md) — **L0:** Mesma seed fixa em irmãos `GPUParticles3D` no Godot faz emissores idênticos colidirem pixel a pixel; variar por filho. (`evidence_count: 1`)
+- [`gotchas/ablacao-remover-layers-desloca-seed.md`](.ai/gotchas/ablacao-remover-layers-desloca-seed.md) — **L0:** Deletar itens de `layers[]` em ablações desloca o índice de `vfx_layer_seed`; neutralizar mantendo posições. (`evidence_count: 1`)
 
 ## Sessões (`sessions/`)
 - [`sessions/2026-11-18-04-compact-lote4-trail3d-priority.md`](sessions/2026-11-18-04-compact-lote4-trail3d-priority.md) — **L0:** Lote 4 `a232bc5`, ordem por `priority` para `trail3d` e `particles3d`. Oráculo de 24 seeds.
