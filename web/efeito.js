@@ -57,6 +57,14 @@ function fimDigitado(camada, texto) {
   else camada.end = Number(t);
 }
 
+function nomeDigitado(camada, texto) {
+  var nome = texto.trim();
+  if (nome) camada.name = nome;
+  else delete camada.name;
+}
+
+function rotuloDaCamada(camada, i) { return i + " · " + (camada.name || camada.type); }
+
 // Campo "follow", só nas camadas 3D (o parser recusa a chave nas outras). Ausente = ligado (padrão do parser).
 function temSeguir(tipo) { return tipo === "particles3d" || tipo === "trail3d"; }
 
@@ -73,13 +81,18 @@ function naoSalvoEm(efeito, salvo) { return efeito !== null && serializar(efeito
 var LIMITE_HISTORICO = 100;
 var PILHA_OPOSTA = { desfazer: "refazer", refazer: "desfazer" };
 
-function novoHistorico() { return { desfazer: [], refazer: [] }; }
+function novoHistorico(aoEmpilhar) {
+  var h = { desfazer: [], refazer: [] };
+  if (aoEmpilhar) h.aoEmpilhar = aoEmpilhar;
+  return h;
+}
 
 // Uma edição nova entra na pilha e apaga o que se podia refazer.
 function empilharEstado(h, texto) {
   h.desfazer.push(texto);
   if (h.desfazer.length > LIMITE_HISTORICO) h.desfazer.shift();
   h.refazer = [];
+  if (h.aoEmpilhar) h.aoEmpilhar();
 }
 
 // Texto do topo da pilha `lado` (sem tirar da pilha), ou null se ela está vazia.
@@ -155,6 +168,6 @@ if (typeof module !== "undefined") {
     naoSalvoEm: naoSalvoEm, novoHistorico: novoHistorico, empilharEstado: empilharEstado,
     proximoEstado: proximoEstado, andarEstado: andarEstado, campoDoErro: campoDoErro,
     acaoDoTeclado: acaoDoTeclado, agruparFaixas: agruparFaixas,
-    fimDigitado: fimDigitado, temSeguir: temSeguir, definirSeguir: definirSeguir,
+    fimDigitado: fimDigitado, nomeDigitado: nomeDigitado, temSeguir: temSeguir, definirSeguir: definirSeguir,
   };
 }

@@ -93,7 +93,7 @@ function secaoDaCamada(camada, i) {
   var sec = document.createElement("details");
   sec.dataset.camada = i;
   sec.open = selecionada === i;
-  sec.append(elemento("summary", camada.type, i + " · " + camada.type));
+  sec.append(elemento("summary", camada.type, rotuloDaCamada(camada, i)));
   sec.ontoggle = function () {
     if (sec.open === (selecionada === i)) return; // já reflete a seleção (a abertura veio do próprio código)
     selecionar(sec.open ? i : -1, false);
@@ -175,7 +175,7 @@ function camposDoEfeito(campos) {
 
 // Muda um campo da camada e refaz o efeito (a timeline e o painel acompanham).
 function trocar(camada, chave) {
-  return function (v) { editar(function () { camada[chave] = v; }); };
+  return function (v) { return editar(function () { camada[chave] = v; }); };
 }
 
 // Fim da camada em frames (todo tipo): vazio = nunca. O texto vai a fimDigitado; se o parser recusar, o campo fica marcado.
@@ -189,6 +189,25 @@ function campoFim(camada) {
   return campo("end", n, "quadro em que a camada para (vazio = nunca)");
 }
 
+function campoNome(camada) {
+  var n = document.createElement("input");
+  n.type = "text";
+  n.defaultValue = n.value = camada.name || "";
+  n.onchange = function () {
+    var texto = n.defaultValue = n.value;
+    return editar(function () { nomeDigitado(camada, texto); });
+  };
+  return campo("name", n);
+}
+
+function campoInicio(camada) {
+  var n = entrada("number", { min: 0, max: 1e6, step: 1 }, camada.start || 0);
+  var mudar = trocar(camada, "start");
+  n.defaultValue = n.value;
+  n.onchange = function () { n.defaultValue = n.value; return mudar(+n.value); };
+  return campo("start", n, "quadro em que a camada começa");
+}
+
 // Seguir o movimento (camadas 3D). Marcado quando a chave falta: é o padrão do parser.
 function campoSeguir(camada) {
   var c = document.createElement("input");
@@ -199,7 +218,7 @@ function campoSeguir(camada) {
 }
 
 function camposEstruturais(camada, campos) {
-  campos.append(campoFim(camada));
+  campos.append(campoNome(camada), campoInicio(camada), campoFim(camada));
   if (temSeguir(camada.type)) campos.append(campoSeguir(camada));
   if (camada.type === "flipbook") {
     campos.append(seletor("sheet", folhas, camada.sheet, trocar(camada, "sheet")),
@@ -216,7 +235,7 @@ function camposEstruturais(camada, campos) {
     }));
   }
   if (camada.type === "trail") {
-    campos.append(entradaNumerica("duration", camada.duration, trocar(camada, "duration"), "frames"),
+    campos.append(entradaNumerica("duration", camada.duration, trocar(camada, "duration"), "duração da fita (frames)"),
                   seletor("texture", [""].concat(folhas), camada.texture || "", function (v) {
                     editar(function () { if (v) camada.texture = v; else delete camada.texture; }); // "" = sem textura
                   }));
@@ -276,16 +295,26 @@ function recusouRuntime() {
   return recusou;
 }
 
-// Manda um parâmetro ao runtime. Se ele recusar, a mensagem fica na barra e o objeto não muda.
-function ajustar(camada_i, camada, caminho, v) {
-  if (efeitoDoPainel && efeito !== efeitoDoPainel) return; // abrir em voo: a camada é do efeito de antes
-  if (!(camada_i >= 0 && camada_i < efeito.layers.length && camada === efeito.layers[camada_i])) return;
-  Module.ccall("vfx_set_param", null, ["number", "string", "number"], [camada_i, caminho, v]);
-  if (recusouRuntime()) return;
+function camadaEditavel(i, camada) {
+  return !!camada && (!efeitoDoPainel || efeito === efeitoDoPainel) && camada === efeito.layers[i];
+}
+
+function enviarParametro(i, caminho, v) {
+  Module.ccall("vfx_set_param", null, ["number", "string", "number"], [i, caminho, v]);
+  return !recusouRuntime();
+}
+
+function gravarAjuste(i, camada, gravar) {
   antesDaEdicaoViva();
-  definirCaminho(camada, caminho, v);
-  guardarViva(camada_i, function (c) { definirCaminho(c, caminho, v); });
+  gravar(camada);
+  guardarViva(i, gravar);
   atualizarMarcador();
+}
+
+// Se o runtime recusar, a mensagem fica na barra e o objeto não muda.
+function ajustar(i, camada, caminho, v) {
+  if (!camadaEditavel(i, camada) || !enviarParametro(i, caminho, v)) return;
+  gravarAjuste(i, camada, function (c) { definirCaminho(c, caminho, v); });
 }
 
 // Um parâmetro: slider e número editável, com a dica da unidade.
@@ -296,24 +325,6 @@ function parametro(camada_i, camada, spec) {
   var par = elemento("span", "par");
   par.append(s, n);
   return campo(spec.path, par, dicaDoCampo(camada.type, spec.path.split(".")[0]));
-}
-
-// Mínimo e máximo de um parâmetro num só trilho com dois cursores; cada número edita o seu cursor.
-function faixa(camada_i, camada, pmin, pmax) {
-  var base = pmin.path.split(".")[0], trilho = elemento("div", "trilho"), numeros = elemento("div", "numeros");
-  [pmin, pmax].forEach(function (spec) {
-    var ler = function () { return valorDoCaminho(camada, spec.path, spec.def); };
-    var s = entrada("range", spec, ler()), n = entrada("number", spec, ler());
-    ligarPar(s, n, function (v) { ajustar(camada_i, camada, spec.path, v); }, ler);
-    s.dataset.focoCampo = spec.path;
-    trilho.append(s);
-    var rotulo = campo(spec.path.split(".")[1], n);
-    rotulo.dataset.campo = spec.path;
-    numeros.append(rotulo);
-  });
-  var raiz = elemento("div", "faixa");
-  raiz.append(nomeDoCampo(base, dicaDoCampo(camada.type, base)), trilho, numeros);
-  return raiz;
 }
 
 // Controles dos parâmetros de uma camada: min e max de um mesmo parâmetro viram uma faixa.

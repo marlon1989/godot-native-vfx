@@ -90,6 +90,8 @@
         <select id="efeitos"></select>
         <button id="novo">Novo</button>
         <button id="salvar" title="Ctrl+S">Salvar</button>
+        <button id="desfazer" title="Ctrl+Z" disabled>Desfazer</button>
+        <button id="refazer" title="Ctrl+Shift+Z" disabled>Refazer</button>
         <span id="naosalvo" hidden>● não salvo</span>
       </div>
       <div class="topo">
@@ -120,6 +122,7 @@
   <script src="fila.js"></script>
   <script src="abertura.js"></script>
   <script src="app.js"></script>
+  <script src="faixa.js"></script>
   <script src="painel.js"></script>
   <script>
     var Module = {

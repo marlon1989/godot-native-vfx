@@ -154,24 +154,25 @@ function soltarBarra(barra, rotulo) {
 function linhaDaCamada(i, efeito, total, acoes) {
   var c = efeito.layers[i], inicio = inicioDaCamada(c), fim = fimDaCamada(c, efeito.duration), n = efeito.layers.length;
   var linha = elemento("div", "linha"), trilha = elemento("div", "trilha");
-  var barra = elemento("div", "barra " + c.type, c.type);
+  var rotulo = rotuloDaCamada(c, i), barra = elemento("div", "barra " + c.type, rotulo);
   barra.dataset.i = i;
   posicionado(barra, inicio, total);
   barra.style.width = Math.max(fim - inicio, 0) / total * 100 + "%";
   barra.title = "start " + inicio + " · fim " + Math.round(fim) + " (arraste para mudar o start)";
-  ligarArrasto(barra, { i: i, start: inicio, total: total, rotulo: c.type }, acoes);
+  ligarArrasto(barra, { i: i, start: inicio, total: total, rotulo: rotulo }, acoes);
   trilha.append(barra, elemento("div", "cabeca"));
   var subir = botao("↑", function () { acoes.deslocar(i, -1); }, DICA_DA_ORDEM);
   var descer = botao("↓", function () { acoes.deslocar(i, 1); }, DICA_DA_ORDEM);
   subir.disabled = i === 0;
   descer.disabled = i === n - 1;
-  linha.append(elemento("span", "", i + " · " + c.type), trilha, elemento("span", "botoes"));
+  linha.append(elemento("span", "", rotulo), trilha, elemento("span", "botoes"));
   linha.lastChild.append(elemento("span", "rotulo", "ordem"), subir, descer,
+                         botao("⎘", function () { acoes.duplicar(i); }, "duplicar camada"),
                          botao("✕", function () { acoes.remover(i); }, "remover camada"));
   return linha;
 }
 
-// `acoes`: alternar(), passo(delta), buscar(frame), mover(i, start), deslocar(i, delta), remover(i),
+// `acoes`: alternar(), passo(delta), buscar(frame), mover(i, start), deslocar(i, delta), duplicar(i), remover(i),
 // adicionar(tipo), selecionar(i). Usa `selecionada` (app.js) para destacar a barra.
 function montarTimeline(efeito, acoes) {
   var raiz = document.getElementById("timeline"), total = totalDaTimeline(efeito);

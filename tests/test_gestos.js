@@ -16,7 +16,7 @@ const centrosCurva = (cv, k) => ultimoQuadro(cv, k).map((d) => d.slice(0, 2));
 const marcadores = (cv, k) => ultimoQuadro(cv, k).map((d) => d[0] + 3); // fillRect(x - 3, ...) do marcador
 
 function elementoDeMentira(tag) {
-  if (tag !== "canvas") return { append(...filhos) { this.filhos = filhos; } };
+  if (tag !== "canvas") return { append(...filhos) { this.filhos = filhos; }, setAttribute() {} };
   const cv = { desenhos: [], style: {}, setPointerCapture() {},
     getBoundingClientRect() { return { left: 0, top: 0, width: this.width, height: this.height }; } };
   const g = { fillStyle: "", strokeStyle: "", beginPath() {}, lineTo() {}, stroke() {}, fill() {} };

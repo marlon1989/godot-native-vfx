@@ -40,7 +40,8 @@ function desenharGradiente(ed) {
 function sincronizarGradiente(ed) {
   var c = paraRgba(ed.p[ed.sel][1]);
   ed.cor.value = deRgba(c.slice(0, 3));
-  ed.alfa.value = c[3];
+  ed.alfa.value = ed.alfaNumero.value = c[3];
+  ed.apagar.disabled = ed.p.length <= 1;
 }
 
 function lerPonteiroGradiente(ed, e) {
@@ -76,48 +77,67 @@ function arrastarGradiente(ed, e) {
   desenharGradiente(ed);
 }
 
-function apagarParadaGradiente(ed, e) {
-  var m = lerPonteiroGradiente(ed, e);
-  if (m.perto < 0) return;
+function apagarParadaGradiente(ed, i) {
+  if (i < 0) return;
+  var p = Paradas.remover(ed.p, i);
+  if (p === ed.p) return;
   ed.i = -1; // apagar confirma o arrasto em curso: o estado já inclui o arrasto
-  ed.p = Paradas.remover(ed.p, m.perto);
-  if (m.perto < ed.sel) ed.sel--; else ed.sel = Math.min(ed.sel, ed.p.length - 1);
+  ed.p = p;
+  if (i < ed.sel) ed.sel--; else ed.sel = Math.min(ed.sel, ed.p.length - 1);
   sincronizarGradiente(ed);
   desenharGradiente(ed);
   ed.aoMudar(ed.p);
 }
 
-function trocarCorGradiente(ed) {
+function trocarCorGradiente(ed, alfa) {
   ed.i = -1; // a troca confirma o arrasto em curso: o estado já inclui o arrasto
-  var c = paraRgba(ed.cor.value).slice(0, 3).concat([+ed.alfa.value]);
+  var a = Math.min(Math.max(Math.round(alfa), 0), 255);
+  var c = paraRgba(ed.cor.value).slice(0, 3).concat([a]);
   ed.p = ed.p.map(function (p, i) { return i === ed.sel ? [p[0], deRgba(c)] : p; });
+  sincronizarGradiente(ed);
   desenharGradiente(ed);
   ed.aoMudar(ed.p);
 }
 
-// `aoMudar(paradas)` é chamado ao soltar um marcador, apagar um ou mudar cor/alfa; `paradas` não é alterado.
-function montarGradiente(paradas, aoMudar) {
-  var raiz = document.createElement("div");
-  var ed = { cv: document.createElement("canvas"), cor: document.createElement("input"),
-             alfa: document.createElement("input"), p: paradas, sel: 0, i: -1, aoMudar: aoMudar };
-  ed.cv.width = GRAD_W;
-  ed.cv.height = GRAD_H;
-  ed.cv.style.width = "100%";
-  ed.cor.type = "color";
-  ed.alfa.type = "range";
-  ed.alfa.max = 255;
+function ligarPonteiroGradiente(ed) {
   ed.cv.onpointerdown = function (e) { comecarArrastoGradiente(ed, e); };
   ed.cv.onpointermove = function (e) { if (ed.i >= 0 && e.pointerId === ed.id) arrastarGradiente(ed, e); };
-  ed.cv.onpointerup = function (e) { if (ed.i >= 0 && e.pointerId === ed.id) { ed.i = -1; aoMudar(ed.p); } };
+  ed.cv.onpointerup = function (e) { if (ed.i >= 0 && e.pointerId === ed.id) { ed.i = -1; ed.aoMudar(ed.p); } };
   ed.cv.onpointercancel = function (e) {
     if (ed.i < 0 || e.pointerId !== ed.id) return;
     ed.i = -1; ed.p = ed.antes; ed.sel = ed.selAntes;
     sincronizarGradiente(ed);
     desenharGradiente(ed);
   };
-  ed.cv.oncontextmenu = function (e) { e.preventDefault(); apagarParadaGradiente(ed, e); };
-  ed.cor.oninput = ed.alfa.oninput = function () { trocarCorGradiente(ed); };
-  raiz.append(ed.cv, ed.cor, ed.alfa);
+  ed.cv.oncontextmenu = function (e) { e.preventDefault(); apagarParadaGradiente(ed, lerPonteiroGradiente(ed, e).perto); };
+}
+
+function entradaAlfaGradiente(tipo) {
+  var entrada = document.createElement("input");
+  entrada.type = tipo;
+  entrada.min = 0;
+  entrada.max = 255;
+  entrada.step = 1;
+  entrada.setAttribute("aria-label", "Alfa da parada");
+  return entrada;
+}
+
+// `aoMudar(paradas)` é chamado ao soltar um marcador, apagar um ou mudar cor/alfa; `paradas` não é alterado.
+function montarGradiente(paradas, aoMudar) {
+  var raiz = document.createElement("div");
+  var ed = { cv: document.createElement("canvas"), cor: document.createElement("input"),
+    alfa: entradaAlfaGradiente("range"), alfaNumero: entradaAlfaGradiente("number"),
+    apagar: document.createElement("button"), p: paradas, sel: 0, i: -1, aoMudar: aoMudar };
+  ed.cv.width = GRAD_W;
+  ed.cv.height = GRAD_H;
+  ed.cv.style.width = "100%";
+  ed.cor.type = "color";
+  ed.cor.oninput = ed.alfa.oninput = function () { trocarCorGradiente(ed, +ed.alfa.value); };
+  ed.alfaNumero.onchange = function () { trocarCorGradiente(ed, +ed.alfaNumero.value); };
+  ed.apagar.textContent = "remover parada";
+  ed.apagar.onclick = function () { apagarParadaGradiente(ed, ed.sel); };
+  ligarPonteiroGradiente(ed);
+  raiz.append(ed.cv, ed.cor, ed.alfa, ed.alfaNumero, ed.apagar);
   sincronizarGradiente(ed);
   desenharGradiente(ed);
   return raiz;

@@ -6,7 +6,7 @@ var efeito = null, salvo = "", ARQUIVO = null, tocando = true, folhas = [], shad
 var selecionada = -1; // camada selecionada (índice) ou -1
 var trocasEmVoo = 0; // aplicar de abrir/irPara ainda não respondido: o efeito em `efeito` ainda não é o aceito (salvar espera)
 var efeitoDoPainel = null; // o efeito que o painel e a timeline mostram; null antes do primeiro aplicar completo
-var barraDeErro = document.getElementById("erro"), ultimoErro = "";
+var barraDeErro = document.getElementById("erro"), ultimoErro = "", pedidoImportacao = 0;
 // Mesmo nome que o servidor aceita: minúsculas (o NTFS ignora a caixa) e fora dos nomes de dispositivo do Windows.
 var NOME_VALIDO = /^(?!(con|nul|aux|prn|com[1-9]|lpt[1-9])$)[a-z_][a-z0-9_]{0,62}$/;
 
@@ -26,6 +26,7 @@ function atualizarMarcador() {
   Array.from(document.getElementById("efeitos").options).forEach(function (o) {
     o.textContent = o.value + (o.value === ARQUIVO && sujo ? " *" : ""); // todas: o arquivo de antes perde o "*"
   });
+  if (typeof atualizarBotoesHistorico === "function") atualizarBotoesHistorico();
 }
 
 function erroDoRuntime() { return Module.ccall("vfx_last_error", "string", [], []); }
@@ -85,24 +86,36 @@ function aplicarTroca() {
   return aplicar(true).finally(function () { trocasEmVoo--; });
 }
 
+// Uma abertura que supere a importação também pode precisar restaurar o documento atual.
+function prepararImportacao(minha) {
+  var anterior = emAbertura || { efeito: efeito, arquivo: ARQUIVO, salvo: salvo, selecionada: selecionada, documento: documento };
+  emAbertura = { ...anterior, minha: minha, importando: true };
+  selecionada = -1;
+}
+
 // Aplica um texto de efeito; se o runtime recusar, volta ao efeito de antes e mostra o motivo.
-async function irPara(texto) {
+async function irPara(texto, importando) {
   var abrindo = emAbertura; // um abrir() que já gravou ARQUIVO e salvo (também o já superado por outro irPara em voo)
   var minha = ++geracao; // #12: um abrir() ainda em voo não pode terminar depois e sobrescrever este efeito (vale p/ importar e desfazer)
   document.getElementById("efeitos").value = ARQUIVO; // o abrir superado já não vai ressincronizar o seletor
   var atual = JSON.stringify(efeito);
+  if (importando) prepararImportacao(minha);
   efeito = JSON.parse(texto);
   var ok = await aplicarTroca().catch(function (e) { if (minha === geracao) mostrar(e.message); return false; });
-  if (ok && abrindo && minha === geracao) { // o abrir foi superado: o arquivo e o salvo voltam a ser os de antes dele
+  if (minha !== geracao) return false; // superado: quem o superou decide o estado
+  if (importando) {
+    if (!ok) await restaurarAbertura(emAbertura, true);
+    return ok;
+  }
+  if (ok && abrindo) { // o abrir foi superado: o arquivo e o salvo voltam a ser os de antes dele
     ARQUIVO = abrindo.arquivo;
     salvo = abrindo.salvo;
-    emAbertura = null;
     document.getElementById("efeitos").value = ARQUIVO;
     atualizarMarcador();
   }
-  if (minha === geracao) emAbertura = null; // o irPara mais novo terminou (ok ou recusado): nenhum abrir segue em voo
-  if (minha !== geracao) return false; // superado: quem o superou decide o estado (o desfazer não anda a pilha)
+  emAbertura = null;
   if (ok) return true;
+  if (abrindo && abrindo.importando) { await restaurarAbertura({ ...abrindo, minha: minha }, true); return false; }
   var motivo = ultimoErro;
   efeito = JSON.parse(atual);
   await restaurarPainel(minha, motivo);
@@ -201,7 +214,16 @@ function lerRecurso(res) {
   return Module.FS.readFile("/sprites/demo/" + res.replace("res://", ""), { encoding: "utf8" });
 }
 
-// Um .tscn importado vira efeito novo, como Novo: só vai para o disco no Salvar, e não sobrescreve um arquivo existente.
+function nomeDaImportacao(id, nomes) {
+  if (nomes.indexOf(id + ".json") < 0) return id;
+  var nome = prompt("Já existe vfx/" + id + ".json. Nome para reimportar (minúsculas, números e _):");
+  if (nome === null) return null;
+  if (NOME_VALIDO.test(nome) && nomes.indexOf(nome + ".json") < 0) return nome;
+  mostrar("nome inválido (minúsculas, números e _) ou já existe: " + nome);
+  return null;
+}
+
+// Um .tscn importado vira efeito novo e só vai para o disco no Salvar.
 async function importarGodot(caminho) {
   if (naoSalvo() && !confirm("Descartar as alterações não salvas?")) return;
   var id = caminho.split("/").pop().replace(/\.tscn$/, "").toLowerCase(), objeto;
@@ -211,24 +233,28 @@ async function importarGodot(caminho) {
     return mostrar(caminho + ": " + e.message);
   }
   if (!NOME_VALIDO.test(id)) return mostrar("nome inválido: " + id);
-  var ordem = ++geracao;
+  var pedido = ++pedidoImportacao, ordem = geracao;
   var nomes = await listarEfeitos();
-  if (ordem !== geracao) return;
-  if (nomes.indexOf(id + ".json") >= 0) return mostrar("já existe vfx/" + id + ".json");
-  var aplicacao = irPara(serializar(objeto)), minha = geracao;
+  if (pedido !== pedidoImportacao || ordem !== geracao) return;
+  var nome = nomeDaImportacao(id, nomes);
+  if (nome === null) return;
+  objeto.id = nome;
+  var aplicacao = irPara(serializar(objeto), true), minha = geracao;
   if (!(await aplicacao) || minha !== geracao) return;
+  emAbertura = null;
   limparTira();
   ++documento; // as edições enfileiradas de antes do import não valem para o efeito importado
-  ARQUIVO = id + ".json";
+  ARQUIVO = nome + ".json";
   salvo = "";
-  selecionada = -1;
   limparHistorico();
   await listarEfeitos();
 }
 
 // SSE: o servidor avisa cada arquivo que mudou em disco.
 async function aoMudarEmDisco(nome) {
-  if (nome.indexOf("shaders/") === 0) {
+  var shader = /^shaders\/([^/]+)\.fs$/.exec(nome);
+  if (shader) {
+    invalidarShader(shader[1]);
     var falhou = null;
     await carregarShaders().catch(function (e) { falhou = e.message; }); // 404: o runtime segue com o shader de antes
     montarPainel();
@@ -281,6 +307,13 @@ var acoesDaTimeline = {
     editar(function () {
       selecionada = selecaoAposDeslocar(selecionada, i, delta);
       efeito.layers.splice(i + delta, 0, efeito.layers.splice(i, 1)[0]);
+    });
+  },
+  duplicar: function (i) {
+    editar(function () {
+      var copia = JSON.parse(JSON.stringify(efeito.layers[i]));
+      efeito.layers.splice(i + 1, 0, copia);
+      if (selecionada > i) selecionada++;
     });
   },
   remover: function (i) {
@@ -342,13 +375,15 @@ function ligarControles() {
     Module.ccall("stage_set_target", null, ["number"], [e.target.selectedIndex]);
   };
   document.getElementById("salvar").onclick = salvar;
+  document.getElementById("desfazer").onclick = ACOES_DE_TECLA.desfazer;
+  document.getElementById("refazer").onclick = ACOES_DE_TECLA.refazer;
   document.addEventListener("keydown", aoTeclar);
   window.onbeforeunload = function (e) {
     if (!naoSalvo()) return;
     e.preventDefault();
     e.returnValue = "";
   };
-  new EventSource("/events").onmessage = function (e) { aoMudarEmDisco(e.data); };
+  new EventSource("/events").onmessage = function (e) { return aoMudarEmDisco(e.data); };
 }
 
 async function iniciar() {

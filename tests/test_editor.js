@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   serializar, canonico, novoEfeito, naoSalvoEm, novoHistorico, empilharEstado, proximoEstado, andarEstado,
-  campoDoErro, acaoDoTeclado, agruparFaixas,
+  campoDoErro, acaoDoTeclado, agruparFaixas, nomeDigitado,
 } = require("../web/efeito.js");
 const {
   quadroEm, inicioArrastado, passoDaRegua, selecaoAposRemover, selecaoAposDeslocar, selecaoValida,
@@ -63,6 +63,19 @@ test("erro do runtime: aponta o campo e a camada que a mensagem cita", () => {
 const CORPO = { tag: "BODY", tipo: "" };
 const campoDe = (tag, tipo = "") => ({ tag, tipo });
 const tecla = (key, extra = {}) => Object.assign({ key, ctrlKey: false, metaKey: false, shiftKey: false }, extra);
+
+test("Lote 2: nome opcional é aparado e volta ao JSON original quando apagado", () => {
+  const efeito = novoEfeito("t");
+  const camada = { type: "flash", start: 0, color: "#ffffff" };
+  efeito.layers.push(camada);
+  const original = serializar(efeito);
+  nomeDigitado(camada, "  Impacto  ");
+  assert.equal(camada.name, "Impacto");
+  assert.match(serializar(efeito), /"color": "#ffffff",\n\s+"name": "Impacto"/);
+  nomeDigitado(camada, "   ");
+  assert.equal(Object.hasOwn(camada, "name"), false);
+  assert.equal(serializar(efeito), original);
+});
 
 test("atalhos sem Ctrl: espaço e setas valem no corpo e ficam com o controle que tem o foco", () => {
   assert.equal(acaoDoTeclado(tecla(" "), CORPO), "alternar");

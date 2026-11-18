@@ -313,7 +313,7 @@ test("T-P1-3: trocar shader invalida o slider de uniform antigo e libera o novo"
   h.ctx.montarPainel = () => { novo = slider(); };
   const campos = h.ctx.document.createElement("div");
   h.ctx.camposEstruturais(camada, campos);
-  const seletor = campos.filhos[1].filhos[1];
+  const seletor = campos.filhos.find((rotulo) => rotulo.dataset.campo === "shader").filhos[1];
   seletor.value = "outra";
   seletor.onchange();
   await esperar();

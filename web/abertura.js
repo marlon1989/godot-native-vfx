@@ -44,7 +44,9 @@ async function restaurarAbertura(anterior, reaplicar) {
   salvo = anterior.salvo;
   ARQUIVO = anterior.arquivo;
   selecionada = anterior.selecionada;
+  documento = anterior.documento;
   document.getElementById("efeitos").value = ARQUIVO;
   emAbertura = null;
+  if (typeof atualizarBotoesHistorico === "function") atualizarBotoesHistorico();
   if (reaplicar) await restaurarPainel(anterior.minha, motivo);
 }

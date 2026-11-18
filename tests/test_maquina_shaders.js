@@ -19,16 +19,20 @@ function scriptsDoShell() {
 
 // fetch só responde quando o teste manda (h.fila); vfx_load_shader vai para h.shaders. Arquivo listado e ausente: lança.
 function harness(layers) {
-  const h = { fila: [], shaders: [] };
+  const h = { fila: [], shaders: [], status: {}, fonteDeEventos: null };
   const el = () => ({ style: {}, options: [], hidden: false, value: "", textContent: "", append(o) { this.options.push(o); } });
   const elementos = {};
   h.ctx = {
     setTimeout, clearTimeout, requestAnimationFrame: (cb) => cb(),
     fetch: (url) => new Promise((ok) => h.fila.push({ url, ok })),
     document: { getElementById: (id) => (elementos[id] ||= el()), querySelectorAll: () => [], addEventListener() {} },
-    window: {}, EventSource: class {}, Option: class { constructor(t, v) { this.textContent = t; this.value = v; } },
+    window: {}, EventSource: class { constructor() { h.fonteDeEventos = this; } },
+    Option: class { constructor(t, v) { this.textContent = t; this.value = v; } },
     Module: { ccall(nome, _tipo, _args, v) {
-      if (nome === "vfx_load_shader") h.shaders.push([v[0], v[1]]);
+      if (nome === "vfx_load_shader") {
+        h.shaders.push([v[0], v[1]]);
+        return h.status[v[0]] || 0;
+      }
       return nome === "vfx_last_error" ? "" : 0;
     } },
   };
@@ -143,4 +147,36 @@ test("MS T6: a superada termina só depois da nova, e rejeita com o erro da nova
   await p1;
   assert.equal(velhaTerminou, false);
   assert.equal(erro && erro.message, "shaders/onda.fs: HTTP 404", "o erro da nova chega a quem esperava a superada");
+});
+
+const AB = () => ["A", "B"].map((shader) => ({ type: "shader", start: 0, shader }));
+
+async function carregar(h, iniciar = h.ctx.carregarShaders) {
+  const p = iniciar();
+  await servir(h, "fonte:");
+  await p;
+}
+
+test("Lote 2: cache evita fetch e load, e SSE real invalida só A", async () => {
+  const h = harness(AB());
+  await carregar(h);
+  await carregar(h);
+  assert.deepEqual(urls(h), ["/shaders/A.fs", "/shaders/B.fs"]);
+  assert.deepEqual(h.shaders.map(([nome]) => nome), ["A", "B"]);
+  h.ctx.montarPainel = () => {};
+  h.ctx.ligarControles();
+  await carregar(h, () => h.fonteDeEventos.onmessage({ data: "shaders/A.fs" }));
+  assert.deepEqual(urls(h), ["/shaders/A.fs", "/shaders/B.fs", "/shaders/A.fs"]);
+  assert.deepEqual(h.shaders.map(([nome]) => nome), ["A", "B", "A"]);
+});
+
+test("Lote 2: shader recusado pelo runtime é buscado e entregue novamente", async () => {
+  const h = harness(AB());
+  h.status.A = 1;
+  await carregar(h);
+  h.status.A = 0;
+  await carregar(h);
+  await carregar(h);
+  assert.deepEqual(urls(h), ["/shaders/A.fs", "/shaders/B.fs", "/shaders/A.fs"]);
+  assert.deepEqual(h.shaders.map(([nome]) => nome), ["A", "B", "A"]);
 });

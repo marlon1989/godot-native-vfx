@@ -455,7 +455,8 @@ test("M2 (editarLeve + editar): a viva que espera uma edição em voo entra na p
   const pb = h.ctx.editarLeve(() => { h.ctx.efeito.duration = 90; }); // B (viva) atrás de A
   const pc = h.ctx.editar(() => { h.ctx.efeito.layers.push({ type: "flash", start: 0 }); }); // C atrás de B
   await esperar(); await esperar();
-  f[0].ok(resposta("fonte")); await esperar(); f[1].ok(resposta("fonte")); // f[1]: C refaz o shader de A ao aplicar
+  f[0].ok(resposta("fonte")); await esperar(); // C reutiliza o shader carregado por A
+  assert.equal(f.length, 1, "a edição C não busca o shader de novo");
   await Promise.all([pa, pb, pc]);
   h.ctx.fecharEdicaoViva();
   const pilha = Array.from(h.ctx.historico.desfazer, (t) => JSON.parse(t)); // Array.from: array do realm do teste
