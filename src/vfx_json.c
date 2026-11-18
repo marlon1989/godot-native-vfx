@@ -148,20 +148,16 @@ static int parse_color(const Where *w, const char *key, VfxColor *out)
 static int parse_flipbook(const Where *w, VfxFlipbook *f)
 {
     double fps = 0, scale = 1, rotation = 0;
-    char blend[VFX_NAME_LEN] = "alpha", buf[80];
     if (get_str(w, "sheet", 1, f->sheet) || get_pos_int(w, "frames", &f->frames)) return 1;
     if (get_num(w, "fps", 1, &fps) || get_num(w, "scale", 0, &scale)) return 1;
-    if (get_num(w, "rotation", 0, &rotation) || get_str(w, "blend", 0, blend)) return 1;
-    if (strcmp(blend, "alpha") != 0 && strcmp(blend, "add") != 0)
-        return fail(w->c, w->line, "%s \"%s\" inválido", path(w, "blend", buf), blend);
+    if (get_num(w, "rotation", 0, &rotation) || parse_blend_2d(w, &f->blend)) return 1;
     if (fps <= 0 || fps > 1000) return bad_field(w, "fps");
     if (scale <= 0) return bad_field(w, "scale");
     if (!nome_seguro(f->sheet)) return bad_field(w, "sheet");
     f->fps = (float)fps;
     f->scale = (float)scale;
     f->rotation = (float)rotation;
-    f->blend = strcmp(blend, "add") == 0 ? VFX_BLEND_ADD : VFX_BLEND_ALPHA;
-    return 0;
+    return parse_position_2d(w, &f->x, &f->y);
 }
 
 static int parse_flash(const Where *w, VfxFlash *f)
@@ -343,7 +339,7 @@ static int parse_particles(const Where *w, VfxParticles *p)
     if (get_int_range(w, "burst", (Intervalo){0, VFX_MAX_BURST}, &p->burst) || get_num(w, "rate", 0, &rate)) return 1;
     if (rate < 0 || rate > VFX_MAX_RATE) return bad_field(w, "rate");
     p->rate = (float)rate;
-    return parse_gradient(w, &p->color);
+    return parse_gradient(w, &p->color) || parse_position_2d(w, &p->x, &p->y) || parse_blend_2d(w, &p->blend);
 }
 
 /* Eixo opcional de "velocity" (padrão 0): número com |valor| <= VFX_LIMIT. */
@@ -394,7 +390,7 @@ static int parse_trail_look(const Where *w, VfxTrail *t)
 
 static int parse_trail(const Where *w, VfxTrail *t)
 {
-    return parse_trail_size(w, t) || parse_trail_look(w, t);
+    return parse_trail_size(w, t) || parse_trail_look(w, t) || parse_position_2d(w, &t->x, &t->y);
 }
 
 /* "screen": amplitude obrigatória em [0, 1000] px; decay em [0, 1] (padrão 0,3); shader opcional, e uniforms só com ele. */

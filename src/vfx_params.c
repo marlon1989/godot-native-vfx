@@ -8,10 +8,12 @@
 typedef struct { const char *path; size_t off; float lo, hi; int is_int; } Slot;
 
 #define SLOT(T, path, field, lo, hi, is_int) {path, offsetof(T, field), (float)(lo), (float)(hi), is_int}
+#define POSITION_SLOTS(T) SLOT(T, "x", x, -VFX_LIMIT, VFX_LIMIT, 0), SLOT(T, "y", y, -VFX_LIMIT, VFX_LIMIT, 0)
 #define PS(path, field, lo, hi) SLOT(VfxParticles, path, field, lo, hi, 0)
 #define PN(path, field, lo, hi) SLOT(VfxParticles, path, field, lo, hi, 1)
 
 static const Slot particle_slots[] = {
+    POSITION_SLOTS(VfxParticles),
     PS("life.min", life.min, 1, VFX_LIMIT), PS("life.max", life.max, 1, VFX_LIMIT),
     PS("speed.min", speed.min, -VFX_LIMIT, VFX_LIMIT), PS("speed.max", speed.max, -VFX_LIMIT, VFX_LIMIT),
     PS("angle.min", angle.min, -VFX_LIMIT, VFX_LIMIT), PS("angle.max", angle.max, -VFX_LIMIT, VFX_LIMIT),
@@ -41,6 +43,7 @@ static const Slot trail3d_slots[] = {
 };
 
 static const Slot flipbook_slots[] = {
+    POSITION_SLOTS(VfxFlipbook),
     SLOT(VfxFlipbook, "fps", fps, 0.001, 1000, 0),
     SLOT(VfxFlipbook, "scale", scale, 0.001, VFX_LIMIT, 0),
     SLOT(VfxFlipbook, "rotation", rotation, -VFX_LIMIT, VFX_LIMIT, 0),
@@ -49,6 +52,7 @@ static const Slot flipbook_slots[] = {
 static const Slot flash_slots[] = {SLOT(VfxFlash, "intensity", intensity, 0, 10, 0)};
 
 static const Slot trail_slots[] = {
+    POSITION_SLOTS(VfxTrail),
     SLOT(VfxTrail, "width", width, 0.001, 1000, 0),
     SLOT(VfxTrail, "velocity.x", vx, -VFX_LIMIT, VFX_LIMIT, 0),
     SLOT(VfxTrail, "velocity.y", vy, -VFX_LIMIT, VFX_LIMIT, 0),
@@ -114,9 +118,14 @@ const char *vfx_param_apply(VfxLayer *l, const char *path, float v)
 }
 
 /* Faixas dos sliders (dentro do que vfx_param_apply aceita); def = valor se o JSON omitir o campo. */
+#define POSITION_SCHEMA \
+    "{\"path\":\"x\",\"min\":-320,\"max\":320,\"step\":1,\"def\":0}," \
+    "{\"path\":\"y\",\"min\":-180,\"max\":180,\"step\":1,\"def\":0},"
+
 static const char SCHEMA[] =
     "{"
     "\"particles\":["
+    POSITION_SCHEMA
     "{\"path\":\"life.min\",\"min\":1,\"max\":240,\"step\":1,\"def\":1},"
     "{\"path\":\"life.max\",\"min\":1,\"max\":240,\"step\":1,\"def\":1},"
     "{\"path\":\"speed.min\",\"min\":0,\"max\":600,\"step\":1,\"def\":0},"
@@ -151,11 +160,13 @@ static const char SCHEMA[] =
     "{\"path\":\"life\",\"min\":1,\"max\":240,\"step\":1,\"def\":60},"
     "{\"path\":\"length\",\"min\":1,\"max\":600,\"step\":1,\"def\":100}],"
     "\"flipbook\":["
+    POSITION_SCHEMA
     "{\"path\":\"fps\",\"min\":1,\"max\":60,\"step\":1,\"def\":30},"
     "{\"path\":\"scale\",\"min\":0.1,\"max\":8,\"step\":0.1,\"def\":1},"
     "{\"path\":\"rotation\",\"min\":0,\"max\":360,\"step\":1,\"def\":0}],"
     "\"flash\":[{\"path\":\"intensity\",\"min\":0,\"max\":10,\"step\":0.1,\"def\":1}],"
     "\"trail\":["
+    POSITION_SCHEMA
     "{\"path\":\"width\",\"min\":0.5,\"max\":64,\"step\":0.5,\"def\":8},"
     "{\"path\":\"velocity.x\",\"min\":-600,\"max\":600,\"step\":1,\"def\":0},"
     "{\"path\":\"velocity.y\",\"min\":-600,\"max\":600,\"step\":1,\"def\":0},"

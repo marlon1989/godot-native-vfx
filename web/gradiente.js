@@ -1,8 +1,9 @@
-// Editor de gradiente: paradas [t, "#rrggbb[aa]"]. Clique na barra adiciona uma parada, arrastar o marcador
+// Editor de gradiente: paradas [t, "#rrggbb[aa]"] ou [t, [r, g, b, a]]. Clique adiciona, arrastar o marcador
 // move, botão direito remove; a parada escolhida tem seletor de cor e de alfa.
 var Paradas = typeof require === "function" ? require("./paradas.js") : Paradas;
 
 var GRAD_W = 240, GRAD_BARRA = 16, GRAD_H = 24, GRAD_RAIO = 7;
+var GRAD_MAX_RGB = 1e6;
 
 // "#rrggbb" ou "#rrggbbaa" -> [r, g, b, a] (a = 255 se omitido).
 function paraRgba(hex) {
@@ -15,10 +16,22 @@ function deRgba(c) {
   return "#" + canais.map(function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
 }
 
-// Interpolação por canal, arredondada como o parser C ao amostrar.
+function rampaHdr(paradas) { return Array.isArray(paradas[0][1]); }
+
+// Interpolação por canal, com arredondamento apenas no formato de 8 bits.
 function gradienteEm(paradas, t) {
-  var s = Paradas.segmento(paradas, t), a = paraRgba(s[0]), b = paraRgba(s[1]);
-  return a.map(function (x, k) { return Math.floor(x + (b[k] - x) * s[2] + 0.5); });
+  var s = Paradas.segmento(paradas, t), hdr = rampaHdr(paradas);
+  var a = hdr ? s[0] : paraRgba(s[0]), b = hdr ? s[1] : paraRgba(s[1]);
+  return a.map(function (x, k) {
+    var v = x + (b[k] - x) * s[2];
+    return hdr ? v : Math.floor(v + 0.5);
+  });
+}
+
+function intensidadeHdr(c) { return Math.max(1, c[0], c[1], c[2]); }
+
+function rgbParaTela(rgb, escala) {
+  return rgb.slice(0, 3).map(function (x) { return Math.round(Math.min(x / escala, 1) * 255); });
 }
 
 function desenharGradiente(ed) {
@@ -27,7 +40,8 @@ function desenharGradiente(ed) {
   g.fillRect(0, 0, GRAD_W, GRAD_H);
   for (var x = 0; x < GRAD_W; x++) {
     var c = gradienteEm(ed.p, x / (GRAD_W - 1));
-    g.fillStyle = "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + c[3] / 255 + ")";
+    var rgb = ed.hdr ? rgbParaTela(c, 1) : c.slice(0, 3);
+    g.fillStyle = "rgba(" + rgb.join(",") + "," + c[3] / (ed.hdr ? 1 : 255) + ")";
     g.fillRect(x, 0, 1, GRAD_BARRA);
   }
   ed.p.forEach(function (p, i) {
@@ -38,9 +52,14 @@ function desenharGradiente(ed) {
 
 // Mostra a cor e o alfa da parada escolhida nos controles.
 function sincronizarGradiente(ed) {
-  var c = paraRgba(ed.p[ed.sel][1]);
-  ed.cor.value = deRgba(c.slice(0, 3));
+  var cor = ed.p[ed.sel][1], c = ed.hdr ? cor : paraRgba(cor);
+  ed.cor.value = deRgba(ed.hdr ? rgbParaTela(c, intensidadeHdr(c)) : c.slice(0, 3));
   ed.alfa.value = ed.alfaNumero.value = c[3];
+  ed.alfaNumero.defaultValue = ed.alfaNumero.value;
+  if (ed.intensidade) {
+    ed.intensidade.value = intensidadeHdr(c);
+    ed.intensidade.defaultValue = ed.intensidade.value;
+  }
   ed.apagar.disabled = ed.p.length <= 1;
 }
 
@@ -58,7 +77,8 @@ function comecarArrastoGradiente(ed, e) {
   var m = lerPonteiroGradiente(ed, e), antes = ed.p;
   if (m.perto < 0 && !m.naBarra) return;
   if (m.perto < 0) {
-    ed.p = Paradas.adicionar(antes, m.t, deRgba(gradienteEm(antes, m.t)));
+    var cor = gradienteEm(antes, m.t);
+    ed.p = Paradas.adicionar(antes, m.t, ed.hdr ? cor : deRgba(cor));
     if (ed.p === antes) return; // 16 paradas (ou t repetido): nada foi adicionado, nada a selecionar
     m.perto = ed.p.findIndex(function (p) { return antes.indexOf(p) < 0; });
   }
@@ -89,14 +109,33 @@ function apagarParadaGradiente(ed, i) {
   ed.aoMudar(ed.p);
 }
 
-function trocarCorGradiente(ed, alfa) {
+function gravarCorGradiente(ed, cor) {
   ed.i = -1; // a troca confirma o arrasto em curso: o estado já inclui o arrasto
-  var a = Math.min(Math.max(Math.round(alfa), 0), 255);
-  var c = paraRgba(ed.cor.value).slice(0, 3).concat([a]);
-  ed.p = ed.p.map(function (p, i) { return i === ed.sel ? [p[0], deRgba(c)] : p; });
+  ed.p = ed.p.map(function (p, i) { return i === ed.sel ? [p[0], cor] : p; });
   sincronizarGradiente(ed);
   desenharGradiente(ed);
   ed.aoMudar(ed.p);
+}
+
+function trocarAlfaGradiente(ed, texto) {
+  var alfa = Number(texto);
+  if (texto === "" || !Number.isFinite(alfa)) return sincronizarGradiente(ed);
+  var cor = ed.p[ed.sel][1], c = ed.hdr ? cor.slice() : paraRgba(cor);
+  c[3] = Math.min(Math.max(ed.hdr ? alfa : Math.round(alfa), 0), ed.hdr ? 1 : 255);
+  gravarCorGradiente(ed, ed.hdr ? c : deRgba(c));
+}
+
+function aplicarIntensidadeHdr(rgb, intensidade) {
+  var pico = Math.max(rgb[0], rgb[1], rgb[2]) || 1;
+  return rgb.map(function (x) { return x / pico * intensidade; });
+}
+
+function trocarRgbGradiente(ed) {
+  var cor = ed.p[ed.sel][1], rgb = paraRgba(ed.cor.value).slice(0, 3);
+  if (!ed.hdr) return gravarCorGradiente(ed, deRgba(rgb.concat(paraRgba(cor)[3])));
+  var intensidade = intensidadeHdr(cor);
+  rgb = intensidade > 1 ? aplicarIntensidadeHdr(rgb, intensidade) : rgb.map(function (x) { return x / 255; });
+  gravarCorGradiente(ed, rgb.concat(cor[3]));
 }
 
 function ligarPonteiroGradiente(ed) {
@@ -112,32 +151,56 @@ function ligarPonteiroGradiente(ed) {
   ed.cv.oncontextmenu = function (e) { e.preventDefault(); apagarParadaGradiente(ed, lerPonteiroGradiente(ed, e).perto); };
 }
 
-function entradaAlfaGradiente(tipo) {
+function entradaAlfaGradiente(tipo, hdr) {
   var entrada = document.createElement("input");
   entrada.type = tipo;
   entrada.min = 0;
-  entrada.max = 255;
-  entrada.step = 1;
+  entrada.max = hdr ? 1 : 255;
+  entrada.step = hdr ? "any" : 1;
   entrada.setAttribute("aria-label", "Alfa da parada");
+  entrada.setAttribute("data-foco-campo", "gradient.alpha");
   return entrada;
+}
+
+function montarIntensidadeGradiente(ed) {
+  var n = document.createElement("input");
+  n.type = "number";
+  n.min = 1;
+  n.max = GRAD_MAX_RGB;
+  n.step = "any";
+  n.setAttribute("data-foco-campo", "gradient.intensity");
+  n.setAttribute("aria-label", "Multiplicador HDR");
+  n.title = "Multiplicador HDR";
+  n.onchange = function () {
+    var v = Number(n.value), c = ed.p[ed.sel][1];
+    if (!(v >= 1 && v <= GRAD_MAX_RGB)) return sincronizarGradiente(ed);
+    gravarCorGradiente(ed, aplicarIntensidadeHdr(c.slice(0, 3), v).concat(c[3]));
+  };
+  return n;
 }
 
 // `aoMudar(paradas)` é chamado ao soltar um marcador, apagar um ou mudar cor/alfa; `paradas` não é alterado.
 function montarGradiente(paradas, aoMudar) {
-  var raiz = document.createElement("div");
+  var raiz = document.createElement("div"), hdr = rampaHdr(paradas);
   var ed = { cv: document.createElement("canvas"), cor: document.createElement("input"),
-    alfa: entradaAlfaGradiente("range"), alfaNumero: entradaAlfaGradiente("number"),
+    hdr: hdr, alfa: entradaAlfaGradiente("range", hdr), alfaNumero: entradaAlfaGradiente("number", hdr),
     apagar: document.createElement("button"), p: paradas, sel: 0, i: -1, aoMudar: aoMudar };
   ed.cv.width = GRAD_W;
   ed.cv.height = GRAD_H;
   ed.cv.style.width = "100%";
   ed.cor.type = "color";
-  ed.cor.oninput = ed.alfa.oninput = function () { trocarCorGradiente(ed, +ed.alfa.value); };
-  ed.alfaNumero.onchange = function () { trocarCorGradiente(ed, +ed.alfaNumero.value); };
+  ed.cor.setAttribute("data-foco-campo", "gradient.color");
+  ed.cor.setAttribute("aria-label", "Cor da parada");
+  ed.cor.oninput = function () { trocarRgbGradiente(ed); };
+  ed.alfa.oninput = function () { trocarAlfaGradiente(ed, ed.alfa.value); };
+  ed.alfaNumero.onchange = function () { trocarAlfaGradiente(ed, ed.alfaNumero.value); };
   ed.apagar.textContent = "remover parada";
   ed.apagar.onclick = function () { apagarParadaGradiente(ed, ed.sel); };
   ligarPonteiroGradiente(ed);
-  raiz.append(ed.cv, ed.cor, ed.alfa, ed.alfaNumero, ed.apagar);
+  var controles = [ed.cv, ed.cor, ed.alfa, ed.alfaNumero];
+  if (hdr) controles.push(ed.intensidade = montarIntensidadeGradiente(ed));
+  controles.push(ed.apagar);
+  raiz.append(...controles);
   sincronizarGradiente(ed);
   desenharGradiente(ed);
   return raiz;

@@ -15,7 +15,7 @@ static void check(int cond, const char *what)
 static void check_error(const char *json, const char *want)
 {
     VfxEffect e;
-    char err[VFX_ERR_LEN];
+    char err[VFX_ERR_LEN] = "";
     int rc = vfx_parse(json, &e, err, sizeof err);
     if (rc != 0 && strcmp(err, want) == 0) return;
     printf("FAIL erro: esperado \"%s\", obtido rc=%d \"%s\"\n", want, rc, err);
@@ -27,7 +27,7 @@ static void test_valid(void)
     const char *json =
         "{\"id\":\"teste\",\"duration\":24,\"seed\":1337,\"layers\":["
         "{\"type\":\"flipbook\",\"start\":2,\"sheet\":\"fx_teste\",\"frames\":8,\"fps\":30,"
-        "\"scale\":1.5,\"rotation\":90,\"blend\":\"add\"},"
+        "\"scale\":1.5,\"rotation\":90,\"blend\":\"add\",\"x\":-1000000,\"y\":1000000},"
         "{\"type\":\"flash\",\"color\":\"#11223344\",\"intensity\":2,\"frames\":3}]}";
     VfxEffect e;
     char err[VFX_ERR_LEN];
@@ -35,6 +35,7 @@ static void test_valid(void)
     check(strcmp(e.id, "teste") == 0 && e.duration == 24 && e.seed == 1337, "id/duration/seed");
     check(e.layer_count == 2, "layer_count");
     VfxFlipbook *f = &e.layers[0].as.flipbook;
+    check(f->x == -VFX_LIMIT && f->y == VFX_LIMIT, "posição flipbook nos limites");
     check(e.layers[0].type == VFX_LAYER_FLIPBOOK && e.layers[0].start == 2, "tipo/start flipbook");
     check(strcmp(f->sheet, "fx_teste") == 0 && f->frames == 8 && f->fps == 30.0f, "sheet/frames/fps");
     check(f->scale == 1.5f && f->rotation == 90.0f && f->blend == VFX_BLEND_ADD, "scale/rotation/blend");
@@ -74,6 +75,7 @@ static void test_particles_valid(void)
     const char *json =
         "{\"id\":\"p\",\"duration\":24,\"seed\":1,\"layers\":["
         "{\"type\":\"particles\",\"start\":2,\"max_particles\":100,\"rate\":12.5,\"burst\":30,"
+        "\"x\":1000000,\"y\":-1000000,\"blend\":\"add\","
         "\"life\":{\"min\":8,\"max\":16},\"speed\":{\"min\":120,\"max\":260},"
         "\"angle\":{\"min\":10,\"max\":20},\"gravity\":{\"min\":-5,\"max\":5},"
         "\"scale\":{\"min\":0.8,\"max\":1.2,\"curve\":[[0,1],[1,0]]},"
@@ -83,6 +85,7 @@ static void test_particles_valid(void)
     char err[VFX_ERR_LEN];
     check(vfx_parse(json, &e, err, sizeof err) == 0, "parse particles válido");
     const VfxParticles *p = &e.layers[0].as.particles;
+    check(p->x == VFX_LIMIT && p->y == -VFX_LIMIT && p->blend == VFX_BLEND_ADD, "posição e blend de particles");
     check(e.layers[0].type == VFX_LAYER_PARTICLES && e.layers[0].start == 2, "tipo/start particles");
     check(p->max_particles == 100 && p->rate == 12.5f && p->burst == 30, "max_particles/rate/burst");
     check(p->life.min == 8 && p->life.max == 16 && p->speed.min == 120 && p->speed.max == 260, "life/speed");
@@ -90,6 +93,7 @@ static void test_particles_valid(void)
     check(p->scale.min == 0.8f && p->scale.max == 1.2f && p->scale.has_curve, "scale com curva");
     check(p->color.has_gradient && p->color.samples[0].r == 0xff && p->color.samples[63].a == 0, "gradiente");
     p = &e.layers[1].as.particles; /* padrões */
+    check(p->x == 0 && p->y == 0 && p->blend == VFX_BLEND_ALPHA, "padrões posição e blend de particles");
     check(p->max_particles == 256 && p->rate == 0 && p->burst == 0, "padrões max_particles/rate/burst");
     check(p->angle.min == 0 && p->angle.max == 360 && p->scale.min == 1 && p->scale.max == 1, "padrões angle/scale");
     check(p->speed.max == 0 && p->gravity.max == 0 && !p->color.has_gradient, "padrões speed/gravity/cor");
@@ -140,12 +144,13 @@ static void test_trail_valid(void)
     const char *json =
         "{\"id\":\"t\",\"duration\":24,\"seed\":1,\"layers\":["
         "{\"type\":\"trail\",\"start\":3,\"width\":6.5,\"duration\":40,\"velocity\":{\"x\":180,\"y\":-120},"
-        "\"gravity\":240,\"texture\":\"fx_teste\",\"gradient\":[[0,\"#ff0000\"],[1,\"#0000ff80\"]]},"
+        "\"gravity\":240,\"x\":-0.5,\"y\":1.25,\"texture\":\"fx_teste\",\"gradient\":[[0,\"#ff0000\"],[1,\"#0000ff80\"]]},"
         "{\"type\":\"trail\",\"width\":2,\"duration\":1}]}";
     VfxEffect e;
     char err[VFX_ERR_LEN];
     check(vfx_parse(json, &e, err, sizeof err) == 0, "parse trail válido");
     const VfxTrail *t = &e.layers[0].as.trail;
+    check(t->x == -0.5f && t->y == 1.25f, "posição fracionária do rastro");
     check(e.layers[0].type == VFX_LAYER_TRAIL && e.layers[0].start == 3, "tipo/start trail");
     check(t->width == 6.5f && t->duration == 40, "width/duration");
     check(t->vx == 180.0f && t->vy == -120.0f && t->gravity == 240.0f, "velocity/gravity");
@@ -164,6 +169,20 @@ static void check_trail(const char *fields, const char *want)
     snprintf(json, sizeof json, "{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[\n"
              "{\"type\":\"trail\",%s}]}", fields);
     check_error(json, want);
+}
+
+static void test_position_errors(void)
+{
+    const char *x = "linha 2: campo \"layers[0].x\" ausente ou inválido";
+    const char *y = "linha 2: campo \"layers[0].y\" ausente ou inválido";
+    check_layer("\"fps\":1,\"x\":1000001", x);
+    check_layer("\"fps\":1,\"y\":-1000001", y);
+    check_particles(LIFE "\"x\":-1000001", x);
+    check_particles(LIFE "\"y\":1000001", y);
+    check_trail("\"width\":4,\"duration\":5,\"x\":1000001", x);
+    check_trail("\"width\":4,\"duration\":5,\"y\":-1000001", y);
+    check_particles(LIFE "\"blend\":\"screen\"", "linha 2: layers[0].blend \"screen\" inválido");
+    check_particles(LIFE "\"blend\":null", "linha 2: campo \"layers[0].blend\" ausente ou inválido");
 }
 
 static void test_trail_errors(void)
@@ -302,6 +321,7 @@ static void check_root_truncated(void)
 int main(void)
 {
     test_valid();
+    test_position_errors();
     test_shader_valid();
     test_shader_errors();
     test_particles_valid();

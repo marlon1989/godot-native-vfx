@@ -1,9 +1,10 @@
 /* Fase 2: simulação de partículas (burst, vida, velocidade, gravidade, rate, seed) e
- * re-simulação determinística por tick, seek e volta do loop. Não usa GPU. */
+ * re-simulação determinística por tick, seek e volta do loop. Desenho offscreen da posição e do blend. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "vfx_particles.h"
+#include "harness.h"
 
 static int ok = 1;
 static VfxSim sim, other;
@@ -56,7 +57,7 @@ static void test_motion(void)
     VfxEffect e;
     /* speed 60 px/s, angle 0: 29 passos depois de nascer, x = 60 * 29/60 = 29. */
     layer("\"burst\":5,\"life\":{\"min\":100,\"max\":100},\"speed\":{\"min\":60,\"max\":60},"
-          "\"angle\":{\"min\":0,\"max\":0}", 1, &e);
+          "\"angle\":{\"min\":0,\"max\":0},\"x\":7,\"y\":-3", 1, &e);
     run(&sim, &e, 29);
     check(sim.count == 5 && fabsf(sim.p[0].x - 29.0f) < 1e-3f && fabsf(sim.p[0].y) < 1e-3f, "velocidade");
     /* gravity 100 px/s² parada: y = 100/3600 * n(n+1)/2, n = 29 -> 12,0833. */
@@ -134,8 +135,34 @@ static void test_replay(void)
     check(same_state(&at5, vfx_layer_sim(0)), "seek para trás re-simula");
 }
 
+/* Duas partículas opacas sobrepostas por camada. Com add, fundo + 2 * cor; com alpha, só a cor. */
+static int test_blend(void)
+{
+    const char *particles = "\"type\":\"particles\",\"burst\":2,\"life\":{\"min\":8,\"max\":8},"
+                            "\"color\":{\"gradient\":[[0,\"#204060\"]]}";
+    char json[600];
+    snprintf(json, sizeof json, "{\"id\":\"blend\",\"duration\":8,\"seed\":2,\"layers\":["
+             "{%s,\"x\":-12,\"blend\":\"add\"},{%s,\"x\":12}]}", particles, particles);
+    if (vfx_load_json(json)) {
+        printf("FAIL blend: %s\n", vfx_last_error());
+        return 0;
+    }
+    vfx_seek(0);
+    RenderTexture2D rt = LoadRenderTexture(64, 32);
+    Image img = frame_2d(rt, (Color){16, 24, 32, 255});
+    int added = same_rgb(GetImageColor(img, 20, 16), (Color){80, 152, 224, 255}, "particles add");
+    int restored = same_rgb(GetImageColor(img, 44, 16), (Color){32, 64, 96, 255}, "particles após add");
+    UnloadImage(img);
+    UnloadRenderTexture(rt);
+    return added && restored;
+}
+
 int main(void)
 {
+    if (!gpu_open("test_particles")) return SKIP_CODE;
+    int rendered = test_position_2d(PARTICLES_2D, ",\"x\":0,\"y\":0,\"blend\":\"alpha\"") && test_blend();
+    CloseWindow();
+    if (!rendered) return 1;
     test_burst_and_life();
     test_motion();
     test_curves();

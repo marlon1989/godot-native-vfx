@@ -268,14 +268,39 @@ static void open_targets(void)
     final_rt = LoadRenderTexture(WIDTH, HEIGHT);
 }
 
+static void check_reload_2d(const char *layer, const char *extra)
+{
+    check(load_2d(layer, ""), "carga inicial", layer);
+    vfx_seek(5);
+    Image clean = capture();
+    check(load_2d(layer, extra), "carga com posição", layer);
+    vfx_play(1);
+    run_frames(5);
+    Image changed = capture();
+    check(diff_pixels(clean, changed, NULL) > 0, "posição/blend invisíveis", layer);
+    check(load_2d(layer, ""), "recarga sem posição e blend", layer);
+    Image reloaded = capture();
+    check(vfx_frame() == 5 && diff_pixels(clean, reloaded, layer) == 0, "estado 2D residual", layer);
+    UnloadImage(reloaded);
+    UnloadImage(changed);
+    UnloadImage(clean);
+}
+
+static void test_reload_2d(void)
+{
+    check_reload_2d(FLIPBOOK_2D, ",\"x\":7,\"y\":-3");
+    check_reload_2d(TRAIL_2D, ",\"x\":7,\"y\":-3");
+    check_reload_2d(PARTICLES_2D, ",\"x\":7,\"y\":-3,\"blend\":\"add\"");
+}
+
 int main(void)
 {
     if (!gpu_open("test_reload")) return SKIP_CODE;
     open_targets();
+    test_reload_2d();
     load_shaders();
-    /* Mínimos de efeitos com camadas: vfx/ tem 4 (todos com camadas); 6g tem 9 imports, mas AoE e Projectile
-     * (import_Scenes_VFX_*) ficam sem camadas por fidelidade ao Godot, então 7. recarga tem trail3d.json e
-     * curto.json. Mudar a contagem exige mudar o mínimo de propósito. */
+    /* Dos 9 imports de 6g, AoE e Projectile ficam sem camadas por fidelidade ao Godot.
+     * Mudar a contagem exige mudar o mínimo de propósito. */
     check_minimo("vfx", add_dir("vfx", ""), 4);
     check_minimo("tests/fixtures/6g", add_dir("tests/fixtures/6g", "import_"), 7);
     check_minimo("tests/fixtures/recarga", add_dir("tests/fixtures/recarga", ""), 2); /* trail3d.json e curto.json */

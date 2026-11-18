@@ -3,6 +3,7 @@
 // Só o botão Salvar (ou Ctrl+S) grava (PUT /vfx/<nome>.json); `salvo` é o texto canônico do último salvo ou carregado.
 // Desfazer/refazer: pilha de textos do efeito. Uma edição viva (slider, cor) vira uma entrada quando para um instante.
 var efeito = null, salvo = "", ARQUIVO = null, tocando = true, folhas = [], shaders = [];
+var texturas3d = [];
 var selecionada = -1; // camada selecionada (índice) ou -1
 var trocasEmVoo = 0; // aplicar de abrir/irPara ainda não respondido: o efeito em `efeito` ainda não é o aceito (salvar espera)
 var efeitoDoPainel = null; // o efeito que o painel e a timeline mostram; null antes do primeiro aplicar completo
@@ -449,8 +450,25 @@ function ligarControles() {
   new EventSource("/events").onmessage = function (e) { return aoMudarEmDisco(e.data); };
 }
 
+function descobrirTexturas3d(fs) {
+  var caminhos = [], codificador = new TextEncoder();
+  function visitar(pasta) {
+    fs.readdir(pasta).forEach(function (nome) {
+      if (nome === "." || nome.includes("..") || nome.includes("\\")) return;
+      var caminho = pasta + "/" + nome, relativo = caminho.slice("/sprites/".length);
+      if (fs.isDir(fs.stat(caminho).mode)) visitar(caminho);
+      else if (relativo.length > 4 && relativo.endsWith(".png") && codificador.encode(relativo).length < 64) {
+        caminhos.push(relativo);
+      }
+    });
+  }
+  visitar("/sprites");
+  return caminhos.sort();
+}
+
 async function iniciar() {
   folhas = Module.FS.readdir("/sprites").filter(terminaCom(".png")).map(function (a) { return a.slice(0, -4); }).sort();
+  texturas3d = descobrirTexturas3d(Module.FS);
   shaders = (await buscarJson("/shaders/")).map(function (a) { return a.slice(0, -3); });
   ligarControles();
   montarImportar();

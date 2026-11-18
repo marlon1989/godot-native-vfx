@@ -6,6 +6,7 @@ var esquema = null;
 var CURVAS_DE_PARTICULA = ["scale", "speed", "gravity"]; // life e angle não aceitam curva no parser
 // Dica de cada parâmetro: a unidade que o runtime usa (o esquema não traz unidades).
 var DICAS = {
+  x: "deslocamento horizontal em px", y: "deslocamento vertical em px",
   life: "vida em frames", speed: "velocidade em px/s", angle: "ângulo em graus", gravity: "gravidade em px/s²",
   scale: "escala (1 = original)", rate: "partículas por segundo", burst: "partículas no disparo inicial",
   max_particles: "limite de partículas vivas", fps: "quadros por segundo", rotation: "rotação em graus",
@@ -41,6 +42,7 @@ function montarPainel(opcoes) {
     if (camada.type === "shader" || (camada.type === "screen" && camada.shader)) controlesShader(i, camada, sec);
     if (camada.type === "particles") curvaEGradiente(camada, sec);
     if (camada.type === "trail") sec.append(blocoGradiente(camada));
+    if (typeof campos3d === "function") campos3d(i, camada, sec);
     campos.append(sec);
   });
   painel.scrollTop = rolagem;
@@ -220,6 +222,7 @@ function campoSeguir(camada) {
 function camposEstruturais(camada, campos) {
   campos.append(campoNome(camada), campoInicio(camada), campoFim(camada));
   if (temSeguir(camada.type)) campos.append(campoSeguir(camada));
+  if (camada.type === "particles") campos.append(seletor("blend", ["alpha", "add"], camada.blend || "alpha", trocar(camada, "blend")));
   if (camada.type === "flipbook") {
     campos.append(seletor("sheet", folhas, camada.sheet, trocar(camada, "sheet")),
                   entradaNumerica("frames", camada.frames, trocar(camada, "frames")),

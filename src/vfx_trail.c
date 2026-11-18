@@ -87,7 +87,7 @@ static void ribbon_triangles(const Ribbon *r, Texture2D tex)
 void vfx_trail_draw(const VfxTrail *t, int elapsed, Vector2 center, Texture2D tex)
 {
     int first = elapsed - t->duration > 0 ? elapsed - t->duration : 0;
-    Ribbon r = {t, center, first, elapsed - first + 1};
+    Ribbon r = {t, {center.x + t->x, center.y + t->y}, first, elapsed - first + 1};
     if (r.n < 2) return;
     ribbon_triangles(&r, tex);
 }

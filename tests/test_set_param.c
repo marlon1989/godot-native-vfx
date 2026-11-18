@@ -1,11 +1,12 @@
 /* Fase 2: vfx_set_param muda o efeito sem zerar o frame e sem corromper em caso de erro;
- * vfx_schema_json é JSON válido e coerente com os caminhos aceitos. Não usa GPU. */
+ * vfx_schema_json é JSON válido e coerente com os caminhos aceitos. A posição é comparada no desenho. */
 #include <stdio.h>
 #include <string.h>
 #include "cJSON.h"
 #include "vfx_particles.h"
 #include "vfx_particles3d.h"
 #include "vfx_trail3d.h"
+#include "harness.h"
 
 static int ok = 1;
 static VfxSim before, after, expected;
@@ -90,6 +91,19 @@ static void check_schema_type(const cJSON *fields)
         if (!is_min) vfx_set_param(0, path, (float)hi);
         check(vfx_last_error()[0] == '\0', path);
     }
+}
+
+static void check_position_schema(const cJSON *fields, const char *type)
+{
+    int x = 0, y = 0;
+    const cJSON *field;
+    cJSON_ArrayForEach(field, fields) {
+        const char *path = cJSON_GetStringValue(cJSON_GetObjectItem(field, "path"));
+        if (!path || cJSON_GetNumberValue(cJSON_GetObjectItem(field, "def")) != 0) continue;
+        x += strcmp(path, "x") == 0;
+        y += strcmp(path, "y") == 0;
+    }
+    check(x == 1 && y == 1, type);
 }
 
 /* Rastro: largura, velocidade e gravidade são vivas; duração e textura não (ficam fora do set_param). */
@@ -204,11 +218,33 @@ static void test_schema(void)
     cJSON_ArrayForEach(entry, schema) check(entry->string && has_type(entry->string), entry->string);
     for (int i = 0; i < TYPE_COUNT; i++) {
         const cJSON *fields = cJSON_GetObjectItem(schema, TYPES[i]);
+        if (!strcmp(TYPES[i], "flipbook") || !strcmp(TYPES[i], "particles") || !strcmp(TYPES[i], "trail"))
+            check_position_schema(fields, TYPES[i]);
         check(cJSON_IsArray(fields) && cJSON_GetArraySize(fields) > 0, TYPES[i]);
         check(vfx_load_json(EFFECTS[i]) == 0, "carregar efeito do esquema");
         if (cJSON_IsArray(fields)) check_schema_type(fields);
     }
     cJSON_Delete(schema);
+}
+
+static void test_position_params(const char *layer, RenderTexture2D rt)
+{
+    check(load_2d(layer, ""), layer);
+    vfx_seek(5);
+    Image base = frame_2d(rt, BLANK);
+    vfx_set_param(0, "x", 7);
+    check(!vfx_last_error()[0], "set_param x");
+    vfx_set_param(0, "y", -3);
+    check(!vfx_last_error()[0] && vfx_frame() == 5, "set_param y preserva o quadro");
+    reject_live(0, "x", VFX_LIMIT + 1);
+    reject_live(0, "y", -VFX_LIMIT - 1);
+    Image live = frame_2d(rt, BLANK);
+    check(load_2d(layer, ",\"x\":7,\"y\":-3"), layer);
+    Image loaded = frame_2d(rt, BLANK);
+    check(translated_2d(base, live, 7, -3) && translated_2d(loaded, live, 0, 0), layer);
+    UnloadImage(loaded);
+    UnloadImage(live);
+    UnloadImage(base);
 }
 
 int main(void)
@@ -219,5 +255,12 @@ int main(void)
     test_particles3d_params();
     test_trail3d_params();
     test_schema();
+    if (!gpu_open("test_set_param")) return SKIP_CODE;
+    RenderTexture2D rt = LoadRenderTexture(128, 96);
+    test_position_params(FLIPBOOK_2D, rt);
+    test_position_params(PARTICLES_2D, rt);
+    test_position_params(TRAIL_2D, rt);
+    UnloadRenderTexture(rt);
+    CloseWindow();
     return ok ? 0 : 1;
 }

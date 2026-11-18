@@ -267,7 +267,7 @@ static void draw_flipbook(const VfxFlipbook *f, int elapsed, Vector2 center)
     if (sheet.id == 0 || q >= f->frames) return;
     float fw = (float)(sheet.width / f->frames), fh = (float)sheet.height;
     Rectangle src = {q * fw, 0, fw, fh};
-    Rectangle dst = {center.x, center.y, fw * f->scale, fh * f->scale};
+    Rectangle dst = {center.x + f->x, center.y + f->y, fw * f->scale, fh * f->scale};
     BeginBlendMode(f->blend == VFX_BLEND_ADD ? BLEND_ADDITIVE : BLEND_ALPHA);
     DrawTexturePro(sheet, src, dst, (Vector2){dst.width / 2, dst.height / 2}, f->rotation, WHITE);
     EndBlendMode();
@@ -290,6 +290,9 @@ static void draw_flash(const VfxFlash *f, int elapsed, Texture2D target, Vector2
 /* Quadrado centrado no canvas: lado = base * scale * curva(idade/vida), cor = gradiente(idade/vida). */
 static void draw_particles(const VfxParticles *p, const VfxSim *s, Vector2 center)
 {
+    center.x += p->x;
+    center.y += p->y;
+    if (p->blend == VFX_BLEND_ADD) BeginBlendMode(BLEND_ADDITIVE);
     for (int i = 0; i < s->count; i++) {
         const VfxParticle *q = &s->p[i];
         int k = vfx_curve_index(q->age / q->life);
@@ -298,6 +301,7 @@ static void draw_particles(const VfxParticles *p, const VfxSim *s, Vector2 cente
         DrawRectangleV((Vector2){center.x + q->x - side / 2, center.y + q->y - side / 2},
                        (Vector2){side, side}, (Color){c.r, c.g, c.b, c.a});
     }
+    if (p->blend == VFX_BLEND_ADD) EndBlendMode();
 }
 
 /* Sem textura, a fita é só cor; com textura que não carregou, não desenha (como o flipbook). */

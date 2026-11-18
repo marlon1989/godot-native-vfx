@@ -94,7 +94,7 @@ macro(add_vfx_test testname)
 endmacro()
 
 add_executable(test_sprite tests/test_sprite.c)
-target_link_libraries(test_sprite PRIVATE stage)
+target_link_libraries(test_sprite PRIVATE vfxcore)
 target_compile_options(test_sprite PRIVATE ${VFX_WARNINGS})
 add_test(NAME sprite_desenhado COMMAND test_sprite WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 

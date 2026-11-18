@@ -1,28 +1,12 @@
-/* Fase 0: o sprite aparece centralizado sobre o fundo. */
-#include <stdio.h>
-#include "raylib.h"
-#include "stage.h"
-
-#define SKIP_CODE 77
-#define WIDTH 640
-#define HEIGHT 360
-
-static int same_rgb(Color got, Color want, const char *where)
-{
-    if (got.r == want.r && got.g == want.g && got.b == want.b) return 1;
-    printf("FAIL %s: esperado (%d,%d,%d), obtido (%d,%d,%d)\n",
-           where, want.r, want.g, want.b, got.r, got.g, got.b);
-    return 0;
-}
+/* Desenho do sprite do palco e posição do flipbook. */
+#include "harness.h"
 
 int main(void)
 {
-    SetTraceLogLevel(LOG_WARNING);
-    SetConfigFlags(FLAG_WINDOW_HIDDEN);
-    InitWindow(WIDTH, HEIGHT, "test_sprite");
-    if (!IsWindowReady()) {
-        printf("SKIP: sem contexto OpenGL\n");
-        return SKIP_CODE;
+    if (!gpu_open("test_sprite")) return SKIP_CODE;
+    if (!test_position_2d(FLIPBOOK_2D, ",\"x\":0,\"y\":0,\"blend\":\"alpha\"")) {
+        CloseWindow();
+        return 1;
     }
 
     Texture2D sprite = LoadTexture("sprites/teste.png");

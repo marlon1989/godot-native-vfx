@@ -77,6 +77,8 @@ typedef struct {
     int burst;
     VfxParam life, speed, angle, gravity, scale;
     VfxGradient color;
+    float x, y;
+    VfxBlend blend;
 } VfxParticles;
 
 typedef struct {
@@ -84,6 +86,7 @@ typedef struct {
     int frames;
     float fps, scale, rotation;
     VfxBlend blend;
+    float x, y;
 } VfxFlipbook;
 
 /* Rastro: fita pelas posições dos últimos `duration` quadros; gradiente 0 = cabeça, 1 = cauda. */
@@ -93,6 +96,7 @@ typedef struct {
     float vx, vy, gravity;
     VfxGradient gradient;
     char texture[VFX_NAME_LEN];
+    float x, y;
 } VfxTrail;
 
 typedef struct {
