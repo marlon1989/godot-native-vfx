@@ -7,6 +7,7 @@ var selecionada = -1; // camada selecionada (índice) ou -1
 var trocasEmVoo = 0; // aplicar de abrir/irPara ainda não respondido: o efeito em `efeito` ainda não é o aceito (salvar espera)
 var efeitoDoPainel = null; // o efeito que o painel e a timeline mostram; null antes do primeiro aplicar completo
 var barraDeErro = document.getElementById("erro"), ultimoErro = "", pedidoImportacao = 0;
+var cliqueAtivo = false, tabAtivo = false, remontagemPendente = null;
 // Mesmo nome que o servidor aceita: minúsculas (o NTFS ignora a caixa) e fora dos nomes de dispositivo do Windows.
 var NOME_VALIDO = /^(?!(con|nul|aux|prn|com[1-9]|lpt[1-9])$)[a-z_][a-z0-9_]{0,62}$/;
 
@@ -37,10 +38,34 @@ function doisQuadros() {
 
 // Refaz o painel e a timeline para o efeito atual, inclusive após restaurar o objeto de uma edição recusada.
 function remontarPainel(opcoes) {
+  if (cliqueAtivo || tabAtivo) { remontagemPendente = { opcoes: opcoes }; return; }
+  remontagemPendente = null;
   selecionada = selecaoValida(selecionada, efeito.layers.length);
   montarPainel(opcoes);
   montarTimeline(efeito, acoesDaTimeline);
   efeitoDoPainel = efeito;
+}
+
+function monitorarCliques(no) {
+  if (!no || typeof no.addEventListener !== "function") return;
+  no.addEventListener("mousedown", function (e) {
+    if (e && e.target !== document.activeElement) cliqueAtivo = true;
+  }, true);
+}
+
+function despacharRemontagem(agendar) {
+  if (!remontagemPendente) return;
+  var pend = remontagemPendente;
+  remontagemPendente = null;
+  agendar(function () { if (efeito && !cliqueAtivo && !tabAtivo) remontarPainel(pend.opcoes); });
+}
+
+function aoSoltarMouse() {
+  if (!cliqueAtivo) return;
+  cliqueAtivo = false;
+  var porQuadro = typeof requestAnimationFrame === "function" ? requestAnimationFrame :
+    (typeof setTimeout === "function" ? function (f) { setTimeout(f, 0); } : function (f) { Promise.resolve().then(f); });
+  despacharRemontagem(porQuadro);
 }
 
 // Entrega o objeto ao runtime. completo = refaz também o painel e a timeline. false = aplicação superada ou recusada
@@ -345,6 +370,23 @@ var ACOES_DE_TECLA = {
   "passo+1": function () { acoesDaTimeline.passo(1); },
 };
 
+function teclaEmPainel(alvo) {
+  return !!(alvo && typeof alvo.closest === "function" && alvo.closest("#painel, #timeline, #erro"));
+}
+
+// O runtime GLFW do Emscripten registra keydown/keypress/keyup em `window` com captura e cancela Tab/Backspace
+// (além de repassar `t` para a cena); filtramos quando o foco está nos painéis da UI para preservar a digitação/Tab.
+function isolarTeclasDoCanvas(win) {
+  if (!win || typeof win.addEventListener !== "function") return;
+  var orig = win.addEventListener;
+  win.addEventListener = function (tipo, fn, opc) {
+    if ((tipo !== "keydown" && tipo !== "keypress" && tipo !== "keyup") || opc !== true || typeof fn !== "function") {
+      return orig.apply(win, arguments);
+    }
+    return orig.call(win, tipo, function (e) { if (!teclaEmPainel(e && e.target)) return fn.call(this, e); }, opc);
+  };
+}
+
 function aoTeclar(e) {
   var acao = acaoDoTeclado(e, { tag: e.target.tagName, tipo: e.target.type });
   if (!acao) return;
@@ -359,6 +401,26 @@ function acompanharQuadro() {
 
 function terminaCom(sufixo) {
   return function (arquivo) { return arquivo.slice(-sufixo.length) === sufixo; };
+}
+
+function aoPressionarTab(e) {
+  if (!e || e.key !== "Tab" || typeof setTimeout !== "function") return;
+  tabAtivo = true;
+  setTimeout(function () {
+    tabAtivo = false;
+    despacharRemontagem(function (f) { f(); });
+  }, 0);
+}
+
+function ligarMonitorCliques() {
+  var campos = document.getElementById("campos");
+  monitorarCliques(campos);
+  monitorarCliques(document.getElementById("timeline"));
+  if (campos && typeof campos.addEventListener === "function") campos.addEventListener("keydown", aoPressionarTab, true);
+  if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+  window.addEventListener("mouseup", aoSoltarMouse, true);
+  window.addEventListener("pointercancel", aoSoltarMouse, true);
+  window.addEventListener("blur", aoSoltarMouse);
 }
 
 function ligarControles() {
@@ -377,6 +439,7 @@ function ligarControles() {
   document.getElementById("salvar").onclick = salvar;
   document.getElementById("desfazer").onclick = ACOES_DE_TECLA.desfazer;
   document.getElementById("refazer").onclick = ACOES_DE_TECLA.refazer;
+  ligarMonitorCliques();
   document.addEventListener("keydown", aoTeclar);
   window.onbeforeunload = function (e) {
     if (!naoSalvo()) return;

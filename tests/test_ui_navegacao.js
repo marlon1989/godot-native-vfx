@@ -45,7 +45,10 @@ function corresponde(no, seletor) {
   if (seletor === "[data-campo]") return !!no.dataset && "campo" in no.dataset;
   if (seletor === "[data-foco-campo]") return !!no.dataset && "focoCampo" in no.dataset;
   if (seletor === ".erro-campo") return !!no.classList && no.classList.has("erro-campo");
-  return seletor.split(",").some((tag) => no.tagName === tag.trim().toUpperCase());
+  return seletor.split(",").some((s) => {
+    const t = s.trim();
+    return t.startsWith("#") ? no.id === t.slice(1) : no.tagName === t.toUpperCase();
+  });
 }
 
 function buscar(no, seletor) {
@@ -55,11 +58,11 @@ function buscar(no, seletor) {
 function montarDOM() {
   const nos = {}, documento = {
     createElement: (tag) => noDom(documento, tag.toUpperCase()),
-    getElementById: (id) => (nos[id] ||= documento.createElement("div")),
+    getElementById: (id) => (nos[id] ||= Object.assign(documento.createElement("div"), { id })),
     querySelectorAll: (seletor) => nos.campos.querySelectorAll(seletor.replace(/^#campos /, "")),
     addEventListener() {},
   };
-  nos.erro = documento.createElement("div");
+  nos.erro = Object.assign(documento.createElement("div"), { id: "erro" });
   nos.erro.append(documento.getElementById("erroTexto"), documento.getElementById("fecharErro"));
   return { nos, documento };
 }
@@ -233,4 +236,64 @@ test("importação não leva foco nem seed pendente do efeito anterior", async (
   assert.equal(h.ctx.efeito.seed, 7);
   assert.equal(String(numero(h, "seed").value), "7");
   assert.notEqual(h.ctx.document.activeElement, numero(h, "seed"));
+});
+
+test("isolarTeclasDoCanvas bloqueia captura de teclas da UI mas preserva canvas", () => {
+  const { nos, documento } = montarDOM();
+  documento.getElementById("painel").append(documento.getElementById("campos"));
+  const input = documento.createElement("input");
+  nos.campos.append(input);
+  const canvas = Object.assign(documento.createElement("canvas"), { id: "canvas" });
+  const ouvintes = {};
+  const win = { addEventListener: (t, fn, cap) => { ouvintes[t] = { fn, cap }; } };
+  const h = editor();
+  h.ctx.isolarTeclasDoCanvas(win);
+  let recebidos = 0;
+  win.addEventListener("keydown", () => { recebidos++; }, true);
+  ouvintes.keydown.fn({ target: input, key: "Tab" });
+  assert.equal(recebidos, 0);
+  ouvintes.keydown.fn({ target: canvas, key: "t" });
+  assert.equal(recebidos, 1);
+});
+
+test("remontarPainel adia reconstrução durante clique em #campos até mouseup", async () => {
+  const winOuvintes = new Map();
+  const h = editor();
+  const { ctx, nos } = h;
+  winOuvintes.set("mouseup", []);
+  nos.painel.append(nos.campos);
+  ctx.window.addEventListener = (t, fn) => {
+    winOuvintes.set(t, (winOuvintes.get(t) || []).concat(fn));
+  };
+  ctx.ligarControles();
+  const dur = numero(h, "duration");
+  dur.focus();
+  const outro = nos.campos.querySelectorAll("summary")[0] || ctx.document.createElement("summary");
+  nos.campos.dispatchEvent({ type: "mousedown", target: outro });
+  await ctx.editar(() => { ctx.efeito.duration = 105; });
+  assert.equal(numero(h, "duration"), dur);
+  ctx.selecionada = 0;
+  winOuvintes.get("mouseup").forEach((fn) => fn());
+  await new Promise((r) => setTimeout(r, 20));
+  assert.notEqual(numero(h, "duration"), dur);
+  assert.equal(ctx.selecionada, 0);
+});
+
+test("Tab adia remontagem até o navegador concluir o foco no próximo campo", async () => {
+  const h = editor();
+  const { ctx, nos } = h;
+  ctx.setTimeout = setTimeout;
+  ctx.ligarControles();
+  const dur = numero(h, "duration"), seedAntes = numero(h, "seed");
+  dur.focus();
+  nos.campos.dispatchEvent({ type: "keydown", key: "Tab" });
+  dur.value = "105";
+  dur.onchange();
+  await ctx.filaDeEdicoes;
+  assert.equal(numero(h, "seed"), seedAntes);
+  seedAntes.focus();
+  await new Promise((r) => setTimeout(r, 20));
+  const seedDepois = numero(h, "seed");
+  assert.notEqual(seedDepois, seedAntes);
+  assert.equal(ctx.document.activeElement, seedDepois);
 });
