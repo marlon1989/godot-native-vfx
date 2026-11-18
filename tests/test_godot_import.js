@@ -20,7 +20,6 @@ test("defaults do Godot 4.4 quando a chave falta", () => {
   assert.deepEqual(p.transform, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
   assert.deepEqual(p.direction, [1, 0, 0]);
   assert.equal(p.spread, 45);
-  assert.deepEqual(p.gravity, [0, -9.8, 0]);
   assert.deepEqual(p.speed, { min: 0, max: 0 });
   assert.deepEqual(p.radial_accel, { min: 0, max: 0 });
   assert.deepEqual(p.damping, { min: 0, max: 0 });
@@ -33,6 +32,19 @@ test("defaults do Godot 4.4 quando a chave falta", () => {
   assert.equal(p.align_y, false);
   assert.equal(p.draw, null);
   assert.deepEqual(p.material, { blend: "mix", billboard: "none", cull: "back", priority: 0 });
+});
+
+test("gravidade é zero sem process_material", () => {
+  const e = importarTscn(CENA(RAIZ, NO("P", "GPUParticles3D", ".", [])), "d");
+  assert.deepEqual(camada(e, "P").gravity, [0, 0, 0]);
+});
+
+test("gravidade padrão é mantida com ParticleProcessMaterial vazio", () => {
+  const e = importarTscn(CENA(
+    SUB("ParticleProcessMaterial", "M", []),
+    RAIZ,
+    NO("P", "GPUParticles3D", ".", ['process_material = SubResource("M")'])), "d");
+  assert.deepEqual(camada(e, "P").gravity, [0, -9.8, 0]);
 });
 
 // lifetime_randomness é propriedade do ParticleProcessMaterial (Godot 4), não do nó GPUParticles3D.

@@ -109,6 +109,13 @@ test("gradiente só com colors (Gradient_2cfjd) espalha as paradas em 0 e 1", ()
   assert.deepEqual(rampa, [[0, "#ffffffff"], [1, "#000000ff"]]);
 });
 
+for (const nome of ["Projectile01", "Projectile02"]) {
+  test(nome + ": BeamInside sem process_material tem gravidade zero", () => {
+    const e = efeito("Prefabs/vfx_" + nome + ".tscn");
+    assert.deepEqual(camada(e, "BeamInside").gravity, [0, 0, 0]);
+  });
+}
+
 test("Projectile01: duas camadas trail3d com os valores do TrailBright; turbulência em alguma camada", () => {
   const e = efeito("Prefabs/vfx_Projectile01.tscn", "projetil");
   const t = camada(e, "TrailBright");

@@ -305,12 +305,12 @@ var GodotImport = (function () {
     return f;
   }
 
-  function movimento(pm, r) {
+  function movimento(pm, r, hasPm) {
     var o = {
       emission: emissao(pm),
       direction: opt(pm.direction, [1, 0, 0]),
       spread: opt(pm.spread, 45),
-      gravity: opt(pm.gravity, [0, -9.8, 0]),
+      gravity: opt(pm.gravity, hasPm ? [0, -9.8, 0] : [0, 0, 0]),
       speed: faixa(pm, "initial_velocity"),
       radial_accel: faixaComCurva(pm, "radial_accel", r),
       damping: faixaComCurva(pm, "damping", r),
@@ -343,7 +343,7 @@ var GodotImport = (function () {
       draw: desenho(p.draw_pass_1, r),
       material: material(p.material_override, r),
     };
-    return Object.assign(c, movimento(pm, r));
+    return Object.assign(c, movimento(pm, r, Boolean(p.process_material)));
   }
 
   function ehTrilha(no, r) {
