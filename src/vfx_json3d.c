@@ -442,7 +442,7 @@ static int parse_trail3d(const Where *w, VfxTrail3d *t)
     if (parse_transform(w, t->transform) || parse_life(w, &t->life)) return 1;
     if (parse_trail_length(&k, t) || parse_trail_texture(&k, t)) return 1;
     if (vec_in(&k, "scroll", 2, t->scroll)) return 1;
-    return parse_trail_look(&k, t);
+    return int_in(&k, "priority", (Faixa){-128, 127, 1}, &t->priority) || parse_trail_look(&k, t);
 }
 
 /* "motion" da raiz (Fase 6E): velocity [x,y,z], em unidades por segundo; null ou ausente = parado. */

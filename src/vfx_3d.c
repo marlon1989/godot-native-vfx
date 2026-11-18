@@ -317,10 +317,13 @@ typedef struct { int layer, prio; float dist2; } DrawKey;
 static DrawKey key_of(const VfxEffect *e, int i, int frame)
 {
     const VfxLayer *l = &e->layers[i];
+    int trail = l->type == VFX_LAYER_TRAIL3D;
+    const float *tf = trail ? l->as.trail3d.transform : l->as.particles3d.transform;
+    int prio = trail ? l->as.trail3d.priority : l->as.particles3d.priority;
     float o[3], d2 = 0;
-    vfx_p3d_origin(l->as.particles3d.transform, vfx_layer_velocity(e, l), frame, o);
+    vfx_p3d_origin(tf, vfx_layer_velocity(e, l), frame, o);
     for (int k = 0; k < 3; k++) d2 += (o[k] - e->camera.position[k]) * (o[k] - e->camera.position[k]);
-    return (DrawKey){i, l->as.particles3d.priority, d2};
+    return (DrawKey){i, prio, d2};
 }
 
 /* 1 = a desenha antes de b: priority menor; na mesma priority, a mais longe da câmera; no empate, a que vem depois no
@@ -332,14 +335,14 @@ static int before(DrawKey a, DrawKey b)
     return a.layer > b.layer;
 }
 
-/* Índices das camadas particles3d na ordem de desenho (ver before). Devolve quantas são. */
+/* Índices das camadas 3D na ordem de desenho (ver before). Devolve quantas são. */
 static int order_of(const VfxEffect *e, int frame, int *ord)
 {
     DrawKey k[VFX_MAX_LAYERS];
     int n = 0;
     for (int i = 0; i < e->layer_count; i++) {
         int j;
-        if (e->layers[i].type != VFX_LAYER_PARTICLES3D) continue;
+        if (e->layers[i].type != VFX_LAYER_PARTICLES3D && e->layers[i].type != VFX_LAYER_TRAIL3D) continue;
         k[n] = key_of(e, i, frame);
         for (j = n++; j > 0 && before(k[j], k[j - 1]); j--) {
             DrawKey t = k[j - 1];
@@ -358,24 +361,7 @@ static Camera3D camera_of(const VfxCamera *c)
     return (Camera3D){pos, tgt, {0, 1, 0}, c->fov, CAMERA_PERSPECTIVE};
 }
 
-static int has_trail(const VfxEffect *e)
-{
-    for (int i = 0; i < e->layer_count; i++)
-        if (e->layers[i].type == VFX_LAYER_TRAIL3D) return 1;
-    return 0;
-}
-
-/* Rastros (Fase 6E), depois das partículas e na mesma câmera; cada um conta desde o próprio start. */
-static void draw_trails(const VfxEffect *e, const VfxTrailSim3d *trails, Camera3D cam, int frame)
-{
-    for (int i = 0; i < e->layer_count; i++) {
-        if (e->layers[i].type != VFX_LAYER_TRAIL3D || !vfx_layer_live(&e->layers[i], frame)) continue;
-        vfx_trail3d_draw(&e->layers[i].as.trail3d, &trails[i], cam, frame - e->layers[i].start);
-    }
-}
-
-/* Camadas particles3d, na ordem de order_of, e depois os rastros, com a câmera do efeito. Sem escrita de
- * profundidade: as partículas somam e não se tapam. `frame` é o quadro atual do efeito. */
+/* Partículas e rastros usam a mesma câmera e a mesma ordem, com a escrita de profundidade desligada. */
 void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *trails, int frame)
 {
     int ord[VFX_MAX_LAYERS], n;
@@ -383,22 +369,24 @@ void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *
     if (!e) return;
     vfx_mat3d_set_linear(e->linear);
     n = order_of(e, frame, ord);
-    if (n == 0 && !has_trail(e)) return;
+    if (n == 0) return;
     ctx.cam = camera_of(&e->camera);
+    ctx.frame = frame;
     BeginMode3D(ctx.cam);
     rlDrawRenderBatchActive();
     rlDisableDepthMask();
     for (int k = 0; k < n; k++) {
         int i = ord[k];
-        if (!vfx_layer_live(&e->layers[i], frame)) continue;
-        /* O Godot nunca desenha a idade 0 de uma emissão atrasada (Lote A1): as partículas nascem, mas só
-         * aparecem no start + 1. */
-        if (e->layers[i].start > 0 && frame == e->layers[i].start) continue;
-        ctx.layer = i;
-        ctx.frame = frame;
-        draw_layer(&e->layers[i].as.particles3d, &sims[i], &ctx);
+        const VfxLayer *l = &e->layers[i];
+        if (!vfx_layer_live(l, frame)) continue;
+        if (l->type == VFX_LAYER_TRAIL3D) {
+            vfx_trail3d_draw(&l->as.trail3d, &trails[i], ctx.cam, frame - l->start);
+        } else if (l->start == 0 || frame > l->start) {
+            /* As partículas de uma emissão atrasada só aparecem no start + 1 (Lote A1). */
+            ctx.layer = i;
+            draw_layer(&l->as.particles3d, &sims[i], &ctx);
+        }
     }
-    draw_trails(e, trails, ctx.cam, frame);
     rlDrawRenderBatchActive();
     rlEnableBackfaceCulling();
     rlEnableDepthMask();

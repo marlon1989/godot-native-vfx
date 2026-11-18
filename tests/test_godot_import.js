@@ -145,8 +145,22 @@ test("trail3d: nó com script GPUTrail3D.gd; defaults length 100 e length_second
   assert.equal(t.length, 100);
   assert.equal(t.length_seconds, 1.667);
   assert.deepEqual(t.scroll, [0, 0]);
+  assert.equal(t.priority, 0);
   assert.equal(t.use_red_as_alpha, false);
   assert.equal(t.billboard, false);
+});
+
+test("trail3d usa a prioridade do material_override ou do material da malha", () => {
+  const trilha = ['script = ExtResource("g")', 'draw_pass_1 = SubResource("Q")'];
+  const e = importarTscn(CENA(
+    EXT("Script", "g", "res://GPUTrail-main/GPUTrail3D.gd"),
+    SUB("ShaderMaterial", "A", ["render_priority = -2"]),
+    SUB("StandardMaterial3D", "B", ["render_priority = 3"]),
+    SUB("QuadMesh", "Q", ['material = SubResource("B")']), RAIZ,
+    NO("Override", "GPUParticles3D", ".", [...trilha, 'material_override = SubResource("A")']),
+    NO("Malha", "GPUParticles3D", ".", trilha)), "d");
+  assert.equal(camada(e, "Override").priority, -2);
+  assert.equal(camada(e, "Malha").priority, 3);
 });
 
 test("use_hdr preserva floats só na rampa de trail3d", () => {

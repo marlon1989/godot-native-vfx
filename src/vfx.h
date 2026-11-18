@@ -166,6 +166,7 @@ typedef struct {
     float hdr_scale[3];          /* máximos por canal para recompor a rampa linear a partir dos bytes */
     VfxParam curve;              /* largura ao longo da fita; sem curva, 1 */
     int use_red_as_alpha, billboard;
+    int priority;
 } VfxTrail3d;
 
 /* Tela: shake do palco (amplitude em px, decay = fração perdida por quadro) e shaders de pós-processamento

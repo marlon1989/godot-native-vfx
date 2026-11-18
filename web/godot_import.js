@@ -354,10 +354,12 @@ var GodotImport = (function () {
 
   function camadaTrilha(no, r, inicio) {
     var p = no.props, comprimento = opt(p.length, 100);
+    var mat = p.material_override || propsDe(p.draw_pass_1, r).material;
     var c = {
       type: "trail3d",
       name: no.nome,
       start: inicio,
+      priority: opt(propsDe(mat, r).render_priority, 0),
       transform: transformacao(no, r),
       life: quadros(opt(p.lifetime, 1)),
       length: comprimento,

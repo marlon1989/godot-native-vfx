@@ -208,6 +208,34 @@ static int test_prioridade(void)
     return ok & same_rgb(quadro_em((int)o.x, (int)o.y), WHITE, "priority: a de priority 1 fica por cima");
 }
 
+/* No quadro 4 a fita preta vai de x=0 a x=0.4 e cruza o quad branco parado na origem. */
+static int ordem_mista(int prio_trilha, int prio_particula, Color esperado)
+{
+    char trilha[200], particula[240], json[640];
+    Vector2 p = projetar(camera_padrao(), (Vector3){0.2f, 0, 0});
+    snprintf(trilha, sizeof trilha, "{\"type\":\"trail3d\",\"life\":40,\"priority\":%d,"
+             "\"color_ramp\":[[0,\"#000000ff\"],[1,\"#000000ff\"]]}", prio_trilha);
+    snprintf(particula, sizeof particula, "{\"type\":\"particles3d\",\"life\":40,\"amount\":1,\"follow\":false,"
+             "\"speed\":{\"min\":0,\"max\":0},\"gravity\":[0,0,0],\"material\":{\"blend\":\"add\",\"priority\":%d}}", prio_particula);
+    int ok = 1;
+    for (int trilha_primeiro = 0; trilha_primeiro <= 1; trilha_primeiro++) {
+        snprintf(json, sizeof json, "{\"id\":\"t\",\"seed\":1,\"duration\":40,\"motion\":{\"velocity\":[6,0,0]},\"layers\":[%s,%s]}",
+                 trilha_primeiro ? trilha : particula, trilha_primeiro ? particula : trilha);
+        if (!ck(vfx_load_json(json) == 0, "carregar trilha e partícula")) return 0;
+        vfx_seek(0);
+        vfx_seek(4);
+        ok &= same_rgb(quadro_em((int)p.x, (int)p.y), esperado,
+                       trilha_primeiro ? "priority mista, trilha antes no JSON" : "priority mista, trilha depois no JSON");
+    }
+    return ok;
+}
+
+static int test_prioridade_mista(void)
+{
+    int ok = ordem_mista(0, 1, WHITE);
+    return ok & ordem_mista(2, 0, BLACK);
+}
+
 /* Mesma priority, origens diferentes: a lista alfa do Godot desenha primeiro a camada mais longe da câmera (distância
  * da câmera à origem do nó). A vermelha está em z = 1 (a 5,39 da câmera) e a branca em z = 0 (a 6,32): a vermelha fica
  * por cima nas duas ordens do JSON. O pixel é a projeção de (0,0,1); o raio da câmera cruza a branca em (0,-0.4,0). */
@@ -356,9 +384,14 @@ static int test_start_por_camada(void)
     return ok & same_rgb(quadro_em(x, y), (Color){255, 0, 255, 255}, "quadro 2: as duas somam");
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     if (!gpu_open("test_draw3d")) return SKIP_CODE;
+    if (argc > 1) {
+        int ok = argc == 2 && strcmp(argv[1], "--priority-mista") == 0 && test_prioridade_mista();
+        CloseWindow();
+        return ok ? 0 : 1;
+    }
     int ok = test_origem();
     ok &= test_altura();
     ok &= test_tempo();
@@ -368,6 +401,7 @@ int main(void)
     ok &= test_soma_aditiva();
     ok &= test_profundidade();
     ok &= test_prioridade();
+    ok &= test_prioridade_mista();
     ok &= test_base_girada();
     ok &= test_align_y();
     ok &= test_empate_de_prioridade();

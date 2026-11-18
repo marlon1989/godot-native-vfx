@@ -395,7 +395,7 @@ static void test_trail_campos(void)
     const char *json =
         "{\"id\":\"a\",\"duration\":30,\"seed\":1,\"layers\":[\n"
         "{\"type\":\"trail3d\",\"start\":2,\"life\":12,\"length\":100,\"length_seconds\":0.16,"
-        "\"texture\":\"Beam01.png\",\"scroll\":[0.5,-0.25],"
+        "\"texture\":\"Beam01.png\",\"scroll\":[0.5,-0.25],\"priority\":-2,"
         "\"color_ramp\":[[0,\"#ff0000ff\"],[1,\"#0000ffff\"]],\"curve\":[[0,1],[1,0]],"
         "\"use_red_as_alpha\":true,\"billboard\":true}]}";
     VfxEffect e;
@@ -408,14 +408,13 @@ static void test_trail_campos(void)
     check(!t->is_hdr && t->color_ramp.has_gradient && t->color_ramp.samples[0].r == 255 && t->color_ramp.samples[63].b == 255,
           "trail3d: rampa de vermelho a azul");
     check(t->curve.has_curve && t->curve.curve[0] == 1.0f && t->curve.curve[63] == 0.0f, "trail3d: curva de 1 a 0");
-    check(t->use_red_as_alpha == 1 && t->billboard == 1, "trail3d: use_red_as_alpha e billboard");
+    check(t->use_red_as_alpha == 1 && t->billboard == 1 && t->priority == -2, "trail3d: use_red_as_alpha, billboard e priority -2");
 }
 
 /* trail3d sem os campos novos: 100 segmentos (padrão do GPUTrail), sem textura, rolagem 0, sem rampa nem curva. */
 static void test_trail_padroes(void)
 {
-    const char *json =
-        "{\"id\":\"a\",\"duration\":30,\"seed\":1,\"layers\":[{\"type\":\"trail3d\",\"life\":5,\"texture\":null}]}";
+    const char *json = "{\"id\":\"a\",\"duration\":30,\"seed\":1,\"layers\":[{\"type\":\"trail3d\",\"life\":5,\"texture\":null}]}";
     VfxEffect e;
     char err[VFX_ERR_LEN];
     check(vfx_parse(json, &e, err, sizeof err) == 0, "parse de trail3d com textura null");
@@ -424,7 +423,7 @@ static void test_trail_padroes(void)
     check(t->texture[0] == '\0', "padrão: sem textura");
     check(t->scroll[0] == 0 && t->scroll[1] == 0, "padrão: scroll [0,0]");
     check(!t->color_ramp.has_gradient && !t->curve.has_curve, "padrão: sem rampa e sem curva");
-    check(t->use_red_as_alpha == 0 && t->billboard == 0, "padrão: use_red_as_alpha e billboard falsos");
+    check(!t->use_red_as_alpha && !t->billboard && t->priority == 0, "padrão: flags falsas e priority zero");
 }
 
 /* Campo de trail3d inválido: a linha 2 e o nome do campo. */
@@ -442,6 +441,7 @@ static void test_trail_erros(void)
     check_trail("\"length\":0", "linha 2: campo \"layers[0].length\" ausente ou inválido");
     check_trail("\"texture\":\"../secreto.png\"", "linha 2: campo \"layers[0].texture\" ausente ou inválido");
     check_trail("\"scroll\":[1]", "linha 2: campo \"layers[0].scroll\" ausente ou inválido");
+    check_trail("\"priority\":300", "linha 2: campo \"layers[0].priority\" ausente ou inválido");
 }
 
 static void test_trail_hdr(void)
