@@ -6,11 +6,11 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, blindagem Web/WASM e parâmetros 3D no painel PASS.
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e servidor Python stdlib.
-- **Repositório:** HEAD `68d6cfe` em `master` [measured, git].
+- **Repositório:** HEAD `a232bc5` em `master` [measured, git].
 
 ## 2. Marcos e decisões consolidadas
 
-- [x] Lote 3 (`paridade-trail3d-hdr-v020`) — `color_ramp` linear HDR em `trail3d` — `68d6cfe` — detalhes em `.ai/sessions/2026-11-18-03-compact-lote3-trail3d-hdr.md`.
+- [x] Lote 4 (`paridade-trail3d-priority-v020`) — `trail3d` e `particles3d` ordenados juntos por `priority` — `a232bc5` — detalhes em `.ai/sessions/2026-11-18-04-compact-lote4-trail3d-priority.md`.
 - **Roteamento AA:** Sol `high` para rotina e `/compact`, Astra para crítico, juiz e oráculo. Regras em `CLAUDE.md` e `.ai/_rules/model-routing.md`.
 
 - **Determinismo/parser:** ressimulação desde frame 0 em play/seek/loop/load/set_param; shader usa `elapsed`; parser recusa faixas inválidas e `start` fracionário.
@@ -21,5 +21,5 @@
 ## 3. Histórico e relações
 
 - **v0.1.0:** histórico em `.ai/concepts/historico-e-decisoes.md`.
-- **v0.2.0-dev:** `.ai/index.md` aponta para as sessões de C-H1-03, R-H1-04, R-H3-02, DT-1–DT-4, esteira AA e Lotes 1–3 de paridade.
+- **v0.2.0-dev:** `.ai/index.md` aponta para as sessões de C-H1-03, R-H1-04, R-H3-02, DT-1–DT-4, esteira AA e Lotes 1–4 de paridade.
 - Gotchas em `.ai/gotchas/`: escapes Bash, load mantendo frame (usar seek 0), sincronia parser/CSS/SCHEMA/JS e restauro de mutante com mtime antigo.

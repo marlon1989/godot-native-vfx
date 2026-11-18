@@ -6,6 +6,8 @@
 
 ## Sessões recentes
 
+- Lote 4 de `paridade-trail3d-priority-v020` concluído em `a232bc5` em 2026-11-18. [Compact do Lote 4](2026-11-18-04-compact-lote4-trail3d-priority.md)
+
 - Lote 3 de `paridade-trail3d-hdr-v020` concluído em `68d6cfe` em 2026-11-18. [Compact do Lote 3](2026-11-18-03-compact-lote3-trail3d-hdr.md)
 - Lote 2 de `paridade-projectile-beaminside-v020` concluído em `c5fbe1c` em 2026-11-18. [Compact do Lote 2](2026-11-18-02-compact-lote2-beaminside.md)
 - Lote 1 de `paridade-shockwave-randomness-v020` concluído em `a2a781b` em 2026-11-18. [Compact do Lote 1](2026-11-18-01-compact-lote1-shockwave-randomness.md)

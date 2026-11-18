@@ -34,6 +34,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/restauro-mutante-copy-item-mtime.md`](.ai/gotchas/restauro-mutante-copy-item-mtime.md) — **L0:** Copy-Item mantém a data antiga do backup; o build pula a recompilação. Depois de restaurar `src/`, `touch` antes do teste. (`evidence_count: 1`)
 
 ## Sessões (`sessions/`)
+- [`sessions/2026-11-18-04-compact-lote4-trail3d-priority.md`](sessions/2026-11-18-04-compact-lote4-trail3d-priority.md) — **L0:** Lote 4 `a232bc5`, ordem por `priority` para `trail3d` e `particles3d`. Oráculo de 24 seeds.
 - [`sessions/2026-11-18-03-compact-lote3-trail3d-hdr.md`](sessions/2026-11-18-03-compact-lote3-trail3d-hdr.md) — **L0:** Lote 3 `68d6cfe`, `color_ramp` linear HDR em `trail3d`.
 - [`sessions/2026-11-18-02-compact-lote2-beaminside.md`](sessions/2026-11-18-02-compact-lote2-beaminside.md) — **L0:** Lote 2 `c5fbe1c`, `BeamInside` sem gravidade. Paridade de `AoE02` em 24 seeds.
 - [`sessions/2026-11-18-01-compact-lote1-shockwave-randomness.md`](sessions/2026-11-18-01-compact-lote1-shockwave-randomness.md) — **L0:** Lote 1 `a2a781b`, randomness determinístico em `ShockwaveRings`.
