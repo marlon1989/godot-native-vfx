@@ -37,7 +37,7 @@ function harness(textoInicial) {
     Module: { ccall: (nome, _t, _a, v) => runtime(h, nome, v) },
   };
   vm.createContext(h.ctx);
-  for (const f of ["efeito.js", "timeline.js", "carga_shaders.js", "edicao_viva.js", "historico.js", "fila.js", "abertura.js", "app.js"]) {
+  for (const f of ["efeito.js", "timeline.js", "carga_shaders.js", "edicao_viva.js", "historico.js", "fila.js", "abertura.js", "app.js", "app_entrada.js"]) {
     vm.runInContext(fs.readFileSync(path.join(RAIZ, "web", f), "utf8"), h.ctx, { filename: f });
   }
   h.ctx.montarTimeline = () => {}; // timeline.js define a sua; o teste não desenha a timeline

@@ -7,14 +7,8 @@
 
 static const float IDENTIDADE[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
 
-/* Faixa aceita de um campo numérico: [lo, hi], e inteiro quando `inteiro`. */
-typedef struct { double lo, hi; int inteiro; } Faixa;
 static const Faixa R01 = {0, 1, 0}, POSITIVO = {0, VFX_LIMIT, 0}, QUALQUER = {-VFX_LIMIT, VFX_LIMIT, 0};
 static const Faixa SPREAD = {0, 180, 0};
-static const Faixa SEGUNDOS = {0, 10, 0}; /* length_seconds do rastro */
-
-/* Objeto de onde se lêem os campos: a própria camada (grupo NULL) ou um sub-objeto, como "emission". */
-typedef struct { const Where *w; const cJSON *o; const char *grupo; } Campo;
 
 int read_nums(const cJSON *arr, int n, float *out)
 {
@@ -34,14 +28,14 @@ int bad_nested(const Where *w, const char *sub, const char *key)
 }
 
 /* Erro do campo `key` de k: com o nome do grupo quando há um ("emission.radius"). */
-static int erro_campo(const Campo *k, const char *key)
+int erro_campo(const Campo *k, const char *key)
 {
     if (!k->grupo) return bad_field(k->w, key);
     return bad_nested(k->w, k->grupo, key);
 }
 
 /* Número opcional em `key` dentro de r; ausente mantém *v (o padrão já escrito). */
-static int num_in(const Campo *k, const char *key, Faixa r, float *v)
+int num_in(const Campo *k, const char *key, Faixa r, float *v)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
     if (!it) return 0;
@@ -51,7 +45,7 @@ static int num_in(const Campo *k, const char *key, Faixa r, float *v)
 }
 
 /* Inteiro opcional em [lo, hi]; ausente mantém *v. */
-static int int_in(const Campo *k, const char *key, Faixa r, int *v)
+int int_in(const Campo *k, const char *key, Faixa r, int *v)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
     if (!it) return 0;
@@ -63,7 +57,7 @@ static int int_in(const Campo *k, const char *key, Faixa r, int *v)
 }
 
 /* Lista de n números opcional (|v| <= VFX_LIMIT); ausente mantém out. */
-static int vec_in(const Campo *k, const char *key, int n, float *out)
+int vec_in(const Campo *k, const char *key, int n, float *out)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
     if (!it) return 0;
@@ -71,7 +65,7 @@ static int vec_in(const Campo *k, const char *key, int n, float *out)
 }
 
 /* Booleano opcional; ausente mantém *v. */
-static int bool_in(const Campo *k, const char *key, int *v)
+int bool_in(const Campo *k, const char *key, int *v)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
     if (!it) return 0;
@@ -106,7 +100,7 @@ static int obj_in(const Campo *k, const char *key, const cJSON **out)
 }
 
 /* "transform": 12 números (base por linhas, depois a origem); ausente = identidade. */
-static int parse_transform(const Where *w, float *m)
+int parse_transform(const Where *w, float *m)
 {
     const cJSON *t = cJSON_GetObjectItemCaseSensitive(w->obj, "transform");
     if (!t) {
@@ -117,7 +111,7 @@ static int parse_transform(const Where *w, float *m)
 }
 
 /* "life" do rastro (trail3d) em frames (inteiro de 1 a 1e6); ausente = 0, que quer dizer a duração do efeito. */
-static int parse_life(const Where *w, int *life)
+int parse_life(const Where *w, int *life)
 {
     double d = 0;
     *life = 0;
@@ -345,104 +339,6 @@ static int parse_particles3d(const Where *w, VfxParticles3d *p)
     if (parse_scale3d(w, p) || parse_color3d(w, p) || parse_turbulence(w, p) || parse_collision(w, p)) return 1;
     if (parse_material(w, p) || parse_material3d(w, p) || parse_shader3d(w, p)) return 1;
     return parse_draw(w, p);
-}
-
-/* "length_seconds" (de 0 a 10 s: round(s · 60) segmentos, no mínimo 1) ou, sem ele, "length" (inteiro de 1 a 600).
- * Sem nenhum dos dois, 100 segmentos, o padrão do GPUTrail. */
-static int parse_trail_length(const Campo *k, VfxTrail3d *t)
-{
-    float secs = 0;
-    t->length = 100;
-    if (!cJSON_GetObjectItemCaseSensitive(k->o, "length_seconds")) return int_in(k, "length", (Faixa){1, VFX_TRAIL3D_MAX, 1}, &t->length);
-    if (num_in(k, "length_seconds", SEGUNDOS, &secs)) return 1;
-    t->length = (int)(secs * VFX_FPS + 0.5f);
-    if (t->length < 1) t->length = 1;
-    return 0;
-}
-
-/* "texture": caminho .png em sprites/; ausente ou null = sem textura. */
-static int parse_trail_texture(const Campo *k, VfxTrail3d *t)
-{
-    const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, "texture");
-    if (!it || cJSON_IsNull(it)) return 0;
-    if (!cJSON_IsString(it) || strlen(it->valuestring) >= VFX_NAME_LEN || !caminho_ok(it->valuestring, ".png"))
-        return erro_campo(k, "texture");
-    strcpy(t->texture, it->valuestring);
-    return 0;
-}
-
-#define VFX_MAX_STOPS 16
-typedef struct { double t; float rgba[4]; } HdrStop;
-
-static int hdr_stop(const cJSON *pair, double prev, HdrStop *s)
-{
-    const cJSON *pos = cJSON_GetArrayItem(pair, 0), *rgba = cJSON_GetArrayItem(pair, 1);
-    if (!cJSON_IsArray(pair) || cJSON_GetArraySize(pair) != 2 || !cJSON_IsNumber(pos)) return 1;
-    s->t = pos->valuedouble;
-    if (!(s->t >= 0 && s->t <= 1 && s->t > prev) || !cJSON_IsArray(rgba) || cJSON_GetArraySize(rgba) != 4) return 1;
-    for (int c = 0; c < 4; c++) {
-        const cJSON *v = cJSON_GetArrayItem(rgba, c);
-        if (!cJSON_IsNumber(v) || !(v->valuedouble >= 0 && v->valuedouble <= (c == 3 ? 1 : VFX_LIMIT))) return 1;
-        s->rgba[c] = (float)v->valuedouble;
-    }
-    return 0;
-}
-
-static void sample_hdr(const HdrStop *st, int n, VfxTrail3d *t)
-{
-    float samples[VFX_CURVE_SAMPLES][4];
-    for (int i = 0, hi = 0; i < VFX_CURVE_SAMPLES; i++) {
-        double u = i / (VFX_CURVE_SAMPLES - 1.0);
-        while (hi < n - 1 && st[hi].t < u) hi++;
-        int lo = hi && u < st[hi].t ? hi - 1 : hi;
-        double f = lo == hi ? 0 : (u - st[lo].t) / (st[hi].t - st[lo].t);
-        for (int c = 0; c < 4; c++) {
-            samples[i][c] = (float)((1 - f) * st[lo].rgba[c] + f * st[hi].rgba[c]);
-            if (c < 3 && samples[i][c] > t->hdr_scale[c]) t->hdr_scale[c] = samples[i][c];
-        }
-    }
-    for (int c = 0; c < 3; c++) if (t->hdr_scale[c] == 0) t->hdr_scale[c] = 1;
-    for (int i = 0; i < VFX_CURVE_SAMPLES; i++) {
-        unsigned char rgba[4];
-        for (int c = 0; c < 4; c++)
-            rgba[c] = (unsigned char)(255.0 * samples[i][c] / (c == 3 ? 1 : t->hdr_scale[c]) + 0.5);
-        t->color_ramp.samples[i] = (VfxColor){rgba[0], rgba[1], rgba[2], rgba[3]};
-    }
-    t->is_hdr = 1;
-    t->color_ramp.has_gradient = 1;
-}
-
-static int trail_ramp(const Campo *k, const cJSON *ramp, VfxTrail3d *t)
-{
-    HdrStop st[VFX_MAX_STOPS];
-    if (!cJSON_IsArray(cJSON_GetArrayItem(cJSON_GetArrayItem(ramp, 0), 1)))
-        return gradient_from(k->w, "color_ramp", ramp, &t->color_ramp);
-    int n = cJSON_GetArraySize(ramp);
-    if (!cJSON_IsArray(ramp) || n < 1 || n > VFX_MAX_STOPS) return bad_field(k->w, "color_ramp");
-    for (int i = 0; i < n; i++)
-        if (hdr_stop(cJSON_GetArrayItem(ramp, i), i ? st[i-1].t : -1, &st[i])) return bad_field(k->w, "color_ramp");
-    sample_hdr(st, n, t);
-    return 0;
-}
-
-/* "color_ramp" (gradiente), "curve" (largura; sem ela, 1) e as bandeiras use_red_as_alpha e billboard. */
-static int parse_trail_look(const Campo *k, VfxTrail3d *t)
-{
-    const cJSON *ramp = cJSON_GetObjectItemCaseSensitive(k->o, "color_ramp");
-    const cJSON *curva = cJSON_GetObjectItemCaseSensitive(k->o, "curve");
-    if (ramp && !cJSON_IsNull(ramp) && trail_ramp(k, ramp, t)) return 1;
-    if (curva && !cJSON_IsNull(curva) && parse_curve(k->w, "curve", curva, &t->curve)) return 1;
-    return bool_in(k, "use_red_as_alpha", &t->use_red_as_alpha) || bool_in(k, "billboard", &t->billboard);
-}
-
-/* trail3d: transform, life, comprimento, textura, rolagem e aparência. */
-static int parse_trail3d(const Where *w, VfxTrail3d *t)
-{
-    const Campo k = {w, w->obj, NULL};
-    if (parse_transform(w, t->transform) || parse_life(w, &t->life)) return 1;
-    if (parse_trail_length(&k, t) || parse_trail_texture(&k, t)) return 1;
-    if (vec_in(&k, "scroll", 2, t->scroll)) return 1;
-    return int_in(&k, "priority", (Faixa){-128, 127, 1}, &t->priority) || parse_trail_look(&k, t);
 }
 
 /* "motion" da raiz (Fase 6E): velocity [x,y,z], em unidades por segundo; null ou ausente = parado. */

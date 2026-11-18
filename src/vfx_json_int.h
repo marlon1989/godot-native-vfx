@@ -24,6 +24,17 @@ int read_nums(const cJSON *arr, int n, float *out);
 int caminho_ok(const char *s, const char *ext);
 /* "campo layers[i].sub.key ausente ou inválido" (vfx_json3d.c); sempre 1. */
 int bad_nested(const Where *w, const char *sub, const char *key);
+/* Helpers de leitura 3D compartilhados entre vfx_json3d.c e vfx_json_trail.c. */
+typedef struct { double lo, hi; int inteiro; } Faixa;
+typedef struct { const Where *w; const cJSON *o; const char *grupo; } Campo;
+int erro_campo(const Campo *k, const char *key);
+int num_in(const Campo *k, const char *key, Faixa r, float *v);
+int int_in(const Campo *k, const char *key, Faixa r, int *v);
+int vec_in(const Campo *k, const char *key, int n, float *out);
+int bool_in(const Campo *k, const char *key, int *v);
+int parse_transform(const Where *w, float *m);
+int parse_life(const Where *w, int *life);
+int parse_trail3d(const Where *w, VfxTrail3d *t);
 
 /* "end" e "follow" da camada (vfx_json_layer.c); start já lido. Padrões: end 0 e follow 1. 0 = ok. */
 int parse_end_follow(const Where *w, const char *type, double start, VfxLayer *l);
@@ -47,9 +58,12 @@ int parse_color_space(const Where *w, VfxEffect *e);
 /* Num efeito linear, camada 2D (flipbook, flash, particles, trail, shader) é erro na linha da camada; 0 = ok. */
 int linear_rejects_layer(const Where *w, const char *type);
 
-/* Curvas, gradientes e faixas de vfx_json.c, reaproveitados pelas camadas 3D. key nomeia o campo no erro. */
+/* Curvas, gradientes e faixas de vfx_json_curve.c, reaproveitados pelas camadas 3D. key nomeia o campo no erro. */
+#define VFX_MAX_STOPS 16
+int hex_color(const char *s, VfxColor *out);
 int parse_param(const Where *w, const char *key, double lo, VfxParam *p);
 int parse_curve(const Where *w, const char *key, const cJSON *arr, VfxParam *p);
 int gradient_from(const Where *w, const char *key, const cJSON *arr, VfxGradient *g);
+int parse_gradient(const Where *w, VfxGradient *g);
 
 #endif

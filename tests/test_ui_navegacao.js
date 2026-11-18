@@ -88,7 +88,7 @@ function editor(opcoes = {}) {
     carregarShaders: async () => {}, fecharEdicaoViva() {}, antesDaEdicaoViva() {}, pendente: null,
   });
   const { ctx } = h;
-  for (const file of ["efeito.js", "fila.js", "abertura.js", "app.js", "faixa.js", "painel.js"]) {
+  for (const file of ["efeito.js", "fila.js", "abertura.js", "app.js", "app_entrada.js", "faixa.js", "painel.js", "painel_uniforms.js"]) {
     vm.runInContext(fs.readFileSync(path.join(WEB, file), "utf8"), ctx, { filename: file });
   }
   Object.assign(ctx, {

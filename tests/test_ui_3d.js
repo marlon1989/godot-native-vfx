@@ -11,7 +11,7 @@ const { spawnSync } = require("node:child_process");
 const WEB = path.join(__dirname, "..", "web");
 const TEXTURA = "demo/Textures/Circle02.png";
 const SCRIPTS = new Set(["efeito.js", "paradas.js", "curva.js", "gradiente.js", "edicao_viva.js",
-  "historico.js", "fila.js", "abertura.js", "app.js", "painel3d.js", "painel.js"]);
+  "historico.js", "fila.js", "abertura.js", "app.js", "app_entrada.js", "painel3d.js", "painel.js", "painel_uniforms.js"]);
 const CANVAS = { fillRect() {}, beginPath() {}, lineTo() {}, stroke() {}, arc() {}, fill() {} };
 
 class No {

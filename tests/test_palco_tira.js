@@ -31,7 +31,7 @@ function harness(captureSize = 4) {
     window: {}, EventSource: class {}, Option: class {}, marcarCampo() {}, naoSalvoEm: () => false,
   };
   vm.createContext(h.ctx);
-  for (const file of ["efeito.js", "abertura.js", "app.js", "painel.js"]) {
+  for (const file of ["efeito.js", "abertura.js", "app.js", "app_entrada.js", "painel.js", "painel_uniforms.js"]) {
     vm.runInContext(fs.readFileSync(path.join(WEB, file), "utf8"), h.ctx, { filename: file });
   }
   h.ctx.marcarCampo = () => {};
