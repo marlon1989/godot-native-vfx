@@ -108,20 +108,21 @@ var GodotImport = (function () {
   }
 
   // Gradient: colors são 4 floats por cor; sem offsets, as paradas se espalham de 0 a 1.
-  function gradiente(props) {
+  function gradiente(props, hdr) {
     var cores = props.colors || COR_PADRAO, n = cores.length / 4, out = [];
     for (var i = 0; i < n; i++) {
       var t = props.offsets ? props.offsets[i] : (n > 1 ? i / (n - 1) : 0);
-      out.push([arred3(t), hex(cores.slice(4 * i, 4 * i + 4))]);
+      var rgba = cores.slice(4 * i, 4 * i + 4);
+      out.push(hdr ? [t, rgba] : [arred3(t), hex(rgba)]);
     }
     return out;
   }
 
   function gradienteDe(ref, r) { return gradiente(propsDe(ref, r)); }
 
-  function gradienteDaTextura(ref, r) {
+  function gradienteDaTextura(ref, r, allowHdr) {
     var t = subDe(ref, r);
-    return t ? gradienteDe(t.props.gradient, r) : null;
+    return t ? gradiente(propsDe(t.props.gradient, r), allowHdr && t.props.use_hdr === true) : null;
   }
 
   function gradiente2D(p, r) {
@@ -366,7 +367,7 @@ var GodotImport = (function () {
       use_red_as_alpha: p.use_red_as_alpha === true,
       billboard: p.billboard === true,
     };
-    if (p.color_ramp) c.color_ramp = gradienteDaTextura(p.color_ramp, r);
+    if (p.color_ramp) c.color_ramp = gradienteDaTextura(p.color_ramp, r, true);
     if (p.curve) c.curve = curvaDaTextura(p.curve, r);
     return c;
   }

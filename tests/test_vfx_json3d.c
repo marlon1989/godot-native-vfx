@@ -405,7 +405,7 @@ static void test_trail_campos(void)
     check(t->life == 12 && t->length == 10, "trail3d: length_seconds 0,16 vence length (10 segmentos)");
     check(strcmp(t->texture, "Beam01.png") == 0, "trail3d: textura");
     check(t->scroll[0] == 0.5f && t->scroll[1] == -0.25f, "trail3d: scroll [0.5,-0.25]");
-    check(t->color_ramp.has_gradient && t->color_ramp.samples[0].r == 255 && t->color_ramp.samples[63].b == 255,
+    check(!t->is_hdr && t->color_ramp.has_gradient && t->color_ramp.samples[0].r == 255 && t->color_ramp.samples[63].b == 255,
           "trail3d: rampa de vermelho a azul");
     check(t->curve.has_curve && t->curve.curve[0] == 1.0f && t->curve.curve[63] == 0.0f, "trail3d: curva de 1 a 0");
     check(t->use_red_as_alpha == 1 && t->billboard == 1, "trail3d: use_red_as_alpha e billboard");
@@ -444,11 +444,41 @@ static void test_trail_erros(void)
     check_trail("\"scroll\":[1]", "linha 2: campo \"layers[0].scroll\" ausente ou inválido");
 }
 
+static void test_trail_hdr(void)
+{
+    const char *json = "{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[{\"type\":\"trail3d\","
+                       "\"color_ramp\":[[0.25,[6,0,0,1]],[0.75,[0,3,0,0]]]}]}";
+    const char *erro = "linha 2: campo \"layers[0].color_ramp\" ausente ou inválido";
+    VfxEffect e;
+    char err[VFX_ERR_LEN];
+    const VfxTrail3d *t = &e.layers[0].as.trail3d;
+    int rc = vfx_parse(json, &e, err, sizeof err);
+    check(rc == 0, "parse de trail3d com rampa HDR float");
+    if (!rc) {
+        const VfxColor *s = t->color_ramp.samples;
+        check(t->is_hdr && same_floats(t->hdr_scale, (float[]){6, 3, 1}, 3), "HDR guarda os máximos e usa 1 no canal zero");
+        check(t->color_ramp.has_gradient && s[0].r == 255 && s[63].g == 255, "HDR conserva as extremidades");
+        check(s[18].r == 237 && s[18].g == 18 && s[18].b == 0 && s[18].a == 237, "HDR interpola RGBA");
+    }
+    check_trail("\"color_ramp\":[[0,[1,2,3,1]],[1,\"#ffffff\"]]", erro);
+    check_trail("\"color_ramp\":[[0,\"#ffffff\"],[1,[1,2,3,1]]]", erro);
+    check_trail("\"color_ramp\":[[0,[1,2,3,1]],[0,[0,0,0,1]]]", erro);
+    check_trail("\"color_ramp\":[[1.1,[1,2,3,1]]]", erro);
+    check_trail("\"color_ramp\":[[0,[-1,2,3,1]]]", erro);
+    check_trail("\"color_ramp\":[[0,[1,2,1000001,1]]]", erro);
+    check_trail("\"color_ramp\":[[0,[1,2,3,1.00000001]]]", erro);
+    check_trail("\"color_ramp\":[[0,[1,2,3]]]", erro);
+    check_trail("\"color_ramp\":[[0,[1,1,1,1]],[0.06,[1,1,1,1]],[0.12,[1,1,1,1]],[0.18,[1,1,1,1]],[0.24,[1,1,1,1]],[0.3,[1,1,1,1]],[0.36,[1,1,1,1]],[0.42,[1,1,1,1]],[0.48,[1,1,1,1]],[0.54,[1,1,1,1]],[0.6,[1,1,1,1]],[0.66,[1,1,1,1]],[0.72,[1,1,1,1]],[0.78,[1,1,1,1]],[0.84,[1,1,1,1]],[0.9,[1,1,1,1]],[0.96,[1,1,1,1]]]", erro);
+    rc = vfx_parse("{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[{\"type\":\"trail3d\",\"color_ramp\":[[0,[0.25,0.5,0,1]]]}]}", &e, err, sizeof err);
+    check(rc == 0 && e.layers[0].as.trail3d.hdr_scale[0] == 0.25f && e.layers[0].as.trail3d.hdr_scale[1] == 0.5f && e.layers[0].as.trail3d.hdr_scale[2] == 1.0f, "HDR sub-1 por canal");
+}
+
 int main(void)
 {
     test_motion_raiz();
     test_motion_erros();
     test_trail_campos();
+    test_trail_hdr();
     test_trail_padroes();
     test_trail_erros();
     test_defaults();

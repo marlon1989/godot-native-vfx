@@ -125,9 +125,15 @@ test("Projectile01: duas camadas trail3d com os valores do TrailBright; turbulê
   assert.deepEqual(t.scroll, [2.5, 0]);
   assert.equal(t.use_red_as_alpha, true);
   assert.equal(t.billboard, true);
+  assert.deepEqual(t.color_ramp, [[0, [6, 3, 1, 1]], [0.515695, [6, 3, 1, 0.242152]], [1, [6, 3, 1, 0]]]);
   assert.equal(camada(e, "TrailDark").type, "trail3d");
   assert.deepEqual(camada(e, "FloatingParticlesBright").turbulence,
     { strength: 1, scale: 0.1, speed: [0, 0, 0], speed_random: 0.5, influence: { min: 1, max: 1 } });
+});
+
+test("Projectile02: TrailBright preserva a mudança de cor HDR e o fade de alfa", () => {
+  const t = camada(efeito("Prefabs/vfx_Projectile02.tscn"), "TrailBright");
+  assert.deepEqual(t.color_ramp, [[0, [7, 7, 7, 1]], [0.300448, [0.8, 3.4, 7, 1]], [1, [0.8, 3.4, 7, 0]]]);
 });
 
 test("VFX_Sparks: transforms compostos com o pai, colisão e chão em -0.9 (caixa padrão 2x2x2 sob Ground)", () => {

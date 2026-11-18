@@ -21,7 +21,7 @@
 static VfxTrailVtx strip_buf[6 * (VFX_TRAIL3D_MAX - 1)];
 
 #define TRAIL_LIN_SLOT "__vfx_trail_lin"
-/* O vertice conserva sRGB em byte; a textura ja e linear. Converter em float preserva os tons escuros da rampa. */
+/* Os bytes do vértice guardam sRGB ou RGB linear normalizado por canal. Em alvo sRGB a textura vem em gama. */
 static const char *TRAIL_LIN_SRC =
 "precision highp float;\n"
 "in vec2 fragTexCoord;\n"
@@ -29,14 +29,23 @@ static const char *TRAIL_LIN_SRC =
 "out vec4 finalColor;\n"
 "uniform highp sampler2D texture0;\n"
 "uniform float u_red_alpha;\n"
+"uniform vec3 u_hdr;\n"
+"uniform float u_hdr_ramp;\n"
+"uniform float u_srgb_target;\n"
 "float s2l1(float x) {\n"
 "  return x < 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4);\n"
 "}\n"
 "vec3 s2l(vec3 x) { return vec3(s2l1(x.r), s2l1(x.g), s2l1(x.b)); }\n"
+"float l2s1(float x) { return x < 0.0031308 ? 12.92 * x : 1.055 * pow(x, 1.0 / 2.4) - 0.055; }\n"
 "void main() {\n"
 "  vec4 tx = texture(texture0, fragTexCoord);\n"
 "  if (u_red_alpha > 0.5) tx = vec4(1.0, 1.0, 1.0, tx.r);\n"
-"  finalColor = vec4(tx.rgb * s2l(fragColor.rgb), tx.a * fragColor.a);\n"
+"  vec3 rgb = u_hdr_ramp > 0.5 ? fragColor.rgb * u_hdr : s2l(fragColor.rgb);\n"
+"  if (u_srgb_target > 0.5) {\n"
+"    rgb *= s2l(tx.rgb);\n"
+"    rgb = vec3(l2s1(rgb.r), l2s1(rgb.g), l2s1(rgb.b));\n"
+"  } else rgb *= tx.rgb;\n"
+"  finalColor = vec4(rgb, tx.a * fragColor.a);\n"
 "}\n";
 
 /* Fontes internos persistem entre cargas; consultar o registro evita um ready separado do estado do slot. */
@@ -150,12 +159,20 @@ static void emit(const VfxTrailVtx *q)
 }
 
 /* O flush ainda no shader da fita envia texture0 e os triangulos antes de restaurar o estado do rlgl. */
-static void draw_strip(Texture2D tex, int m, const Shader *sh, float red_alpha)
+static void draw_strip(Texture2D tex, int m, const Shader *sh, const VfxTrail3d *t)
 {
     BeginBlendMode(BLEND_ALPHA);
     if (sh) {
+        float srgb_target = vfx_mat3d_linear() ? 0.0f : 1.0f;
+        /* A textura sRGB com use_red_as_alpha já traz o vermelho no alfa. */
+        float red_alpha = vfx_mat3d_linear() && t->texture[0] && t->use_red_as_alpha ? 1.0f : 0.0f;
+        float hdr_ramp = t->is_hdr ? 1.0f : 0.0f;
+        const float *scale = t->is_hdr ? t->hdr_scale : (const float[3]){1, 1, 1};
         BeginShaderMode(*sh);
         SetShaderValue(*sh, GetShaderLocation(*sh, "u_red_alpha"), &red_alpha, SHADER_UNIFORM_FLOAT);
+        SetShaderValue(*sh, GetShaderLocation(*sh, "u_hdr"), scale, SHADER_UNIFORM_VEC3);
+        SetShaderValue(*sh, GetShaderLocation(*sh, "u_hdr_ramp"), &hdr_ramp, SHADER_UNIFORM_FLOAT);
+        SetShaderValue(*sh, GetShaderLocation(*sh, "u_srgb_target"), &srgb_target, SHADER_UNIFORM_FLOAT);
     }
     rlDisableBackfaceCulling();
     rlSetTexture(tex.id);
@@ -170,7 +187,7 @@ static void draw_strip(Texture2D tex, int m, const Shader *sh, float red_alpha)
 }
 
 /* Sem culling (a fita aparece dos dois lados) e sem escrita de profundidade, que o chamador ja desligou. A textura que
- * nao carregou nao desenha, como o flipbook. O caminho srgb conserva o shader padrao do rlgl. */
+ * nao carregou nao desenha, como o flipbook. Em sRGB só a rampa float precisa do shader. */
 void vfx_trail3d_draw(const VfxTrail3d *t, const VfxTrailSim3d *s, Camera3D cam, int elapsed)
 {
     VfxTrailView v = {t, s, cam.position, elapsed};
@@ -182,9 +199,9 @@ void vfx_trail3d_draw(const VfxTrail3d *t, const VfxTrailSim3d *s, Camera3D cam,
     if (tex.id == 0) return;
     /* Envia o batch anterior antes de configurar o shader e o uniform desta camada. */
     rlDrawRenderBatchActive();
-    if (vfx_mat3d_linear()) {
+    if (vfx_mat3d_linear() || t->is_hdr) {
         sh = linear_shader();
         if (!sh) return;
     }
-    draw_strip(tex, m, sh, t->texture[0] && t->use_red_as_alpha ? 1.0f : 0.0f);
+    draw_strip(tex, m, sh, t);
 }

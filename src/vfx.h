@@ -162,6 +162,8 @@ typedef struct {
     char texture[VFX_NAME_LEN];  /* caminho em sprites/ ("" = branco) */
     float scroll[2];             /* rolagem da textura, em voltas por segundo */
     VfxGradient color_ramp;      /* cor ao longo da fita; u = 0 é a cabeça (o segmento mais novo) */
+    int is_hdr;
+    float hdr_scale[3];          /* máximos por canal para recompor a rampa linear a partir dos bytes */
     VfxParam curve;              /* largura ao longo da fita; sem curva, 1 */
     int use_red_as_alpha, billboard;
 } VfxTrail3d;

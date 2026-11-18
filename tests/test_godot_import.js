@@ -149,6 +149,24 @@ test("trail3d: nó com script GPUTrail3D.gd; defaults length 100 e length_second
   assert.equal(t.billboard, false);
 });
 
+test("use_hdr preserva floats só na rampa de trail3d", () => {
+  for (const hdr of [false, true]) {
+    const offsets = hdr ? "0.5001, 0.5002" : "0.123456, 0.987654";
+    const e = importarTscn(CENA(
+      EXT("Script", "g", "res://GPUTrail-main/GPUTrail3D.gd"),
+      SUB("Gradient", "G", ["offsets = PackedFloat32Array(" + offsets + ")",
+        "colors = PackedColorArray(2, 0.5, 0.25, 1, 0, 3, 0, 0.5)"]),
+      SUB("GradientTexture1D", "T", ['gradient = SubResource("G")', "use_hdr = " + hdr]),
+      SUB("ParticleProcessMaterial", "M", ['color_ramp = SubResource("T")']), RAIZ,
+      NO("Trilha", "GPUParticles3D", ".", ['script = ExtResource("g")', 'color_ramp = SubResource("T")']),
+      NO("P", "GPUParticles3D", ".", ['process_material = SubResource("M")'])), "d");
+    const hex = [[0.123, "#ff8040ff"], [0.988, "#00ff0080"]];
+    assert.deepEqual(camada(e, "P").color_ramp.map((p) => p[1]), ["#ff8040ff", "#00ff0080"]);
+    const floats = [[0.5001, [2, 0.5, 0.25, 1]], [0.5002, [0, 3, 0, 0.5]]];
+    assert.deepEqual(camada(e, "Trilha").color_ramp, hdr ? floats : hex);
+  }
+});
+
 test("duração: mínimo de 60 frames; seed 1; id recebido", () => {
   const e = importarTscn(CENA(RAIZ, NO("P", "GPUParticles3D", ".", ["lifetime = 0.1"])), "meu_id");
   assert.equal(e.id, "meu_id");

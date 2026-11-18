@@ -271,6 +271,44 @@ static int test_linear(void)
                    "linear: rampa #808080 * textura R = 128 da ≈ 61 após compose");
 }
 
+static int test_hdr_srgb(void)
+{
+    const char *verde = TRAIL ",\"color_ramp\":[[0,[0.25,0.5,0.25,1]]]";
+    const struct { const char *textura; Color cor; } casos[] = {
+        {"", {137,188,137,255}}, {",\"texture\":\"teste7e_meio.png\"", {66,0,0,255}},
+        {",\"texture\":\"teste7e_meio.png\"" RED_ALPHA, {69,94,69,255}}
+    };
+    char layer[256];
+    int ok = 1;
+    for (int i = 0; i < 3; i++) {
+        snprintf(layer, sizeof layer, "%s%s", verde, casos[i].textura);
+        if (!ck(load_cena(SEM_CAMERA, layer), "carregar rampa float no espaço padrão")) return 0;
+        vfx_seek(20);
+        ok &= same_rgb(pixel_de((Vector3){1, 0, 0}), casos[i].cor, "rampa float no espaço sRGB");
+    }
+    return ok;
+}
+
+static int test_hdr_ramp(void)
+{
+    /* O branco na cauda fixa a escala em 1; no ponto medido os bytes intermediários distinguem RGB linear de sRGB. */
+    const char *verde = TRAIL ",\"color_ramp\":[[0,[0.25,0.5,0.25,1]],[0.6,[0.25,0.5,0.25,1]],[1,[1,1,1,1]]]";
+    const char *forte = TRAIL ",\"color_ramp\":[[0,[6,0,0,1]],[1,[6,0,0,1]]]";
+    const char *glow = LINEAR "\"glow\":{\"enabled\":true,\"threshold\":2,\"levels\":[0,1,0,0,0,0,0]},";
+    Vector2 borda = projetar(camera_padrao(), (Vector3){0, 0, 0});
+    if (!ck(load_cena(LINEAR, verde), "carregar rampa HDR linear")) return 0;
+    vfx_seek(20);
+    Color c = pixel_de((Vector3){1, 0, 0});
+    int ok = ck(c.r >= 136 && c.r <= 138 && c.g >= 187 && c.g <= 189 && c.b >= 136 && c.b <= 138,
+                "HDR linear (0.25,0.5,0.25) chega a (137,188,137) ±1");
+    if (!ck(load_cena(glow, forte), "carregar rampa vermelha HDR com glow")) return 0;
+    vfx_seek(20);
+    Color halo = quadro_em((int)borda.x - 1, (int)borda.y);
+    printf("HDR sRGB=(%u,%u,%u), halo=(%u,%u,%u)\n", c.r, c.g, c.b, halo.r, halo.g, halo.b);
+    ok &= test_hdr_srgb();
+    return ok & ck(halo.r > 0 && halo.g == 0 && halo.b == 0, "emissão 6 produz halo além da fita com limiar 2");
+}
+
 /* Os sete shaders internos coexistem mesmo com todos os slots do usuario ocupados. */
 static int test_internal_slots(void)
 {
@@ -418,6 +456,7 @@ static int test_all(void)
     ok &= test_sinal_do_scroll_x();
     ok &= test_mistura_alfa();
     ok &= test_linear();
+    ok &= test_hdr_ramp();
     ok &= test_linear_dark();
     ok &= test_linear_red_as_alpha();
     ok &= test_linear_red_dark();
@@ -434,6 +473,7 @@ int main(int argc, char **argv)
     if (!gpu_open("test_draw_trail3d")) return SKIP_CODE;
     criar_texturas();
     if (strcmp(caso, "--linear-dark") == 0) ok = test_linear_dark();
+    else if (strcmp(caso, "--hdr-ramp") == 0) ok = test_hdr_ramp();
     else if (strcmp(caso, "--linear-red-dark") == 0) ok = test_linear_red_dark();
     else if (strcmp(caso, "--internal-slots") == 0) ok = test_internal_slots();
     else ok = test_all();
