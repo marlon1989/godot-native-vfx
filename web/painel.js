@@ -23,10 +23,15 @@ function dicaDoCampo(tipo, base) {
 }
 
 // Refaz o painel mantendo a rolagem: uma edição estrutural não deve jogar o usuário para o topo.
-function montarPainel() {
+function montarPainel(opcoes) {
   esquema = JSON.parse(Module.ccall("vfx_schema_json", "string", [], []));
   var campos = document.getElementById("campos"), painel = document.getElementById("painel");
   var rolagem = painel.scrollTop;
+  var ativo = document.activeElement, foco;
+  if (ativo && campos.contains(ativo)) {
+    if (opcoes && opcoes.preservarFoco) foco = capturarFoco(ativo);
+    ativo.removeEventListener("blur", confirmarValorPendente);
+  }
   campos.innerHTML = "";
   camposDoEfeito(campos);
   efeito.layers.forEach(function (camada, i) {
@@ -39,6 +44,47 @@ function montarPainel() {
     campos.append(sec);
   });
   painel.scrollTop = rolagem;
+  if (foco) restaurarFoco(campos, foco);
+}
+
+function capturarFoco(ativo) {
+  var rotulo = ativo.closest("[data-campo]"), campo = rotulo && rotulo.dataset.campo;
+  if (!campo && ativo.dataset && ativo.dataset.focoCampo) campo = ativo.dataset.focoCampo;
+  if (!campo) return null;
+  var tag = ativo.tagName, tipo = ativo.type;
+  var pendente = digitando({ tag: tag, tipo: tipo }) && ativo.value !== ativo.defaultValue;
+  return {
+    camada: camadaDe(rotulo || ativo), campo: campo, tag: tag, tipo: tipo,
+    valorPendente: pendente ? ativo.value : undefined,
+    selectionStart: ativo.selectionStart, selectionEnd: ativo.selectionEnd,
+  };
+}
+
+function alvoFoco(campos, foco) {
+  var rotulo = Array.from(campos.querySelectorAll("[data-campo]")).find(function (el) {
+    return el.dataset.campo === foco.campo && camadaDe(el) === foco.camada;
+  });
+  var emRotulo = rotulo && Array.from(rotulo.querySelectorAll(foco.tag)).find(function (el) { return el.type === foco.tipo; });
+  if (emRotulo) return emRotulo;
+  return Array.from(campos.querySelectorAll("[data-foco-campo]")).find(function (el) {
+    return el.dataset.focoCampo === foco.campo && camadaDe(el) === foco.camada && el.tagName === foco.tag && el.type === foco.tipo;
+  });
+}
+
+function restaurarFoco(campos, foco) {
+  var novo = alvoFoco(campos, foco);
+  if (!novo) return;
+  novo.focus({ preventScroll: true });
+  if (foco.valorPendente !== undefined) {
+    novo.value = foco.valorPendente;
+    novo.addEventListener("blur", confirmarValorPendente, { once: true });
+  }
+  if (typeof foco.selectionStart === "number") novo.setSelectionRange(foco.selectionStart, foco.selectionEnd);
+}
+
+// A atribuição de value não marca o controle novo como editado pelo usuário.
+function confirmarValorPendente() {
+  if (this.value !== this.defaultValue) this.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
 // Seção de uma camada: o resumo tem a cor do tipo (a da barra). Abrir o resumo seleciona a camada (sem rolar);
@@ -97,8 +143,10 @@ function ligarPar(s, n, aoMudar, lerAtual) {
   function aceitar(v) {
     aoMudar(v);
     s.value = n.value = lerAtual();
+    n.defaultValue = n.value;
   }
   s.oninput = function () { aceitar(+s.value); };
+  n.defaultValue = n.value;
   n.onchange = function () { aceitar(+n.value); };
 }
 
@@ -106,7 +154,8 @@ function entradaNumerica(nome, valor, aoMudar, dica) {
   var n = document.createElement("input");
   n.type = "number";
   n.value = valor;
-  n.onchange = function () { aoMudar(+n.value); };
+  n.defaultValue = n.value;
+  n.onchange = function () { n.defaultValue = n.value; aoMudar(+n.value); };
   return campo(nome, n, dica);
 }
 
@@ -135,7 +184,8 @@ function campoFim(camada) {
   n.type = "number";
   n.placeholder = "nunca";
   n.value = camada.end === undefined ? "" : camada.end;
-  n.onchange = function () { editar(function () { fimDigitado(camada, n.value); }); };
+  n.defaultValue = n.value;
+  n.onchange = function () { n.defaultValue = n.value; editar(function () { fimDigitado(camada, n.value); }); };
   return campo("end", n, "quadro em que a camada para (vazio = nunca)");
 }
 
@@ -255,6 +305,7 @@ function faixa(camada_i, camada, pmin, pmax) {
     var ler = function () { return valorDoCaminho(camada, spec.path, spec.def); };
     var s = entrada("range", spec, ler()), n = entrada("number", spec, ler());
     ligarPar(s, n, function (v) { ajustar(camada_i, camada, spec.path, v); }, ler);
+    s.dataset.focoCampo = spec.path;
     trilho.append(s);
     var rotulo = campo(spec.path.split(".")[1], n);
     rotulo.dataset.campo = spec.path;
@@ -395,7 +446,7 @@ function marcarCampo(msg) {
   document.querySelectorAll("#campos [data-campo]").forEach(function (el) {
     if (el.dataset.campo !== alvo.campo || camadaDe(el) !== alvo.camada) return;
     el.classList.add("erro-campo");
-    el.title = msg;
+    el.title = formatarErroUI(msg);
   });
 }
 
@@ -405,11 +456,20 @@ function camadaDe(el) {
   return sec ? +sec.dataset.camada : null;
 }
 
+function limparTira() {
+  var img = document.getElementById("tira");
+  var url = img.src;
+  if (!url) return;
+  if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+  img.removeAttribute("src");
+}
+
+document.getElementById("fecharTira").onclick = limparTira;
 document.getElementById("capturar").onclick = function () {
   var n = Module.ccall("vfx_capture_strip", "number", ["number", "number"], [12, 1]);
   if (!n) return mostrar("captura falhou");
   var ptr = Module.ccall("vfx_strip_png", "number", [], []);
   var img = document.getElementById("tira");
-  URL.revokeObjectURL(img.src);
+  limparTira();
   img.src = URL.createObjectURL(new Blob([Module.HEAPU8.slice(ptr, ptr + n)], { type: "image/png" }));
 };

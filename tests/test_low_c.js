@@ -108,7 +108,7 @@ function harness(textoInicial) {
     document: { getElementById: (id) => (elementos[id] ||= el()), querySelectorAll: () => [], addEventListener() {} },
     window: {}, EventSource: class { constructor() { h.eventSources++; } },
     Option: class { constructor(texto, valor) { this.textContent = texto; this.value = valor; } },
-    montarPainel() {}, marcarCampo() {}, abrirSecoes() {}, rolarAte() {},
+    montarPainel() {}, marcarCampo() {}, abrirSecoes() {}, rolarAte() {}, limparTira() {},
     Module: { ccall(nome, _tipo, _args, v) {
       if (nome === "vfx_load_json") { h.carregados.push(v[0]); if (h.recusar(v[0])) return 1; }
       if (nome === "vfx_load_shader") h.shaders.push([v[0], v[1]]);
@@ -166,7 +166,7 @@ test("#12: a leitura da recarga velha falha depois de a nova aplicada; o rollbac
   falhar(new Error("conexão caiu")); await esperar();
   await Promise.all([p1, p2]);
   assert.equal(h.ctx.efeito.duration, 90, "a recarga nova continua no lugar");
-  assert.equal(h.elementos.erro.textContent, "", "a recarga superada não mostra o erro dela");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "", "a recarga superada não mostra o erro dela");
 });
 
 test("#12: shaders: o corpo velho chega depois da chamada nova e não é carregado", async () => {
@@ -195,7 +195,7 @@ test("#12: a recarga velha que termina depois da nova não limpa o histórico", 
   f[2].ok(resposta("")); await esperar();                      // a velha termina por último
   await Promise.all([p1, p2]);
   assert.equal(h.ctx.historico.desfazer.length, 1, "o histórico da nova continua");
-  assert.equal(h.elementos.erro.textContent, "", "a velha não mostra erro");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "", "a velha não mostra erro");
   assert.equal(h.ctx.efeito.duration, 90);
 });
 
@@ -220,7 +220,7 @@ test("#12: novo() com um abrir() em voo: o abrir atrasado não sobrescreve o efe
   f[0].ok(resposta(VELHO)); await pa;
   assert.equal(h.ctx.efeito.id, "novo", "o efeito é o do novo(), não o de a.json");
   assert.equal(h.ctx.ARQUIVO, "novo.json");
-  assert.equal(h.elementos.erro.textContent, "", "o abrir superado não mostra erro");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "", "o abrir superado não mostra erro");
 });
 
 test("#12: importarGodot() com um abrir() em voo: o abrir atrasado não sobrescreve o importado", async () => {
@@ -234,7 +234,7 @@ test("#12: importarGodot() com um abrir() em voo: o abrir atrasado não sobrescr
   f[0].ok(resposta(VELHO)); await pa;
   assert.equal(h.ctx.efeito.duration, 45, "o efeito é o importado, não o de a.json");
   assert.equal(h.ctx.ARQUIVO, "imp.json");
-  assert.equal(h.elementos.erro.textContent, "", "o abrir superado não mostra erro");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "", "o abrir superado não mostra erro");
 });
 
 test("#12: desfazer e refazer (andarHistorico -> irPara): o abrir() atrasado não sobrescreve o efeito do histórico", async () => {
@@ -246,7 +246,7 @@ test("#12: desfazer e refazer (andarHistorico -> irPara): o abrir() atrasado nã
     await h.ctx.andarHistorico(lado);                  // irPara(VELHO): não usa a rede
     f[0].ok(resposta(NOVO)); await pa;
     assert.equal(h.ctx.efeito.duration, 30, lado + ": o efeito é o do histórico, não o de a.json");
-    assert.equal(h.elementos.erro.textContent, "", lado);
+    assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "", lado);
   }
 });
 
@@ -487,7 +487,7 @@ test("G2: SSE de shader com 404 remonta o painel e mostra o erro; o shader que f
   h.fila[0].ok(resposta("", false)); // shaders/onda.fs: 404
   await assert.doesNotReject(p, "o 404 não vira rejeição no SSE");
   assert.equal(montou, 1, "montarPainel roda mesmo com o 404");
-  assert.match(h.ctx.barraDeErro.textContent, /shaders\/onda\.fs: HTTP 404/);
+  assert.match(h.ctx.document.getElementById("erroTexto").textContent, /shaders\/onda\.fs: HTTP 404/);
   assert.deepEqual(h.shaders, [], "nada chega ao runtime");
 });
 

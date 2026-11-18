@@ -103,7 +103,7 @@ test("painel com aviso de degradação: set_param aceito muda o objeto e o aviso
   comAviso(h);
   h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", 5);
   assert.equal(h.ctx.efeito.layers[0].frames, 5, "o objeto acompanha o runtime");
-  assert.equal(h.ctx.barraDeErro.textContent, AVISO, "o aviso continua na barra");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, AVISO, "o aviso continua na barra");
 });
 
 test("painel com aviso de degradação: set_param recusado não muda o objeto, mesmo repetido", () => {
@@ -112,7 +112,7 @@ test("painel com aviso de degradação: set_param recusado não muda o objeto, m
   h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", -1);
   h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", -1);   // mesma mensagem da vez anterior: ainda é recusa
   assert.equal(h.ctx.efeito.layers[0].frames, 2, "a recusa não entra no objeto");
-  assert.match(h.ctx.barraDeErro.textContent, /fora de faixa/, "a barra mostra a recusa");
+  assert.match(h.ctx.document.getElementById("erroTexto").textContent, /fora de faixa/, "a barra mostra a recusa");
 });
 
 test("painel com aviso de degradação: set_uniform aceito muda o objeto e o aviso fica na barra", () => {
@@ -120,7 +120,7 @@ test("painel com aviso de degradação: set_uniform aceito muda o objeto e o avi
   comAviso(h);
   h.ctx.enviarUniform(0, "u_k", [0.5]);
   assert.equal(h.ctx.efeito.layers[0].uniforms.u_k, 0.5, "o objeto acompanha o runtime");
-  assert.equal(h.ctx.barraDeErro.textContent, AVISO, "o aviso continua na barra");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, AVISO, "o aviso continua na barra");
 });
 
 test("painel com aviso de degradação: set_uniform recusado não muda o objeto, mesmo repetido", () => {
@@ -129,7 +129,7 @@ test("painel com aviso de degradação: set_uniform recusado não muda o objeto,
   h.ctx.enviarUniform(0, "u_k", [-1]);
   h.ctx.enviarUniform(0, "u_k", [-1]);
   assert.equal(h.ctx.efeito.layers[0].uniforms, undefined, "a recusa não entra no objeto");
-  assert.match(h.ctx.barraDeErro.textContent, /fora de faixa/, "a barra mostra a recusa");
+  assert.match(h.ctx.document.getElementById("erroTexto").textContent, /fora de faixa/, "a barra mostra a recusa");
 });
 
 test("painel com aviso de degradação: depois de uma recusa, a aceita volta a mostrar só o aviso", () => {
@@ -138,7 +138,7 @@ test("painel com aviso de degradação: depois de uma recusa, a aceita volta a m
   h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", -1);   // recusa
   h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", 5);    // aceita: a recusa sai da barra
   assert.equal(h.ctx.efeito.layers[0].frames, 5);
-  assert.equal(h.ctx.barraDeErro.textContent, AVISO, "sem a recusa, só o aviso");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, AVISO, "sem a recusa, só o aviso");
   h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", -1);   // nova recusa: o objeto fica no 5
   assert.equal(h.ctx.efeito.layers[0].frames, 5, "a recusa seguinte não muda o objeto");
 });

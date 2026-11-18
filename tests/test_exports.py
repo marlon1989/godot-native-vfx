@@ -41,6 +41,26 @@ class ExportsTest(unittest.TestCase):
         self.assertEqual(sorted(arquivos - carregados), [], "web/*.js copiado mas nunca carregado")
         self.assertEqual(sorted(carregados - arquivos), [], "<script src> sem arquivo em web/")
 
+    def test_shell_tem_favicon_e_botoes_de_fechar(self):
+        shell = (RAIZ / "web" / "shell.html").read_text(encoding="utf-8")
+        self.assertRegex(shell, r'<link rel="icon" href="data:,">')
+        self.assertRegex(shell, r'<div id="erro"[^>]*>\s*<[^>]+ id="erroTexto"[^>]*>[^<]*</[^>]+>\s*<button id="fecharErro"')
+        self.assertRegex(shell, r'<button id="fecharTira"[^>]*>Fechar tira</button>')
+        self.assertRegex(shell, r'#rolotira:not\(:has\(#tira\[src\]\)\)\s*\+\s*#fecharTira\s*\{[^}]*display:\s*none')
+
+    def test_shell_separa_erro_e_fixa_o_topo_do_painel(self):
+        shell = (RAIZ / "web" / "shell.html").read_text(encoding="utf-8")
+        erro = re.search(r'#erro\s*\{([^}]+)\}', shell).group(1)
+        self.assertNotRegex(erro, r'position:\s*fixed')
+        self.assertRegex(erro, r'display:\s*none')
+        topo = re.search(r'\.topo-fixo\s*\{([^}]+)\}', shell)
+        self.assertIsNotNone(topo)
+        for regra in (r'position:\s*sticky', r'top:\s*0', r'background:\s*#222', r'z-index:\s*2'):
+            self.assertRegex(topo.group(1), regra)
+        self.assertRegex(shell, r'(?s)<div id="painel">\s*<div class="topo-fixo">\s*'
+                         r'<div class="topo">(?:(?!</div>).)*</div>\s*'
+                         r'<div class="topo">(?:(?!</div>).)*</div>\s*</div>')
+
     def test_toda_camada_tem_fundo_no_painel_e_timeline(self):
         vfx_json = (RAIZ / "src" / "vfx_json.c").read_text(encoding="utf-8")
         tipos_c = set(re.findall(r'strcmp\(type,\s*"([^"]+)"\)\s*==\s*0', vfx_json))

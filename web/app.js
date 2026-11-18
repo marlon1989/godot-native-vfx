@@ -6,14 +6,15 @@ var efeito = null, salvo = "", ARQUIVO = null, tocando = true, folhas = [], shad
 var selecionada = -1; // camada selecionada (índice) ou -1
 var trocasEmVoo = 0; // aplicar de abrir/irPara ainda não respondido: o efeito em `efeito` ainda não é o aceito (salvar espera)
 var efeitoDoPainel = null; // o efeito que o painel e a timeline mostram; null antes do primeiro aplicar completo
-var barraDeErro = document.getElementById("erro");
+var barraDeErro = document.getElementById("erro"), ultimoErro = "";
 // Mesmo nome que o servidor aceita: minúsculas (o NTFS ignora a caixa) e fora dos nomes de dispositivo do Windows.
 var NOME_VALIDO = /^(?!(con|nul|aux|prn|com[1-9]|lpt[1-9])$)[a-z_][a-z0-9_]{0,62}$/;
 
 function mostrar(msg) {
-  barraDeErro.textContent = msg;
-  barraDeErro.style.display = msg ? "block" : "none";
-  marcarCampo(msg);
+  ultimoErro = msg || "";
+  document.getElementById("erroTexto").textContent = formatarErroUI(ultimoErro);
+  barraDeErro.style.display = ultimoErro ? "block" : "none";
+  marcarCampo(ultimoErro);
 }
 
 function naoSalvo() { return naoSalvoEm(efeito, salvo); }
@@ -33,18 +34,17 @@ function doisQuadros() {
   return new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); });
 }
 
-// Refaz o painel e a timeline para o efeito atual. aplicar(true) chama quando o runtime aceita; se o restauro de uma
-// edição que falhou não chega lá, mudarAgora e irPara chamam: o painel de antes tem closures sobre o objeto que já saiu.
-function remontarPainel() {
+// Refaz o painel e a timeline para o efeito atual, inclusive após restaurar o objeto de uma edição recusada.
+function remontarPainel(opcoes) {
   selecionada = selecaoValida(selecionada, efeito.layers.length);
-  montarPainel();
+  montarPainel(opcoes);
   montarTimeline(efeito, acoesDaTimeline);
   efeitoDoPainel = efeito;
 }
 
 // Entrega o objeto ao runtime. completo = refaz também o painel e a timeline. false = aplicação superada ou recusada
 // (se recusada, o erro fica na barra e o runtime segue com o efeito anterior).
-async function aplicar(completo) {
+async function aplicar(completo, opcoes) {
   var minha = geracao;
   if (completo) await carregarShaders(); // antes do runtime: se falhar, o runtime fica com o efeito anterior
   if (minha !== geracao) return false;
@@ -53,11 +53,18 @@ async function aplicar(completo) {
   if (rc) return false;
   atualizarMarcador();
   if (!completo) return true;
-  remontarPainel();
+  remontarPainel(opcoes);
   // shortcut: o shader compila no próximo desenho e dois quadros bastam (heurística; aba oculta só mostra o erro ao voltar). Melhorar com um sinal do runtime.
   await doisQuadros();
-  mostrar(erroDoRuntime());
+  if (minha === geracao) mostrar(erroDoRuntime());
   return true;
+}
+
+async function restaurarPainel(minha, motivo, opcoes) {
+  var restaurou = await aplicar(true, opcoes).catch(function () { return false; });
+  if (minha !== geracao) return;
+  if (!restaurou) remontarPainel(opcoes);
+  mostrar(motivo);
 }
 
 // Edição estrutural: fecha a edição viva em curso e entra na pilha por si. O fechamento roda na vez da edição (na fila),
@@ -96,11 +103,9 @@ async function irPara(texto) {
   if (minha === geracao) emAbertura = null; // o irPara mais novo terminou (ok ou recusado): nenhum abrir segue em voo
   if (minha !== geracao) return false; // superado: quem o superou decide o estado (o desfazer não anda a pilha)
   if (ok) return true;
-  var motivo = barraDeErro.textContent;
+  var motivo = ultimoErro;
   efeito = JSON.parse(atual);
-  var restaurou = await aplicar(true).catch(function () { return false; }); // se deu certo, aplicar já refez o painel
-  if (!restaurou) remontarPainel(); // o painel de antes já não vale (mesmo se o restauro falhou): a guarda não pode travar as edições
-  mostrar(motivo);
+  await restaurarPainel(minha, motivo);
   return false;
 }
 
@@ -144,31 +149,36 @@ async function novo() {
   if (naoSalvo() && !confirm("Descartar as alterações não salvas?")) return;
   var nome = prompt("Nome do novo efeito (minúsculas, números e _):");
   if (nome === null) return;
-  var nomes = await listarEfeitos();
-  if (!NOME_VALIDO.test(nome) || nomes.indexOf(nome + ".json") >= 0) return mostrar("nome inválido (minúsculas, números e _) ou já existe: " + nome);
-  ++geracao; // #12: um abrir() ainda em voo não pode terminar depois e sobrescrever este efeito
+  var minha = ++geracao; // #12: um abrir() iniciado durante a listagem (ou já em voo) vence esta navegação
   var antes = emAbertura || { efeito: efeito, arquivo: ARQUIVO, salvo: salvo, selecionada: selecionada }; // recusado: volta ao de antes do abrir em voo
+  var nomes = await listarEfeitos();
+  if (minha !== geracao) return;
+  if (!NOME_VALIDO.test(nome) || nomes.indexOf(nome + ".json") >= 0) return mostrar("nome inválido (minúsculas, números e _) ou já existe: " + nome);
   emAbertura = null;
   ++documento; // a edição enfileirada não pode mexer no novo
   efeito = novoEfeito(nome);
   ARQUIVO = nome + ".json";
   salvo = "";
   selecionada = -1;
-  var ok = await aplicar(true).catch(function (e) { mostrar(e.message); return false; });
+  var ok = await aplicar(true).catch(function (e) { if (minha === geracao) mostrar(e.message); return false; });
+  if (minha !== geracao) return;
   if (ok) {
+    limparTira();
     limparHistorico();
     await listarEfeitos();
     return;
   }
-  var motivo = barraDeErro.textContent;
+  await restaurarNovo(antes, minha);
+}
+
+async function restaurarNovo(antes, minha) {
+  var motivo = ultimoErro;
   efeito = antes.efeito;
   ARQUIVO = antes.arquivo;
   salvo = antes.salvo;
   selecionada = antes.selecionada;
   document.getElementById("efeitos").value = ARQUIVO;
-  var restaurou = await aplicar(true).catch(function () { return false; }); // se deu certo, aplicar já refez o painel
-  if (!restaurou) remontarPainel(); // o painel pode não ser o de antes (um abrir em voo): refaz para o efeito restaurado
-  mostrar(motivo);
+  await restaurarPainel(minha, motivo);
 }
 
 // Seletor "Importar Godot": os .tscn de sprites/demo (os prefabs e a cena do VFX_Sparks).
@@ -201,9 +211,13 @@ async function importarGodot(caminho) {
     return mostrar(caminho + ": " + e.message);
   }
   if (!NOME_VALIDO.test(id)) return mostrar("nome inválido: " + id);
+  var ordem = ++geracao;
   var nomes = await listarEfeitos();
+  if (ordem !== geracao) return;
   if (nomes.indexOf(id + ".json") >= 0) return mostrar("já existe vfx/" + id + ".json");
-  if (!(await irPara(serializar(objeto)))) return; // o runtime recusou: irPara volta ao efeito de antes e mostra o motivo
+  var aplicacao = irPara(serializar(objeto)), minha = geracao;
+  if (!(await aplicacao) || minha !== geracao) return;
+  limparTira();
   ++documento; // as edições enfileiradas de antes do import não valem para o efeito importado
   ARQUIVO = id + ".json";
   salvo = "";
@@ -320,6 +334,7 @@ function ligarControles() {
     else e.target.value = ARQUIVO;
   };
   document.getElementById("novo").onclick = novo;
+  document.getElementById("fecharErro").onclick = function () { mostrar(""); };
   document.getElementById("fundo").onchange = function (e) {
     Module.ccall("stage_set_background", null, ["number"], [e.target.selectedIndex]);
   };

@@ -33,7 +33,7 @@ function harness(textoInicial) {
     document: { getElementById: (id) => (elementos[id] ||= el()), querySelectorAll: () => [], addEventListener() {} },
     window: {}, EventSource: class { constructor() {} },
     Option: class { constructor(texto, valor) { this.textContent = texto; this.value = valor; } },
-    montarPainel() {}, marcarCampo() {}, abrirSecoes() {}, rolarAte() {},
+    montarPainel() {}, marcarCampo() {}, abrirSecoes() {}, rolarAte() {}, limparTira() {},
     Module: { ccall: (nome, _t, _a, v) => runtime(h, nome, v) },
   };
   vm.createContext(h.ctx);
@@ -60,7 +60,7 @@ test("novo() recusado pelo runtime: efeito, ARQUIVO, salvo e selecionada voltam 
   assert.equal(h.ctx.ARQUIVO, "a.json", "o ARQUIVO é o de antes");
   assert.equal(h.ctx.salvo, canonico(BASE), "o salvo é o de antes");
   assert.equal(h.ctx.selecionada, 1, "a camada selecionada volta");
-  assert.equal(h.elementos.erro.textContent, "camada 0: tipo desconhecido", "a barra mostra o motivo do runtime");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "camada 0: tipo desconhecido", "a barra mostra o motivo do runtime");
 });
 
 test("novo() recusado: efeitoDoPainel continua no efeito de antes e uma edição depois disso ainda aplica", async () => {
@@ -82,7 +82,7 @@ test("novo() com o aplicar que lança (shader 404): não rejeita, volta ao estad
   assert.strictEqual(h.ctx.efeito, antes, "o efeito é o de antes");
   assert.equal(h.ctx.ARQUIVO, "a.json", "o ARQUIVO não ficou no novo.json");
   assert.equal(h.ctx.salvo, canonico(BASE), "o salvo é o de antes");
-  assert.equal(h.elementos.erro.textContent, "shaders/onda.fs: HTTP 404", "a barra mostra o motivo");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "shaders/onda.fs: HTTP 404", "a barra mostra o motivo");
   assert.equal(h.carregados.some((t) => JSON.parse(t).id === "novo"), false, "o efeito novo nunca chegou ao runtime");
 });
 
@@ -122,5 +122,5 @@ test("novo() recusado e o runtime recusa também o efeito de antes: o painel é 
   await h.ctx.novo();
   assert.strictEqual(h.ctx.efeito, antes);
   assert.equal(montagens, 1, "uma remontagem (o restauro não chegou ao aplicar completo)");
-  assert.equal(h.elementos.erro.textContent, "camada 0: tipo desconhecido");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "camada 0: tipo desconhecido");
 });

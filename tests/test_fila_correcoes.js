@@ -33,7 +33,7 @@ test("A2: mudança que lança depois de alterar o efeito volta ao de antes, most
   const pe = h.ctx.editar(() => { h.ctx.efeito.layers.push(SHADER); throw new Error("falha na mudança"); }).catch((e) => e);
   await drenar(h);
   assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson([FLASH]), "o efeito volta ao de antes, sem a camada da mudança");
-  assert.equal(h.ctx.barraDeErro.textContent, "falha na mudança", "a barra mostra o motivo");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "falha na mudança", "a barra mostra o motivo");
   assert.equal(h.ctx.historico.desfazer.length, 0, "a edição que falhou não entra na pilha");
   const pe2 = h.ctx.editar(() => { h.ctx.efeito.duration = 77; });
   await drenar(h);
@@ -50,7 +50,7 @@ test("A2 viva: editarLeve que lança depois de alterar a seed volta à seed de a
   await new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));   // a pausa passa: o fechamento da viva roda na fila
   await h.ctx.filaDeEdicoes;
   assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson([FLASH]), "a seed volta à de antes");
-  assert.equal(h.ctx.barraDeErro.textContent, "falha na viva", "a barra mostra o motivo");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "falha na viva", "a barra mostra o motivo");
   assert.equal(h.ctx.historico.desfazer.length, 0, "a viva sem mudança líquida não entra na pilha");
   assert.equal(await pe, undefined, "a viva que falhou não rejeita");
 });
@@ -67,7 +67,7 @@ test("viva em curso quando uma mudança lança: a viva fecha com a seed de antes
   assert.equal(h.ctx.historico.desfazer.length, 1, "a viva A entra na pilha");
   assert.equal(JSON.parse(h.ctx.historico.desfazer[0]).seed, 1, "a entrada da viva A tem a seed de antes dela (1)");
   assert.equal(h.ctx.efeito.seed, 5, "a mudança que falhou volta à seed 5, que a viva A deixou");
-  assert.equal(h.ctx.barraDeErro.textContent, "falha na mudança", "a barra mostra o motivo");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "falha na mudança", "a barra mostra o motivo");
 });
 
 // G3: deslocar/remover mexem na selecionada junto com a edição; se a guarda ignora ou o runtime recusa, ela não sai do lugar.

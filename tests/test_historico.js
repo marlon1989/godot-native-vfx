@@ -163,7 +163,7 @@ test("MH: se o runtime recusa o efeito do desfazer, a pilha não anda, o efeito 
   assert.equal(h.ctx.efeito.seed, 2, "o efeito voltou ao atual");
   assert.equal(h.ctx.historico.desfazer.length, 1, "a entrada de antes continua na pilha");
   assert.equal(h.ctx.historico.refazer.length, 0, "nada entrou no refazer");
-  assert.equal(h.elementos.erro.textContent, "runtime recusou");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "runtime recusou");
   assert.equal(h.ctx.ocupadoHistorico, false);
 });
 

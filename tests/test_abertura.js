@@ -60,7 +60,7 @@ function comA(h) {
 }
 
 const resposta = (texto, status = 200) => ({ ok: status >= 200 && status < 300, status, text: async () => texto });
-const erroDe = (h) => h.elementos.erro.textContent;
+const erroDe = (h) => h.ctx.document.getElementById("erroTexto").textContent;
 
 function confereAntes(h, antes) {
   assert.equal(h.ctx.efeito, antes, "efeito de antes (mesmo objeto)");

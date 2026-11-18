@@ -25,29 +25,28 @@ function mudar(mudanca, completo, pilha) {
 // antes dela. Vivas não começam no meio de mudanca (é síncrona), então nenhuma começou em voo que precise ser ajustada.
 async function mudarAgora(mudanca, completo, pilha, doc) {
   if (doc !== documento) return; // um abrir trocou o efeito depois que a edição entrou na fila
+  var minha = geracao, opcoes = { preservarFoco: true };
   var antes = JSON.stringify(efeito), selAntes = selecionada, motivo, base;
   vivasEmVoo = [];
   try {
     mudanca();
     base = pendente; // depois de mudanca(), que fecha a viva anterior: só uma viva que começa em voo muda `pendente` daqui em diante
-    if (await aplicar(completo)) {
+    if (await aplicar(completo, opcoes)) {
       if (pilha && doc === documento) empilharEstado(historico, antes); // a edição superada por um abrir não entra na pilha do documento novo
       vivasEmVoo = null;
       return;
     }
-    motivo = barraDeErro.textContent;
+    motivo = ultimoErro;
   } catch (e) {
     motivo = e.message;
   }
-  if (doc !== documento) { vivasEmVoo = null; return; } // um abrir trocou o efeito durante a edição; o restauro sobrescreveria o documento novo
+  if (doc !== documento || minha !== geracao) { vivasEmVoo = null; return; }
   efeito = JSON.parse(antes);
   selecionada = selAntes; // a seleção que a edição mexeu volta junto com o objeto
   if (base !== undefined && pendente !== base) pendente = antes; // a viva que começou em voo tem o estado de A: o de antes de A entra no seu lugar
   vivasEmVoo.forEach(function (refazer) { refazer(efeito); });
   vivasEmVoo = null;
-  var restaurou = await aplicar(true).catch(function () { return false; }); // se deu certo, aplicar já refez o painel
-  if (!restaurou) remontarPainel(); // o painel de antes já não vale (mesmo se o restauro falhou): a guarda não pode travar as edições
-  mostrar(motivo);
+  await restaurarPainel(minha, motivo, opcoes);
 }
 
 // Edição viva no objeto (camada i): `mudanca` é refeita no objeto que volta, se a edição em voo falhar (mudarAgora).

@@ -54,7 +54,7 @@ test("N1a: salvar() durante irPara em voo não faz PUT; depois da troca, grava o
   h.ctx.salvar();
   await esperar();
   assert.deepEqual(h.puts, [], "nenhum PUT com o efeito em voo");
-  assert.ok(h.elementos.erro.textContent.includes("aguarde"), h.elementos.erro.textContent);
+  assert.ok(h.ctx.document.getElementById("erroTexto").textContent.includes("aguarde"), h.ctx.document.getElementById("erroTexto").textContent);
   h.acabar();
   await p;
   h.ctx.salvar();

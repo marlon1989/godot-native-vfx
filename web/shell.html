@@ -3,18 +3,20 @@
 <head>
   <meta charset="utf-8">
   <title>godot-vfx</title>
+  <link rel="icon" href="data:,">
   <style>
     :root { --flipbook: #6cf; --particles: #fc6; --flash: #eee; --shader: #c9f; --trail: #7fe0b0; --screen: #f8a48b; }
     html, body { height: 100%; }
     body { margin: 0; height: 100vh; overflow: hidden; display: grid; background: #111; color: #ddd; font: 12px monospace;
-           grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr) 250px; }
-    #palco { grid-column: 1; grid-row: 1; min-width: 0; min-height: 0; padding: 8px; box-sizing: border-box;
+           grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto minmax(0, 1fr) 250px; }
+    #palco { grid-column: 1; grid-row: 2; min-width: 0; min-height: 0; padding: 8px; box-sizing: border-box; container-type: size;
              display: flex; align-items: center; justify-content: center; }
-    canvas { image-rendering: pixelated; width: min(100%, calc((100vh - 266px) * 16 / 9)); height: auto; }
-    #erro { position: fixed; top: 0; left: 0; right: 0; padding: 6px 10px; background: #b00020; color: #fff;
-            font: 14px monospace; display: none; z-index: 3; }
-    #painel { grid-column: 2; grid-row: 1; min-height: 0; padding: 8px; overflow: auto; background: #222;
+    canvas { image-rendering: pixelated; width: min(100%, calc(100cqh * 16 / 9)); height: auto; }
+    #erro { grid-column: 1 / -1; grid-row: 1; padding: 6px 10px; background: #b00020; color: #fff;
+            font: 14px monospace; display: none; max-height: 20vh; overflow: auto; overflow-wrap: anywhere; }
+    #painel { grid-column: 2; grid-row: 2; min-height: 0; padding: 0 8px 8px; overflow: auto; background: #222;
               box-sizing: border-box; }
+    .topo-fixo { position: sticky; top: 0; background: #222; z-index: 2; padding: 8px 0 1px; }
     #painel .topo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
     #painel select, #painel input[type=number] { min-width: 0; }
     #painel input[type=number] { width: 64px; }
@@ -22,7 +24,8 @@
     /* A tira tem fundo transparente: xadrez para enxergar as bordas; altura fixa e rolagem lateral para não encolher. */
     #rolotira { overflow-x: auto; margin-top: 8px; }
     #tira { display: block; height: 160px; max-width: none; background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0 / 16px 16px; }
-    #tira:not([src]) { display: none; }
+    #rolotira:not(:has(#tira[src])) { display: none; }
+    #rolotira:not(:has(#tira[src])) + #fecharTira { display: none; }
     #painel label { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px; align-items: center; margin: 3px 0; }
     #painel .nome { display: flex; flex-direction: column; }
     #painel .nome small { color: #888; font-size: 10px; }
@@ -52,7 +55,7 @@
     #painel .numeros { display: flex; gap: 6px; }
     #painel .numeros label { display: flex; gap: 2px; align-items: center; }
     #painel .erro-campo { outline: 1px solid #f55; background: #3a1116; }
-    #timeline { grid-column: 1 / -1; grid-row: 2; min-height: 0; padding: 6px 10px; overflow: auto; background: #1a1a1a;
+    #timeline { grid-column: 1 / -1; grid-row: 3; min-height: 0; padding: 6px 10px; overflow: auto; background: #1a1a1a;
                 box-sizing: border-box; }
     #timeline .controles { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
     #timeline .linha { display: grid; grid-template-columns: 110px minmax(0, 1fr) 170px; gap: 6px; align-items: center; margin: 2px 0; }
@@ -76,22 +79,28 @@
   </style>
 </head>
 <body>
-  <div id="erro"></div>
+  <div id="erro">
+    <span id="erroTexto" role="alert"></span>
+    <button id="fecharErro" aria-label="Fechar erro">✕</button>
+  </div>
   <div id="palco"><canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas></div>
   <div id="painel">
-    <div class="topo">
-      <select id="efeitos"></select>
-      <button id="novo">Novo</button>
-      <button id="salvar" title="Ctrl+S">Salvar</button>
-      <span id="naosalvo" hidden>● não salvo</span>
-    </div>
-    <div class="topo">
-      <label>fundo <select id="fundo"><option>escuro</option><option>claro</option><option>xadrez</option></select></label>
-      <label>alvo <select id="alvo"><option>nenhum</option><option>manequim</option><option>caixa teste</option></select></label>
-      <button id="capturar">Capturar tira</button>
-      <select id="importar"></select>
+    <div class="topo-fixo">
+      <div class="topo">
+        <select id="efeitos"></select>
+        <button id="novo">Novo</button>
+        <button id="salvar" title="Ctrl+S">Salvar</button>
+        <span id="naosalvo" hidden>● não salvo</span>
+      </div>
+      <div class="topo">
+        <label>fundo <select id="fundo"><option>escuro</option><option>claro</option><option>xadrez</option></select></label>
+        <label>alvo <select id="alvo"><option>nenhum</option><option>manequim</option><option>caixa teste</option></select></label>
+        <button id="capturar">Capturar tira</button>
+        <select id="importar"></select>
+      </div>
     </div>
     <div id="rolotira"><img id="tira" alt="tira de frames"></div>
+    <button id="fecharTira">Fechar tira</button>
     <div id="campos"></div>
   </div>
   <div id="timeline"></div>

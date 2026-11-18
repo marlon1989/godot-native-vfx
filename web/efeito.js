@@ -102,6 +102,10 @@ function campoDoErro(msg) {
   return m ? { camada: null, campo: m[1] } : null;
 }
 
+function formatarErroUI(msg) {
+  return msg.replace(/\b(?:linha \d+|set_(?:param|uniform)\([^)]+\)):\s*/g, "");
+}
+
 // Campo de texto (ou número): ali, Ctrl+Z é do campo e espaço e setas são letras e cursor.
 function digitando(alvo) {
   if (alvo.tag === "TEXTAREA") return true;

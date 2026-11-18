@@ -11,11 +11,16 @@ const WEB = path.join(__dirname, "..", "web");
 
 function harness(captureSize = 4) {
   const h = { calls: [], created: [], revoked: [], elements: {} };
-  const element = () => ({ style: {}, options: [], hidden: false, selectedIndex: 0, src: "", textContent: "" });
+  const element = () => ({
+    style: {}, options: [], hidden: false, selectedIndex: 0, src: "", textContent: "",
+    removeAttribute(name) { delete this[name]; },
+  });
   const ccall = (name, type, args, values) => {
     h.calls.push({ name, type, args, values });
     if (name === "vfx_capture_strip") return captureSize;
     if (name === "vfx_strip_png") return 2;
+    if (name === "vfx_load_json") return h.aceitar(JSON.parse(values[0])) ? 0 : 1;
+    if (name === "vfx_last_error") return h.erro;
     return 0;
   };
   h.ctx = {
@@ -26,7 +31,9 @@ function harness(captureSize = 4) {
     window: {}, EventSource: class {}, Option: class {}, marcarCampo() {}, naoSalvoEm: () => false,
   };
   vm.createContext(h.ctx);
-  for (const file of ["app.js", "painel.js"]) vm.runInContext(fs.readFileSync(path.join(WEB, file), "utf8"), h.ctx, { filename: file });
+  for (const file of ["efeito.js", "abertura.js", "app.js", "painel.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(WEB, file), "utf8"), h.ctx, { filename: file });
+  }
   h.ctx.marcarCampo = () => {};
   return h;
 }
@@ -62,10 +69,101 @@ test("captura bem-sucedida revoga a URL anterior e publica a fatia PNG exata", a
 test("captura sem bytes mostra erro e não consulta nem publica o PNG", () => {
   const h = harness(0);
   h.elements.capturar.onclick();
-  assert.equal(h.elements.erro.textContent, "captura falhou");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "captura falhou");
   assert.equal(h.elements.erro.style.display, "block");
   assert.deepEqual(h.calls.map((call) => call.name), ["vfx_capture_strip"]);
   assert.equal(h.created.length, 0);
+});
+
+function navegacao() {
+  const h = harness();
+  const { ctx } = h;
+  h.erro = "";
+  h.aceitar = () => true;
+  Object.assign(ctx, {
+    montarPainel() {}, montarTimeline() {}, selecaoValida: (i) => i, limparHistorico() {},
+    carregarShaders: async () => {}, doisQuadros: async () => {}, listarEfeitos: async () => [],
+    prompt: () => "novo", fetch: async (url) => ({
+      ok: true, text: async () => JSON.stringify(ctx.novoEfeito(path.basename(url, ".json"))),
+    }),
+    GodotImport: { importarTscn: () => ctx.novoEfeito("importado") },
+  });
+  ctx.Module.FS = { readFile: () => "" };
+  ctx.efeito = ctx.novoEfeito("anterior");
+  ctx.salvo = ctx.serializar(ctx.efeito);
+  ctx.ARQUIVO = "anterior.json";
+  ctx.document.getElementById("tira").src = "blob:anterior";
+  return h;
+}
+
+function conferirTiraLimpa(h) {
+  assert.equal(Object.hasOwn(h.elements.tira, "src"), false);
+  assert.deepEqual(h.revoked, ["blob:anterior"]);
+}
+
+test("Fechar tira revoga a URL e remove src", () => {
+  const h = navegacao();
+  h.ctx.document.getElementById("fecharTira").onclick();
+  conferirTiraLimpa(h);
+});
+
+for (const [nome, trocar] of [["abrir", (ctx) => ctx.abrir("novo.json")], ["novo", (ctx) => ctx.novo()]]) {
+  test(nome + " aceito limpa tira e erro", async () => {
+    const h = navegacao();
+    h.ctx.mostrar("erro anterior");
+    await trocar(h.ctx);
+    assert.equal(h.ctx.ARQUIVO, "novo.json");
+    conferirTiraLimpa(h);
+    assert.equal(h.elements.erro.style.display, "none");
+  });
+
+  test(nome + " recusado conserva tira e motivo", async () => {
+    const h = navegacao();
+    h.aceitar = (obj) => {
+      h.erro = obj.id === "novo" ? 'linha 4: campo "duration" ausente ou inválido' : "";
+      return !h.erro;
+    };
+    await trocar(h.ctx);
+    assert.equal(h.ctx.ARQUIVO, "anterior.json");
+    assert.equal(h.elements.tira.src, "blob:anterior");
+    assert.deepEqual(h.revoked, []);
+    assert.equal(h.elements.erroTexto.textContent, 'campo "duration" ausente ou inválido');
+    assert.equal(h.ctx.ultimoErro, 'linha 4: campo "duration" ausente ou inválido');
+  });
+}
+
+test("abrir superado após o aceite do runtime respeita a tira e o banner da vencedora", async () => {
+  const h = navegacao();
+  const { ctx } = h;
+  let entrouNosQuadros, liberarQuadros;
+  const entrou = new Promise((resolve) => { entrouNosQuadros = resolve; });
+  const quadros = new Promise((resolve) => { liberarQuadros = resolve; });
+  ctx.doisQuadros = () => {
+    if (ctx.ARQUIVO !== "superado.json") return Promise.resolve();
+    entrouNosQuadros();
+    return quadros;
+  };
+  const superado = ctx.abrir("superado.json");
+  await entrou;
+  await ctx.abrir("vencedor.json");
+  h.elements.tira.src = "blob:vencedora";
+  ctx.mostrar("aviso da vencedora");
+  liberarQuadros();
+  await superado;
+  assert.equal(ctx.ARQUIVO, "vencedor.json");
+  assert.equal(h.elements.tira.src, "blob:vencedora");
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "aviso da vencedora");
+  assert.deepEqual(h.revoked, ["blob:anterior"]);
+});
+
+test("importarGodot aceito limpa tira e preserva aviso de shader após dois quadros", async () => {
+  const h = navegacao();
+  h.ctx.mostrar("erro anterior");
+  h.ctx.doisQuadros = async () => { h.erro = "shader: compilação falhou"; };
+  await h.ctx.importarGodot("/importado.tscn");
+  assert.equal(h.ctx.ARQUIVO, "importado.json");
+  conferirTiraLimpa(h);
+  assert.equal(h.elements.erroTexto.textContent, "shader: compilação falhou");
 });
 
 test("definirCaminho: ajustar length remove length_seconds da camada trail3d", () => {
