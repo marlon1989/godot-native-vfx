@@ -23,7 +23,7 @@ Histórico em `.ai/sessions/README.md`. Portão `d83edae`: `100/100` desktop (`3
 ## 2. Próximos Passos & Instruções Condicionais ("run X when Y")
 
 - **Regra condicional (usuário, 2026-11-18):** *"Para subir o neon pro high, em tarefas em c e shaders."* (`CLAUDE.md`, `.ai/_rules/model-routing.md`, `.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md`).
-- **Pendências opcionais (fora do crítico):** avaliar estado residual (`base_ready`/`models`/`grad_tex`) em `src/vfx_material3d.c`, avaliar `Orchestrator (Neon)` em 1 lote `@manager`/JS, e (no terminal local) limpar 43 projetos temp em `global.db` via `tokensave doctor` interativo.
+- **Pendências opcionais (fora do crítico):** dívida controlada em `src/vfx_material3d.c` (auditado sem bug em produção; `base.maps` mutado por cópia rasa em `vfx_mat3d_begin` + guarda `layer` em `grad_tex` para o próximo lote 3D) e avaliar `Orchestrator (Neon)` em 1 lote `@manager`/JS (`global.db` purgado e TokenSave configurado).
 
 <verbatim_residue>
 - `0374187` docs(rules): registrar uso cirurgico e vetos do tokensave
