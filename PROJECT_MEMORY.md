@@ -6,15 +6,14 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, blindagem Web/WASM e inspetor completo 2D `(x,y)`/`blend` + 3D/HDR PASS.
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e servidor Python stdlib.
-- **Repositório:** HEAD `5851cd3` em `master` [measured, git].
+- **Repositório:** HEAD `9a2b0d0` em `master` [measured, git].
 
 ## 2. Marcos e decisões consolidadas
 
-- [x] Fatiamento 500L (`fatiamento-500l-v020`) — extração de `vfx_json_trail.c`/`test_vfx_json_trail.c`, `vfx_json_curve.c`, `godot_shader.js`, `painel_uniforms.js` e `app_entrada.js` (todos `<= 412L`, `99/99` desktop, `2/2` web, `0` violações) — `5851cd3` — `.ai/tasks/fatiamento-500l-lotes-1-3.md`.
-
+- [x] Fatiamento 500L + Calibração `Gemini 4 Neon` (`fatiamento-500l-e-neon-v020`) — 6 arquivos no teto fatiados para `<= 412L` (`5851cd3`, `99/99` desktop, `2/2` web, `0` violações) e `Gemini 4 Neon` (`AA v2.2.0`) integrado à esteira com gatilho `high` em C/shaders (`9a2b0d0`) — `.ai/sessions/2026-11-18-07-compact-fatiamento-500l-e-neon.md`.
 - [x] QA Edge + Lotes 1–3 (`qa-edge-ui-e-paridade-editor-v020`) — `#erro`/`#tira`/foco, faixas min/max, `painel3d.js`, `(x, y)`/`blend` 2D, blindagem GLFW/Tab/polimentos e `vfx/fogos_artificio.json` — `84a32c7`..`d664493` — `.ai/sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md`.
 - [x] Auditoria pós-Lote 4 (`auditoria-oraculo-demo-v020`) — `VFX_Sparks`, `AoE01` (`33/33`), triagem `Impact`/`Muzzle` e gotchas — `c9a8e69` — `.ai/sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md`.
-- **Roteamento AA (v2.2.0):** `Gemini 4 Neon` (`low`/`medium` UI/visual/orquestração, `high`/`xhigh` auditoria/oráculo cruzado `65–67 Eng`/`54–55 Omni`), `Hydrogen low` `@scout`, `GPT-6.2 Sol high` rotina/`/compact` e `GPT-6.2 Astra xhigh` crítico C99. Regras em `CLAUDE.md` e `.ai/_rules/model-routing.md`.
+- **Roteamento AA (v2.2.0):** `Gemini 4 Neon` (`low`/`medium` UI/visual/orquestração, `high` em C/shaders e auditoria cruzada `65 Eng`/`54 Omni`, `xhigh` oráculo `67 Eng`/`55 Omni`), `Hydrogen low` `@scout`, `GPT-6.2 Sol high` rotina/`/compact` e `GPT-6.2 Astra xhigh` crítico C99. Regras em `CLAUDE.md` e `.ai/_rules/model-routing.md`.
 
 - **Determinismo/parser:** ressimulação desde frame 0 em play/seek/loop/load/set_param; shader usa `elapsed`; parser recusa faixas inválidas e `start` fracionário.
 - **Cor/3D:** sRGB→linear, HDR ÷8, tint até 65504 e glow Godot; `start > 0` não desenha inicialmente; `look`/`accelerate`/`damp` via `curve_lerp`; textura linear RGBA16F com mipmaps em gama.

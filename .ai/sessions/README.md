@@ -6,6 +6,8 @@
 
 ## Sessões recentes
 
+- Fatiamento 500L (Lotes 1–3, 6 arquivos `<= 412L`, `5851cd3`, `99/99` desktop + `2/2` web) e integração `Gemini 4 Neon` (`AA v2.2.0`, gatilho `high` C/shaders, `9a2b0d0`) em 2026-11-18. [Compact Fatiamento 500L e Neon](2026-11-18-07-compact-fatiamento-500l-e-neon.md)
+
 - QA Edge, blindagem DOM/GLFW (`07f1cb4`), Lotes 1–3 do inspetor 3D/2D + `(x, y)`/`blend` (`84a32c7`..`29e3e54`), reconstrução de `fogos_artificio` e polimentos UX (`4bdd679`) em 2026-11-18. [Compact QA Edge e Lotes 1–3](2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md)
 
 - Auditoria 24 seeds (`VFX_Sparks`, `AoE01`), triagem `Impact`/`Muzzle` e 2 gotchas de seed concluídos em `c9a8e69` em 2026-11-18. [Compact Auditoria Oráculo](2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md)
