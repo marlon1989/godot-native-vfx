@@ -14,6 +14,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`_rules/test-policy.md`](.ai/_rules/test-policy.md) — **L0:** TDD Red-Green-Refactor, zero falso positivo, portão verde: workflows CMake `desktop` e `web`. (`enforced_by: test-gate`)
 - [`_rules/model-routing.md`](.ai/_rules/model-routing.md) — **L0:** Dual-Engine sem Claude: Gemini 4 Neon/Hydrogen + Orchestrator Argon cond. (Antigravity) + Codex CLI (`gpt-6.2-sol`/`astra` via `dispatch.ps1`). (`enforced_by: none`)
 - [`_rules/teto-do-bastao-ed185fde.md`](.ai/_rules/teto-do-bastao-ed185fde.md) — **L0:** Bastão (`PROJECT_MEMORY.md` + `task.md`) <= 8.000 chars e prefixo total <= 18.500 chars; lote fechado vira 1 linha. (`enforced_by: none`)
+- [`_rules/tokensave-usage.md`](.ai/_rules/tokensave-usage.md) — **L0:** TokenSave só leitura no `@manager`/`@scout`; proibido `memory`, workers headless e `health`/`dead_code` via MCP `graph_root`. (`enforced_by: none`)
 
 ## Decisões (`decisions/`)
 - [`decisions/0003-triunvirato-automacao-headless-e-failover.md`](.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md) [evidence_count: 14] — **L0:** Dual-Engine sem Claude: Antigravity (Gemini 4 Neon/Hydrogen + Argon cond.) + Codex CLI (GPT-6.2 Sol/Astra).
