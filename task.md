@@ -1,35 +1,34 @@
 ---
-workstream_id: fatiamento-500l-e-neon-v020
+workstream_id: higiene-tokensave-e-dag3d-v020
 active_lote: null
 terminal_state: completed
 from_agent: compact (Gemini)
 to_agent: coordinator
-updated_at: 2026-11-18
+updated_at: 2026-11-19
 claim_policy: offer_not_claim
-last_commit: 9a2b0d0
+last_commit: d83edae
 ---
 
 # Bastão da Sessão (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="fatiamento-500l-e-neon-v020" active_lote="null" terminal_state="completed" target_agent="coordinator">
-Histórico em `.ai/sessions/README.md`. Portão `5851cd3`: `99/99` desktop (`344.14s`), `2/2` web (`3.57s`), `0` violações. Roteamento `9a2b0d0`: `check_rules: 0`, `test_git_check: 2/2 OK`, `dispatch.ps1 -DryRun` OK.
+<handoff_baton workstream="higiene-tokensave-e-dag3d-v020" active_lote="null" terminal_state="completed" target_agent="coordinator">
+Histórico em `.ai/sessions/README.md`. Portão `d83edae`: `100/100` desktop (`338.88s`), `2/2` web (`2.49s`), `check_rules: 0`, `test_git_check: 2/2 OK`, `tokensave verify: 0` (`179` arqs), ciclo 3D zerado.
 </handoff_baton>
 
 ## 1. Estado Terminal & Conquistas Reais
 
-- [x] Integração `Gemini 4 Neon` (`AA v2.2.0`, 68 configs) no catálogo global/repo, calibração `advise.py` e governança Dual-Engine — `9a2b0d0` [measured] — detalhes em `.ai/sessions/2026-11-18-07-compact-fatiamento-500l-e-neon.md`.
-- [x] Fatiamento 500L (Lotes 1–3) — 6 arquivos no limite reduzidos para `<= 412L` (`vfx_json_trail.c`, `test_vfx_json_trail.c`, `vfx_json_curve.c`, `godot_shader.js`, `painel_uniforms.js`, `app_entrada.js`), `5` mutantes mortos, auditoria `GPT-6.2 Astra` + correção inline — `5851cd3` [measured] — detalhes em `.ai/sessions/2026-11-18-07-compact-fatiamento-500l-e-neon.md`.
-- [x] Sincronização de `vfx/fogos_artificio.json` (`d664493`, `98/98` desktop) e QA Edge + Lotes 1–3 (`84a32c7`..`4bdd679`) — `4aff9b6` [measured] — detalhes em `.ai/sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md`.
+- [x] Lote 1 DAG 3D (`d83edae`, `Astra xhigh` -> `Neon high` `APPROVE`) — extraído `src/vfx_tex3d.{h,c}` preservando `src/vfx_texture_linear.c`, eliminado `linear_mode` global via `VfxMat3dCtx` e `vfx_trail3d_draw(v, linear)`, `M1`/`M2` mortos, `100/100` desktop + `2/2` web — [measured] — `.ai/sessions/2026-11-19-01-compact-tokensave-dag3d.md`.
+- [x] Higiene de indexadores (`0374187`) — removido `graphify-out/`, configurado `.tokensave/{config.json,queryignore}`, banco reconstruído (`0` findings) e regra em `.ai/_rules/tokensave-usage.md` — [measured] — `.ai/sessions/2026-11-19-01-compact-tokensave-dag3d.md`.
 
 ## 2. Próximos Passos & Instruções Condicionais ("run X when Y")
 
-- **Regra condicional (usuário, 2026-11-18):** *"Para subir o neon pro high, em tarefas em c e shaders."* (registrada em `CLAUDE.md`, `.ai/_rules/model-routing.md` e `.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md`).
-- **Pendência aberta:** nenhuma funcional no repositório; avaliar empiricamente `Orchestrator (Neon)` em 1 lote de `@manager` / JS antes de oficializá-lo na tabela (não usar em C/shaders ou auditoria).
+- **Regra condicional (usuário, 2026-11-18):** *"Para subir o neon pro high, em tarefas em c e shaders."* (`CLAUDE.md`, `.ai/_rules/model-routing.md`, `.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md`).
+- **Pendências opcionais (fora do crítico):** avaliar estado residual (`base_ready`/`models`/`grad_tex`) em `src/vfx_material3d.c`, avaliar `Orchestrator (Neon)` em 1 lote `@manager`/JS, e (no terminal local) limpar 43 projetos temp em `global.db` via `tokensave doctor` interativo.
 
 <verbatim_residue>
-- `5851cd3` refactor(vfx,web): fatiar 6 arquivos no limite de 500L (Lotes 1-3)
-- `9a2b0d0` chore(routing): integrar Gemini 4 Neon (AA v2.2.0) e gatilho high para C/shaders
+- `0374187` docs(rules): registrar uso cirurgico e vetos do tokensave
+- `d83edae` refactor(3d): extrair vfx_tex3d e eliminar estado global linear_mode
 - `cmake --workflow --preset desktop && cmake --workflow --preset web`
 - `python tools/check_rules.py` e `python tests/test_git_check.py`
-- `python "C:/Users/marli/.gemini/config/skills/pipeline-advisor/scripts/advise.py"`
+- `tokensave sync` e `tokensave tool health`
 </verbatim_residue>

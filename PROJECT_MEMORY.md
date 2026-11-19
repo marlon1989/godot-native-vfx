@@ -6,10 +6,11 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, blindagem Web/WASM e inspetor completo 2D `(x,y)`/`blend` + 3D/HDR PASS.
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e servidor Python stdlib.
-- **Repositório:** HEAD `9a2b0d0` em `master` [measured, git].
+- **Repositório:** HEAD `d83edae` em `master` [measured, git].
 
 ## 2. Marcos e decisões consolidadas
 
+- [x] Higiene TokenSave + DAG 3D (`higiene-tokensave-e-dag3d-v020`) — `graphify-out/` removido, `.tokensave` higienizado (`0` findings) e regra em `.ai/_rules/tokensave-usage.md` (`0374187`); `vfx_tex3d.{h,c}` extraído preservando `vfx_texture_linear.c`, `linear_mode` global removido e ciclo 3D zerado (`d83edae`, `100/100` desktop, `2/2` web) — `.ai/sessions/2026-11-19-01-compact-tokensave-dag3d.md`.
 - [x] Fatiamento 500L + Calibração `Gemini 4 Neon` (`fatiamento-500l-e-neon-v020`) — 6 arquivos no teto fatiados para `<= 412L` (`5851cd3`, `99/99` desktop, `2/2` web, `0` violações) e `Gemini 4 Neon` (`AA v2.2.0`) integrado à esteira com gatilho `high` em C/shaders (`9a2b0d0`) — `.ai/sessions/2026-11-18-07-compact-fatiamento-500l-e-neon.md`.
 - [x] QA Edge + Lotes 1–3 (`qa-edge-ui-e-paridade-editor-v020`) — `#erro`/`#tira`/foco, faixas min/max, `painel3d.js`, `(x, y)`/`blend` 2D, blindagem GLFW/Tab/polimentos e `vfx/fogos_artificio.json` — `84a32c7`..`d664493` — `.ai/sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md`.
 - [x] Auditoria pós-Lote 4 (`auditoria-oraculo-demo-v020`) — `VFX_Sparks`, `AoE01` (`33/33`), triagem `Impact`/`Muzzle` e gotchas — `c9a8e69` — `.ai/sessions/2026-11-18-05-compact-oraculo-sparks-aoe01-gotchas.md`.

@@ -33,9 +33,9 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - **Catálogo completo (`13` armadilhas — oráculo, seed, tooling):** [Catálogo de armadilhas](.ai/gotchas/README.md).
 
 ## Sessões (`sessions/`)
+- [`sessions/2026-11-19-01-compact-tokensave-dag3d.md`](sessions/2026-11-19-01-compact-tokensave-dag3d.md) — **L0:** Higiene TokenSave (`0374187`) e Lote 1 DAG 3D (`d83edae`, `vfx_tex3d`, fim de `linear_mode`, `100/100` desktop + `2/2` web).
 - [`sessions/2026-11-18-07-compact-fatiamento-500l-e-neon.md`](sessions/2026-11-18-07-compact-fatiamento-500l-e-neon.md) — **L0:** Fatiamento 500L (`5851cd3`, `99/99` desktop, `2/2` web) e integração `Gemini 4 Neon` (`9a2b0d0`, `AA v2.2.0`).
-- [`sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md`](sessions/2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md) — **L0:** QA Edge, blindagem GLFW/DOM (`07f1cb4`), Lotes 1–3 (`84a32c7`..`29e3e54`), `fogos_artificio` e polimentos (`4bdd679`).
-- **Histórico completo (`2026-11-17`..`2026-11-18`):** [Arquivo de sessões](sessions/README.md) e [decisões](concepts/historico-e-decisoes.md).
+- **Histórico completo (`2026-11-17`..`2026-11-19`):** [Arquivo de sessões](sessions/README.md) e [decisões](concepts/historico-e-decisoes.md).
 
 ## Procedimentos (`procedures/`)
 - [`procedures/ciclo-lote-tdd-e-oraculo.md`](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) — **L0:** Saída vermelha por mutante/reversão, portão em primeiro plano e oráculo Godot sem cenário com tolerância e teto de SE pré-fixados. (`evidence_count: 15`)

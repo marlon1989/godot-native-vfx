@@ -6,6 +6,8 @@
 
 ## Sessões recentes
 
+- Higiene do TokenSave / remoção de `graphify-out` (`0374187`) e Lote 1 de desacoplamento DAG 3D (`d83edae`, `vfx_tex3d.{h,c}`, fim de `linear_mode` global, `100/100` desktop + `2/2` web) em 2026-11-19. [Compact TokenSave e DAG 3D](2026-11-19-01-compact-tokensave-dag3d.md)
+
 - Fatiamento 500L (Lotes 1–3, 6 arquivos `<= 412L`, `5851cd3`, `99/99` desktop + `2/2` web) e integração `Gemini 4 Neon` (`AA v2.2.0`, gatilho `high` C/shaders, `9a2b0d0`) em 2026-11-18. [Compact Fatiamento 500L e Neon](2026-11-18-07-compact-fatiamento-500l-e-neon.md)
 
 - QA Edge, blindagem DOM/GLFW (`07f1cb4`), Lotes 1–3 do inspetor 3D/2D + `(x, y)`/`blend` (`84a32c7`..`29e3e54`), reconstrução de `fogos_artificio` e polimentos UX (`4bdd679`) em 2026-11-18. [Compact QA Edge e Lotes 1–3](2026-11-18-06-compact-qa-edge-ui-lotes-1-3.md)
