@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "metadata": {
     "title": "Catálogo Universal de Benchmarks e Roteamento para Esteiras Autônomas",
-    "version": "2.1.0",
-    "benchmark_source": "Artificial Analysis Release Comparison & Engineering Index (AA v5.0.1, runs 2026-11-10, 2026-11-12 e 2026-11-17) + AA-PersonalityBench (prior)",
-    "updated_at": "2026-11-17",
+    "version": "2.2.0",
+    "benchmark_source": "Artificial Analysis Release Comparison & Engineering Index (AA v5.0.1, runs 2026-11-10, 2026-11-12, 2026-11-17 e 2026-11-18) + AA-PersonalityBench (prior)",
+    "updated_at": "2026-11-18",
     "coverage": {
-      "total_configurations": 64,
-      "model_families": 14,
+      "total_configurations": 68,
+      "model_families": 15,
       "providers": [
         "Anthropic",
         "OpenAI",
@@ -109,9 +109,11 @@
   "pareto_frontiers": {
     "subscription_quota_optimal": {
       "google_pool": [
-        "gemini-4-hydrogen-medium (3.7m | 49 Eng | 32.8% PDF)",
-        "gemini-4-hydrogen-high (6.0m | 236 tok/s | 57 Eng | 54% TB)",
-        "gemini-4-carbon-high (20.3m | 65 Eng | 65.2% TB | 77.8% Auto)"
+        "gemini-4-hydrogen-low (1.5m | 162 tok/s | 36 Eng | scout/leitura)",
+        "gemini-4-neon-low (3.7m | 52 Eng | 49 Omni | 76.0% Auto | despachante)",
+        "gemini-4-neon-medium (8.3m | 61 Eng | 51 Omni | 77.8% Auto | sweet spot visual/UI/planner)",
+        "gemini-4-neon-high (14.8m | 65 Eng | 54 Omni | 79.2% Auto | auditor/contrato cruzado)",
+        "gemini-4-neon-xhigh (21.5m | 67 Eng | 55 Omni | 79.3% Auto | oraculo/auditoria cruzada teto)"
       ],
       "openai_pool": [
         "gpt-6-1-sol-medium (3.8m | 52 Eng | Slop 10)",
@@ -226,6 +228,385 @@
     }
   ],
   "models": [
+    {
+      "id": "gemini-4-neon-xhigh",
+      "provider": "Google",
+      "family": "Gemini 4 Neon",
+      "reasoning_effort": "xhigh",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "audio",
+          "video"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-18)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 3.0,
+        "output": 15.0,
+        "cache_hit": 0.15,
+        "cache_write": 3.0
+      },
+      "benchmarks": {
+        "intelligence_index": 61,
+        "engineering_index": 67,
+        "domain_scores": {
+          "finance_accounting": 65,
+          "strategy_ops": 64,
+          "legal": 64,
+          "healthcare_medical": null,
+          "economics": 62
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": 75,
+          "science": 65,
+          "reasoning": 71,
+          "agentic_coding": 54,
+          "agentic_knowledge_work": 60
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1700,
+          "automation_bench_aa_pct": 79.3,
+          "terminal_bench_4_0_pct": 63.6,
+          "frontiercode_aa_2_0_pct": 44.4,
+          "aa_omniscience_v1_1": 55,
+          "gdp_pdf_pct": 28.0,
+          "hle_diamond_pct": 71.3,
+          "critpt_v2_hard_pct": 60.5,
+          "terminal_bench_science_0_1_pct": 70.0
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 6.44,
+          "time_min": 21.5
+        },
+        "engineering_task": {
+          "cost_usd": 4.85,
+          "time_min": 18.4,
+          "output_tokens_total": 121000,
+          "reasoning_tokens": 74000,
+          "answer_tokens": 47000
+        },
+        "speed": {
+          "output_tok_per_s": 110,
+          "ttft_s": 56.51,
+          "end_to_end_s": 166.46
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "frontier_leader",
+        "recommended_roles": [
+          "deep_oracle_reflect",
+          "gate_judge_auditor",
+          "architect_planner",
+          "multimodal_visual_inspector"
+        ],
+        "anti_patterns": [
+          "latency_sensitive_dispatch",
+          "bulk_mechanical_worker"
+        ],
+        "verdict": "Novo teto do Google: 67 Eng (empata com GPT-6.2 Astra max), 55 Omniscience (+5 sobre Astra max), 79.3% AutomationBench, 63.6% TB4, 1M ctx multimodal. Pesa 121k tokens/21.5m ($6.44) — ideal para oraculo/auditoria cruzada sobre Astra xhigh/max, nao para rotina."
+      }
+    },
+    {
+      "id": "gemini-4-neon-high",
+      "provider": "Google",
+      "family": "Gemini 4 Neon",
+      "reasoning_effort": "high",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "audio",
+          "video"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-18)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 3.0,
+        "output": 15.0,
+        "cache_hit": 0.15,
+        "cache_write": 3.0
+      },
+      "benchmarks": {
+        "intelligence_index": 60,
+        "engineering_index": 65,
+        "domain_scores": {
+          "finance_accounting": 63,
+          "strategy_ops": 62,
+          "legal": 63,
+          "healthcare_medical": null,
+          "economics": 61
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": null,
+          "science": null,
+          "reasoning": null,
+          "agentic_coding": null,
+          "agentic_knowledge_work": null
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1632,
+          "automation_bench_aa_pct": 79.2,
+          "terminal_bench_4_0_pct": 61.6,
+          "frontiercode_aa_2_0_pct": 43.3,
+          "aa_omniscience_v1_1": 54,
+          "gdp_pdf_pct": 33.4,
+          "hle_diamond_pct": 68.4,
+          "critpt_v2_hard_pct": 59.0,
+          "terminal_bench_science_0_1_pct": 65.7
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 3.74,
+          "time_min": 14.8
+        },
+        "engineering_task": {
+          "cost_usd": null,
+          "time_min": null,
+          "output_tokens_total": null,
+          "reasoning_tokens": null,
+          "answer_tokens": null
+        },
+        "speed": {
+          "output_tok_per_s": 101,
+          "ttft_s": 40.64,
+          "end_to_end_s": 81.29
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "subscription_google_heavy",
+        "recommended_roles": [
+          "architect_planner",
+          "gate_judge_auditor",
+          "deep_oracle_reflect",
+          "multimodal_visual_inspector",
+          "systems_critical_coder"
+        ],
+        "anti_patterns": [
+          "bulk_mechanical_worker",
+          "latency_sensitive_dispatch"
+        ],
+        "verdict": "Iguala Astra xhigh (65 Eng) e supera em Omniscience (54 vs 48) e AutomationBench (79.2%) no mesmo tempo de Hydrogen xhigh (14.8m vs 14.9m), tornando Hydrogen xhigh dominado. Desbloqueia auditoria cruzada Google vs Astra xhigh."
+      }
+    },
+    {
+      "id": "gemini-4-neon-medium",
+      "provider": "Google",
+      "family": "Gemini 4 Neon",
+      "reasoning_effort": "medium",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "audio",
+          "video"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-18)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 3.0,
+        "output": 15.0,
+        "cache_hit": 0.15,
+        "cache_write": 3.0
+      },
+      "benchmarks": {
+        "intelligence_index": 55,
+        "engineering_index": 61,
+        "domain_scores": {
+          "finance_accounting": 60,
+          "strategy_ops": 59,
+          "legal": 60,
+          "healthcare_medical": null,
+          "economics": 57
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": null,
+          "science": null,
+          "reasoning": null,
+          "agentic_coding": null,
+          "agentic_knowledge_work": null
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1518,
+          "automation_bench_aa_pct": 77.8,
+          "terminal_bench_4_0_pct": 54.5,
+          "frontiercode_aa_2_0_pct": 36.9,
+          "aa_omniscience_v1_1": 51,
+          "gdp_pdf_pct": 32.8,
+          "hle_diamond_pct": 63.6,
+          "critpt_v2_hard_pct": 61.5,
+          "terminal_bench_science_0_1_pct": 54.8
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 1.9,
+          "time_min": 8.3
+        },
+        "engineering_task": {
+          "cost_usd": null,
+          "time_min": null,
+          "output_tokens_total": null,
+          "reasoning_tokens": null,
+          "answer_tokens": null
+        },
+        "speed": {
+          "output_tok_per_s": 101,
+          "ttft_s": 20.14,
+          "end_to_end_s": 74.51
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "subscription_google_sweet_spot",
+        "recommended_roles": [
+          "multimodal_visual_inspector",
+          "architect_planner",
+          "standard_feature_coder",
+          "orchestrator_dispatcher",
+          "gate_judge_auditor"
+        ],
+        "anti_patterns": [
+          "bulk_mechanical_worker"
+        ],
+        "verdict": "Novo sweet spot Google: no mesmo tempo/custo de Hydrogen high (8.3m/$1.90 vs 7.9m/$1.87), entrega 61 Eng (+4), 51 Omniscience (+7) e 77.8% AutomationBench (+3.4pp), superando ate Hydrogen xhigh em quase metade do tempo."
+      }
+    },
+    {
+      "id": "gemini-4-neon-low",
+      "provider": "Google",
+      "family": "Gemini 4 Neon",
+      "reasoning_effort": "low",
+      "context_window_tokens": 1000000,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "audio",
+          "video"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "data_sources": [
+        "AA v5.0.1 (2026-11-18)"
+      ],
+      "pricing_usd_per_1m": {
+        "input": 3.0,
+        "output": 15.0,
+        "cache_hit": 0.15,
+        "cache_write": 3.0
+      },
+      "benchmarks": {
+        "intelligence_index": 44,
+        "engineering_index": 52,
+        "domain_scores": {
+          "finance_accounting": 55,
+          "strategy_ops": 55,
+          "legal": 55,
+          "healthcare_medical": null,
+          "economics": 51
+        },
+        "engineering_breakdown": {
+          "engineering_knowledge": null,
+          "science": null,
+          "reasoning": null,
+          "agentic_coding": null,
+          "agentic_knowledge_work": null
+        },
+        "evaluations": {
+          "aa_briefcase_v1_1": 1297,
+          "automation_bench_aa_pct": 76.0,
+          "terminal_bench_4_0_pct": 32.8,
+          "frontiercode_aa_2_0_pct": 26.9,
+          "aa_omniscience_v1_1": 49,
+          "gdp_pdf_pct": 31.4,
+          "hle_diamond_pct": 54.2,
+          "critpt_v2_hard_pct": 62.0,
+          "terminal_bench_science_0_1_pct": 27.1
+        }
+      },
+      "cost_and_latency": {
+        "intelligence_task": {
+          "cost_usd": 0.75,
+          "time_min": 3.7
+        },
+        "engineering_task": {
+          "cost_usd": null,
+          "time_min": null,
+          "output_tokens_total": null,
+          "reasoning_tokens": null,
+          "answer_tokens": null
+        },
+        "speed": {
+          "output_tok_per_s": 97,
+          "ttft_s": 13.93,
+          "end_to_end_s": 32.85
+        }
+      },
+      "personality": {
+        "transparency": null,
+        "organization": null,
+        "slop": null,
+        "warmth": null
+      },
+      "routing": {
+        "status": "ativo",
+        "pareto_tier": "subscription_google_fast",
+        "recommended_roles": [
+          "orchestrator_dispatcher",
+          "memory_compactor"
+        ],
+        "anti_patterns": [
+          "systems_critical_coder",
+          "deep_oracle_reflect"
+        ],
+        "verdict": "Supera Hydrogen medium em Eng (52 vs 49), Omniscience (49 vs 42), AutomationBench (76.0% vs 72.0%), tempo (3.7m vs 4.0m) e custo ($0.75 vs $0.80); excelente despachante rapido, mas FC2 26.9% exige subir para Neon medium/high ou Sol/Astra para codigo."
+      }
+    },
     {
       "id": "gpt-6-2-astra-max",
       "provider": "OpenAI",

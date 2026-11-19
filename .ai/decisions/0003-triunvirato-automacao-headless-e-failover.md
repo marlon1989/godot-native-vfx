@@ -7,9 +7,9 @@ tier: semantic
 applies_to: ["tools/**/*", "task.md", ".ai/**/*"]
 paths: ["tools/dispatch.ps1", ".ai/_rules/model-routing.md"]
 enforced_by: none
-abstract: "Dual-Engine sem Claude Code: Antigravity (Gemini 4 Hydrogen + Orchestrator Argon condicional) + Codex CLI headless (GPT-6.2 Sol/Astra, Terra/Luna) via tools/dispatch.ps1."
-summary: "Decisão de 2026-11-11 (reestruturada em 2026-11-17 sem Claude Code): Gemini 4 Hydrogen + Orchestrator Argon condicional operam no Antigravity; tools/dispatch.ps1 promove Codex CLI para GPT-6.2 Sol/Astra."
-evidence_count: 13
+abstract: "Dual-Engine sem Claude Code: Antigravity (Gemini 4 Neon/Hydrogen + Orchestrator Argon condicional) + Codex CLI headless (GPT-6.2 Sol/Astra, Terra/Luna) via tools/dispatch.ps1."
+summary: "Decisão de 2026-11-11 (atualizada em 2026-11-18 com Gemini 4 Neon): Neon/Hydrogen operam no Antigravity (desbloqueando revisão cruzada 65–67 Eng / 54–55 Omni sobre Astra); tools/dispatch.ps1 roda Codex CLI GPT-6.2 Sol/Astra."
+evidence_count: 14
 supporting_sessions: [2026-11-11-04, 2026-11-11-05, 2026-11-11-06, 2026-11-11-07, 2026-11-11-08, 2026-11-12-03, 2026-11-12-04, 2026-11-12-06, 2026-11-12-07, 2026-11-12-08, 2026-11-13-01, 2026-11-14-01]
 valid_from: 2026-11-11T00:00:00Z
 valid_to: null
@@ -58,3 +58,11 @@ O orquestrador passa a atuar como juiz rigoroso de portão e mutações, enquant
 
 1. **Codex CLI (`0.169.0`, já atualizada) e AA 2026-11-17:** `benchmarks_modelos.json` agora contém os 10 pontos empíricos de `GPT-6.2 Astra` (`51/60/64/65/67 Eng`, `39–50 Omni`, `49.0% FC` em `xhigh`, `33k` tokens Eng) e `GPT-6.2 Sol` (`44/56/59/60/61 Eng`, `25/34/38/39/40 Omni`, `32k` tokens Eng), além da atualização de `Hydrogen` (`172–179 tok/s`, `7.9–14.9m`). Como `GPT-6.2 Sol (low/medium)` caiu para `Omni 25/34 < 35`, `advise.py` (com peso de queima de cota em assinatura) e `tools/dispatch.ps1` bloqueiam `Sol low/medium` nos 5 papéis estritos (incluindo `/compact` → `Sol high` `59 Eng / Omni 38`), usam `Astra (xhigh/high)` em código crítico/oráculo/auditoria (`teto 67 Eng`) e reservam `Sol (high)` para rotina.
 2. **Avaliação de `Orchestrator (Argon)` (`gemini-pro-orchestrator-g1-pro`):** compartilha o balde semanal da família Argon (`92%` vs `89%` de `Hydrogen`, com resets distintos). Sem benchmark próprio publicado e com o precedente de `Argon high` banido como coder/juiz (`FC 25.7%`, `Slop 65`, `Transp 15`, mas líder em `AutomationBench 77.5%`), entra como **`condicional` restrito a `orchestrator_dispatcher` quando a cota `Hydrogen` cair (`< 35%`)** — enquanto `Argon (medium)` fica restrito a fallback visual/UI; nenhum dos dois atua como coder C99/JS direto nem juiz cego sem portão verde.
+
+## Atualização 2026-11-18 (Lote Gemini 4 Neon — AA v5.0.1 v2.2.0)
+
+1. **Entrada do `Gemini 4 Neon` (`1M` ctx, multimodal nativo, `$3/$15`):** calibrados os 4 níveis (`low`: `52 Eng`/`49 Omni`/`76.0% Auto`/`3.7m`/`$0.75`; `medium`: `61 Eng`/`51 Omni`/`77.8% Auto`/`8.3m`/`$1.90`; `high`: `65 Eng`/`54 Omni`/`79.2% Auto`/`14.8m`/`$3.74`; `xhigh`: `67 Eng`/`55 Omni`/`79.3% Auto`/`63.6% TB4`/`44.4% FC2`/`21.5m`/`121k` tok Eng/`$6.44`) em `benchmarks_modelos.json` (`v2.2.0`, 68 configs) e na skill global `pipeline-advisor`.
+2. **Impacto Estrutural na Esteira Dual-Engine:**
+   - **Revisão cruzada real desbloqueada (`65–67 Eng`):** `Neon high` (`65 Eng`, `54 Omni`) e `Neon xhigh` (`67 Eng`, `55 Omni`) igualam `GPT-6.2 Astra xhigh/max` em Engineering e superam em Omniscience (`+5 a +6 pts`), eliminando a obrigação de auto-auditoria `Astra -> Astra`.
+   - **Substituição no balde Google:** `Neon low` supera `Hydrogen medium` em `orchestrator_dispatcher` (`+3 Eng`, `+7 Omni`, `+4pp Auto`, mais rápido e mais barato); `Neon medium` supera `Hydrogen high` em `multimodal_visual_inspector` (`+4 Eng`, `+7 Omni`, mesmo tempo/custo); `Neon high` domina `Hydrogen xhigh` (`+5 Eng`, `+8 Omni` no mesmo tempo `14.8m`); `Hydrogen low` segue líder imbatível em `bulk_mechanical_worker` (`1.5m`, `162 tok/s`).
+   - **Calibração `advise.py` e régua de subida:** reduzido double-counting de `tok_s` em `orchestrator_dispatcher` (elevando `AutoBench`/`Omniscience`) e adicionado `Omniscience` em `multimodal_visual_inspector`, mantendo `GPT-6.2 Astra xhigh` como coder C99 crítico (`49.0% FC`, `5.9m`, `33k` tok) e `GPT-6.2 Sol high/xhigh` na rotina Codex. No Antigravity, o gatilho explícito para subir `Neon medium → high` é **tarefas em C e shaders** (além de auditoria cruzada sobre `Astra xhigh`).

@@ -3,7 +3,7 @@
     Despachante Codex CLI (AA v5.0.1) integrado ao ecossistema Gemini Antigravity.
 .DESCRIPTION
     Executa workers headless via Codex CLI (gpt-6.2-sol/gpt-6.2-astra/gpt-6.1-terra/gpt-6-luna; requer
-    codex-cli >= 0.169.0), enquanto Gemini 4 Hydrogen (e Argon medium / Orchestrator Argon condicionais)
+    codex-cli >= 0.169.0), enquanto Gemini 4 Neon/Hydrogen (e Argon medium / Orchestrator Argon condicionais)
     operam na UI e nos subagentes do Antigravity (gemini CLI em modo gemini-api-key sem chave).
     Consulta pipeline-advisor (advise.py --google 0 --json), promove sol 6.1 -> gpt-6.2-sol, reserva
     gpt-6.2-astra para deep_oracle_reflect ou -Agent astra explicito, aplica guarda anti-inversao no juiz,
@@ -300,7 +300,7 @@ if ($Agent -eq "auto") {
     Write-Host "[dispatch] Rota '$resolvedRole' -> $Agent ($Effort)" -ForegroundColor Cyan
 } else {
     if ($Agent -in @("terra", "luna") -and ($resolvedRole -notin $nonStrictRoles)) {
-        Write-Error "[dispatch] Agente '$Agent' (Omni < 35) e proibido no papel estrito '$resolvedRole'. Use 'sol', 'astra' ou Gemini 4 Hydrogen no Antigravity."
+        Write-Error "[dispatch] Agente '$Agent' (Omni < 35) e proibido no papel estrito '$resolvedRole'. Use 'sol', 'astra' ou Gemini 4 Neon no Antigravity."
         exit 2
     }
     if (-not $Effort) { $Effort = if ($Agent -eq "astra") { "xhigh" } elseif ($Agent -eq "sol") { "high" } else { "medium" } }
@@ -329,7 +329,7 @@ if (($res.RateLimited -or $res.Unavailable) -and -not $NoFallback) {
         $res = Invoke-CodexAgent -TargetAgent "terra" -TargetEffort $terraEffort -TaskText $Task -ExplicitRole $explicitRole
     }
     if ($res.RateLimited -or $res.Unavailable) {
-        Write-Warning "[dispatch] HANDOFF -> Antigravity: execute o papel '$resolvedRole' via Gemini 4 Hydrogen (high/xhigh) na UI/subagente."
+        Write-Warning "[dispatch] HANDOFF -> Antigravity: execute o papel '$resolvedRole' via Gemini 4 Neon (medium/high/xhigh) na UI/subagente."
     }
 }
 
