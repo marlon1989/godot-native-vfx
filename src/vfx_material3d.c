@@ -3,7 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#include "vfx_3d.h"
+#include "vfx_tex3d.h"
 #include "vfx_material3d.h"
 #include "vfx_shader.h"
 #include "rlgl.h" /* depois do raylib.h, que define Matrix; rlgl.h só reaproveita o tipo */
@@ -27,7 +27,7 @@ static const char *HDR_SRC =
 /* Linear (H3, C-H3-04): o tint é u_hdr (cor-base, s2l da cor da camada) × colDiffuse × fragColor (rampa no vértice). Com
  * vertex_srgb (u_vtx), a 2a conversão entra e o tint tem teto VFX_TINT_MAX = 65504, o máximo do half float (C-H3-07:
  * s2l(131,4) = 107 061 > 65504, que o half float não guarda). O albedo já chega em linear: a textura da partícula é RGBA16F
- * em linear (TEX_LINEAR em vfx_3d.c, filtrada em linear como a sRGB do Godot), por isso sem s2l aqui e com sampler highp
+ * em linear (TEX_LINEAR em vfx_tex3d.c, filtrada em linear como a sRGB do Godot), por isso sem s2l aqui e com sampler highp
  * (o padrão do sampler em GLSL ES é lowp, que não guarda o linear escuro). O alfa nunca converte. */
 static const char *HDR_LIN_SRC =
 "precision highp float;\n"
@@ -50,13 +50,11 @@ static const char *HDR_LIN_SRC =
 "  if (u_vtx > 0.5) tint = min(s2l(tint), vec3(VFX_TINT_MAX));\n"
 "  finalColor = vec4(tx.rgb * tint, tx.a * colDiffuse.a * fragColor.a);\n"
 "}\n";
-static int linear_mode; /* 1 = a camada em color_space linear (vfx_mat3d_set_linear) */
 
 /* Cache até vfx_mat3d_free (um efeito novo): a textura de cada gradiente por camada e uniform, e as malhas. */
 static Texture2D grad_tex[VFX_MAX_LAYERS][VFX_MAX_UNIFORMS];
 static struct { char path[VFX_NAME_LEN]; Model model; } models[MODEL_MAX];
 static int model_count;
-static Texture2D white;
 /* Material padrão do raylib, criado uma vez (LoadMaterialDefault aloca); cada camada copia a struct. */
 static Material base;
 static int base_ready;
@@ -98,16 +96,6 @@ Image vfx_gradient2d_image(const VfxSampler *s)
     return img;
 }
 
-Texture2D vfx_mat3d_white(void)
-{
-    if (white.id == 0) {
-        Image img = GenImageColor(1, 1, WHITE);
-        white = LoadTextureFromImage(img);
-        UnloadImage(img);
-    }
-    return white;
-}
-
 /* Textura de um sampler: a de sprites/ (cache do desenho 3D) ou a do gradiente, gerada na primeira vez. Sem ela, branca. */
 static Texture2D sampler_texture(int layer, int i, const VfxSampler *s)
 {
@@ -125,7 +113,7 @@ static Texture2D sampler_texture(int layer, int i, const VfxSampler *s)
         }
         t = *g;
     }
-    return t.id ? t : vfx_mat3d_white();
+    return t.id ? t : vfx_3d_white();
 }
 
 /* Liga cada sampler que o shader usa a uma unidade (1, 2, ...): o uniform recebe a unidade e a textura fica nela.
@@ -157,12 +145,12 @@ static void set_cull(VfxCull m)
 
 /* Shader do material padrão do espaço da camada (srgb: __vfx_hdr; linear: __vfx_hdr_lin), compilado pelo pipeline de
  * shaders; NULL = não compilou. */
-static const Shader *hdr_shader(void)
+static const Shader *hdr_shader(int linear)
 {
     static VfxShader slot[2];
     static int ready[2];
     char err[VFX_ERR_LEN];
-    int k = linear_mode ? 1 : 0;
+    int k = linear ? 1 : 0;
     if (!ready[k]) {
         if (vfx_shader_store(k ? HDR_LIN_SLOT : HDR_SLOT, k ? HDR_LIN_SRC : HDR_SRC, err, sizeof err)) return NULL;
         strcpy(slot[k].shader, k ? HDR_LIN_SLOT : HDR_SLOT);
@@ -188,16 +176,16 @@ static float s2l_hdr(float x)
 
 /* u_hdr (C-H3-06), se o shader o declara: srgb = 8 (o ×8 de sempre); linear = a cor-base da camada. O nome é reservado: um
  * uniform do JSON com esse nome é sobrescrito aqui. */
-static void set_hdr(const Shader *sh, const VfxParticles3d *c)
+static void set_hdr(const Shader *sh, const VfxParticles3d *c, int linear)
 {
     float v[3] = {VFX_HDR_SCALE, VFX_HDR_SCALE, VFX_HDR_SCALE};
     int loc = GetShaderLocation(*sh, "u_hdr");
     if (loc < 0) return;
-    if (linear_mode) for (int i = 0; i < 3; i++) v[i] = s2l_hdr(c->color[i]);
+    if (linear) for (int i = 0; i < 3; i++) v[i] = s2l_hdr(c->color[i]);
     SetShaderValue(*sh, loc, v, SHADER_UNIFORM_VEC3);
 }
 
-int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int frame, Material *mat)
+int vfx_mat3d_begin(const VfxParticles3d *c, const VfxMat3dCtx *ctx, Material *mat)
 {
     const Shader *sh;
     int com_shader = c->shader.shader[0] != 0;
@@ -207,12 +195,12 @@ int vfx_mat3d_begin(const VfxParticles3d *c, int layer, int frame, Material *mat
         base_ready = 1;
     }
     *mat = base;
-    sh = com_shader ? vfx_shader_use(&c->shader, frame) : hdr_shader();
+    sh = com_shader ? vfx_shader_use(&c->shader, ctx->frame) : hdr_shader(ctx->linear);
     if (!sh) return 0;
     mat->shader = *sh;
-    bind_samplers(c, layer, sh);
-    if (!com_shader && linear_mode) set_vtx(sh, c->vertex_srgb);
-    set_hdr(sh, c);
+    bind_samplers(c, ctx->layer, sh);
+    if (!com_shader && ctx->linear) set_vtx(sh, c->vertex_srgb);
+    set_hdr(sh, c, ctx->linear);
     BeginShaderMode(*sh);
     set_cull(c->cull); /* também no material padrão: o StandardMaterial3D do Godot corta a face de trás */
     return 1;
@@ -224,10 +212,6 @@ void vfx_mat3d_end(void)
     EndShaderMode();
     rlSetCullFace(RL_CULL_FACE_BACK);
 }
-
-void vfx_mat3d_set_linear(int linear) { linear_mode = linear != 0; }
-
-int vfx_mat3d_linear(void) { return linear_mode; }
 
 const Model *vfx_mat3d_model(const char *path)
 {
@@ -254,6 +238,4 @@ void vfx_mat3d_free(void)
     }
     for (int i = 0; i < model_count; i++) UnloadModel(models[i].model);
     model_count = 0;
-    if (white.id) UnloadTexture(white);
-    white = (Texture2D){0};
 }

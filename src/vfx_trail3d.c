@@ -9,11 +9,10 @@
  * o billboard não desloca a origem meia largura ao longo do movimento, como _update_billboard_transform faz. */
 #include <math.h>
 #include <string.h>
-#include "vfx_3d.h"
-#include "vfx_material3d.h"
 #include "vfx_particles.h" /* vfx_curve_index */
 #include "vfx_particles3d.h" /* vfx_p3d_origin */
 #include "vfx_shader.h"
+#include "vfx_tex3d.h"
 #include "vfx_trail3d.h"
 #include "rlgl.h" /* depois do raylib.h, que define Matrix; rlgl.h só reaproveita o tipo */
 
@@ -158,22 +157,23 @@ static void emit(const VfxTrailVtx *q)
     rlVertex3f(q->p.x, q->p.y, q->p.z);
 }
 
-/* O flush ainda no shader da fita envia texture0 e os triangulos antes de restaurar o estado do rlgl. */
-static void draw_strip(Texture2D tex, int m, const Shader *sh, const VfxTrail3d *t)
+static void bind_trail_shader(const Shader *sh, const VfxTrail3d *t, int linear)
 {
-    BeginBlendMode(BLEND_ALPHA);
-    if (sh) {
-        float srgb_target = vfx_mat3d_linear() ? 0.0f : 1.0f;
-        /* A textura sRGB com use_red_as_alpha já traz o vermelho no alfa. */
-        float red_alpha = vfx_mat3d_linear() && t->texture[0] && t->use_red_as_alpha ? 1.0f : 0.0f;
-        float hdr_ramp = t->is_hdr ? 1.0f : 0.0f;
-        const float *scale = t->is_hdr ? t->hdr_scale : (const float[3]){1, 1, 1};
-        BeginShaderMode(*sh);
-        SetShaderValue(*sh, GetShaderLocation(*sh, "u_red_alpha"), &red_alpha, SHADER_UNIFORM_FLOAT);
-        SetShaderValue(*sh, GetShaderLocation(*sh, "u_hdr"), scale, SHADER_UNIFORM_VEC3);
-        SetShaderValue(*sh, GetShaderLocation(*sh, "u_hdr_ramp"), &hdr_ramp, SHADER_UNIFORM_FLOAT);
-        SetShaderValue(*sh, GetShaderLocation(*sh, "u_srgb_target"), &srgb_target, SHADER_UNIFORM_FLOAT);
-    }
+    float srgb_target = linear ? 0.0f : 1.0f;
+    /* A textura sRGB com use_red_as_alpha já traz o vermelho no alfa. */
+    float red_alpha = linear && t->texture[0] && t->use_red_as_alpha ? 1.0f : 0.0f;
+    float hdr_ramp = t->is_hdr ? 1.0f : 0.0f;
+    const float *scale = t->is_hdr ? t->hdr_scale : (const float[3]){1, 1, 1};
+    BeginShaderMode(*sh);
+    SetShaderValue(*sh, GetShaderLocation(*sh, "u_red_alpha"), &red_alpha, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(*sh, GetShaderLocation(*sh, "u_hdr"), scale, SHADER_UNIFORM_VEC3);
+    SetShaderValue(*sh, GetShaderLocation(*sh, "u_hdr_ramp"), &hdr_ramp, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(*sh, GetShaderLocation(*sh, "u_srgb_target"), &srgb_target, SHADER_UNIFORM_FLOAT);
+}
+
+/* O flush ainda no shader da fita envia texture0 e os triangulos antes de restaurar o estado do rlgl. */
+static void draw_strip(Texture2D tex, int m)
+{
     rlDisableBackfaceCulling();
     rlSetTexture(tex.id);
     rlBegin(RL_TRIANGLES);
@@ -182,26 +182,28 @@ static void draw_strip(Texture2D tex, int m, const Shader *sh, const VfxTrail3d 
     rlDrawRenderBatchActive();
     rlSetTexture(0);
     rlEnableBackfaceCulling();
-    if (sh) EndShaderMode();
-    EndBlendMode();
 }
 
 /* Sem culling (a fita aparece dos dois lados) e sem escrita de profundidade, que o chamador ja desligou. A textura que
  * nao carregou nao desenha, como o flipbook. Em sRGB só a rampa float precisa do shader. */
-void vfx_trail3d_draw(const VfxTrail3d *t, const VfxTrailSim3d *s, Camera3D cam, int elapsed)
+void vfx_trail3d_draw(const VfxTrailView *v, int linear)
 {
-    VfxTrailView v = {t, s, cam.position, elapsed};
+    const VfxTrail3d *t = v->t;
     Texture2D tex;
     const Shader *sh = NULL;
-    int m = vfx_trail3d_strip(&v, strip_buf);
+    int m = vfx_trail3d_strip(v, strip_buf);
     if (m == 0) return;
-    tex = t->texture[0] ? vfx_3d_trail_texture(t->texture, t->use_red_as_alpha) : vfx_mat3d_white();
+    tex = t->texture[0] ? vfx_3d_trail_texture(t->texture, t->use_red_as_alpha, linear) : vfx_3d_white();
     if (tex.id == 0) return;
     /* Envia o batch anterior antes de configurar o shader e o uniform desta camada. */
     rlDrawRenderBatchActive();
-    if (vfx_mat3d_linear() || t->is_hdr) {
+    if (linear || t->is_hdr) {
         sh = linear_shader();
         if (!sh) return;
     }
-    draw_strip(tex, m, sh, t);
+    BeginBlendMode(BLEND_ALPHA);
+    if (sh) bind_trail_shader(sh, t, linear);
+    draw_strip(tex, m);
+    if (sh) EndShaderMode();
+    EndBlendMode();
 }

@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "vfx_3d.h"
+#include "vfx_tex3d.h"
 
 
 /* Próximo nível do mipmap de um RGBA8: média simples 2x2 dos bytes dos 4 canais, arredondada, como o Godot (sem ponderar

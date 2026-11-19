@@ -25,7 +25,7 @@ void vfx_trail3d_step(VfxTrailSim3d *s, const VfxEffect *e, const VfxLayer *l, i
 /* Triângulos da fita (6 vértices por faixa entre segmentos consecutivos) em `out`; 0 vértices com menos de 2 segmentos. */
 int vfx_trail3d_strip(const VfxTrailView *v, VfxTrailVtx *out);
 /* Desenha a fita da camada no modo 3D atual, com blend alfa, sem culling e sem escrita de profundidade. */
-void vfx_trail3d_draw(const VfxTrail3d *t, const VfxTrailSim3d *s, Camera3D cam, int elapsed);
+void vfx_trail3d_draw(const VfxTrailView *v, int linear);
 /* Segmentos da camada (NULL se não for trail3d); para testes. */
 const VfxTrailSim3d *vfx_layer_trail3d(int layer);
 

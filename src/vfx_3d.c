@@ -2,126 +2,31 @@
  * Sem billboard, a quad fica no plano da base do transform; com billboard, gira para a câmera. Sem escrita de
  * profundidade. Shader, samplers e culling ficam em vfx_material3d.c. */
 #include <math.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include "vfx_3d.h"
 #include "vfx_layer.h"
 #include "vfx_material3d.h"
 #include "rlgl.h" /* depois do raylib.h, que define Matrix; rlgl.h só reaproveita o tipo */
 
-#define TEX3D_MAX 32 /* texturas 3D em cache até vfx_3d_free_textures (quads, uniforms de textura e rastros) */
-#define TEX3D_MAX_SIDE 512 /* lado maior das texturas 3D, em px */
-#define TEX3D_PATH 128
 #define DEG (3.14159265f / 180.0f)
 
-/* Modo de carga: partícula (clamp), rastro (repete, para a rolagem), use_red_as_alpha e variantes lineares. */
-enum { TEX_PLAIN, TEX_TRAIL, TEX_TRAIL_RED, TEX_LINEAR, TEX_TRAIL_LINEAR, TEX_TRAIL_RED_LINEAR };
-
-/* Cache de texturas 3D por chave: o nome, e nas variantes (rastro e linear), o nome com o modo. */
-static struct { char name[VFX_NAME_LEN + 2]; Texture2D tex; } tex3d[TEX3D_MAX];
-static int tex3d_count;
-
-/* Lado maior em no máximo TEX3D_MAX_SIDE, com a proporção mantida. */
-static void fit_side(int w, int h, int *ow, int *oh)
-{
-    int big = w > h ? w : h;
-    *ow = w;
-    *oh = h;
-    if (big <= TEX3D_MAX_SIDE) return;
-    *ow = w * TEX3D_MAX_SIDE / big;
-    *oh = h * TEX3D_MAX_SIDE / big;
-    if (*ow < 1) *ow = 1;
-    if (*oh < 1) *oh = 1;
-}
-
-/* use_red_as_alpha em sRGB: RGB branco e alfa = vermelho. */
-static void red_as_alpha(Image *img)
-{
-    Color *px = img->data;
-    for (int i = 0; i < img->width * img->height; i++) px[i] = (Color){255, 255, 255, px[i].r};
-}
-/* Carrega sprites/<name> reduzido. Arquivo ausente = id 0. Rastro: repete (a rolagem sai de 0..1). */
-static Texture2D load_3d(const char *name, int mode)
-{
-    char file[TEX3D_PATH];
-    Image img;
-    int w, h, linear = mode >= TEX_LINEAR;
-    int trail = mode != TEX_PLAIN && mode != TEX_LINEAR;
-    int red = mode == TEX_TRAIL_RED || mode == TEX_TRAIL_RED_LINEAR;
-    snprintf(file, sizeof file, "sprites/%s", name);
-    img = LoadImage(file);
-    if (!img.data) return (Texture2D){0};
-    fit_side(img.width, img.height, &w, &h);
-    if (w != img.width || h != img.height) ImageResize(&img, w, h);
-    if (red || linear) ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
-    if (red && !linear) red_as_alpha(&img);
-    /* Em linear com red, usar o PNG como fonte do vermelho para o shader (R-H3-02). */
-    Texture2D tex = linear ? vfx_texture_linear(&img, red ? "" : file) : LoadTextureFromImage(img);
-    if (linear && !trail) {
-        SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR); /* a cadeia de mipmaps já foi enviada */
-    } else if (mode == TEX_PLAIN) {
-        GenTextureMipmaps(&tex); /* partícula: o Godot gera mipmaps (Beam01.png.import) e filtra em trilinear */
-        SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR);
-    } else {
-        tex.mipmaps = 1;
-        SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR); /* rastro: sem mipmap, repete (a rolagem sai de 0..1) */
-        SetTextureWrap(tex, TEXTURE_WRAP_REPEAT);
-    }
-    UnloadImage(img);
-    return tex;
-}
-
-/* Textura do cache pela chave; ausente, carrega sprites/<name> no modo dado. */
-static Texture2D cached(const char *key, const char *name, int mode)
-{
-    for (int i = 0; i < tex3d_count; i++)
-        if (strcmp(tex3d[i].name, key) == 0) return tex3d[i].tex;
-    if (tex3d_count == TEX3D_MAX) return (Texture2D){0};
-    strcpy(tex3d[tex3d_count].name, key);
-    tex3d[tex3d_count].tex = load_3d(name, mode);
-    return tex3d[tex3d_count++].tex;
-}
-
-Texture2D vfx_3d_texture(const char *name) { return cached(name, name, TEX_PLAIN); }
-
-/* Variante do rastro ou linear: o cache a guarda sob "nome#modo", à parte da textura de uniform (nome puro). */
-static Texture2D variant(const char *name, int mode)
-{
-    char key[VFX_NAME_LEN + 2];
-    snprintf(key, sizeof key, "%s#%d", name, mode);
-    return cached(key, name, mode);
-}
-
-Texture2D vfx_3d_trail_texture(const char *name, int red_alpha)
-{
-    if (vfx_mat3d_linear()) return variant(name, red_alpha ? TEX_TRAIL_RED_LINEAR : TEX_TRAIL_LINEAR);
-    return variant(name, red_alpha ? TEX_TRAIL_RED : TEX_TRAIL);
-}
-
-void vfx_3d_free_textures(void)
-{
-    for (int i = 0; i < tex3d_count; i++)
-        if (tex3d[i].tex.id) UnloadTexture(tex3d[i].tex);
-    tex3d_count = 0;
-}
-
 /* Textura e retângulo de uma camada: a textura inteira; sem textura, o branco 1x1 (UV de 0 a 1 no quad, como o Godot). */
-typedef struct { Texture2D tex; Rectangle src; } Sprite3d;
+typedef struct { Texture2D tex; Rectangle src; int linear; } Sprite3d;
 
 /* Textura da camada. O material padrão em linear (sem shader do usuário) filtra a textura já em linear (TEX_LINEAR) e o
  * shader não converte; srgb e shader do usuário seguem com a RGBA8 em gama de vfx_3d_texture. */
-static Texture2D layer_texture(const VfxParticles3d *c)
+static Texture2D layer_texture(const VfxParticles3d *c, int linear)
 {
-    if (c->texture[0] == '\0') return vfx_mat3d_white();
-    if (vfx_mat3d_linear() && c->shader.shader[0] == '\0') return variant(c->texture, TEX_LINEAR);
+    if (c->texture[0] == '\0') return vfx_3d_white();
+    if (linear && c->shader.shader[0] == '\0') return vfx_3d_texture_linear(c->texture);
     return vfx_3d_texture(c->texture);
 }
 
-static Sprite3d sprite_of(const VfxParticles3d *c)
+static Sprite3d sprite_of(const VfxParticles3d *c, int linear)
 {
     Sprite3d s;
-    s.tex = layer_texture(c);
+    s.tex = layer_texture(c, linear);
+    s.linear = linear;
     s.src = (Rectangle){0, 0, (float)s.tex.width, (float)s.tex.height};
     return s;
 }
@@ -142,10 +47,10 @@ static Color tint_of(const float *rgba)
 
 /* Cor do vértice (C-H3-03): em srgb, como tint_of. Em linear, só a rampa (rgba / color, 0 se color <= 0): a cor-base vai no
  * uniform u_hdr. O alfa não se divide. */
-static Color vertex_of(const VfxParticles3d *c, const float *rgba)
+static Color vertex_of(const VfxParticles3d *c, const float *rgba, int linear)
 {
     float r[3];
-    if (!vfx_mat3d_linear()) return tint_of(rgba);
+    if (!linear) return tint_of(rgba);
     for (int i = 0; i < 3; i++) r[i] = c->color[i] > 0 ? rgba[i] / c->color[i] : 0;
     return (Color){byte_of(r[0]), byte_of(r[1]), byte_of(r[2]), byte_of(rgba[3])};
 }
@@ -168,7 +73,7 @@ static void draw_facing(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam, 
     Vector2 origin = {size.x / 2, size.y / 2};
     float n = sqrtf(q->vel[0] * q->vel[0] + q->vel[1] * q->vel[1] + q->vel[2] * q->vel[2]);
     if (c->align_y && n > 0) up = (Vector3){q->vel[0] / n, q->vel[1] / n, q->vel[2] / n};
-    DrawBillboardPro(cam, s.tex, s.src, pos, up, size, origin, q->angle, vertex_of(c, q->rgba));
+    DrawBillboardPro(cam, s.tex, s.src, pos, up, size, origin, q->angle, vertex_of(c, q->rgba, s.linear));
 }
 
 /* Vetor unitário de v (em place); vetor nulo fica como está. */
@@ -213,7 +118,7 @@ static void draw_flat(const VfxParticles3d *c, const VfxP3d *q, Sprite3d s)
     float u0 = s.src.x / s.tex.width, u1 = (s.src.x + s.src.width) / s.tex.width;
     float v0 = s.src.y / s.tex.height, v1 = (s.src.y + s.src.height) / s.tex.height;
     float us[4] = {u0, u1, u1, u0}, vs[4] = {v1, v1, v0, v0};
-    Color t = vertex_of(c, q->rgba);
+    Color t = vertex_of(c, q->rgba, s.linear);
     flat_axes(c, q, ex, ey);
     rlSetTexture(s.tex.id);
     rlBegin(RL_QUADS);
@@ -276,33 +181,34 @@ static Matrix mesh_matrix(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam
     return mt;
 }
 
+/* Contexto do desenho de uma camada: a câmera, o índice da camada e o quadro do efeito, que é o u_time do material:
+ * o TIME do Godot é global, não conta do start da camada. */
+typedef struct { Camera3D cam; int layer, frame, linear; } DrawCtx;
+
 /* Uma malha por partícula viva, com o material da camada e a cor da partícula (colDiffuse). */
-static void draw_meshes(const VfxParticles3d *c, const VfxSim3d *s, Camera3D cam, Material *mat)
+static void draw_meshes(const VfxParticles3d *c, const VfxSim3d *s, const DrawCtx *ctx, Material *mat)
 {
     const Model *m = vfx_mat3d_model(c->mesh);
     if (!m) return;
     for (int i = 0; i < s->count; i++) {
-        Matrix mt = mesh_matrix(c, &s->p[i], cam);
-        mat->maps[MATERIAL_MAP_DIFFUSE].color = vertex_of(c, s->p[i].rgba);
+        Matrix mt = mesh_matrix(c, &s->p[i], ctx->cam);
+        mat->maps[MATERIAL_MAP_DIFFUSE].color = vertex_of(c, s->p[i].rgba, ctx->linear);
         for (int k = 0; k < m->meshCount; k++) DrawMesh(m->meshes[k], *mat, mt);
     }
 }
-
-/* Contexto do desenho de uma camada: a câmera, o índice da camada e o quadro do efeito, que é o u_time do material:
- * o TIME do Godot é global, não conta do start da camada. */
-typedef struct { Camera3D cam; int layer, frame; } DrawCtx;
 
 /* Partículas vivas de uma camada, com o blend e o material da camada. Textura que não carregou: não desenha (como o
  * flipbook). */
 static void draw_layer(const VfxParticles3d *c, const VfxSim3d *s, const DrawCtx *ctx)
 {
-    Sprite3d sp = sprite_of(c);
+    Sprite3d sp = sprite_of(c, ctx->linear);
+    VfxMat3dCtx material_ctx = {ctx->layer, ctx->frame, ctx->linear};
     Material mat;
-    if (sp.tex.id == 0 || !vfx_mat3d_begin(c, ctx->layer, ctx->frame, &mat)) return;
+    if (sp.tex.id == 0 || !vfx_mat3d_begin(c, &material_ctx, &mat)) return;
     mat.maps[MATERIAL_MAP_DIFFUSE].texture = sp.tex;
     BeginBlendMode(c->blend == VFX_BLEND_ADD ? BLEND_ADDITIVE : BLEND_ALPHA);
     if (c->mesh[0]) {
-        draw_meshes(c, s, ctx->cam, &mat);
+        draw_meshes(c, s, ctx, &mat);
     } else {
         for (int i = 0; i < s->count; i++) draw_particle(c, &s->p[i], ctx->cam, sp);
     }
@@ -365,13 +271,10 @@ static Camera3D camera_of(const VfxCamera *c)
 void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *trails, int frame)
 {
     int ord[VFX_MAX_LAYERS], n;
-    DrawCtx ctx;
     if (!e) return;
-    vfx_mat3d_set_linear(e->linear);
     n = order_of(e, frame, ord);
     if (n == 0) return;
-    ctx.cam = camera_of(&e->camera);
-    ctx.frame = frame;
+    DrawCtx ctx = {.cam = camera_of(&e->camera), .frame = frame, .linear = e->linear != 0};
     BeginMode3D(ctx.cam);
     rlDrawRenderBatchActive();
     rlDisableDepthMask();
@@ -380,7 +283,8 @@ void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *
         const VfxLayer *l = &e->layers[i];
         if (!vfx_layer_live(l, frame)) continue;
         if (l->type == VFX_LAYER_TRAIL3D) {
-            vfx_trail3d_draw(&l->as.trail3d, &trails[i], ctx.cam, frame - l->start);
+            VfxTrailView tv = {&l->as.trail3d, &trails[i], ctx.cam.position, frame - l->start};
+            vfx_trail3d_draw(&tv, ctx.linear);
         } else if (l->start == 0 || frame > l->start) {
             /* As partículas de uma emissão atrasada só aparecem no start + 1 (Lote A1). */
             ctx.layer = i;
