@@ -1,11 +1,7 @@
-// Editor de curva: canvas com pontos [t, v]. Clique adiciona, arrastar move, botão direito remove.
-// shortcut: o eixo vertical é fixo na criação do editor (de min(0, pontos) a max(2, pontos)); para valores
-// fora dele, edite o JSON; melhorar com zoom vertical.
 var Paradas = typeof require === "function" ? require("./paradas.js") : Paradas;
 
 var CURVA_W = 240, CURVA_H = 90, CURVA_RAIO = 8;
 
-// Interpolação linear entre os pontos, igual à do runtime (stops_at em src/vfx_json.c).
 function curvaEm(pontos, t) {
   var s = Paradas.segmento(pontos, t);
   return s[0] + (s[1] - s[0]) * s[2];
@@ -33,7 +29,6 @@ function desenharCurva(ed) {
   });
 }
 
-// [t, v] do ponteiro e o índice do ponto a menos de CURVA_RAIO pixels (-1 se nenhum).
 function lerPonteiro(ed, e) {
   var r = ed.cv.getBoundingClientRect(), f = ed.f;
   var t = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
@@ -47,11 +42,11 @@ function lerPonteiro(ed, e) {
 }
 
 function comecarArrastoCurva(ed, e) {
-  if (e.button !== 0 || ed.i >= 0) return; // com um arrasto em curso, outro ponteiro é ignorado
+  if (e.button !== 0 || ed.i >= 0) return;
   var m = lerPonteiro(ed, e), antes = ed.p;
   if (m.perto < 0) {
     ed.p = Paradas.adicionar(antes, m.t, m.v);
-    if (ed.p === antes) return; // 16 pontos (ou t repetido): nada foi adicionado, nada a arrastar
+    if (ed.p === antes) return;
     m.perto = ed.p.findIndex(function (p) { return antes.indexOf(p) < 0; });
   }
   ed.antes = antes;
@@ -70,13 +65,12 @@ function arrastarCurva(ed, e) {
 function apagarPontoCurva(ed, e) {
   var m = lerPonteiro(ed, e);
   if (m.perto < 0) return;
-  ed.i = -1; // apagar confirma o arrasto em curso: o estado já inclui o arrasto
+  ed.i = -1;
   ed.p = Paradas.remover(ed.p, m.perto);
   desenharCurva(ed);
   ed.aoMudar(ed.p);
 }
 
-// `aoMudar(pontos)` é chamado ao soltar o ponto ou apagar um; `pontos` não é alterado.
 function montarCurva(pontos, aoMudar) {
   var cv = document.createElement("canvas");
   var ed = { cv: cv, p: pontos, f: faixaDaCurva(pontos), i: -1, aoMudar: aoMudar };

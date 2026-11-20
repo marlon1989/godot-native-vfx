@@ -1,21 +1,17 @@
-/* Fase 6D: material com shader (material.shader, cull e uniforms) e draw.mesh .obj da camada particles3d. Erro vira
- * "linha N: campo ...", como no resto do parser. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "vfx_json_int.h"
 #include "vfx_shader.h"
 
-static const char *const CULLS[] = {"back", "front", "disabled", NULL}; /* na ordem de VfxCull */
+static const char *const CULLS[] = {"back", "front", "disabled", NULL};
 
-/* Caminho em sprites/ terminado em `ext`: sem barra inicial, sem "\" nem "..". */
 int caminho_ok(const char *s, const char *ext)
 {
     size_t n = strlen(s), k = strlen(ext);
     return s[0] != '/' && !strchr(s, '\\') && !strstr(s, "..") && n > k && strcmp(s + n - k, ext) == 0;
 }
 
-/* draw.mesh: um .obj em sprites/ (mesma regra dos caminhos de textura). */
 int parse_mesh(const Where *w, const cJSON *mesh, VfxParticles3d *p)
 {
     if (!cJSON_IsString(mesh) || strlen(mesh->valuestring) >= VFX_NAME_LEN || !caminho_ok(mesh->valuestring, ".obj"))
@@ -24,7 +20,6 @@ int parse_mesh(const Where *w, const cJSON *mesh, VfxParticles3d *p)
     return 0;
 }
 
-/* material.cull: "back", "front" ou "disabled"; ausente ou null fica o padrão (back, valor 0 do enum). */
 static int parse_cull(const Where *w, const cJSON *cull, VfxParticles3d *p)
 {
     int i = 0;
@@ -36,7 +31,6 @@ static int parse_cull(const Where *w, const cJSON *cull, VfxParticles3d *p)
     return 0;
 }
 
-/* Uniform numérico: um número, ou uma lista de 2 a 4 números (vec2..vec4). */
 static int parse_float_uniform(const Where *w, const char *key, const cJSON *it, VfxUniform *u)
 {
     int lista = cJSON_IsArray(it), n = lista ? cJSON_GetArraySize(it) : 1;
@@ -50,7 +44,6 @@ static int parse_float_uniform(const Where *w, const char *key, const cJSON *it,
     return 0;
 }
 
-/* Uniform de textura: caminho .png em sprites/. */
 static int parse_path_uniform(const Where *w, const char *key, const cJSON *it, VfxSampler *s)
 {
     if (!cJSON_IsString(it) || strlen(it->valuestring) >= VFX_NAME_LEN || !caminho_ok(it->valuestring, ".png"))
@@ -59,8 +52,6 @@ static int parse_path_uniform(const Where *w, const char *key, const cJSON *it, 
     return 0;
 }
 
-/* GradientTexture2D: {gradient, from, to, repeat}; gradient é obrigatório; from (padrão (0,0)) e to (padrão (1,0)) são
- * pares; repeat é 0 (clamp), 1 (repeat) ou 2 (mirror). */
 static int parse_gradient_uniform(const Where *w, const char *key, const cJSON *it, VfxSampler *s)
 {
     const cJSON *grad = cJSON_GetObjectItemCaseSensitive(it, "gradient");
@@ -80,7 +71,6 @@ static int parse_gradient_uniform(const Where *w, const char *key, const cJSON *
     return 0;
 }
 
-/* Sampler (textura ou gradiente) com o nome do uniform (a chave de `it`); conta só se der certo. */
 static int add_sampler(const Where *w, const char *key, const cJSON *it, VfxParticles3d *p)
 {
     VfxSampler *s = &p->samplers[p->sampler_count];
@@ -91,7 +81,6 @@ static int add_sampler(const Where *w, const char *key, const cJSON *it, VfxPart
     return 0;
 }
 
-/* Uniform numérico do shader, com o nome da chave de `it`; conta só se der certo. */
 static int add_float(const Where *w, const char *key, const cJSON *it, VfxParticles3d *p)
 {
     VfxUniform *u = &p->shader.uniforms[p->shader.uniform_count];
@@ -102,14 +91,12 @@ static int add_float(const Where *w, const char *key, const cJSON *it, VfxPartic
     return 0;
 }
 
-/* Texto ou objeto vão para os samplers; número ou lista, para os uniforms do shader. */
 static int add_uniform(const Where *w, const char *key, const cJSON *it, VfxParticles3d *p)
 {
     if (cJSON_IsString(it) || cJSON_IsObject(it)) return add_sampler(w, key, it, p);
     return add_float(w, key, it, p);
 }
 
-/* "uniforms": no total (numéricos e samplers) no máximo VFX_MAX_UNIFORMS; cada nome é um identificador. */
 static int parse_uniforms3d(const Where *w, const cJSON *o, VfxParticles3d *p)
 {
     char key[VFX_NAME_LEN + 32];
@@ -124,7 +111,6 @@ static int parse_uniforms3d(const Where *w, const cJSON *o, VfxParticles3d *p)
     return 0;
 }
 
-/* material.vertex_srgb (H1): bool opcional, padrão false. Só tem efeito com color_space linear. */
 static int parse_vertex_srgb(const Where *w, const cJSON *m, VfxParticles3d *p)
 {
     const cJSON *v = cJSON_GetObjectItemCaseSensitive(m, "vertex_srgb");
@@ -134,7 +120,6 @@ static int parse_vertex_srgb(const Where *w, const cJSON *m, VfxParticles3d *p)
     return 0;
 }
 
-/* "material": shader (identificador), cull e uniforms. Uniforms sem shader é erro; sem material, nada disso. */
 int parse_shader3d(const Where *w, VfxParticles3d *p)
 {
     const cJSON *m = cJSON_GetObjectItemCaseSensitive(w->obj, "material");

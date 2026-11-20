@@ -1,15 +1,10 @@
-// A página: o efeito vive aqui como objeto (`efeito`). Edições vivas (sliders) vão ao runtime e ao objeto;
-// edições estruturais mudam o objeto e recarregam o JSON canônico no runtime (vfx_load_json mantém o frame).
-// Só o botão Salvar (ou Ctrl+S) grava (PUT /vfx/<nome>.json); `salvo` é o texto canônico do último salvo ou carregado.
-// Desfazer/refazer: pilha de textos do efeito. Uma edição viva (slider, cor) vira uma entrada quando para um instante.
 var efeito = null, salvo = "", ARQUIVO = null, tocando = true, folhas = [], shaders = [];
 var texturas3d = [];
-var selecionada = -1; // camada selecionada (índice) ou -1
-var trocasEmVoo = 0; // aplicar de abrir/irPara ainda não respondido: o efeito em `efeito` ainda não é o aceito (salvar espera)
-var efeitoDoPainel = null; // o efeito que o painel e a timeline mostram; null antes do primeiro aplicar completo
+var selecionada = -1;
+var trocasEmVoo = 0;
+var efeitoDoPainel = null;
 var barraDeErro = document.getElementById("erro"), ultimoErro = "", pedidoImportacao = 0;
 var cliqueAtivo = false, tabAtivo = false, remontagemPendente = null;
-// Mesmo nome que o servidor aceita: minúsculas (o NTFS ignora a caixa) e fora dos nomes de dispositivo do Windows.
 var NOME_VALIDO = /^(?!(con|nul|aux|prn|com[1-9]|lpt[1-9])$)[a-z_][a-z0-9_]{0,62}$/;
 
 function mostrar(msg) {
@@ -21,12 +16,11 @@ function mostrar(msg) {
 
 function naoSalvo() { return naoSalvoEm(efeito, salvo); }
 
-// Marca "● não salvo" na barra e um "*" no nome do arquivo no seletor.
 function atualizarMarcador() {
   var sujo = naoSalvo();
   document.getElementById("naosalvo").hidden = !sujo;
   Array.from(document.getElementById("efeitos").options).forEach(function (o) {
-    o.textContent = o.value + (o.value === ARQUIVO && sujo ? " *" : ""); // todas: o arquivo de antes perde o "*"
+    o.textContent = o.value + (o.value === ARQUIVO && sujo ? " *" : "");
   });
   if (typeof atualizarBotoesHistorico === "function") atualizarBotoesHistorico();
 }
@@ -37,7 +31,6 @@ function doisQuadros() {
   return new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); });
 }
 
-// Refaz o painel e a timeline para o efeito atual, inclusive após restaurar o objeto de uma edição recusada.
 function remontarPainel(opcoes) {
   if (cliqueAtivo || tabAtivo) { remontagemPendente = { opcoes: opcoes }; return; }
   remontagemPendente = null;
@@ -47,11 +40,9 @@ function remontarPainel(opcoes) {
   efeitoDoPainel = efeito;
 }
 
-// Entrega o objeto ao runtime. completo = refaz também o painel e a timeline. false = aplicação superada ou recusada
-// (se recusada, o erro fica na barra e o runtime segue com o efeito anterior).
 async function aplicar(completo, opcoes) {
   var minha = geracao;
-  if (completo) await carregarShaders(); // antes do runtime: se falhar, o runtime fica com o efeito anterior
+  if (completo) await carregarShaders();
   if (minha !== geracao) return false;
   var rc = Module.ccall("vfx_load_json", "number", ["string"], [serializar(efeito)]);
   mostrar(rc ? erroDoRuntime() : "");
@@ -59,7 +50,6 @@ async function aplicar(completo, opcoes) {
   atualizarMarcador();
   if (!completo) return true;
   remontarPainel(opcoes);
-  // shortcut: o shader compila no próximo desenho e dois quadros bastam (heurística; aba oculta só mostra o erro ao voltar). Melhorar com um sinal do runtime.
   await doisQuadros();
   if (minha === geracao) mostrar(erroDoRuntime());
   return true;
@@ -72,46 +62,39 @@ async function restaurarPainel(minha, motivo, opcoes) {
   mostrar(motivo);
 }
 
-// Edição estrutural: fecha a edição viva em curso e entra na pilha por si. O fechamento roda na vez da edição (na fila),
-// para a viva que a precede já ter sido aplicada e entrar na pilha antes desta.
 function editar(mudanca) {
   return mudar(function () { fecharEdicaoViva(); mudanca(); }, true, true);
 }
 
-// Edição que não refaz o painel (seed, curva, gradiente, cor): conta como edição viva. O snapshot é tirado na vez
-// dela na fila: uma edição em voo antes dela ainda pode mudar ou reverter o objeto.
 function editarLeve(mudanca) {
   return mudar(function () { antesDaEdicaoViva(); mudanca(); }, false, false);
 }
 
-// aplicar de uma troca de efeito (abrir ou irPara): enquanto não responde, salvar() não grava (N1).
 function aplicarTroca() {
   trocasEmVoo++;
   return aplicar(true).finally(function () { trocasEmVoo--; });
 }
 
-// Uma abertura que supere a importação também pode precisar restaurar o documento atual.
 function prepararImportacao(minha) {
   var anterior = emAbertura || { efeito: efeito, arquivo: ARQUIVO, salvo: salvo, selecionada: selecionada, documento: documento };
   emAbertura = { ...anterior, minha: minha, importando: true };
   selecionada = -1;
 }
 
-// Aplica um texto de efeito; se o runtime recusar, volta ao efeito de antes e mostra o motivo.
 async function irPara(texto, importando) {
-  var abrindo = emAbertura; // um abrir() que já gravou ARQUIVO e salvo (também o já superado por outro irPara em voo)
-  var minha = ++geracao; // #12: um abrir() ainda em voo não pode terminar depois e sobrescrever este efeito (vale p/ importar e desfazer)
-  document.getElementById("efeitos").value = ARQUIVO; // o abrir superado já não vai ressincronizar o seletor
+  var abrindo = emAbertura;
+  var minha = ++geracao;
+  document.getElementById("efeitos").value = ARQUIVO;
   var atual = JSON.stringify(efeito);
   if (importando) prepararImportacao(minha);
   efeito = JSON.parse(texto);
   var ok = await aplicarTroca().catch(function (e) { if (minha === geracao) mostrar(e.message); return false; });
-  if (minha !== geracao) return false; // superado: quem o superou decide o estado
+  if (minha !== geracao) return false;
   if (importando) {
     if (!ok) await restaurarAbertura(emAbertura, true);
     return ok;
   }
-  if (ok && abrindo) { // o abrir foi superado: o arquivo e o salvo voltam a ser os de antes dele
+  if (ok && abrindo) {
     ARQUIVO = abrindo.arquivo;
     salvo = abrindo.salvo;
     document.getElementById("efeitos").value = ARQUIVO;
@@ -132,7 +115,6 @@ async function buscarJson(url) {
   return resp.json();
 }
 
-// Preenche o seletor com os efeitos do servidor, mais o aberto se ainda não foi salvo.
 async function listarEfeitos() {
   var nomes = await buscarJson("/vfx/");
   if (ARQUIVO && nomes.indexOf(ARQUIVO) < 0) nomes.push(ARQUIVO);
@@ -146,9 +128,9 @@ async function listarEfeitos() {
 
 async function salvar() {
   if (!efeito) return;
-  if (trocasEmVoo > 0) return mostrar("salvar: aguarde a troca de efeito terminar"); // N1: o efeito ainda não foi aceito pelo runtime
+  if (trocasEmVoo > 0) return mostrar("salvar: aguarde a troca de efeito terminar");
   var texto = serializar(efeito), anterior = salvo;
-  salvo = texto; // antes do PUT: o eco do SSE pode chegar antes da resposta
+  salvo = texto;
   try {
     var resp = await fetch("/vfx/" + ARQUIVO, { method: "PUT", body: texto + "\n" });
     if (!resp.ok) throw new Error("HTTP " + resp.status);
@@ -160,19 +142,17 @@ async function salvar() {
   atualizarMarcador();
 }
 
-// Efeito vazio; só vai para o disco no Salvar. Se o runtime recusa (ou o aplicar lança), volta ao estado de antes
-// (como irPara) e mostra o motivo: o painel segue no efeito de antes e as edições continuam valendo.
 async function novo() {
   if (naoSalvo() && !confirm("Descartar as alterações não salvas?")) return;
   var nome = prompt("Nome do novo efeito (minúsculas, números e _):");
   if (nome === null) return;
-  var minha = ++geracao; // #12: um abrir() iniciado durante a listagem (ou já em voo) vence esta navegação
-  var antes = emAbertura || { efeito: efeito, arquivo: ARQUIVO, salvo: salvo, selecionada: selecionada }; // recusado: volta ao de antes do abrir em voo
+  var minha = ++geracao;
+  var antes = emAbertura || { efeito: efeito, arquivo: ARQUIVO, salvo: salvo, selecionada: selecionada };
   var nomes = await listarEfeitos();
   if (minha !== geracao) return;
   if (!NOME_VALIDO.test(nome) || nomes.indexOf(nome + ".json") >= 0) return mostrar("nome inválido (minúsculas, números e _) ou já existe: " + nome);
   emAbertura = null;
-  ++documento; // a edição enfileirada não pode mexer no novo
+  ++documento;
   efeito = novoEfeito(nome);
   ARQUIVO = nome + ".json";
   salvo = "";
@@ -198,7 +178,6 @@ async function restaurarNovo(antes, minha) {
   await restaurarPainel(minha, motivo);
 }
 
-// Seletor "Importar Godot": os .tscn de sprites/demo (os prefabs e a cena do VFX_Sparks).
 function montarImportar() {
   var seletor = document.getElementById("importar");
   var caminhos = Module.FS.readdir("/sprites/demo/Prefabs").filter(terminaCom(".tscn"))
@@ -213,7 +192,6 @@ function montarImportar() {
   };
 }
 
-// Leitor de res:// para o importador (os .tres de shader): o caminho relativo a sprites/demo, no FS do wasm.
 function lerRecurso(res) {
   return Module.FS.readFile("/sprites/demo/" + res.replace("res://", ""), { encoding: "utf8" });
 }
@@ -227,7 +205,6 @@ function nomeDaImportacao(id, nomes) {
   return null;
 }
 
-// Um .tscn importado vira efeito novo e só vai para o disco no Salvar.
 async function importarGodot(caminho) {
   if (naoSalvo() && !confirm("Descartar as alterações não salvas?")) return;
   var id = caminho.split("/").pop().replace(/\.tscn$/, "").toLowerCase(), objeto;
@@ -247,20 +224,19 @@ async function importarGodot(caminho) {
   if (!(await aplicacao) || minha !== geracao) return;
   emAbertura = null;
   limparTira();
-  ++documento; // as edições enfileiradas de antes do import não valem para o efeito importado
+  ++documento;
   ARQUIVO = nome + ".json";
   salvo = "";
   limparHistorico();
   await listarEfeitos();
 }
 
-// SSE: o servidor avisa cada arquivo que mudou em disco.
 async function aoMudarEmDisco(nome) {
   var shader = /^shaders\/([^/]+)\.fs$/.exec(nome);
   if (shader) {
     invalidarShader(shader[1]);
     var falhou = null;
-    await carregarShaders().catch(function (e) { falhou = e.message; }); // 404: o runtime segue com o shader de antes
+    await carregarShaders().catch(function (e) { falhou = e.message; });
     montarPainel();
     await doisQuadros();
     return mostrar(falhou || erroDoRuntime());
@@ -269,7 +245,7 @@ async function aoMudarEmDisco(nome) {
   try {
     var resp = await fetch("/vfx/" + nome, { cache: "no-store" });
     var disco = canonico(await resp.text());
-    if (disco === salvo) return; // o nosso próprio Salvar, ou um toque sem mudança
+    if (disco === salvo) return;
     if (naoSalvo()) return mostrar("vfx/" + nome + " mudou em disco; suas alterações não salvas foram mantidas");
   } catch (e) {
     return mostrar("vfx/" + nome + ": " + e.message);
@@ -284,8 +260,6 @@ function pausar() {
   tocando = false;
 }
 
-// Seleciona a camada i: a barra fica destacada e a seção dela (e só ela) abre no painel. `rolar` leva o painel
-// até a seção; o resumo do próprio painel não rola (quem abriu já a está vendo).
 function selecionar(i, rolar) {
   selecionada = i;
   atualizarSelecao();
@@ -306,7 +280,6 @@ var acoesDaTimeline = {
   },
   buscar: buscar,
   mover: function (i, start) { editar(function () { efeito.layers[i].start = start; }); },
-  // A seleção muda dentro da edição: se a guarda ignorar a edição ou o runtime recusar, ela não sai do lugar.
   deslocar: function (i, delta) {
     editar(function () {
       selecionada = selecaoAposDeslocar(selecionada, i, delta);
@@ -327,7 +300,6 @@ var acoesDaTimeline = {
     });
   },
   adicionar: function (tipo) {
-    // Dentro da vez da fila: o índice é lido depois do push, e uma edição em voo antes dela já está no efeito.
     editar(function () {
       efeito.layers.push(camadaPadrao(tipo, folhas[0], shaders[0]));
       selecionada = efeito.layers.length - 1;

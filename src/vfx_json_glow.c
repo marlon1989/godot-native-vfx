@@ -1,10 +1,8 @@
-/* Fase 6F: "glow" da raiz do efeito (bloom aditivo no pós-processamento). Fora de vfx_json3d.c, que está no limite. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "vfx_json_int.h"
 
-/* Número de "glow" finito em [0, VFX_LIMIT]; ausente mantém *v (o padrão já escrito). */
 static int glow_num(const Where *w, const cJSON *g, const char *key, float *v)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(g, key);
@@ -18,7 +16,6 @@ static int glow_num(const Where *w, const cJSON *g, const char *key, float *v)
     return bad_field(w, campo);
 }
 
-/* levels (6H-H2): 7 pesos (um por nível do Godot) ou 2 (níveis 6 e 7, os outros 0). Pesos em [0, VFX_LIMIT]; 0 = ok. */
 static int glow_levels(const cJSON *lv, float *out)
 {
     float v[7];
@@ -37,7 +34,6 @@ static int glow_levels(const cJSON *lv, float *out)
     return 0;
 }
 
-/* threshold, scale, intensity, levels e blend (só 0, aditivo); ausentes mantêm o padrão. */
 static int glow_fields(const Where *w, const cJSON *g, VfxGlow *o)
 {
     const cJSON *lv = cJSON_GetObjectItemCaseSensitive(g, "levels");
@@ -50,8 +46,6 @@ static int glow_fields(const Where *w, const cJSON *g, VfxGlow *o)
     return 0;
 }
 
-/* "glow" da raiz; ausente ou null = sem glow. "enabled" é false por padrão: sem "enabled": true o passe fica desligado
- * e os parâmetros ficam guardados. Padrão: os do demo, com os níveis 6 e 7 (0,13 e 0,25). */
 int parse_glow_root(const Where *w, VfxEffect *e)
 {
     const cJSON *g = cJSON_GetObjectItemCaseSensitive(w->obj, "glow");

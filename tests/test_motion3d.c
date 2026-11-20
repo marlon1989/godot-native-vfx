@@ -1,12 +1,10 @@
-/* Fase 6E: movimento do efeito (raiz "motion") nas partículas 3D. O emissor anda 6 m/s em x; passo de 1/60 s.
- * Sem GPU. Os valores esperados são contas à mão: em 60 quadros o emissor anda 6, em 50 quadros anda 5. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "vfx.h"
 #include "vfx_particles3d.h"
 
-#define TOL 1e-4f /* tolerância de float para posições e velocidades */
+#define TOL 1e-4f
 
 static int ok = 1;
 
@@ -19,7 +17,6 @@ static void check(int cond, const char *what)
 
 static int near(float a, float b) { return fabsf(a - b) <= TOL; }
 
-/* Efeito de duração 100 com velocity [6,0,0] na raiz e a camada dada. Erro de carga é falha do teste. */
 static int load(const char *camada)
 {
     char json[1024];
@@ -31,7 +28,6 @@ static int load(const char *camada)
     return 0;
 }
 
-/* Duas partículas paradas e sem gravidade: a primeira nasce no quadro 0 e a segunda no 50 (explosiveness 0). */
 static const char *LOCAL =
     "{\"type\":\"particles3d\",\"life\":100,\"amount\":2,\"explosiveness\":0,\"local_coords\":true,"
     "\"speed\":{\"min\":0,\"max\":0},\"gravity\":[0,0,0]}";
@@ -39,7 +35,6 @@ static const char *MUNDO =
     "{\"type\":\"particles3d\",\"life\":100,\"amount\":2,\"explosiveness\":0,\"local_coords\":false,"
     "\"speed\":{\"min\":0,\"max\":0},\"gravity\":[0,0,0]}";
 
-/* local_coords: as duas acompanham o emissor. No quadro 60, a de 0 e a de 50 estão em x = 6. */
 static void test_local(void)
 {
     const VfxSim3d *s;
@@ -51,7 +46,6 @@ static void test_local(void)
     check(near(s->p[0].pos[1], 0.0f) && near(s->p[0].pos[2], 0.0f), "local_coords: y e z continuam 0");
 }
 
-/* Sem local_coords: a de 0 fica em x = 0 (ficou para trás); a de 50 nasceu em x = 5 e fica lá. */
 static void test_mundo(void)
 {
     const VfxSim3d *s;
@@ -63,8 +57,6 @@ static void test_mundo(void)
     check(near(s->p[1].pos[0], 5.0f), "sem local_coords: a de 50 nasce em x = 5 e não acompanha");
 }
 
-/* Aceleração radial a partir da origem atual: no quadro 1 o emissor está em x = 0,1, então a partícula (em x = 0)
- * é puxada para -x: v = -60 · (1/60) = -1. Com a origem parada na do efeito, a velocidade seria 0. */
 static void test_radial(void)
 {
     const VfxSim3d *s;
@@ -77,7 +69,6 @@ static void test_radial(void)
     check(near(s->p[0].vel[0], -1.0f), "radial: v.x = -1 pela origem atual do emissor");
 }
 
-/* Seek e tick dão o mesmo estado com movimento, local_coords, radial e emissão espaçada. */
 static void test_determinismo(void)
 {
     static VfxSim3d a, b;

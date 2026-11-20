@@ -1,13 +1,10 @@
-/* Fase 6G, T-07 (C-12, C-17): a tira de PNG de cada JSON das fases 0–5 e 6A–6F, sem end/follow, é a mesma da linha de
- * base gravada ANTES da mudança (tests/fixtures/6g/baseline_tiras.txt: caminho, bytes e FNV-1a 64 dos bytes do PNG).
- * Os JSON de 6A–6F são a saída do importador de cada .tscn do demo (tests/fixtures/6g/import_<nome>.json). */
 #include <stdio.h>
 #include <string.h>
 #include "harness.h"
 
 #define EVERY 12
-#define FIXTURE "tests/fixtures/6h/baseline_srgb.txt" /* 6H-H1: a linha de base do srgb (cópias byte a byte de 6G) */
-#define MIN_LINHAS 13 /* 4 de vfx/ e 9 de import_: sem isso a fixture foi truncada */
+#define FIXTURE "tests/fixtures/6h/baseline_srgb.txt"
+#define MIN_LINHAS 13
 
 static int ok = 1;
 static void check(int cond, const char *what)
@@ -28,7 +25,6 @@ static unsigned long long fnv1a(const unsigned char *p, int n)
     return h;
 }
 
-/* Carrega o JSON, desenha no frame 0 (a captura precisa de um alvo) e captura a tira; devolve o tamanho ou 0. */
 static int tira(const char *path, Texture2D sprite)
 {
     char *text = LoadFileText(path);

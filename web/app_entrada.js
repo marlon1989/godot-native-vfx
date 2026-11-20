@@ -1,5 +1,3 @@
-// Entrada da página (teclado, foco, isolamento do canvas GLFW), ligação de controles e boot.
-
 function monitorarCliques(no) {
   if (!no || typeof no.addEventListener !== "function") return;
   no.addEventListener("mousedown", function (e) {
@@ -22,10 +20,9 @@ function aoSoltarMouse() {
   despacharRemontagem(porQuadro);
 }
 
-// Teclas: o que cada ação faz (acaoDoTeclado, em efeito.js, decide qual é).
 var ACOES_DE_TECLA = {
   salvar: function () {
-    document.activeElement.blur(); // um campo com edição pendente fecha antes de gravar
+    document.activeElement.blur();
     return salvar();
   },
   desfazer: function () { return andarHistorico("desfazer"); },
@@ -39,8 +36,6 @@ function teclaEmPainel(alvo) {
   return !!(alvo && typeof alvo.closest === "function" && alvo.closest("#painel, #timeline, #erro"));
 }
 
-// O runtime GLFW do Emscripten registra keydown/keypress/keyup em `window` com captura e cancela Tab/Backspace
-// (além de repassar `t` para a cena); filtramos quando o foco está nos painéis da UI para preservar a digitação/Tab.
 function isolarTeclasDoCanvas(win) {
   if (!win || typeof win.addEventListener !== "function") return;
   var orig = win.addEventListener;

@@ -1,10 +1,3 @@
-/* O tempo dos shaders 3D (u_time) é o do efeito, como o TIME global do Godot, e não o da camada: no AoE01 o
- * ShockwaveRings começa no quadro 33 e a rolagem do MainTex (Speed 1,5) ficava 0,825 de v atrás do Godot.
- * Oráculo à mão: MainTex = listras 4x1 (255 em u < 0,5, 0 depois), Mask branca, Speed (0,5; 0), camada com start 60.
- * O ponto x = -0,5 do quad 2x2 tem u = 0,25. Quadro 61 (o 60 é o start e não desenha, Lote A1): u_time = 61/60 s,
- * u ≈ 0,758, listra escura (com o tempo da camada seria 1/60 s e u ≈ 0,258, clara). Quadro 120: u_time = 2 s, u = 1,25, repete para 0,25, clara (com o tempo da camada
- * seria 1 s, escura). Os dois quadros invertem, então "nada desenhado" não passa. O quadro 120 depende do wrap REPEAT
- * padrão do raylib nas texturas de arquivo (u = 1,25 volta a 0,25). */
 #include <stdio.h>
 #include "harness.h"
 
@@ -30,7 +23,6 @@ static int carregar_shader(void)
     return ok;
 }
 
-/* Cor do pixel do ponto x = -0,5 no quadro q, sobre preto (câmera padrão do vfx). */
 static Color ponto(int q)
 {
     Camera3D cam = {{0, 2, 6}, {0, -0.5f, 0}, {0, 1, 0}, 50, CAMERA_PERSPECTIVE};

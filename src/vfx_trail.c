@@ -1,16 +1,12 @@
-/* Rastro: fita que segue um ponto. Sem estado nem seed: cada quadro recalcula as posições passadas pela fórmula de
- * vfx_trail_point, então o mesmo quadro dá sempre a mesma fita. Desenho com rlgl (cor por vértice). */
 #include <math.h>
 #include "vfx_particles.h"
 #include "vfx_trail.h"
-#include "rlgl.h" /* depois do raylib.h: os dois definem Matrix */
+#include "rlgl.h"
 
 #define TRAIL_EPS 1e-6f
 
-/* Vértice da fita: posição em px (já com o centro), coordenadas da textura e cor do gradiente. */
 typedef struct { Vector2 p; float u, v; VfxColor c; } TrailVertex;
 
-/* Pontos da fita são os quadros first .. first + n - 1; o último é a cabeça. */
 typedef struct { const VfxTrail *t; Vector2 center; int first, n; } Ribbon;
 
 Vector2 vfx_trail_point(const VfxTrail *t, int elapsed)
@@ -26,14 +22,12 @@ Vector2 vfx_trail_normal(Vector2 a, Vector2 b)
     return (Vector2){-dy / len, dx / len};
 }
 
-/* Cor na fração s da fita (0 cabeça, 1 cauda): amostra do gradiente, ou branco sem ele. */
 static VfxColor color_at(const VfxGradient *g, float s)
 {
     if (!g->has_gradient) return (VfxColor){255, 255, 255, 255};
     return g->samples[vfx_curve_index(s)];
 }
 
-/* Os dois vértices (borda esquerda e direita) do ponto i da fita; n >= 2. Largura 0 na cauda, cheia na cabeça. */
 static void ribbon_point(const Ribbon *r, int i, TrailVertex out[2])
 {
     int last = r->n - 1;
@@ -55,16 +49,12 @@ static void emit(const TrailVertex *q)
     rlVertex2f(q->p.x, q->p.y);
 }
 
-/* Faixa entre o ponto anterior a e o seguinte b: dois triângulos. */
 static void band(const TrailVertex a[2], const TrailVertex b[2])
 {
     emit(&a[0]); emit(&a[1]); emit(&b[0]);
     emit(&a[1]); emit(&b[1]); emit(&b[0]);
 }
 
-/* Os triângulos da fita têm o sentido que a direção do movimento dá: sem culling de faces traseiras
- * (ligado por padrão no raylib) ela aparece nos dois sentidos. O que já está na fila sai antes, com o culling antigo.
- * Sem textura (id 0), rlSetTexture usa a 1x1 branca padrão do rlgl. */
 static void ribbon_triangles(const Ribbon *r, Texture2D tex)
 {
     TrailVertex prev[2], cur[2];

@@ -16,11 +16,10 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "build" / "web"
 VFX_DIR = ROOT / "vfx"
 SHADERS_DIR = ROOT / "shaders"
-MAX_BODY = 1 << 20  # maior efeito gravável: 1 MiB
-MAX_DISCARD = 8 << 20  # corpo recusado até este tamanho é lido e descartado antes do 413
-# Minúsculas (o NTFS ignora a caixa: "Teste" sobrescreveria teste.json) e o caminho cru precisa casar: %2e%2e não casa.
+MAX_BODY = 1 << 20
+MAX_DISCARD = 8 << 20
 SAVE_PATH = re.compile(r"/vfx/([a-z_][a-z0-9_]{0,62})\.json")
-RESERVED = re.compile(r"(con|nul|aux|prn|com[1-9]|lpt[1-9])")  # nomes de dispositivo do Windows
+RESERVED = re.compile(r"(con|nul|aux|prn|com[1-9]|lpt[1-9])")
 LISTINGS = {"/vfx/": "*.json", "/shaders/": "*.fs"}
 
 
@@ -41,7 +40,7 @@ class Watcher:
         for p, name in files:
             try:
                 found[name] = p.stat().st_mtime_ns
-            except FileNotFoundError:  # apagado entre o glob e o stat
+            except FileNotFoundError:
                 pass
         return found
 
@@ -67,7 +66,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     }
 
     def __init__(self, *args, folders, watcher, **kwargs):
-        self.folders = folders  # prefixo da URL -> pasta no disco
+        self.folders = folders
         self.watcher = watcher
         super().__init__(*args, **kwargs)
 
@@ -78,7 +77,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):
         for prefix, folder in self.folders.items():
             if path.startswith(prefix):
-                local = super().translate_path(path[len(prefix) - 1:])  # saneado contra ../, sob self.directory
+                local = super().translate_path(path[len(prefix) - 1:])
                 return str(Path(folder) / Path(local).relative_to(self.directory))
         return super().translate_path(path)
 
@@ -144,7 +143,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 try:
                     msg = b"data: " + q.get(timeout=15).encode() + b"\n\n"
                 except queue.Empty:
-                    msg = b": ping\n\n"  # detecta cliente que saiu
+                    msg = b": ping\n\n"
                 self.wfile.write(msg)
                 self.wfile.flush()
         except OSError:
@@ -154,7 +153,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 def refuse_constant(name):
-    raise ValueError(name)  # NaN e Infinity não são JSON
+    raise ValueError(name)
 
 
 def save_atomically(target, body):

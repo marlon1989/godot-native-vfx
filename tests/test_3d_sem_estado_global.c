@@ -78,7 +78,6 @@ static int testar_branca(void)
         puts("FAIL T-3D-02 textura branca inicial");
         return 0;
     }
-    /* Marca a textura antiga para detectar seu reuso mesmo se o driver reciclar o ID. */
     UpdateTexture(branca, &BLACK);
     vfx_3d_free_textures();
     branca = vfx_3d_white();

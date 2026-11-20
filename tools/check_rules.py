@@ -1,17 +1,18 @@
 """T3: confere os limites de .ai/_rules/coding-standards.md que dá para medir sem compilador.
 
-Regras: func-len (função <= 30 linhas, da assinatura à chave/linha final, inclusive),
-params (<= 4 parâmetros) e file-len (arquivo <= 500 linhas).
+Regras: func-len (<= 30 linhas), params (<= 4 parâmetros), file-len (<= 500 linhas) e no-comments (ratchet).
 Escopo: os `paths` da regra (src, web, server, shaders, tests) em .c .h .js .py .fs .vs.
-Python usa o ast; C, GLSL e JS usam casamento de chaves sobre o texto sem comentários e strings.
+Python usa ast/tokenize; C, GLSL e JS usam casamento de chaves e varredura léxica sobre o texto.
 
-Exceções só no arquivo .vfx-check-waivers, escrito pelo usuário (esta ferramenta nunca o grava):
-    <caminho>:<nome> <regra>  # motivo obrigatório     (file-len usa <caminho> sem :<nome>)
-Uso: python tools/check_rules.py [--explain] [arquivos...]   exit 0 = sem violação, 1 = violações.
+Exceções estruturais só no arquivo .vfx-check-waivers; teto de comentários em .vfx-comment-baseline.json.
+Uso: python tools/check_rules.py [--explain] [--init-comment-baseline | --update-comment-baseline] [arquivos...]
 """
 import ast
+import io
+import json
 import re
 import sys
+import tokenize
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -20,13 +21,32 @@ EXTS = {".c", ".h", ".js", ".py", ".fs", ".vs"}
 FORA = ["tests/fixtures/"]
 LIMITES = {"func-len": 30, "params": 4, "file-len": 500}
 WAIVERS = ".vfx-check-waivers"
+COMMENT_BASELINE = ".vfx-comment-baseline.json"
 EXPLICA = {
     "func-len": "Função com mais de 30 linhas. Extraia passos em funções com nome (early return, guardas); "
                 "não junte linhas para burlar a contagem.",
     "params": "Mais de 4 parâmetros. Agrupe os que andam juntos numa struct/objeto ou divida a função.",
     "file-len": "Arquivo com mais de 500 linhas (extrair módulo ao chegar a 450). Separe por responsabilidade.",
+    "no-comments": "Comentário não permitido (use código claro, docstrings em .py ou @range/@color em uniform "
+                   "de .fs/.vs; decisões arquiteturais vão para .ai/decisions/).",
 }
 CHAVE_NAO_FUNCAO = {"if", "for", "while", "switch", "catch", "with", "return", "sizeof", "do", "else"}
+NOQA_RE = re.compile(r"^#\s*noqa\b", re.I)
+GLSL_DIRECTIVE_RE = re.compile(
+    r"^//\s*@(?:range\s+[-+]?\d+(?:\.\d+)?\s+[-+]?\d+(?:\.\d+)?|color)\s*$"
+)
+C_TOK_RE = re.compile(
+    r'"(?:\\(?:\r\n|.)|[^"\\\n])*"|\'(?:\\(?:\r\n|.)|[^\'\\\n])*\'|(//[^\r\n]*|/\*.*?\*/)',
+    re.S,
+)
+JS_REGEX_RE = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[a-z]*")
+JS_BASE_RE = re.compile(
+    r'(\s+)|(//[^\r\n]*|/\*.*?\*/)|(/)|([A-Za-z_$][\w$]*)'
+    r'|\+\+|--|([=(,\[!:&|?;{}~+\-*%^<>])'
+    r'|"(?:\\(?:\r\n|.)|[^"\\\n])*"|\'(?:\\(?:\r\n|.)|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`',
+    re.S,
+)
+JS_REGEX_KW = {"return", "case", "throw", "in", "of", "typeof", "void", "delete", "new", "else", "do"}
 
 
 def limpar(texto, js):
@@ -103,7 +123,6 @@ def funcoes_chaves(texto, js):
             continue
         cab = cabecalho(t, i, js) if (js or nivel_c == 0) else None
         if cab and cab[0] == "function":
-            # '(function () {' no nível 0 é o embrulho do módulo (IIFE), não uma função da regra.
             cab = None if nivel_c == 0 and t[:cab[2]].rstrip().endswith("(") else ("<anon>",) + cab[1:]
         nivel_c += 1
         if cab:
@@ -139,6 +158,71 @@ def violacoes(rel, texto):
     return out
 
 
+def contar_py(texto):
+    total, primeira = 0, 0
+    for t in tokenize.generate_tokens(io.StringIO(texto).readline):
+        if t.type != tokenize.COMMENT:
+            continue
+        if (t.start == (1, 0) and t.string.startswith("#!")) or NOQA_RE.match(t.string):
+            continue
+        total += 1
+        primeira = primeira or t.start[0]
+    return total, primeira
+
+
+def glsl_permitido(texto, pos, com):
+    if not GLSL_DIRECTIVE_RE.match(com):
+        return False
+    ini = texto.rfind("\n", 0, pos) + 1
+    return texto[ini:pos].lstrip().startswith("uniform ")
+
+
+def contar_c(texto, glsl):
+    total, primeira = 0, 0
+    for m in C_TOK_RE.finditer(texto):
+        com = m.group(1)
+        if not com or (glsl and glsl_permitido(texto, m.start(1), com)):
+            continue
+        total += 1
+        primeira = primeira or texto.count("\n", 0, m.start(1)) + 1
+    return total, primeira
+
+
+def contar_js(texto):
+    total, primeira, pos, pode_regex, n = 0, 0, 0, True, len(texto)
+    while pos < n:
+        m = JS_BASE_RE.match(texto, pos)
+        if not m:
+            pos, pode_regex = pos + 1, False
+            continue
+        pos, g = m.end(), m.lastindex
+        if g == 2:
+            total += 1
+            primeira = primeira or texto.count("\n", 0, m.start(2)) + 1
+        elif g == 3:
+            mr = JS_REGEX_RE.match(texto, m.start(3)) if pode_regex else None
+            pos, pode_regex = (mr.end(), False) if mr else (pos, True)
+        elif g == 4:
+            pode_regex = m.group(4) in JS_REGEX_KW
+        elif g == 5:
+            pode_regex = True
+        elif g is None:
+            pode_regex = False
+    return total, primeira
+
+
+def contar_comentarios(rel, texto):
+    """Retorna (total_proibidos, primeira_linha) de comentários no arquivo."""
+    sufixo = Path(rel).suffix
+    if sufixo == ".py":
+        return contar_py(texto)
+    if sufixo in (".c", ".h", ".fs", ".vs"):
+        return contar_c(texto, sufixo in (".fs", ".vs"))
+    if sufixo == ".js":
+        return contar_js(texto)
+    return 0, 0
+
+
 def ler_waivers():
     arq = RAIZ / WAIVERS
     if not arq.exists():
@@ -156,6 +240,64 @@ def ler_waivers():
     return aceitos, erros
 
 
+def ler_baseline_comentarios():
+    arq = RAIZ / COMMENT_BASELINE
+    if not arq.exists():
+        return {}
+    dados = json.loads(arq.read_text(encoding="utf-8"))
+    return {str(k): int(v) for k, v in dados.items()}
+
+
+def gravar_baseline_comentarios(dados):
+    texto = json.dumps(dados, indent=2, sort_keys=True) + "\n"
+    (RAIZ / COMMENT_BASELINE).write_text(texto, encoding="utf-8")
+
+
+def cmd_baseline(atualizar):
+    anterior = ler_baseline_comentarios() if atualizar else {}
+    novo, erros = {}, []
+    for p in arquivos([]):
+        rel = p.relative_to(RAIZ).as_posix()
+        n, _ = contar_comentarios(rel, p.read_text(encoding="utf-8"))
+        if atualizar and n > anterior.get(rel, 0):
+            erros.append(f"{rel}: comentários aumentaram ({n} > {anterior.get(rel, 0)})")
+        elif n > 0:
+            novo[rel] = n
+    if erros:
+        for e in erros:
+            print(e)
+        return 1
+    gravar_baseline_comentarios(novo)
+    print(f"{COMMENT_BASELINE}: {len(novo)} arquivos")
+    return 0
+
+
+def checar_arquivo(p, aceitos, baseline, full_tree):
+    rel = p.relative_to(RAIZ).as_posix()
+    texto = p.read_text(encoding="utf-8")
+    usados, achadas, erros = set(), [], []
+    for v in violacoes(rel, texto):
+        chave = (rel if v[1] is None else f"{rel}:{v[1]}", v[2])
+        (usados.add(chave) if chave in aceitos else achadas.append(v))
+    n, linha = contar_comentarios(rel, texto)
+    teto = baseline.get(rel, 0)
+    if n > teto:
+        achadas.append((rel, None, "no-comments", n, linha))
+    elif full_tree and rel in baseline and n < teto:
+        erros.append(f"{COMMENT_BASELINE}: teto folgado para {rel} ({n} < {teto}); rode --update-comment-baseline")
+    return usados, achadas, erros
+
+
+def erros_baseline(baseline, vistos):
+    erros = []
+    for rel, teto in sorted(baseline.items()):
+        if teto <= 0:
+            erros.append(f"{COMMENT_BASELINE}: remova entrada <= 0 para {rel} ({teto})")
+        elif rel not in vistos:
+            erros.append(f"{COMMENT_BASELINE}: arquivo ausente {rel}; rode --update-comment-baseline")
+    return erros
+
+
 def arquivos(args):
     if args:
         return [Path(a).resolve() for a in args]
@@ -164,17 +306,27 @@ def arquivos(args):
 
 
 def main(argv):
+    if "--init-comment-baseline" in argv:
+        return cmd_baseline(False)
+    if "--update-comment-baseline" in argv:
+        return cmd_baseline(True)
     explicar = "--explain" in argv
+    args = [a for a in argv if a != "--explain"]
     aceitos, erros = ler_waivers()
-    usados, achadas = set(), []
-    for p in arquivos([a for a in argv if a != "--explain"]):
-        rel = p.relative_to(RAIZ).as_posix()
-        for v in violacoes(rel, p.read_text(encoding="utf-8")):
-            chave = (rel if v[1] is None else f"{rel}:{v[1]}", v[2])
-            (usados.add(chave) if chave in aceitos else achadas.append(v))
+    baseline = ler_baseline_comentarios()
+    usados, achadas, vistos = set(), [], set()
+    for p in arquivos(args):
+        vistos.add(p.relative_to(RAIZ).as_posix())
+        u, a, e = checar_arquivo(p, aceitos, baseline, not args)
+        usados |= u
+        achadas += a
+        erros += e
+    if not args:
+        erros += erros_baseline(baseline, vistos)
     for rel, nome, regra, valor, linha in achadas:
         alvo = f" {nome}()" if nome else ""
-        print(f"{rel}:{linha}:{alvo} {regra} {valor} > {LIMITES[regra]}")
+        teto = baseline.get(rel, 0) if regra == "no-comments" else LIMITES[regra]
+        print(f"{rel}:{linha}:{alvo} {regra} {valor} > {teto}")
         if explicar:
             print(f"    {EXPLICA[regra]}")
     erros += [f"{WAIVERS}: exceção sem violação (remova): {a} {r}" for a, r in sorted(aceitos - usados)]

@@ -1,20 +1,14 @@
-/* Desenho 3D (Fase 6C/6D): uma quad ou malha por partícula viva, com a câmera do efeito, na ordem da lista alfa do Godot.
- * Sem billboard, a quad fica no plano da base do transform; com billboard, gira para a câmera. Sem escrita de
- * profundidade. Shader, samplers e culling ficam em vfx_material3d.c. */
 #include <math.h>
 #include <string.h>
 #include "vfx_3d.h"
 #include "vfx_layer.h"
 #include "vfx_material3d.h"
-#include "rlgl.h" /* depois do raylib.h, que define Matrix; rlgl.h só reaproveita o tipo */
+#include "rlgl.h"
 
 #define DEG (3.14159265f / 180.0f)
 
-/* Textura e retângulo de uma camada: a textura inteira; sem textura, o branco 1x1 (UV de 0 a 1 no quad, como o Godot). */
 typedef struct { Texture2D tex; Rectangle src; int linear; } Sprite3d;
 
-/* Textura da camada. O material padrão em linear (sem shader do usuário) filtra a textura já em linear (TEX_LINEAR) e o
- * shader não converte; srgb e shader do usuário seguem com a RGBA8 em gama de vfx_3d_texture. */
 static Texture2D layer_texture(const VfxParticles3d *c, int linear)
 {
     if (c->texture[0] == '\0') return vfx_3d_white();
@@ -31,22 +25,18 @@ static Sprite3d sprite_of(const VfxParticles3d *c, int linear)
     return s;
 }
 
-/* Cor limitada a 0..1 ao desenhar (8 bits por canal, como o vértice do raylib). */
 static unsigned char byte_of(float x)
 {
     float v = x < 0 ? 0 : (x > 1 ? 1 : x);
     return (unsigned char)(v * 255.0f + 0.5f);
 }
 
-/* Cor do vértice: o rgb vai dividido por VFX_HDR_SCALE (o shader multiplica de volta, em HDR); o alfa não se divide. */
 static Color tint_of(const float *rgba)
 {
     return (Color){byte_of(rgba[0] / VFX_HDR_SCALE), byte_of(rgba[1] / VFX_HDR_SCALE), byte_of(rgba[2] / VFX_HDR_SCALE),
                    byte_of(rgba[3])};
 }
 
-/* Cor do vértice (C-H3-03): em srgb, como tint_of. Em linear, só a rampa (rgba / color, 0 se color <= 0): a cor-base vai no
- * uniform u_hdr. O alfa não se divide. */
 static Color vertex_of(const VfxParticles3d *c, const float *rgba, int linear)
 {
     float r[3];
@@ -55,19 +45,16 @@ static Color vertex_of(const VfxParticles3d *c, const float *rgba, int linear)
     return (Color){byte_of(r[0]), byte_of(r[1]), byte_of(r[2]), byte_of(rgba[3])};
 }
 
-/* Comprimento da coluna `col` da base (0 = x, 1 = y): a escala da base no eixo, que multiplica o tamanho da quad
- * (como o Godot: a base escalada escala a partícula). */
 static float axis_len(const float *m, int col)
 {
     return sqrtf(m[col] * m[col] + m[col + 3] * m[col + 3] + m[col + 6] * m[col + 6]);
 }
 
-/* Billboard de frente para a câmera, nos eixos x e y dela (como o BILLBOARD_PARTICLES do Godot; com o y do mundo a quad
- * inclinava e encolhia quando a câmera olha de cima); align_y põe o eixo y da quad na direção da velocidade. */
 static void draw_facing(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam, Sprite3d s)
 {
     Matrix view = GetCameraMatrix(cam);
-    Vector3 pos = {q->pos[0], q->pos[1], q->pos[2]}, up = {view.m1, view.m5, view.m9};
+    Vector3 pos = {q->pos[0], q->pos[1], q->pos[2]};
+    Vector3 up = c->billboard == VFX_BB_FIXED_Y ? (Vector3){0, 1, 0} : (Vector3){view.m1, view.m5, view.m9};
     Vector2 size = {c->size[0] * q->size[0] * axis_len(c->transform, 0),
                     c->size[1] * q->size[1] * axis_len(c->transform, 1)};
     Vector2 origin = {size.x / 2, size.y / 2};
@@ -76,7 +63,6 @@ static void draw_facing(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam, 
     DrawBillboardPro(cam, s.tex, s.src, pos, up, size, origin, q->angle, vertex_of(c, q->rgba, s.linear));
 }
 
-/* Vetor unitário de v (em place); vetor nulo fica como está. */
 static void unit3(float *v)
 {
     float n = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
@@ -90,8 +76,6 @@ static void cross3(const float *a, const float *b, float *out)
     out[2] = a[0] * b[1] - a[1] * b[0];
 }
 
-/* Eixos unitários da quad sem billboard. Sem align_y: as colunas x e y da base. Com align_y (como o Godot): y segue a
- * velocidade; z = cross(x_base, y) e x = cross(y, z); se x e y forem colineares, x = cross(y, z_base). */
 static void flat_axes(const VfxParticles3d *c, const VfxP3d *q, float *ex, float *ey)
 {
     if (c->align_y) {
@@ -107,7 +91,6 @@ static void flat_axes(const VfxParticles3d *c, const VfxP3d *q, float *ex, float
     }
 }
 
-/* Quad nos eixos x e y da quad (ver flat_axes), girada `angle` graus no próprio plano. */
 static void draw_flat(const VfxParticles3d *c, const VfxP3d *q, Sprite3d s)
 {
     static const float CANTOS[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
@@ -134,19 +117,20 @@ static void draw_flat(const VfxParticles3d *c, const VfxP3d *q, Sprite3d s)
     rlSetTexture(0);
 }
 
-/* Uma partícula: quad no plano da base (billboard none) ou de frente para a câmera.
- * shortcut: fixed_y desenha como enabled (o eixo y não é travado para cima na câmera). */
 static void draw_particle(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam, Sprite3d s)
 {
     if (c->billboard == VFX_BB_NONE) draw_flat(c, q, s);
     else draw_facing(c, q, cam, s);
 }
 
-/* Vetores de câmera para o billboard de malha: x à direita, y para cima, z para a câmera; `angle` gira x e y. */
-static void camera_axes(Camera3D cam, float angle, float cols[3][3])
+static void camera_axes(Camera3D cam, float angle, int fixed_y, float cols[3][3])
 {
     float f[3] = {cam.target.x - cam.position.x, cam.target.y - cam.position.y, cam.target.z - cam.position.z};
     float up[3] = {0, 1, 0}, r[3], u[3], a = angle * DEG, ca = cosf(a), sa = sinf(a);
+    if (fixed_y) {
+        f[1] = 0;
+        if (f[0] * f[0] + f[2] * f[2] < 1e-12f) f[2] = -1;
+    }
     unit3(f);
     cross3(f, up, r);
     unit3(r);
@@ -158,9 +142,6 @@ static void camera_axes(Camera3D cam, float angle, float cols[3][3])
     }
 }
 
-/* Matriz do modelo de uma partícula: colunas x, y e z (× a escala da partícula em cada eixo) e a posição.
- * Sem billboard, as colunas são as do transform (já com a escala dele). Com billboard, são as da câmera, com o
- * comprimento de cada coluna do transform como escala. */
 static Matrix mesh_matrix(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam)
 {
     float cols[3][3];
@@ -170,7 +151,7 @@ static Matrix mesh_matrix(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam
         for (int k = 0; k < 3; k++)
             for (int i = 0; i < 3; i++) cols[k][i] = m[3 * i + k] * q->size[k];
     } else {
-        camera_axes(cam, q->angle, cols);
+        camera_axes(cam, q->angle, c->billboard == VFX_BB_FIXED_Y, cols);
         for (int k = 0; k < 3; k++)
             for (int i = 0; i < 3; i++) cols[k][i] *= axis_len(m, k) * q->size[k];
     }
@@ -181,11 +162,8 @@ static Matrix mesh_matrix(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam
     return mt;
 }
 
-/* Contexto do desenho de uma camada: a câmera, o índice da camada e o quadro do efeito, que é o u_time do material:
- * o TIME do Godot é global, não conta do start da camada. */
 typedef struct { Camera3D cam; int layer, frame, linear; } DrawCtx;
 
-/* Uma malha por partícula viva, com o material da camada e a cor da partícula (colDiffuse). */
 static void draw_meshes(const VfxParticles3d *c, const VfxSim3d *s, const DrawCtx *ctx, Material *mat)
 {
     const Model *m = vfx_mat3d_model(c->mesh);
@@ -197,8 +175,6 @@ static void draw_meshes(const VfxParticles3d *c, const VfxSim3d *s, const DrawCt
     }
 }
 
-/* Partículas vivas de uma camada, com o blend e o material da camada. Textura que não carregou: não desenha (como o
- * flipbook). */
 static void draw_layer(const VfxParticles3d *c, const VfxSim3d *s, const DrawCtx *ctx)
 {
     Sprite3d sp = sprite_of(c, ctx->linear);
@@ -216,8 +192,6 @@ static void draw_layer(const VfxParticles3d *c, const VfxSim3d *s, const DrawCtx
     vfx_mat3d_end();
 }
 
-/* Chave de desenho de uma camada, como a lista alfa do Godot: priority e a distância (ao quadrado) da câmera à origem
- * do nó no quadro. */
 typedef struct { int layer, prio; float dist2; } DrawKey;
 
 static DrawKey key_of(const VfxEffect *e, int i, int frame)
@@ -232,8 +206,6 @@ static DrawKey key_of(const VfxEffect *e, int i, int frame)
     return (DrawKey){i, prio, d2};
 }
 
-/* 1 = a desenha antes de b: priority menor; na mesma priority, a mais longe da câmera; no empate, a que vem depois no
- * JSON (o Godot percorre as instâncias na ordem inversa da criação dos nós). */
 static int before(DrawKey a, DrawKey b)
 {
     if (a.prio != b.prio) return a.prio < b.prio;
@@ -241,7 +213,6 @@ static int before(DrawKey a, DrawKey b)
     return a.layer > b.layer;
 }
 
-/* Índices das camadas 3D na ordem de desenho (ver before). Devolve quantas são. */
 static int order_of(const VfxEffect *e, int frame, int *ord)
 {
     DrawKey k[VFX_MAX_LAYERS];
@@ -267,7 +238,6 @@ static Camera3D camera_of(const VfxCamera *c)
     return (Camera3D){pos, tgt, {0, 1, 0}, c->fov, CAMERA_PERSPECTIVE};
 }
 
-/* Partículas e rastros usam a mesma câmera e a mesma ordem, com a escrita de profundidade desligada. */
 void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *trails, int frame)
 {
     int ord[VFX_MAX_LAYERS], n;
@@ -286,7 +256,6 @@ void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *
             VfxTrailView tv = {&l->as.trail3d, &trails[i], ctx.cam.position, frame - l->start};
             vfx_trail3d_draw(&tv, ctx.linear);
         } else if (l->start == 0 || frame > l->start) {
-            /* As partículas de uma emissão atrasada só aparecem no start + 1 (Lote A1). */
             ctx.layer = i;
             draw_layer(&l->as.particles3d, &sims[i], &ctx);
         }

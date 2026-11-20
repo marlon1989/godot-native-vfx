@@ -17,7 +17,6 @@ static RenderTexture2D shown;
 static long long last_json_time = 0;
 static long long last_shader_time = 0;
 
-/* Polling de data do JSON a cada frame; recarrega quando muda no disco. */
 static void reload_if_changed(void)
 {
     long long t = GetFileModTime("vfx/teste.json");
@@ -42,7 +41,6 @@ static long long shaders_mod_time(void)
     return max_t;
 }
 
-/* Polling de shaders (pasta shaders, *.fs); recarrega todos quando algum muda no disco. */
 static void reload_shaders_if_changed(void)
 {
     long long t = shaders_mod_time();
@@ -59,7 +57,6 @@ static void reload_shaders_if_changed(void)
     UnloadDirectoryFiles(files);
 }
 
-/* Erro de carga ou de compilação no canto da janela (na web a página mostra a barra vermelha). */
 static void draw_error(void)
 {
     if (vfx_last_error()[0]) DrawText(vfx_last_error(), 8, 8, 10, RED);
@@ -81,7 +78,7 @@ static void frame(void)
     EndTextureMode();
     vfx_post_draw(scene, shown);
     BeginDrawing();
-    ClearBackground(BLACK); /* o shake deixa uma faixa sem cena */
+    ClearBackground(BLACK);
     vfx_present(shown);
 #if !defined(__EMSCRIPTEN__)
     draw_error();
@@ -94,10 +91,9 @@ int main(void)
 {
     InitWindow(WIDTH, HEIGHT, "godot-vfx");
     scene = LoadRenderTextureEx(WIDTH, HEIGHT, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16);
-    /* LoadRenderTextureEx devolve id > 0 mesmo com o framebuffer incompleto (sem EXT_color_buffer_float no WebGL2). */
     if (!rlFramebufferComplete(scene.id)) TraceLog(LOG_ERROR, "cena: framebuffer R16G16B16A16 incompleto");
     shown = LoadRenderTexture(WIDTH, HEIGHT);
-    vfx_play(1); /* na web a página carrega o JSON por vfx_load_json */
+    vfx_play(1);
 #if defined(__EMSCRIPTEN__)
     emscripten_set_main_loop(frame, 60, 1);
 #else

@@ -1,4 +1,3 @@
-// A edição que cruza os extremos alarga a faixa antes de reduzi-la a um ponto.
 function cruzarFaixa(i, camada, extremos, valor) {
   var primeiro = extremos[0], segundo = extremos[1], anterior = primeiro.ler();
   if (!enviarParametro(i, primeiro.caminho, valor)) return;
@@ -35,7 +34,6 @@ function editarFaixa(i, camada, pares, edicao) {
   lerControlesDaFaixa(pares);
 }
 
-// Dois cursores no mesmo trilho e uma entrada numérica por extremo.
 function faixa(i, camada, pmin, pmax) {
   var base = pmin.path.split(".")[0], trilho = elemento("div", "trilho"), numeros = elemento("div", "numeros");
   var pares = [pmin, pmax].map(function (spec, lado) {

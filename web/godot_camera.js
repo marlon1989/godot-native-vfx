@@ -1,22 +1,16 @@
-// Fase 6H-H1: a câmera da cena (Camera3D do .tscn) como {position, target, fov} do efeito, a câmera de vfx_3d.c.
-// Funções puras, como godot_prefab.js: o transform do mundo vem de fora (mundo(no, r), em godot_import.js).
 var GodotCamera = (function () {
-  // O alvo fica 15 unidades na frente: a imagem depende só de posição e direção, então a distância é escolha livre.
   var DISTANCIA = 15;
-  var FOV_PADRAO = 75; // padrão do Godot quando a câmera não grava fov
+  var FOV_PADRAO = 75;
   var TOL_ROLAGEM = 1e-4;
 
-  // Número com 12 dígitos e sem -0 (como o importador escreve os transforms).
   function limpo(x) { return Number(x.toPrecision(12)) + 0; }
 
-  // A câmera que vale: a última com current = true (cada uma toma a vez ao entrar na árvore); sem nenhuma, a primeira.
   function escolhida(r) {
     var cams = r.nos.filter(function (n) { return n.tipo === "Camera3D"; });
     var atuais = cams.filter(function (n) { return n.props.current === true; });
     return atuais.length ? atuais[atuais.length - 1] : cams[0];
   }
 
-  // Projeção e aspecto fora do padrão não são portados: erro com o nome da câmera, nunca câmera torta em silêncio.
   function confere(no) {
     var p = no.props;
     if (p.projection !== undefined && p.projection !== 0) {
@@ -27,7 +21,6 @@ var GodotCamera = (function () {
     }
   }
 
-  // Posição = origem do mundo; a frente é −(coluna 2 da base), como a Camera3D do Godot (que olha para −Z).
   function daCena(r, mundo) {
     var no = escolhida(r), t, f, n, pos, alvo;
     if (!no) return undefined;

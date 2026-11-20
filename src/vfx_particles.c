@@ -1,4 +1,3 @@
-/* Simulação de partículas em CPU: passo fixo de 1/60 s, RNG próprio, sem GPU. */
 #include <math.h>
 #include "vfx_particles.h"
 
@@ -26,7 +25,6 @@ void vfx_sim_reset(VfxSim *s, unsigned int effect_seed, int layer)
     s->rng = vfx_layer_seed(effect_seed, layer);
 }
 
-/* Sorteia um valor em [min, max). */
 static float draw(VfxSim *s, const VfxParam *p)
 {
     float u = (float)(vfx_rng_next(&s->rng) >> 8) / 16777216.0f;
@@ -59,7 +57,6 @@ static float curve_mult(const VfxParam *p, int k)
     return p->has_curve ? p->curve[k] : 1.0f;
 }
 
-/* Envelhece e move as vivas (curvas de speed e gravity em idade/vida); compacta as mortas. */
 static void advance(VfxSim *s, const VfxParticles *cfg)
 {
     int n = 0;

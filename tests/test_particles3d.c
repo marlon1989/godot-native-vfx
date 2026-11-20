@@ -1,13 +1,11 @@
-/* Fase 6C: simulação das particles3d em CPU (sem GPU): emissão, forma, física e curvas. Os valores
- * esperados são calculados à mão a partir do modelo (passo de 1/60 s e tabela de 64 amostras), não pela simulação. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "vfx.h"
 #include "vfx_particles3d.h"
 
-#define TOL 1e-5f   /* tolerância de float para posições, tamanhos e curvas */
-#define TOL_V 1e-4f /* tolerância para velocidades (várias contas em float) */
+#define TOL 1e-5f
+#define TOL_V 1e-4f
 
 static int ok = 1;
 
@@ -22,8 +20,6 @@ static int near(float a, float b, float tol) { return fabsf(a - b) <= tol; }
 static float dot3(const float *a, const float *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 static float len3(const float *a) { return sqrtf(dot3(a, a)); }
 
-/* Carrega um efeito de duração 100 com a seed, os campos da raiz `raiz` (terminados em vírgula) e a camada.
- * Erro de carga é falha do teste; devolve 1 se carregou. */
 static int load(unsigned seed, const char *raiz, const char *camada)
 {
     char json[2048];
@@ -36,7 +32,6 @@ static int load(unsigned seed, const char *raiz, const char *camada)
 
 static const VfxSim3d *sim0(void) { return vfx_layer_sim3d(0); }
 
-/* Emissão: explosiveness 1 faz as quatro nascerem no quadro 0. */
 static void test_explosao(void)
 {
     if (!load(1, "", "{\"type\":\"particles3d\",\"amount\":4,\"life\":40,\"explosiveness\":1}")) return;
@@ -45,8 +40,6 @@ static void test_explosao(void)
     for (int i = 0; i < 4; i++) check(sim0()->p[i].age == 0.0f, "explosiveness 1: nascem com idade 0");
 }
 
-/* Emissão: explosiveness 0, amount 4 e life 40 nascem nos quadros 0, 10, 20 e 30. No quadro 30 as idades são
- * 30, 20, 10 e 0 (a ordem do pool é a de nascimento). */
 static void test_emissao_espacada(void)
 {
     if (!load(1, "", "{\"type\":\"particles3d\",\"amount\":4,\"life\":40,\"explosiveness\":0}")) return;
@@ -58,7 +51,6 @@ static void test_emissao_espacada(void)
     check(sim0()->p[2].age == 10.0f && sim0()->p[3].age == 0.0f, "espaçada: idades 10 e 0 (quadros 20 e 30)");
 }
 
-/* one_shot emite um ciclo só: no quadro 10 (fim da vida da única partícula) não há outra; sem one_shot, há. */
 static void test_one_shot(void)
 {
     if (!load(1, "", "{\"type\":\"particles3d\",\"amount\":1,\"life\":10,\"one_shot\":true}")) return;
@@ -73,7 +65,6 @@ static const char *ESFERA =
     "{\"type\":\"particles3d\",\"amount\":8,\"life\":40,\"emission\":{\"shape\":\"sphere\",\"radius\":2},"
     "\"speed\":{\"min\":5,\"max\":10}}";
 
-/* Determinismo: mesma seed, mesmas posições; outra seed, posições diferentes. */
 static void test_determinismo(void)
 {
     float a[8][3];
@@ -96,8 +87,6 @@ static void test_determinismo(void)
     check(differs, "seed diferente: posições mudam");
 }
 
-/* Forma no quadro 0 (todas nascem ali, sem velocidade): sphere_surface a radius; sphere dentro do raio; box dentro
- * dos extents. */
 static void test_formas(void)
 {
     const char *SURF = "{\"type\":\"particles3d\",\"amount\":8,\"life\":40,\"explosiveness\":1,\"gravity\":[0,0,0],"
@@ -123,8 +112,6 @@ static void test_formas(void)
     }
 }
 
-/* Transform: base que leva x a y (rotação de 90° em z) e origem (1,2,3). Caixa com extents (2,0,0): a emissão
- * segue o eixo y do mundo, então x = 1 e z = 3 para todas, e y em [0, 4]. */
 static void test_transform_emissao(void)
 {
     const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":8,\"life\":40,\"explosiveness\":1,\"gravity\":[0,0,0],"
@@ -142,7 +129,6 @@ static void test_transform_emissao(void)
     check(espalhou, "transform: a caixa espalha ao longo de y");
 }
 
-/* spread 0: a velocidade é a direção girada pela base, vezes speed: (1,0,0) girado 90° em z é (0,1,0); · 10. */
 static void test_direcao_e_velocidade(void)
 {
     const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":40,\"spread\":0,\"direction\":[1,0,0],"
@@ -156,7 +142,6 @@ static void test_direcao_e_velocidade(void)
           "spread 0: v = (0,10,0)");
 }
 
-/* Gravidade integra por passo (v antes de p): v.y = -10 · 6/60 = -1 e y = -(10/3600) · (1+...+6) no quadro 6. */
 static void test_gravidade(void)
 {
     if (!load(1, "", "{\"type\":\"particles3d\",\"amount\":1,\"life\":100,\"speed\":{\"min\":0,\"max\":0},"
@@ -167,7 +152,6 @@ static void test_gravidade(void)
     check(near(sim0()->p[0].pos[1], -10.0f * 21.0f / 3600.0f, TOL), "gravidade: y integrado (v antes de p)");
 }
 
-/* Damping 60/s tira 1 unidade de |v| por quadro: 10 -> 5 no quadro 5, 0 no 10, e fica em 0 sem inverter. */
 static void test_damping(void)
 {
     const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":100,\"spread\":0,\"direction\":[1,0,0],"
@@ -180,7 +164,6 @@ static void test_damping(void)
     check(sim0()->p[0].vel[0] >= -TOL_V, "damping: não inverte a velocidade");
 }
 
-/* Radial positivo: no quadro 1 a velocidade aponta da origem para fora, com |v| = 60/60 = 1; a distância cresce. */
 static void test_radial(void)
 {
     VfxP3d p0;
@@ -197,9 +180,6 @@ static void test_radial(void)
     check(len3(sim0()->p[0].pos) > 1.0f, "radial: a partícula se afasta da origem");
 }
 
-/* Curvas na idade: escala 2 × curva (1 − t) e alfa com a curva crescente. Com life 64, a idade 32 cai em
- * 32/64 · 63 = 31,5, a meio das amostras 31 e 32: interpolação linear dá escala 2 · 0,5 e alfa 0,5 (a amostra mais
- * próxima daria 2 · 31/63 e 32/63). Cor HDR (1.5, 3, 4) × rampa cinza 128. */
 static void test_curvas_e_cor(void)
 {
     const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":64,\"speed\":{\"min\":0,\"max\":0},"
@@ -220,8 +200,6 @@ static void test_curvas_e_cor(void)
     check(near(sim0()->p[0].rgba[3], 0.5f, TOL), "alfa: interpola a curva na idade 32");
 }
 
-/* Rampa de preto a branco, life 64, idade 32: entre as amostras 31 (125) e 32 (130), a interpolação dá 127,5/255
- * (a amostra mais próxima daria 130/255). */
 static void test_rampa_interpolada(void)
 {
     const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":64,\"speed\":{\"min\":0,\"max\":0},"
@@ -231,7 +209,6 @@ static void test_rampa_interpolada(void)
     check(near(sim0()->p[0].rgba[0], 127.5f / 255.0f, TOL), "rampa: interpola entre as amostras 31 e 32");
 }
 
-/* scale com curve_xyz: x na largura e y na altura, cada uma com a sua curva. */
 static void test_curve_xyz(void)
 {
     const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":40,\"speed\":{\"min\":0,\"max\":0},"
@@ -242,7 +219,6 @@ static void test_curve_xyz(void)
           "curve_xyz: tamanho (1, 2) no nascimento");
 }
 
-/* Sphere e box: há partículas fora da origem (a emissão não colapsa no centro). */
 static void test_formas_espalham(void)
 {
     const char *ESFERA_C = "{\"type\":\"particles3d\",\"amount\":8,\"life\":40,\"explosiveness\":1,\"gravity\":[0,0,0],"
@@ -264,8 +240,6 @@ static void test_formas_espalham(void)
     }
 }
 
-/* spread 30 e 180 (get_random_direction_from_spread do Godot): no plano (b, d) o desvio fica <= 30° e na quina 3D
- * vai até 40.28°; com d = (0,1,0), b cai em (0,0,1); com spread 180 e c2 < 0, fabsf(c2) evita esmagar v.y em 0. */
 static void test_cone_spread(void)
 {
     const char *FMT = "{\"type\":\"particles3d\",\"amount\":200,\"life\":40,\"explosiveness\":1,\"gravity\":[0,0,0],"
@@ -295,7 +269,6 @@ static void test_cone_spread(void)
     check(yz <= 30.001f && xy > 30.2f && fora_xz > 180, "cone y e spread 180: fallback b=(0,0,1) e fabsf(c2)");
 }
 
-/* life_random 0.5: cada vida fica em (20, 40] (40 · (1 - u · 0.5)), e há vidas menores que 40. */
 static void test_life_random(void)
 {
     const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":50,\"life\":40,\"life_random\":0.5,\"explosiveness\":1}";
@@ -311,8 +284,6 @@ static void test_life_random(void)
     check(menor, "life_random: alguma vida menor que 40");
 }
 
-/* Curvas de radial_accel e damping na idade. Life 64 e idade 1: x = 63/64 e a interpolação dá 1/64.
- * Radial: |v| = 60 · (1/64) · (1/60) = 1/64. Damping: |v| = 10 - 60 · (1/64) · (1/60) = 10 - 1/64. */
 static void test_curvas_radial_damping(void)
 {
     const char *RADIAL = "{\"type\":\"particles3d\",\"amount\":1,\"life\":64,\"emission\":{\"shape\":\"sphere_surface\","
@@ -331,8 +302,6 @@ static void test_curvas_radial_damping(void)
     }
 }
 
-/* explosiveness 0.5 com amount 4 e life 40: nascimentos em 0, 5, 10 e 15 (i · 40 · 0.5 / 4 = 5i). No quadro 15,
- * as idades são 15, 10, 5 e 0. */
 static void test_explosiveness_meio(void)
 {
     if (!load(1, "", "{\"type\":\"particles3d\",\"amount\":4,\"life\":40,\"explosiveness\":0.5}")) return;
@@ -342,7 +311,6 @@ static void test_explosiveness_meio(void)
     check(sim0()->p[2].age == 5.0f && sim0()->p[3].age == 0.0f, "explosiveness 0.5: idades 5 e 0");
 }
 
-/* A sonda de GPUParticles3D no Godot 4.7.2 mediu estes instantes dentro dos dois primeiros ciclos. */
 static void test_randomness_emissao(void)
 {
     const float instantes[2][5] = {{0, 3.95983f, 7.80591f, 9.90007f, 13.11816f},
@@ -362,7 +330,6 @@ static void test_randomness_emissao(void)
     }
 }
 
-/* A gravidade é do mundo: com a base girada 90° em z, a queda continua em -y (vel.y = -1 no quadro 6) e x fica 0. */
 static void test_gravidade_com_transform(void)
 {
     const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":100,\"speed\":{\"min\":0,\"max\":0},"
@@ -373,8 +340,6 @@ static void test_gravidade_com_transform(void)
           "gravidade no mundo: v = (0, -1, 0) com a base girada");
 }
 
-/* Sinal da rotação: +90 e -90 em z mandam a direção (1,0,0) para +y e -y. A emissão de box é simétrica, então é a
- * velocidade que prova o sinal. */
 static void test_sinal_da_rotacao(void)
 {
     const char *MAIS = "{\"type\":\"particles3d\",\"amount\":1,\"life\":40,\"spread\":0,\"direction\":[1,0,0],"
@@ -393,7 +358,6 @@ static void test_sinal_da_rotacao(void)
     }
 }
 
-/* Tick incremental igual ao seek: 30 vfx_tick a partir de vfx_play dão as mesmas posições que vfx_seek(30). */
 static void test_tick_igual_ao_seek(void)
 {
     float a[8][3];
@@ -412,8 +376,6 @@ static void test_tick_igual_ao_seek(void)
             if (a[i][k] != sim0()->p[i].pos[k]) check(0, "tick: posições diferem do seek");
 }
 
-/* Velocidade passa pela base sem normalizar (como o Godot): base 2·I com spread 0 e speed 10 dá |v| = 20. A direção
- * é normalizada antes de entrar na base, então direction (5,0,0) dá o mesmo resultado que (1,0,0). */
 static void test_escala_velocidade(void)
 {
     const char *BASE = "{\"type\":\"particles3d\",\"amount\":1,\"life\":40,\"spread\":0,\"direction\":[5,0,0],"
@@ -426,7 +388,6 @@ static void test_escala_velocidade(void)
     check(near(len3(sim0()->p[0].vel), 20.0f, TOL_V), "base 2·I: |v| = 2·speed");
 }
 
-/* emission.scale achata a forma: esfera com scale [1,0,1] vira disco plano em y=0. */
 static void test_escala_forma(void)
 {
     const char *DISCO = "{\"type\":\"particles3d\",\"amount\":8,\"life\":40,\"explosiveness\":1,\"gravity\":[0,0,0],"

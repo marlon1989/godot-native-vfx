@@ -1,10 +1,5 @@
-/* Fontes GLSL do glow (Fase 6H-H2, C-H2-02..08), os passes de vfx_glow.c. Convenção: as contas são em coordenadas de
- * imagem (linha 0 no topo, como o modelo do Godot); o alvo do raylib tem linha 0 embaixo, então a linha GL é n.y-1-linha.
- * Constantes do Godot 4.7.2 literais aqui (cap 12, strength 1, bloom 0, exposure 1; luma/12 = pesos de compressão). */
 #include "vfx_glow.h"
 
-/* Passe de borrão. u_pass 0 = horizontal (lê o nível anterior ou a cena; escreve o tmp), 1 = vertical (lê o tmp; escreve o
- * nível). u_first = 1 só no nível 0: sanitiza a cena (NaN = 0, +Inf = 65504), comprime, descomprime e aplica limiar e teto. */
 const char *const VFX_GLOW_BLUR_SRC =
 "precision highp float;\n"
 "precision highp int;\n"
@@ -70,8 +65,6 @@ const char *const VFX_GLOW_BLUR_SRC =
 "  finalColor = vec4(c, 1.0);\n"
 "}\n";
 
-/* Upsample bicúbico B-spline (texture2D_bicubic do tonemap.glsl, L266-330) de um nível, somado no acumulador com o peso u_w.
- * Os quatro toques bilineares são hardware (nível LINEAR, CLAMP): valores finitos, sem NaN. */
 const char *const VFX_GLOW_UP_SRC =
 "precision highp float;\n"
 "precision highp int;\n"
@@ -104,7 +97,6 @@ const char *const VFX_GLOW_UP_SRC =
 "  finalColor = vec4(r * u_w, 1.0);\n"
 "}\n";
 
-/* Soma final (C-H2-05): cena + intensity · acumulado, alfa da cena intacto. Os dois têm o tamanho da cena: texel a texel. */
 const char *const VFX_GLOW_ADD_SRC =
 "precision highp float;\n"
 "precision highp int;\n"

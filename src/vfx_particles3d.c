@@ -1,6 +1,3 @@
-/* Simulação das camadas particles3d (Fase 6C/6E) em CPU: passo de 1/60 s, RNG da camada, pool estático.
- * Modelo simplificado do ParticleProcessMaterial do Godot 4.4; as simplificações estão em PLANO_VFX.md.
- * A origem do emissor anda com a velocidade da raiz (vfx_p3d_origin). */
 #include <math.h>
 #include <stdint.h>
 #include "vfx_particles.h"
@@ -12,16 +9,14 @@
 
 typedef struct {
     float org[3];
-    float birth_age[VFX_MAX_PARTICLES]; /* idade fracionária no nascimento, ou -1 se o índice não reinicia */
+    float birth_age[VFX_MAX_PARTICLES];
 } EmissionFrame;
 
-/* Sorteio uniforme em [0, 1) e em [lo, hi). Cada chamada consome um valor do RNG da camada. */
 static float uni(VfxSim3d *s) { return (float)(vfx_rng_next(&s->rng) >> 8) / 16777216.0f; }
 static float rnd(VfxSim3d *s, float lo, float hi) { return lo + (hi - lo) * uni(s); }
 
 static float dot3(const float *a, const float *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
-/* Normaliza v em place; vetor nulo fica como está. */
 static void unit3(float *v)
 {
     float n = sqrtf(dot3(v, v));
@@ -35,13 +30,11 @@ static void cross3(const float *a, const float *b, float *out)
     out[2] = a[0] * b[1] - a[1] * b[0];
 }
 
-/* out = parte linear de M (base por linhas, 12 números) aplicada a v; a origem não entra. */
 static void mat3(const float *m, const float *v, float *out)
 {
     for (int i = 0; i < 3; i++) out[i] = m[3 * i] * v[0] + m[3 * i + 1] * v[1] + m[3 * i + 2] * v[2];
 }
 
-/* Hash de fase do shader de GPUParticles3D do Godot 4.7.2, com aritmética módulo 2^32. */
 static float phase_random(uint32_t x)
 {
     x = ((x >> 16) ^ x) * 0x45d9f3bu;
@@ -49,8 +42,6 @@ static float phase_random(uint32_t x)
     return (((x >> 16) ^ x) & 0xffffu) / 65536.0f;
 }
 
-/* O shader escolhe o ciclo pela fase de i antes de comprimir a emissão por explosiveness.
- * O quadro inteiro inclui o nascimento em sua borda direita (ceil em birth_age). */
 static float instant(const VfxParticles3d *c, int i, int elapsed)
 {
     float slot = (float)i;
@@ -62,7 +53,6 @@ static float instant(const VfxParticles3d *c, int i, int elapsed)
     return slot * (float)c->life * (1.0f - c->explosiveness) / (float)c->amount;
 }
 
-/* Ponto de emissão no espaço da camada. Sempre três sorteios, qualquer que seja a forma. */
 static void sphere_dir(float u1, float u2, float *out)
 {
     float z = 2.0f * u1 - 1.0f, r = sqrtf(1.0f - z * z), t = TAU * u2;
@@ -85,14 +75,12 @@ static void emission(VfxSim3d *s, const VfxParticles3d *c, float *out)
         return;
     }
     sphere_dir(u[0], u[1], out);
-    /* Godot: pos = mix(0, ponto da superfície, p), p uniforme: o raio é radius · p (não é volume uniforme). */
     r = e->shape == VFX_EMIT_SPHERE
             ? (e->scale[0] * e->scale[1] * e->scale[2] < 0.99f ? e->radius * powf(u[2], 1.2f) : e->radius * u[2])
             : e->radius;
     for (int i = 0; i < 3; i++) out[i] *= r * e->scale[i];
 }
 
-/* Direção local sorteada com spread em torno de direction, como get_random_direction_from_spread do Godot. */
 static void cone(VfxSim3d *s, const VfxParticles3d *c, float *out)
 {
     float sp = c->spread * DEG, a1 = rnd(s, -sp, sp), a2 = rnd(s, -sp, sp);
@@ -112,8 +100,6 @@ static void cone(VfxSim3d *s, const VfxParticles3d *c, float *out)
     unit3(out);
 }
 
-/* Vida, posição e velocidade iniciais: emissão e direção levadas ao mundo pela base do transform; a posição soma a
- * origem do emissor no quadro do nascimento (`org`). */
 static void spawn_pose(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q, const float *org)
 {
     float local[3], dir[3], v[3], sp;
@@ -121,7 +107,7 @@ static void spawn_pose(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q, const fl
     emission(s, c, local);
     cone(s, c, dir);
     sp = rnd(s, c->speed.min, c->speed.max);
-    mat3(c->transform, dir, v); /* dir já é unitária; a base escalada escala a velocidade, como no Godot */
+    mat3(c->transform, dir, v);
     for (int i = 0; i < 3; i++) q->vel[i] = v[i] * sp;
     mat3(c->transform, local, q->pos);
     for (int i = 0; i < 3; i++) q->pos[i] += org[i];
@@ -133,18 +119,14 @@ static void spawn_pose(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q, const fl
 
 static float mix(float a, float b, float f) { return a + (b - a) * f; }
 
-/* Curva na posição fracionária x (0 a VFX_CURVE_SAMPLES − 1), interpolada entre as duas amostras vizinhas. */
 static float curve_lerp(const VfxParam *p, float x)
 {
     int k = (int)x, k1 = k < VFX_CURVE_SAMPLES - 1 ? k + 1 : k;
     return p->has_curve ? mix(p->curve[k], p->curve[k1], x - k) : 1.0f;
 }
 
-/* Aparência na idade: escala × curvas (x, y, z), cor HDR × rampa e alfa × curva, interpoladas entre amostras: a
- * amostra mais próxima deixava degraus de 2 quadros em vidas longas (life 113 sobre 63 intervalos). */
 static void look(VfxP3d *q, const VfxParticles3d *c)
 {
-    /* O Godot lê curva e rampa de uma textura de 256 texels com filtro linear: o centro do texel atrasa t em 0,5/256. */
     float x = (q->age / q->life * 256.0f - 0.5f) / 255.0f * (VFX_CURVE_SAMPLES - 1);
     x = x < 0 ? 0 : (x > VFX_CURVE_SAMPLES - 1 ? VFX_CURVE_SAMPLES - 1 : x);
     int k = (int)x, k1 = k < VFX_CURVE_SAMPLES - 1 ? k + 1 : k;
@@ -165,7 +147,6 @@ static void look(VfxP3d *q, const VfxParticles3d *c)
     q->rgba[3] = c->color[3] * mul[3] * curve_lerp(&c->alpha, x);
 }
 
-/* Escala, ângulo, radial, damping e turbulência sorteados (seis sorteios); a aparência vem depois, em spawn. */
 static void spawn_look(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q)
 {
     q->base = rnd(s, c->scale.min, c->scale.max);
@@ -199,7 +180,7 @@ static void align_axes(VfxP3d *q, const float *m)
 static void spawn(VfxSim3d *s, const VfxParticles3d *c, const EmissionFrame *frame, int slot)
 {
     VfxP3d *q;
-    if (s->count >= VFX_MAX_PARTICLES) return; /* pool cheio: a partícula extra não nasce */
+    if (s->count >= VFX_MAX_PARTICLES) return;
     q = &s->p[s->count++];
     q->slot = slot;
     spawn_pose(s, c, q, frame->org);
@@ -210,7 +191,6 @@ static void spawn(VfxSim3d *s, const VfxParticles3d *c, const EmissionFrame *fra
     else look(q, c);
 }
 
-/* v += (gravidade + radial) · dt. O radial aponta da origem atual do emissor (`org`) para a partícula. */
 static void accelerate(VfxP3d *q, const VfxParticles3d *c, float x, const float *org)
 {
     float d[3], n, a = q->radial * curve_lerp(&c->radial, x), acc[3];
@@ -220,7 +200,6 @@ static void accelerate(VfxP3d *q, const VfxParticles3d *c, float x, const float 
     for (int i = 0; i < 3; i++) q->vel[i] += acc[i] * DT;
 }
 
-/* |v| cai damp · curva · dt, sem passar de 0 e sem mudar a direção. */
 static void damp(VfxP3d *q, const VfxParticles3d *c, float x)
 {
     float n = sqrtf(dot3(q->vel, q->vel)), drop = q->damp * curve_lerp(&c->damping, x) * DT, keep;
@@ -229,7 +208,6 @@ static void damp(VfxP3d *q, const VfxParticles3d *c, float x)
     for (int i = 0; i < 3; i++) q->vel[i] *= keep;
 }
 
-/* shortcut: ruído senoidal barato e determinístico em [-1,1]^3; não é o curl noise do Godot. */
 static void noise3(const float *p, float *out)
 {
     out[0] = sinf(p[1] + 1.3f * cosf(p[2]));
@@ -237,12 +215,8 @@ static void noise3(const float *p, float *out)
     out[2] = sinf(p[0] + 1.7f * cosf(p[1]));
 }
 
-/* Frequência do ruído, como o Godot a tira de turbulence_noise_scale: 0 em scale = 10. */
 static float noise_freq(float scale) { return powf(scale, 0.25f) * 4.0f / powf(10.0f, 0.25f) - 4.0f; }
 
-/* Turbulência do ParticleProcessMaterial: a cada passo v = mix(v, n · |v| · (1 + (1 − i) · 0,2), i), com n a direção
- * unitária do ruído na posição e i a influência (0 a 1). A mistura fica em v: acumula e freia a expansão.
- * shortcut: n vem de noise3 (um período TAU por unidade de ruído), não do curl noise; strength não entra. */
 static void turbulence(VfxP3d *q, const VfxTurbulence *t)
 {
     float p[3], n[3], f = noise_freq(t->scale) * TAU, tsec = q->age * DT, i = q->influence > 1 ? 1 : q->influence;
@@ -258,7 +232,6 @@ static void move(VfxP3d *q)
     for (int i = 0; i < 3; i++) q->pos[i] += q->vel[i] * DT;
 }
 
-/* Abaixo do chão do efeito a partícula volta para ele e quica: v.y = bounce·|v.y|; xz perde atrito. */
 static void collide(VfxP3d *q, const VfxEffect *e, const VfxParticles3d *c)
 {
     float keep, b = c->collision.bounce, cb = b + 1.0f, th;
@@ -274,13 +247,11 @@ static void collide(VfxP3d *q, const VfxEffect *e, const VfxParticles3d *c)
     q->base *= 0.70f;
 }
 
-/* local_coords: a partícula anda com o emissor, v · dt por quadro; a soma dos passos é a origem que o emissor percorreu. */
 static void carry(VfxP3d *q, const VfxEffect *e)
 {
     for (int i = 0; i < 3; i++) q->pos[i] += e->velocity[i] * DT;
 }
 
-/* Um passo de uma partícula viva (a idade já foi somada): forças, damping, posição, chão e aparência. */
 static void step_one(VfxP3d *q, const VfxEffect *e, const VfxLayer *l, const float *org)
 {
     const VfxParticles3d *c = &l->as.particles3d;
@@ -296,7 +267,6 @@ static void step_one(VfxP3d *q, const VfxEffect *e, const VfxLayer *l, const flo
     look(q, c);
 }
 
-/* Envelhece e move as vivas; compacta pela ordem, então a ordem de nascimento se mantém. */
 static void advance(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, const EmissionFrame *frame)
 {
     int n = 0;
@@ -310,7 +280,6 @@ static void advance(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, const Em
     s->count = n;
 }
 
-/* O índice i nasce em ceil(t) com a idade residual. Em one_shot, a janela de virada já encerrou a emissão. */
 static float birth_age(const VfxParticles3d *c, int i, int elapsed)
 {
     float t = instant(c, i, elapsed);
@@ -331,7 +300,6 @@ void vfx_p3d_origin(const float *transform, const float *velocity, int frame, fl
     for (int i = 0; i < 3; i++) out[i] = transform[9 + i] + velocity[i] * (float)frame / VFX_FPS;
 }
 
-/* A velocidade que a camada usa: a do efeito se segue o emissor (follow), zero se não. */
 const float *vfx_layer_velocity(const VfxEffect *e, const VfxLayer *l)
 {
     static const float PARADO[3] = {0, 0, 0};

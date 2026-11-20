@@ -1,9 +1,6 @@
-// Fase 6A/6D: parser do texto de cena (.tscn) e de recurso (.tres) do Godot 4.4. Funções puras: sem DOM e sem fs.
-// Usado por godot_import.js; as regras de importação estão lá.
 var GodotTscn = (function () {
   var ESCAPES = { n: "\n", t: "\t" };
 
-  // Saldo de ( [ { fora de strings; uma string aberta conta como nível (code = "..." tem quebras de linha).
   function saldo(s) {
     var d = 0, str = false;
     for (var i = 0; i < s.length; i++) {
@@ -16,13 +13,12 @@ var GodotTscn = (function () {
     return str ? d + 1 : d;
   }
 
-  // Seções: {cab: texto entre colchetes, linhas: ["chave = valor", ...]}. Valores multilinha são juntados.
   function secoes(texto) {
     var out = [], atual = null, pend = null;
     texto.split("\n").forEach(function (bruta) {
       var t = bruta.trim();
       if (pend !== null) {
-        pend += "\n" + bruta; // linha crua: dentro de code = "..." a indentação é conteúdo
+        pend += "\n" + bruta;
         if (saldo(pend) <= 0) { atual.linhas.push(pend); pend = null; }
       } else if (t === "") {
         return;
@@ -38,7 +34,6 @@ var GodotTscn = (function () {
     return out;
   }
 
-  // Atributos do cabeçalho: name="X", type="Y", parent=".", id=ID, node_paths=PackedStringArray("a").
   function atributos(cab) {
     var out = {}, re = /(\w+)=("(?:[^"\\]|\\.)*"|[^\s"(]+(?:\([^)]*\))?)/g, m;
     while ((m = re.exec(cab))) {
@@ -55,7 +50,7 @@ var GodotTscn = (function () {
     pular(p);
     var c = p.s[p.i];
     if (c === '"') return texto(p);
-    if (c === "&") { p.i++; return texto(p); } // StringName
+    if (c === "&") { p.i++; return texto(p); }
     if (c === "[") return itens(p, "]");
     if (c === "{") return dicionario(p);
     if (c !== undefined && /[-+.\d]/.test(c)) return numero(p);
@@ -81,7 +76,6 @@ var GodotTscn = (function () {
     return Number(m[0]);
   }
 
-  // true, false, null ou Nome(args): SubResource("id"), ExtResource("id"), Vector2(...), Transform3D(...)...
   function identificador(p) {
     var m = /^[A-Za-z_]\w*/.exec(p.s.slice(p.i));
     if (!m) throw new Error("valor inesperado na posição " + p.i + ": " + p.s.slice(p.i, p.i + 20));
@@ -101,7 +95,6 @@ var GodotTscn = (function () {
     return args;
   }
 
-  // Itens até o fechamento; "chave: valor" vira {chave, valor} (dicionários e Object(...)).
   function itens(p, fim) {
     var out = [];
     p.i++;
@@ -133,13 +126,11 @@ var GodotTscn = (function () {
     return o;
   }
 
-  // Caminho do nó na cena: "." para a raiz; "Pai/Filho" para os demais (como o atributo parent).
   function caminhoDoNo(no) {
     if (no.pai === undefined) return ".";
     return no.pai === "." ? no.nome : no.pai + "/" + no.nome;
   }
 
-  // Índice de um .tscn (nodes, subs, exts, porCaminho) ou de um .tres (recurso: as propriedades de [resource]).
   function indexar(texto) {
     var r = { nos: [], subs: {}, exts: {}, porCaminho: {}, recurso: null };
     secoes(texto).forEach(function (sec) {

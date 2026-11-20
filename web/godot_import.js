@@ -1,6 +1,3 @@
-// Fase 6A/6D: importa o texto de um .tscn do Godot 4.4 e devolve o objeto do efeito (JSON do VFX).
-// Funções puras: sem DOM e sem fs (o leitor de res:// vem de fora). O parser de texto está em godot_tscn.js.
-// Regras e defaults: PLANO_VFX.md, "Fase 6: formato 3D".
 var GodotImport = (function () {
   var tscn = typeof module !== "undefined" ? require("./godot_tscn.js") : GodotTscn;
   var prefab = typeof module !== "undefined" ? require("./godot_prefab.js") : GodotPrefab;
@@ -11,7 +8,7 @@ var GodotImport = (function () {
   var BLEND = ["mix", "add", "sub", "mul"];
   var BILLBOARD = ["none", "enabled", "fixed_y", "particles"];
   var CULL = ["back", "front", "disabled"];
-  var COR_PADRAO = [0, 0, 0, 1, 1, 1, 1, 1]; // gradiente padrão do Godot: preto opaco -> branco opaco
+  var COR_PADRAO = [0, 0, 0, 1, 1, 1, 1, 1];
   var IDENTIDADE = { b: [1, 0, 0, 0, 1, 0, 0, 0, 1], o: [0, 0, 0] };
 
   function opt(v, padrao) { return v === undefined ? padrao : v; }
@@ -21,15 +18,11 @@ var GodotImport = (function () {
   function subDe(ref, r) { return ref && ref.ref === "sub" ? r.subs[ref.id] : null; }
   function propsDe(ref, r) { var s = subDe(ref, r); return s ? s.props : {}; }
 
-  // res://Textures/X.png -> demo/Textures/X.png; textura importada (.godot/imported/X.png-<hash>.ctex)
-  // -> demo/Textures/X.png.
-  // shortcut: o .godot não guarda a pasta de origem; no demo todas as texturas importadas estão em Textures/.
   function caminho(res) {
     var m = /imported\/(.+?)-[0-9a-f]{32}\./.exec(res);
     return m ? "demo/Textures/" + m[1] : "demo/" + res.replace("res://", "");
   }
 
-  // Curve::interpolate: _data é uma lista de [posição, tang. esq., tang. dir., modo esq., modo dir.].
   function pontos(props) {
     var d = props._data, out = [];
     for (var i = 0; i < d.length; i += 5) out.push({ x: d[i][0], y: d[i][1], esq: d[i + 1], dir: d[i + 2] });
@@ -41,7 +34,6 @@ var GodotImport = (function () {
     return v * v * v * a.y + 3 * v * v * u * p1 + 3 * v * u * u * p2 + u * u * u * b.y;
   }
 
-  // Antes do primeiro ponto e depois do último vale o y da ponta.
   function avaliar(ps, x) {
     if (x <= ps[0].x) return ps[0].y;
     for (var i = 1; i < ps.length; i++) {
@@ -50,7 +42,6 @@ var GodotImport = (function () {
     return ps[ps.length - 1].y;
   }
 
-  // 16 amostras em t = k/15, arredondadas a 3 casas.
   function amostrar(props) {
     var ps = pontos(props), out = [];
     for (var k = 0; k < 16; k++) out.push([arred3(k / 15), arred3(avaliar(ps, k / 15))]);
@@ -62,7 +53,6 @@ var GodotImport = (function () {
     return t ? amostrar(propsDe(t.props.curve, r)) : null;
   }
 
-  // Escala: preserva os nós da curva e usa as paradas restantes onde a aproximação linear mais se afasta da Bézier.
   function refinarEscala(ps, ts) {
     var erro = -1, indice = -1, proximo;
     for (var i = 1; i < ts.length; i++) {
@@ -88,11 +78,9 @@ var GodotImport = (function () {
     var ts = Array.from(new Set([0].concat(ps.map(function (p) { return arred3(p.x); }), [1])))
       .filter(function (t) { return t >= 0 && t <= 1; }).sort(function (a, b) { return a - b; });
     if (ts.length > 16) return amostrar(props);
-    while (ts.length < 16 && refinarEscala(ps, ts)) { /* insere uma parada */ }
+    while (ts.length < 16 && refinarEscala(ps, ts)) {}
     return ts.map(function (t) { return [t, arred3(avaliar(ps, t))]; });
   }
-
-  // ---------- Gradientes ----------
 
   function hex(c) {
     return "#" + c.slice(0, 4).map(function (v) {
@@ -101,7 +89,6 @@ var GodotImport = (function () {
     }).join("");
   }
 
-  // Gradient: colors são 4 floats por cor; sem offsets, as paradas se espalham de 0 a 1.
   function gradiente(props, hdr) {
     var cores = props.colors || COR_PADRAO, n = cores.length / 4, out = [];
     for (var i = 0; i < n; i++) {
@@ -127,8 +114,6 @@ var GodotImport = (function () {
       repeat: opt(p.repeat, 0),
     };
   }
-
-  // ---------- Materiais, uniforms e meshes ----------
 
   function recurso(ref, r) {
     if (ref.ref === "ext") return caminho(r.exts[ref.id].path);
@@ -161,7 +146,7 @@ var GodotImport = (function () {
       priority: opt(p.render_priority, 0),
     };
     if (p.albedo_texture) m.texture = valorDe(p.albedo_texture, r);
-    if (p.vertex_color_is_srgb === true) m.vertex_srgb = true; // H1: a cor do vértice é sRGB (só com color_space linear)
+    if (p.vertex_color_is_srgb === true) m.vertex_srgb = true;
     return m;
   }
 
@@ -171,8 +156,6 @@ var GodotImport = (function () {
     var s = subDe(ref, r);
     return s && s.tipo === "QuadMesh" ? { mesh: "quad", size: opt(s.props.size, [1, 1]) } : null;
   }
-
-  // ---------- Camadas ----------
 
   function faixa(pm, nome, padrao) {
     var d = opt(padrao, 0);
@@ -215,7 +198,6 @@ var GodotImport = (function () {
     return { bounce: opt(pm.collision_bounce, 0), friction: opt(pm.collision_friction, 0) };
   }
 
-  // Faixa com a curva da propriedade <nome>_curve (radial_accel_curve, damping_curve); sem ela, só min e max.
   function faixaComCurva(pm, nome, r) {
     var f = faixa(pm, nome), c = curvaDaTextura(pm[nome + "_curve"], r);
     if (c) f.curve = c;
@@ -252,7 +234,7 @@ var GodotImport = (function () {
       transform: transformacao(no, r),
       amount: opt(p.amount, 8),
       life: quadros(opt(p.lifetime, 1)),
-      life_random: opt(pm.lifetime_randomness, 0), // do ParticleProcessMaterial, não do nó
+      life_random: opt(pm.lifetime_randomness, 0),
       one_shot: p.one_shot === true,
       explosiveness: opt(p.explosiveness, 0),
       randomness: opt(p.randomness, 0),
@@ -290,8 +272,6 @@ var GodotImport = (function () {
     return c;
   }
 
-  // ---------- Transform e chão (matemática do Transform3D: base por linhas + origem) ----------
-
   function matriz(v) {
     if (!v) return IDENTIDADE;
     return { b: v.slice(0, 9), o: v.slice(9, 12) };
@@ -307,7 +287,6 @@ var GodotImport = (function () {
     return out;
   }
 
-  // P composto com C: o filho em coordenadas do pai.
   function compor(P, C) {
     var o = [0, 1, 2].map(function (i) {
       return P.b[3 * i] * C.o[0] + P.b[3 * i + 1] * C.o[1] + P.b[3 * i + 2] * C.o[2] + P.o[i];
@@ -315,7 +294,6 @@ var GodotImport = (function () {
     return { b: multiplicar(P.b, C.b), o: o };
   }
 
-  // Transform no mundo: compõe com os pais; o nó raiz não entra.
   function mundo(no, r) {
     if (no.pai === undefined) return IDENTIDADE;
     var local = matriz(no.props.transform);
@@ -324,7 +302,6 @@ var GodotImport = (function () {
     return pai ? compor(mundo(pai, r), local) : local;
   }
 
-  // Limpa o ruído de ponto flutuante da composição (sem mudar valores já escritos com até 12 dígitos).
   function limpar(x) { return Number(x.toPrecision(12)); }
 
   function transformacao(no, r) {
@@ -332,24 +309,19 @@ var GodotImport = (function () {
     return w.b.concat(w.o).map(limpar);
   }
 
-  // Topo da caixa no mundo: origem.y + meia altura (size.y / 2) pela escala y da base composta.
   function chao(caixa, r) {
     var w = mundo(caixa, r), tam = opt(caixa.props.size, [2, 2, 2]);
     return limpar(w.o[1] + w.b[4] * tam[1] / 2);
   }
 
-  // Raiz com ProjectileMove.gd: anda para -Z (o FORWARD do Godot) a `speed` por segundo; outra raiz não anda.
-  // speed precisa ser finito e diferente de 0 (C-09).
   function velocidadeDaRaiz(raiz, r) {
     var sc = raiz && raiz.props.script;
     if (!sc || sc.ref !== "ext" || !/ProjectileMove\.gd$/.test(r.exts[sc.id].path)) return null;
-    var speed = opt(raiz.props.speed, 10); // 10 é o padrão de ProjectileMove.gd (speed = 10.0)
+    var speed = opt(raiz.props.speed, 10);
     if (!Number.isFinite(speed) || speed === 0) throw new Error("ProjectileMove: speed " + speed + " inválido (finito e diferente de 0)");
     return [0, 0, 0 - speed];
   }
 
-  // ProjectileMove.gd: os rastros de `trails` ficam parados (speed_scale = 0) por delay_trails_start segundos e depois
-  // andam (speed_scale = 1). Na nossa simulação isso é começar mais tarde: o start do rastro soma o atraso em quadros.
   function atrasoDosRastros(raiz, r, nome) {
     var sc = raiz && raiz.props.script;
     if (!sc || sc.ref !== "ext" || !/ProjectileMove\.gd$/.test(r.exts[sc.id].path)) return 0;
@@ -357,8 +329,6 @@ var GodotImport = (function () {
     return lista.indexOf(nome) >= 0 ? quadros(opt(raiz.props.delay_trails_start, 0.1)) : 0;
   }
 
-  // Nó com instance=: as camadas do .tscn instanciado, com prefixo do nó e o transform da instância por fora.
-  // shortcut: instância sem transform usa a identidade, não o da raiz do prefab; ler a raiz se algum prefab tiver.
   function camadasDaInstancia(no, r) {
     var P = transformacao(no, r);
     return prefab.camadasDe(no.nome, r.exts[no.instancia.id].path, r, importarTscn).map(function (c) {
@@ -371,9 +341,6 @@ var GodotImport = (function () {
     return !!ref && ref.ref === "ext" && /\.tscn$/.test(r.exts[ref.id].path) && no.props.visible !== false;
   }
 
-  // Objeto do efeito a partir do texto de um .tscn. Só o GPUParticles3D, o trail e a instância de .tscn viram camada.
-  // ler(res://...) devolve o texto de um arquivo do projeto (os .tres de shader); sem ele, shader externo é erro.
-  // pilha: caminhos dos prefabs que contêm este arquivo (ciclo e profundidade, em godot_prefab.js).
   function importarTscn(texto, id, ler, pilha) {
     var r = tscn.indexar(texto);
     r.ler = ler;

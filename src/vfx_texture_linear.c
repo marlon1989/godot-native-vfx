@@ -1,4 +1,3 @@
-/* Texturas 3D em linear: mipmaps de RGBA8 em gama, convertidos texel a texel para RGBA16F. */
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -6,9 +5,6 @@
 #include <string.h>
 #include "vfx_tex3d.h"
 
-
-/* Próximo nível do mipmap de um RGBA8: média simples 2x2 dos bytes dos 4 canais, arredondada, como o Godot (sem ponderar
- * pelo alfa). Lado ímpar descarta a última coluna (ou linha); lado 1 repete o texel. */
 static void mip_down(const unsigned char *s, int w, int h, unsigned char *d)
 {
     int nw = w > 1 ? w / 2 : 1, nh = h > 1 ? h / 2 : 1;
@@ -20,7 +16,6 @@ static void mip_down(const unsigned char *s, int w, int h, unsigned char *d)
     }
 }
 
-/* Níveis de um mipmap completo (até 1x1, o corte do rlLoadTexture) e o total de texels, um nível depois do outro. */
 static int mip_chain(int w, int h, int *texels)
 {
     int n = 1;
@@ -34,7 +29,6 @@ static int mip_chain(int w, int h, int *texels)
     return n;
 }
 
-/* Preenche os níveis 1.. do mipmap em out, que já traz o nível 0 (bytes em gama). */
 static void mip_fill(unsigned char *out, int w, int h)
 {
     unsigned char *cur = out;
@@ -47,7 +41,6 @@ static void mip_fill(unsigned char *out, int w, int h)
     }
 }
 
-/* Float em [0, 1] para meio float (binário16), arredondado. Só normais: o menor valor positivo daqui é s2l(1/255) = 3e-4. */
 static uint16_t half_of(float x)
 {
     uint32_t u;
@@ -56,7 +49,6 @@ static uint16_t half_of(float x)
     return (uint16_t)((u - 0x38000000u + 0x1000u) >> 13);
 }
 
-/* Texels RGBA8 em gama para meio float: rgb em linear (s2l, C-H1-01), alfa = byte / 255 sem conversão. */
 static void to_linear_half(const unsigned char *src, int texels, uint16_t *dst)
 {
     uint16_t lut[256];
@@ -66,10 +58,6 @@ static void to_linear_half(const unsigned char *src, int texels, uint16_t *dst)
     }
     for (int i = 0; i < texels * 4; i++) dst[i] = i % 4 == 3 ? half_of(src[i] / 255.0f) : lut[src[i]];
 }
-
-/* Textura de partícula em linear, como a sRGB do Godot: a GPU filtra já em linear. Os mipmaps saem na CPU por média
- * simples dos bytes em gama (mip_down) e só depois cada nível vai a linear. Meio float (RGBA16F): filtrável no núcleo do
- * WebGL2, ao contrário do RGBA32F (OES_texture_float_linear). Não usa glGenerateMipmap. A imagem é RGBA8. */
 
 static Texture2D upload_mips(const unsigned char *bytes, int w, int h)
 {
@@ -83,7 +71,6 @@ static Texture2D upload_mips(const unsigned char *bytes, int w, int h)
     return tex;
 }
 
-/* A primeira linha informa w h do nível maior. A segunda é um PNG em base64 com os texels contíguos dos níveis. */
 static Image decode_atlas(char *line)
 {
     size_t n = strcspn(line, "\r\n");
@@ -127,7 +114,6 @@ static Texture2D imported_mips(const char *png_path)
     return tex;
 }
 
-/* Sem mipmaps importados, a cadeia vem da média dos texels RGBA8 do PNG. */
 Texture2D vfx_texture_linear(const Image *img, const char *png_path)
 {
     Texture2D tex = imported_mips(png_path);

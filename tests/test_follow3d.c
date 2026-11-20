@@ -1,5 +1,3 @@
-/* Fase 6G: follow:false suprime motion.velocity nas partículas (carry e origem do emissor) e nos rastros 3D (C-16, T-12).
- * Com follow true (padrão), a diferença entre as duas versões é exatamente velocity · t / 60 no quadro t. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -8,7 +6,6 @@
 
 #define T_FRAMES 30
 #define VEL_Z (-6.0f)
-/* Acumulado de 30 passos de 1/60 em float: a diferença fica a ~1e-7 do valor exato; 1e-4 cobre o arredondamento. */
 #define TOL_ACUM 1e-4f
 #define TOL_EXATO 1e-6f
 
@@ -42,7 +39,6 @@ static void load_trail(const char *follow)
     check(vfx_load_json(json) == 0, "T-12 carga do rastro");
 }
 
-/* Partículas: com follow true a partícula anda com o emissor (carry) e fica v · t / 60 à frente da versão parada. */
 static void test_particles(void)
 {
     VfxP3d com, sem;
@@ -59,7 +55,6 @@ static void test_particles(void)
           "T-12 partícula: x e y iguais");
 }
 
-/* Rastro: a origem de cada segmento é a do emissor; com follow false a fita não anda com ele. */
 static void test_trail(void)
 {
     const VfxTrailSim3d *s;

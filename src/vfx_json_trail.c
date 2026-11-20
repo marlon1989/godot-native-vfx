@@ -1,13 +1,10 @@
-/* Parser de trail3d: comprimento, textura, rolagem, rampa HDR/sRGB, curva e bandeiras. */
 #include <string.h>
 #include "vfx_json_int.h"
 
 typedef struct { double t; float rgba[4]; } HdrStop;
 
-static const Faixa SEGUNDOS = {0, 10, 0}; /* length_seconds do rastro */
+static const Faixa SEGUNDOS = {0, 10, 0};
 
-/* "length_seconds" (de 0 a 10 s: round(s · 60) segmentos, no mínimo 1) ou, sem ele, "length" (inteiro de 1 a 600).
- * Sem nenhum dos dois, 100 segmentos, o padrão do GPUTrail. */
 static int parse_trail_length(const Campo *k, VfxTrail3d *t)
 {
     float secs = 0;
@@ -19,7 +16,6 @@ static int parse_trail_length(const Campo *k, VfxTrail3d *t)
     return 0;
 }
 
-/* "texture": caminho .png em sprites/; ausente ou null = sem textura. */
 static int parse_trail_texture(const Campo *k, VfxTrail3d *t)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, "texture");
@@ -81,7 +77,6 @@ static int trail_ramp(const Campo *k, const cJSON *ramp, VfxTrail3d *t)
     return 0;
 }
 
-/* "color_ramp" (gradiente), "curve" (largura; sem ela, 1) e as bandeiras use_red_as_alpha e billboard. */
 static int parse_trail_look(const Campo *k, VfxTrail3d *t)
 {
     const cJSON *ramp = cJSON_GetObjectItemCaseSensitive(k->o, "color_ramp");
@@ -91,7 +86,6 @@ static int parse_trail_look(const Campo *k, VfxTrail3d *t)
     return bool_in(k, "use_red_as_alpha", &t->use_red_as_alpha) || bool_in(k, "billboard", &t->billboard);
 }
 
-/* trail3d: transform, life, comprimento, textura, rolagem e aparência. */
 int parse_trail3d(const Where *w, VfxTrail3d *t)
 {
     const Campo k = {w, w->obj, NULL};

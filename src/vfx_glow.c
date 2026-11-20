@@ -1,29 +1,24 @@
-/* Glow (Fase 6H-H2, Godot 4.7.2 Forward+): níveis borrados em alvos RGBA16F (C-H2-01..07, 12). Cada passe é um quad de tela
- * cheia com um shader interno; o upsample soma no acumulador e a soma final escreve na cadeia. */
 #include <string.h>
 #include "vfx_glow.h"
 #include "vfx_shader.h"
-#include "rlgl.h" /* depois de raylib.h (via vfx.h) */
+#include "rlgl.h"
 
 #define NLV 7
 #define BLUR_SLOT "__vfx_glow_blur"
 #define UP_SLOT "__vfx_glow_up"
 #define ADD_SLOT "__vfx_glow_add"
 
-/* Alvos do tamanho da cena: lvl (nível i, cena >> (i+1), mínimo 1), tmp (passe horizontal do nível), acc (acumulador). */
 static RenderTexture2D lvl[NLV], tmp[NLV], acc;
 static int tw, th, ok_targets;
-static int force_incomplete; /* só testes: finge alvo float incompleto */
-static int glow_degraded; /* glow pedido ficou desligado por alvo incompleto (vfx_glow_warning) */
+static int force_incomplete;
+static int glow_degraded;
 
-/* Tamanho do nível i de um lado n: n >> (i+1), no mínimo 1 px (C-H2-01). */
 static int lado(int n, int i)
 {
     int s = n >> (i + 1);
     return s < 1 ? 1 : s;
 }
 
-/* Número de mips do Godot para a cena: floor(log2(maior lado)), no mínimo 1 (C-H2-07). */
 static int nmips(int w, int h)
 {
     int m = w > h ? w : h, k = 0;
@@ -62,8 +57,6 @@ static int complete(void)
     return rlFramebufferComplete(acc.id);
 }
 
-/* Alvos do tamanho da cena; recriados só se ela mudar. Alvo float incompleto (WebGL2 sem EXT_color_buffer_float): libera o
- * que criou e o glow fica desligado nesse tamanho (uma vez só, LOG_ERROR). */
 static int ensure_targets(int w, int h)
 {
     if (w == tw && h == th) return ok_targets;
@@ -83,7 +76,6 @@ static int ensure_targets(int w, int h)
     return ok_targets;
 }
 
-/* Shaders internos: guardados uma vez; a compilação é a do primeiro uso (vfx_shader_use). */
 static int guarda(const char *nome, const char *fonte)
 {
     char err[VFX_ERR_LEN];
@@ -101,7 +93,6 @@ static int store_shaders(void)
     return ok;
 }
 
-/* Shader interno compilado, ou NULL (o erro fica em vfx_shader_error). */
 static const Shader *usa(const char *nome)
 {
     VfxShader v;
@@ -123,7 +114,6 @@ static void set_v2(const Shader *s, const char *nome, float a, float b)
     if (loc >= 0) SetShaderValue(*s, loc, v, SHADER_UNIFORM_VEC2);
 }
 
-/* Quad de tela cheia de src sobre dst (limpo antes), sem mistura: a saída do shader é o valor, alfa incluso. */
 static void passe(const Shader *sh, RenderTexture2D src, RenderTexture2D dst)
 {
     BeginTextureMode(dst);
@@ -138,7 +128,6 @@ static void passe(const Shader *sh, RenderTexture2D src, RenderTexture2D dst)
     EndTextureMode();
 }
 
-/* Nível i: horizontal de fonte para tmp[i], vertical de tmp[i] para lvl[i] (C-H2-02..04). */
 static void borra(int i, RenderTexture2D fonte, float thr, float scale)
 {
     const Shader *bl = usa(BLUR_SLOT);
@@ -152,7 +141,6 @@ static void borra(int i, RenderTexture2D fonte, float thr, float scale)
     passe(bl, tmp[i], lvl[i]);
 }
 
-/* Níveis 0..top em cadeia: cada um é borrado do anterior (o 0 da cena). */
 static void niveis(RenderTexture2D scene, float thr, float scale, int top)
 {
     RenderTexture2D fonte = scene;
@@ -162,7 +150,6 @@ static void niveis(RenderTexture2D scene, float thr, float scale, int top)
     }
 }
 
-/* Soma w · bicúbico(lv) no acumulador (mistura ONE, ONE; C-H2-05/06). */
 static void soma_nivel(const Shader *up, RenderTexture2D lv, float w)
 {
     BeginTextureMode(acc);
@@ -178,7 +165,6 @@ static void soma_nivel(const Shader *up, RenderTexture2D lv, float w)
     EndTextureMode();
 }
 
-/* Acumulador zerado e os níveis com peso acima de 0,0001 até maxi (C-H2-07); índices acima de top usam lvl[top]. */
 static void acumula(const VfxGlow *g, int maxi, int top)
 {
     const Shader *up = usa(UP_SLOT);
@@ -189,7 +175,6 @@ static void acumula(const VfxGlow *g, int maxi, int top)
         if (g->levels[i] > 0.0001f) soma_nivel(up, lvl[i < top ? i : top], g->levels[i]);
 }
 
-/* Cena + intensity · acumulado, texel a texel, no destino (C-H2-05). */
 static void soma_final(RenderTexture2D scene, RenderTexture2D dst, float intensity)
 {
     const Shader *add = usa(ADD_SLOT);
@@ -207,7 +192,6 @@ static void soma_final(RenderTexture2D scene, RenderTexture2D dst, float intensi
     EndTextureMode();
 }
 
-/* Índice do maior nível com peso acima de 0,01 (C-H2-07); -1 = nenhum. */
 static int maior_nivel(const VfxGlow *g)
 {
     int m = -1;
@@ -216,7 +200,6 @@ static int maior_nivel(const VfxGlow *g)
     return m;
 }
 
-/* Glow pedido (g não NULL, intensity > 0, com nível) e alvo incompleto: o aviso fica em glow_degraded (vfx_glow_warning). */
 int vfx_glow_apply(const VfxGlow *g, RenderTexture2D scene, RenderTexture2D dst)
 {
     int w = scene.texture.width, h = scene.texture.height;

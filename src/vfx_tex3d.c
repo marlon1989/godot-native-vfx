@@ -2,19 +2,16 @@
 #include <string.h>
 #include "vfx_tex3d.h"
 
-#define TEX3D_MAX 32 /* texturas 3D em cache até vfx_3d_free_textures (quads, uniforms de textura e rastros) */
-#define TEX3D_MAX_SIDE 512 /* lado maior das texturas 3D, em px */
+#define TEX3D_MAX 32
+#define TEX3D_MAX_SIDE 512
 #define TEX3D_PATH 128
 
-/* Modo de carga: partícula (clamp), rastro (repete, para a rolagem), use_red_as_alpha e variantes lineares. */
 enum { TEX_PLAIN, TEX_TRAIL, TEX_TRAIL_RED, TEX_LINEAR, TEX_TRAIL_LINEAR, TEX_TRAIL_RED_LINEAR };
 
-/* Cache de texturas 3D por chave: o nome, e nas variantes (rastro e linear), o nome com o modo. */
 static struct { char name[VFX_NAME_LEN + 2]; Texture2D tex; } tex3d[TEX3D_MAX];
 static int tex3d_count;
 static Texture2D white;
 
-/* Lado maior em no máximo TEX3D_MAX_SIDE, com a proporção mantida. */
 static void fit_side(int w, int h, int *ow, int *oh)
 {
     int big = w > h ? w : h;
@@ -27,13 +24,11 @@ static void fit_side(int w, int h, int *ow, int *oh)
     if (*oh < 1) *oh = 1;
 }
 
-/* use_red_as_alpha em sRGB: RGB branco e alfa = vermelho. */
 static void red_as_alpha(Image *img)
 {
     Color *px = img->data;
     for (int i = 0; i < img->width * img->height; i++) px[i] = (Color){255, 255, 255, px[i].r};
 }
-/* Carrega sprites/<name> reduzido. Arquivo ausente = id 0. Rastro: repete (a rolagem sai de 0..1). */
 static Texture2D load_3d(const char *name, int mode)
 {
     char file[TEX3D_PATH];
@@ -48,23 +43,21 @@ static Texture2D load_3d(const char *name, int mode)
     if (w != img.width || h != img.height) ImageResize(&img, w, h);
     if (red || linear) ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
     if (red && !linear) red_as_alpha(&img);
-    /* Em linear com red, usar o PNG como fonte do vermelho para o shader (R-H3-02). */
     Texture2D tex = linear ? vfx_texture_linear(&img, red ? "" : file) : LoadTextureFromImage(img);
     if (linear && !trail) {
-        SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR); /* a cadeia de mipmaps já foi enviada */
+        SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR);
     } else if (mode == TEX_PLAIN) {
-        GenTextureMipmaps(&tex); /* partícula: o Godot gera mipmaps (Beam01.png.import) e filtra em trilinear */
+        GenTextureMipmaps(&tex);
         SetTextureFilter(tex, TEXTURE_FILTER_TRILINEAR);
     } else {
         tex.mipmaps = 1;
-        SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR); /* rastro: sem mipmap, repete (a rolagem sai de 0..1) */
+        SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
         SetTextureWrap(tex, TEXTURE_WRAP_REPEAT);
     }
     UnloadImage(img);
     return tex;
 }
 
-/* Textura do cache pela chave; ausente, carrega sprites/<name> no modo dado. */
 static Texture2D cached(const char *key, const char *name, int mode)
 {
     for (int i = 0; i < tex3d_count; i++)
@@ -77,7 +70,6 @@ static Texture2D cached(const char *key, const char *name, int mode)
 
 Texture2D vfx_3d_texture(const char *name) { return cached(name, name, TEX_PLAIN); }
 
-/* Variante do rastro ou linear: o cache a guarda sob "nome#modo", à parte da textura de uniform (nome puro). */
 static Texture2D variant(const char *name, int mode)
 {
     char key[VFX_NAME_LEN + 2];

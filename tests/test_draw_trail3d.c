@@ -1,6 +1,3 @@
-/* Fase 6E: desenho do rastro 3D na GPU. Cria texturas em sprites/ e as apaga no fim.
- * Os pixels são projetados com GetWorldToScreenEx. Emissor com velocity (6,0,0) na raiz:
- * 0,1 por quadro em x; trail de 0,5 s = 30 segmentos. No quadro 20 a fita vai de x = 0 a x = 2. */
 #include <stdio.h>
 #include <string.h>
 #include "harness.h"
@@ -68,7 +65,6 @@ static void apagar_texturas(void)
     remove(PNG_R11);
 }
 
-/* Câmera padrão do efeito, escrita à mão: position (0,2,6), target (0,-0.5,0), fov 50. */
 static Camera3D camera_padrao(void) { return (Camera3D){{0, 2, 6}, {0, -0.5f, 0}, {0, 1, 0}, 50, CAMERA_PERSPECTIVE}; }
 
 static Vector2 projetar(Camera3D cam, Vector3 p) { return GetWorldToScreenEx(p, cam, WIDTH, HEIGHT); }
@@ -88,7 +84,6 @@ static Image render_quadro(Color fundo)
     return img;
 }
 
-/* A imagem de uma render texture vem de cabeça para baixo. */
 static Color cor_quadro(Image img, int x, int y) { return GetImageColor(img, x, HEIGHT - 1 - y); }
 
 static Color quadro_sobre(Color fundo, int x, int y)
@@ -101,8 +96,6 @@ static Color quadro_sobre(Color fundo, int x, int y)
 
 static Color quadro_em(int x, int y) { return quadro_sobre(BLACK, x, y); }
 
-/* Efeito de duração 60 com velocity (6,0,0) na raiz, campos extras da raiz (com vírgula final, ou vazio) e
- * camadas (campos da primeira à última, sem as chaves externas). Erro de carga devolve 0. */
 static int load_cena(const char *extra, const char *camadas)
 {
     char json[1000];
@@ -111,14 +104,12 @@ static int load_cena(const char *extra, const char *camadas)
     return vfx_load_json(json) == 0;
 }
 
-/* Cor que a câmera padrão do efeito dá ao ponto p do mundo, no quadro atual. */
 static Color pixel_de(Vector3 p)
 {
     Vector2 px = projetar(camera_padrao(), p);
     return quadro_em((int)px.x, (int)px.y);
 }
 
-/* Fita entre o primeiro e o último segmento: cobre (1, 0, 0) no quadro 20 e não cobre (2.5, 0, 0), além da cabeça. */
 static int test_cobre(void)
 {
     int ok = ck(load_cena(SEM_CAMERA, TRAIL), "carregar trail sem textura");
@@ -127,7 +118,6 @@ static int test_cobre(void)
     return ok & ck(pixel_de((Vector3){2.5f, 0, 0}).r == 0, "fita não cobre (2.5,0,0), além da cabeça");
 }
 
-/* use_red_as_alpha com uma textura vermelha sólida: a cor da fita é branca (rgb = 1, alfa = vermelho). */
 static int test_vermelho_vira_alfa(void)
 {
     int ok = ck(load_cena(SEM_CAMERA, TRAIL ",\"texture\":\"teste7e_vermelho.png\",\"use_red_as_alpha\":true"),
@@ -138,7 +128,6 @@ static int test_vermelho_vira_alfa(void)
     return ok & ck(c.r == 255 && c.g == 255 && c.b == 255, "use_red_as_alpha: cor branca");
 }
 
-/* Rampa de cor: a cabeça (u = 0, branca) fica clara e a cauda (u = 1, preta), escura. */
 static int test_rampa(void)
 {
     int ok = ck(load_cena(SEM_CAMERA, TRAIL ",\"color_ramp\":[[0,\"#ffffff\"],[1,\"#000000\"]]"),
@@ -148,8 +137,6 @@ static int test_rampa(void)
     return ok & ck(pixel_de((Vector3){0.3f, 0, 0}).r < 120, "rampa: cauda escura");
 }
 
-/* Billboard com a câmera olhando ao longo do semi-eixo y (quase de cima, para o up não ficar paralelo ao olhar). Sem
- * billboard, a fita fica no plano xy, de perfil para a câmera, e some. Com billboard, a largura gira para z e aparece. */
 static int test_billboard(void)
 {
     const char *camera = "\"camera\":{\"position\":[0,10,0.001],\"target\":[0,0,0],\"fov\":50},";
@@ -163,9 +150,6 @@ static int test_billboard(void)
     return ok & ck(quadro_em((int)px.x, (int)px.y).r == 255, "billboard: a fita aparece de cima");
 }
 
-/* Rolagem: a textura de listras (branca em cima, preta embaixo) e o ponto (1, 0.4, 0), que tem v = 0,3 na fita. Com
- * scroll.y = 1 por segundo, em t = 0,2 s v' = 0,1 (ainda clara) e em t = 0,5 s v' = -0,2, que repete para 0,8 (escura).
- * Sem rolagem, o ponto segue claro. */
 static int test_rolagem(void)
 {
     Vector3 p = {1, 0.4f, 0};
@@ -184,15 +168,12 @@ static int test_rolagem(void)
     return ok & ck(sem > 150, "sem scroll: em t = 0,5 s o ponto segue na faixa clara");
 }
 
-/* Cor do pixel p sobre o fundo dado, no quadro atual. */
 static Color pixel_sobre(Color fundo, Vector3 p)
 {
     Vector2 px = projetar(camera_padrao(), p);
     return quadro_sobre(fundo, (int)px.x, (int)px.y);
 }
 
-/* Alfa vem do vermelho, em meia tinta também: R = 0 some (fica o fundo azul) e R = 128 dá meia opacidade sobre o azul,
- * com rgb ≈ (128, 128, 255). Com alfa constante, a fita apareceria branca nos dois casos. */
 static int test_alfa_do_vermelho(void)
 {
     Color azul = {0, 0, 255, 255}, c;
@@ -209,10 +190,6 @@ static int test_alfa_do_vermelho(void)
                    "R = 128: meia opacidade sobre o azul (≈ 128, 128, 255)");
 }
 
-/* Sinal de scroll.x. Gradiente: preto em u = 0,25 e branco em u = 0,75, com interpolação linear entre eles, então o
- * valor é 510 · (s − 0,25). Com N = 15, o ponto (1,4, 0, 0) no quadro 20 é o segmento de idade 6: u = 6/14 = 0,4286.
- * Em t = 20/60 s, a amostra é s = u − scroll.x · t: sem rolagem, 0,4286 (valor 91); com +0,3, 0,3286 (valor 40);
- * com −0,3, 0,5286 (valor 142). Rolagem positiva leva a amostra a u menor. */
 static int test_sinal_do_scroll_x(void)
 {
     Vector3 p = {1.4f, 0, 0};
@@ -233,8 +210,6 @@ static int test_sinal_do_scroll_x(void)
     return ok & ck(menos >= 132 && menos <= 152, "scroll.x = −0,3: a amostra vai a u maior, valor ≈ 142");
 }
 
-/* Blend mix: fundo cinza (100) e fita branca com alfa 128 (rampa #ffffff80). O mix dá 255 · 0,502 + 100 · 0,498 ≈ 178;
- * o aditivo daria 128 + 100 = 228. */
 static int test_mistura_alfa(void)
 {
     Color cinza = {100, 100, 100, 255};
@@ -246,7 +221,6 @@ static int test_mistura_alfa(void)
     return ok & ck(c.r >= 175 && c.r <= 181 && c.g >= 175 && c.g <= 181, "blend mix: ≈ 178 sobre o cinza (aditivo daria 228)");
 }
 
-/* Em linear, rampa e textura entram em sRGB e precisam chegar ao compose já linearizadas. */
 static int test_linear(void)
 {
     Color c;
@@ -291,7 +265,6 @@ static int test_hdr_srgb(void)
 
 static int test_hdr_ramp(void)
 {
-    /* O branco na cauda fixa a escala em 1; no ponto medido os bytes intermediários distinguem RGB linear de sRGB. */
     const char *verde = TRAIL ",\"color_ramp\":[[0,[0.25,0.5,0.25,1]],[0.6,[0.25,0.5,0.25,1]],[1,[1,1,1,1]]]";
     const char *forte = TRAIL ",\"color_ramp\":[[0,[6,0,0,1]],[1,[6,0,0,1]]]";
     const char *glow = LINEAR "\"glow\":{\"enabled\":true,\"threshold\":2,\"levels\":[0,1,0,0,0,0,0]},";
@@ -309,7 +282,6 @@ static int test_hdr_ramp(void)
     return ok & ck(halo.r > 0 && halo.g == 0 && halo.b == 0, "emissão 6 produz halo além da fita com limiar 2");
 }
 
-/* Os sete shaders internos coexistem mesmo com todos os slots do usuario ocupados. */
 static int test_internal_slots(void)
 {
     const char *particle = "\"type\":\"particles3d\",\"life\":60,\"amount\":1,\"one_shot\":true,\"gravity\":[0,0,0]";
@@ -338,7 +310,6 @@ static int test_internal_slots(void)
     return ok & ck(vfx_last_error()[0] == '\0', "trail linear sem erro de shader");
 }
 
-/* Valores sRGB esperados apos compose: sem quantizacao linear em byte, inclusive com textura, alfa e recarga srgb. */
 static int test_linear_dark(void)
 {
     static const struct { const char *space, *ramp, *texture; Color want; } cases[] = {
@@ -364,7 +335,6 @@ static int test_linear_dark(void)
     return ok;
 }
 
-/* Em linear, use_red_as_alpha converte T.r via s2l (como tex : source_color no Godot): R = 128 vira alfa ≈ 0,216 (≈ 128). */
 static int test_linear_red_as_alpha(void)
 {
     Color c;
@@ -376,7 +346,6 @@ static int test_linear_red_as_alpha(void)
                    "linear use_red_as_alpha: R = 128 vira alfa s2l ≈ 0,216 (≈ 128 sobre preto após compose)");
 }
 
-/* As duas fitas consecutivas ocupam faixas distintas do mesmo quadro. */
 static int testar_duas_camadas(const char *extra, const char *camadas, Color cima, Color baixo)
 {
     if (!ck(load_cena(extra, camadas), "carregar duas camadas trail3d")) return 0;
@@ -405,7 +374,6 @@ static int test_srgb_red_layers(void)
                               (Color){128, 128, 128, 255}, (Color){128, 0, 0, 255});
 }
 
-/* Escreve um .mips 1x1 verde opaco para testar que use_red_as_alpha não usa .mips sem transformar. */
 static void escrever_mips_verde(const char *path)
 {
     Image g = GenImageColor(1, 1, (Color){0, 255, 0, 255});
@@ -422,7 +390,6 @@ static void escrever_mips_verde(const char *path)
     UnloadImage(g);
 }
 
-/* Só a camada com use_red_as_alpha ignora o .mips verde, mesmo com ambas usando o mesmo PNG. */
 static int test_linear_red_ignora_mips(void)
 {
     criar_vermelho(PNG_MIPS_RED, 128);
@@ -431,8 +398,6 @@ static int test_linear_red_ignora_mips(void)
                               (Color){128, 128, 128, 255}, (Color){0, 255, 0, 255});
 }
 
-/* Largura do billboard: com a base identidade, a meia largura é |h| = 1, então z = 0,8 está dentro da fita e z = 1,4
- * fora. Câmera quase de cima, como no teste do billboard. */
 static int test_largura_do_billboard(void)
 {
     const char *camera = "\"camera\":{\"position\":[0,10,0.001],\"target\":[0,0,0],\"fov\":50},";

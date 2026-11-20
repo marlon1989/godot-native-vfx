@@ -1,6 +1,3 @@
-/* Seed fixa por camada particles3d ("seed"), como use_fixed_seed + seed do GPUParticles3D do Godot: o sorteio da camada
- * vem só dessa seed, não da seed do efeito nem do índice. Duas camadas com a mesma seed e os mesmos parâmetros nascem nos
- * mesmos pontos (é o que tools/godot_ref/RunProjectile.gd faz com todos os filhos do prefab). Sem GPU. */
 #include <stdio.h>
 #include <string.h>
 #include "vfx.h"
@@ -18,7 +15,6 @@ static void check(int cond, const char *what)
 #define CAMADA(EXTRA) "{\"type\":\"particles3d\",\"amount\":20,\"life\":40,\"explosiveness\":1,\"spread\":90," \
                       "\"speed\":{\"min\":1,\"max\":3},\"emission\":{\"shape\":\"sphere\",\"radius\":2}" EXTRA "}"
 
-/* Carrega um efeito de seed `seed` com as camadas dadas e vai ao quadro 5; 0 = erro de carga. */
 static int load(int seed, const char *camadas)
 {
     char json[1200];
@@ -33,7 +29,6 @@ static int same_pool(const VfxSim3d *a, const VfxSim3d *b)
     return a->count == b->count && a->count > 0 && memcmp(a->p, b->p, (size_t)a->count * sizeof a->p[0]) == 0;
 }
 
-/* Sem "seed", cada camada sorteia pela seed do efeito e pelo índice: as duas diferem. Com a mesma "seed", coincidem. */
 static void test_mesma_seed_coincide(void)
 {
     check(load(1, CAMADA("") "," CAMADA("")), "carregar duas camadas sem seed");
@@ -44,7 +39,6 @@ static void test_mesma_seed_coincide(void)
     check(!same_pool(vfx_layer_sim3d(0), vfx_layer_sim3d(1)), "seeds diferentes: as camadas diferem");
 }
 
-/* A seed da camada não depende da seed do efeito nem do índice da camada. */
 static void test_independe_do_efeito_e_do_indice(void)
 {
     static VfxSim3d a;

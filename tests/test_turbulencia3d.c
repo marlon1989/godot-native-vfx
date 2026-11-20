@@ -1,9 +1,3 @@
-/* Paridade do Projectile com o ParticleProcessMaterial do Godot (scene/resources/particle_process_material.cpp), sem GPU.
- * Valores esperados calculados à mão pelas fórmulas do fonte do Godot, não pela simulação:
- * - esfera de emissão: pos = mix(0, ponto da superfície, p), p uniforme; o raio é R · p, de média R / 2;
- * - turbulência: a cada passo v = mix(v, n · |v| · (1 + (1 − i) · 0,2), i), com n a direção unitária do ruído e i a
- *   influência; a mistura fica na velocidade. Qualquer que seja n, |v' − (1 − i) · v| = i · |v| · (1 + (1 − i) · 0,2);
- * - frequência do ruído: pow(scale, 0,25) · 4 / pow(10, 0,25) − 4, que é 0 em scale = 10 (mesma direção em todo ponto). */
 #include <math.h>
 #include <stdio.h>
 #include "vfx.h"
@@ -41,8 +35,6 @@ static float dist3(const float *a, const float *b)
     return sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 }
 
-/* 1000 partículas paradas em esfera de raio 2: a média do raio é R / 2 = 1 (desvio de R · p: 0,577; erro-padrão 0,018).
- * Com raiz cúbica (volume uniforme) a média seria 3R / 4 = 1,5. */
 static void test_raio_da_esfera(void)
 {
     float soma = 0;
@@ -58,8 +50,6 @@ static void test_raio_da_esfera(void)
 #define TURB(SCALE) "\"turbulence\":{\"strength\":1,\"scale\":" SCALE ",\"influence\":{\"min\":0.1,\"max\":0.1}}"
 #define RETA "\"life\":40,\"explosiveness\":1,\"gravity\":[0,0,0],\"speed\":{\"min\":6,\"max\":6},\"spread\":0,"
 
-/* Uma partícula a 6 m/s em x, influência 0,1. Depois de um passo, v1 − 0,9 · v0 tem módulo 0,1 · 6 · 1,18 = 0,708 e a
- * posição é v1 · dt (a turbulência entra na velocidade). No passo seguinte a mistura parte de v1 (acumula). */
 static void test_mistura_na_velocidade(void)
 {
     float v0[3] = {5.4f, 0, 0}, v1[3], base[3], pos[3];
@@ -75,8 +65,6 @@ static void test_mistura_na_velocidade(void)
           "turbulência: o segundo passo mistura a partir de v1");
 }
 
-/* scale 10 zera a frequência do ruído: duas partículas em pontos diferentes da esfera, com a mesma velocidade inicial,
- * recebem a mesma direção e seguem com a mesma velocidade. */
 static void test_frequencia_zero_em_scale_10(void)
 {
     if (!load("{\"type\":\"particles3d\",\"amount\":2," RETA "\"emission\":{\"shape\":\"sphere\",\"radius\":2}," TURB("10") "}"))

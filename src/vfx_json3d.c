@@ -1,6 +1,3 @@
-/* Fase 6C/6D/6E: camadas particles3d (todos os campos da simulação, o material e a malha), trail3d (comprimento,
- * textura, rolagem, rampa, curva e bandeiras), o movimento (motion) e a câmera e o chão da raiz. O material com shader
- * fica em vfx_json_mat.c. */
 #include <math.h>
 #include <string.h>
 #include "vfx_json_int.h"
@@ -21,20 +18,17 @@ int read_nums(const cJSON *arr, int n, float *out)
     return 0;
 }
 
-/* Campo de um objeto dentro da camada: "campo layers[i].sub.key ausente ou inválido". */
 int bad_nested(const Where *w, const char *sub, const char *key)
 {
     return fail(w->c, w->line, "campo \"layers[%d].%s.%s\" ausente ou inválido", w->layer, sub, key);
 }
 
-/* Erro do campo `key` de k: com o nome do grupo quando há um ("emission.radius"). */
 int erro_campo(const Campo *k, const char *key)
 {
     if (!k->grupo) return bad_field(k->w, key);
     return bad_nested(k->w, k->grupo, key);
 }
 
-/* Número opcional em `key` dentro de r; ausente mantém *v (o padrão já escrito). */
 int num_in(const Campo *k, const char *key, Faixa r, float *v)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
@@ -44,7 +38,6 @@ int num_in(const Campo *k, const char *key, Faixa r, float *v)
     return 0;
 }
 
-/* Inteiro opcional em [lo, hi]; ausente mantém *v. */
 int int_in(const Campo *k, const char *key, Faixa r, int *v)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
@@ -56,7 +49,6 @@ int int_in(const Campo *k, const char *key, Faixa r, int *v)
     return 0;
 }
 
-/* Lista de n números opcional (|v| <= VFX_LIMIT); ausente mantém out. */
 int vec_in(const Campo *k, const char *key, int n, float *out)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
@@ -64,7 +56,6 @@ int vec_in(const Campo *k, const char *key, int n, float *out)
     return read_nums(it, n, out) ? erro_campo(k, key) : 0;
 }
 
-/* Booleano opcional; ausente mantém *v. */
 int bool_in(const Campo *k, const char *key, int *v)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
@@ -74,7 +65,6 @@ int bool_in(const Campo *k, const char *key, int *v)
     return 0;
 }
 
-/* Texto opcional entre as opções de `nomes` (lista terminada em NULL); o índice da opção vai para *v. */
 static int enum_in(const Campo *k, const char *key, const char *const *nomes, int *v)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
@@ -88,7 +78,6 @@ static int enum_in(const Campo *k, const char *key, const char *const *nomes, in
     return erro_campo(k, key);
 }
 
-/* Sub-objeto opcional `key`: ausente ou null dá NULL e não é erro; outro tipo é erro. */
 static int obj_in(const Campo *k, const char *key, const cJSON **out)
 {
     const cJSON *o = cJSON_GetObjectItemCaseSensitive(k->o, key);
@@ -99,7 +88,6 @@ static int obj_in(const Campo *k, const char *key, const cJSON **out)
     return 0;
 }
 
-/* "transform": 12 números (base por linhas, depois a origem); ausente = identidade. */
 int parse_transform(const Where *w, float *m)
 {
     const cJSON *t = cJSON_GetObjectItemCaseSensitive(w->obj, "transform");
@@ -110,7 +98,6 @@ int parse_transform(const Where *w, float *m)
     return read_nums(t, 12, m) ? bad_field(w, "transform") : 0;
 }
 
-/* "life" do rastro (trail3d) em frames (inteiro de 1 a 1e6); ausente = 0, que quer dizer a duração do efeito. */
 int parse_life(const Where *w, int *life)
 {
     double d = 0;
@@ -122,7 +109,6 @@ int parse_life(const Where *w, int *life)
     return 0;
 }
 
-/* "life" da partícula: obrigatório, inteiro de 1 a 1e6 frames. */
 static int parse_life3d(const Where *w, VfxParticles3d *p)
 {
     double d = 0;
@@ -132,7 +118,6 @@ static int parse_life3d(const Where *w, VfxParticles3d *p)
     return 0;
 }
 
-/* "material": texture (caminho em sprites/, opcional; null = sem) e blend ("add" = aditivo, o resto = alfa). */
 static int parse_material(const Where *w, VfxParticles3d *p)
 {
     const cJSON *m = cJSON_GetObjectItemCaseSensitive(w->obj, "material");
@@ -153,7 +138,6 @@ static int parse_material(const Where *w, VfxParticles3d *p)
     return 0;
 }
 
-/* "material": billboard (none, enabled, fixed_y, particles) e priority (inteiro de -128 a 127). */
 static int parse_material3d(const Where *w, VfxParticles3d *p)
 {
     static const char *const BILLBOARDS[] = {"none", "enabled", "fixed_y", "particles", NULL};
@@ -168,8 +152,6 @@ static int parse_material3d(const Where *w, VfxParticles3d *p)
     return int_in(&km, "priority", (Faixa){-128, 127, 1}, &p->priority);
 }
 
-/* "draw": a malha "quad" com size [w, h] (padrão [1,1]) ou um .obj em sprites/ (parse_mesh, que ignora o size);
- * draw null ou ausente = quad [1,1]. */
 static int parse_draw(const Where *w, VfxParticles3d *p)
 {
     const cJSON *d = cJSON_GetObjectItemCaseSensitive(w->obj, "draw");
@@ -184,7 +166,6 @@ static int parse_draw(const Where *w, VfxParticles3d *p)
     return read_nums(sz, 2, p->size) ? bad_nested(w, "draw", "size") : 0;
 }
 
-/* Padrões do Godot 4.4 para os campos que faltam (o importador já escreve todos). Zera o resto. */
 static void defaults3d(VfxParticles3d *p)
 {
     memset(p, 0, sizeof *p);
@@ -202,7 +183,6 @@ static void defaults3d(VfxParticles3d *p)
     p->size[0] = p->size[1] = 1;
 }
 
-/* Emissão, o que é o padrão: amount, life_random, explosiveness, randomness e os três bools. */
 static int parse_emitter(const Where *w, VfxParticles3d *p)
 {
     const Campo k = {w, w->obj, NULL};
@@ -220,8 +200,6 @@ static int parse_emitter(const Where *w, VfxParticles3d *p)
     return r;
 }
 
-/* "seed": seed fixa da camada, inteiro de 0 a 2^32 − 1 (use_fixed_seed + seed do GPUParticles3D); ausente = a camada
- * sorteia pela seed do efeito e pelo próprio índice. */
 static int parse_seed3d(const Where *w, VfxParticles3d *p)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(w->obj, "seed");
@@ -235,7 +213,6 @@ static int parse_seed3d(const Where *w, VfxParticles3d *p)
     return 0;
 }
 
-/* "emission": shape (point, sphere, sphere_surface ou box), radius (>= 0), extents (>= 0 cada eixo) e scale. */
 static int parse_emission(const Where *w, VfxParticles3d *p)
 {
     static const char *const FORMAS[] = {"point", "sphere", "sphere_surface", "box", NULL};
@@ -255,7 +232,6 @@ static int parse_emission(const Where *w, VfxParticles3d *p)
     return 0;
 }
 
-/* "direction" (não nula), "spread" em [0, 180], "gravity" e as faixas de speed, radial_accel, damping e angle. */
 static int parse_motion3d(const Where *w, VfxParticles3d *p)
 {
     const Campo k = {w, w->obj, NULL};
@@ -268,8 +244,6 @@ static int parse_motion3d(const Where *w, VfxParticles3d *p)
            parse_param(w, "damping", 0, &p->damping) || parse_param(w, "angle", -VFX_LIMIT, &p->angle);
 }
 
-/* "scale": {min,max,curve} ou {min,max,curve_xyz:[cx,cy,cz]}: cx na largura, cy na altura e cz na profundidade (só a
- * malha usa; o billboard de quad não). */
 static int parse_scale3d(const Where *w, VfxParticles3d *p)
 {
     const cJSON *o, *xyz;
@@ -283,7 +257,6 @@ static int parse_scale3d(const Where *w, VfxParticles3d *p)
            parse_curve(w, "scale.curve_xyz", cJSON_GetArrayItem(xyz, 2), &p->scale_z);
 }
 
-/* "color" [r,g,b,a] HDR; "color_ramp" (gradiente [[t,"#hex"]]) e "alpha_curve" (curva), se houver. */
 static int parse_color3d(const Where *w, VfxParticles3d *p)
 {
     const cJSON *ramp = cJSON_GetObjectItemCaseSensitive(w->obj, "color_ramp");
@@ -295,8 +268,6 @@ static int parse_color3d(const Where *w, VfxParticles3d *p)
     return 0;
 }
 
-/* "turbulence": null ou ausente = desligada; senão strength, scale, speed [3], speed_random em [0, 1] e
- * influence {min, max} (ambos >= 0). */
 static int parse_turbulence(const Where *w, VfxParticles3d *p)
 {
     const Campo kl = {w, w->obj, NULL};
@@ -318,7 +289,6 @@ static int parse_turbulence(const Where *w, VfxParticles3d *p)
     return num_in(&ki, "min", POSITIVO, &tb->influence_min) || num_in(&ki, "max", POSITIVO, &tb->influence_max);
 }
 
-/* "collision": null ou ausente = sem colisão; senão bounce e friction em [0, 1]. */
 static int parse_collision(const Where *w, VfxParticles3d *p)
 {
     const Campo kl = {w, w->obj, NULL};
@@ -330,7 +300,6 @@ static int parse_collision(const Where *w, VfxParticles3d *p)
     return num_in(&kc, "bounce", R01, &p->collision.bounce) || num_in(&kc, "friction", R01, &p->collision.friction);
 }
 
-/* "amount" com o padrão do Godot e os campos da simulação, na ordem do PLANO_VFX.md. */
 static int parse_particles3d(const Where *w, VfxParticles3d *p)
 {
     defaults3d(p);
@@ -341,7 +310,6 @@ static int parse_particles3d(const Where *w, VfxParticles3d *p)
     return parse_draw(w, p);
 }
 
-/* "motion" da raiz (Fase 6E): velocity [x,y,z], em unidades por segundo; null ou ausente = parado. */
 int parse_motion_root(const Where *w, VfxEffect *e)
 {
     const cJSON *m = cJSON_GetObjectItemCaseSensitive(w->obj, "motion"), *v;
@@ -363,7 +331,6 @@ int parse_3d_layer(const Where *w, const char *type, VfxLayer *l)
     return parse_particles3d(w, &l->as.particles3d);
 }
 
-/* "camera" da raiz: position e target (3 números cada) e fov em (0, 180) graus; cada campo ausente vale o padrão. */
 int parse_camera(const Where *w, VfxCamera *c)
 {
     const cJSON *o = cJSON_GetObjectItemCaseSensitive(w->obj, "camera");
@@ -382,7 +349,6 @@ int parse_camera(const Where *w, VfxCamera *c)
     return 0;
 }
 
-/* "floor" da raiz (Fase 6C): y do chão, número com |v| <= VFX_LIMIT; null ou ausente = sem chão. */
 int parse_floor(const Where *w, VfxEffect *e)
 {
     const cJSON *f = cJSON_GetObjectItemCaseSensitive(w->obj, "floor");

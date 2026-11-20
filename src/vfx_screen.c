@@ -1,4 +1,3 @@
-/* Camada screen: shake do palco inteiro (deslocamento sem estado) e cadeia de shaders de pós-processamento. */
 #include <math.h>
 #include <string.h>
 #include "vfx_glow.h"
@@ -6,12 +5,12 @@
 #include "vfx_particles.h"
 #include "vfx_screen.h"
 #include "vfx_shader.h"
-#include "rlgl.h" /* depois de raylib.h (via vfx.h) */
+#include "rlgl.h"
 
-static RenderTexture2D pp[2]; /* alvos alternados da cadeia, do tamanho da cena */
+static RenderTexture2D pp[2];
 static int pp_w, pp_h, pp_linear;
-static int pp_degraded; /* a cadeia linear pedida caiu para 8 bits (vfx_screen_warning) */
-static int force_incomplete; /* só testes: finge alvo float incompleto */
+static int pp_degraded;
+static int force_incomplete;
 
 float vfx_screen_amplitude(const VfxScreen *s, int elapsed)
 {
@@ -19,14 +18,12 @@ float vfx_screen_amplitude(const VfxScreen *s, int elapsed)
     return s->amplitude * powf(1.0f - s->decay, (float)elapsed);
 }
 
-/* Estado do xorshift no quadro: seed do efeito, camada e quadro (nunca 0). */
 static unsigned int shake_state(unsigned int effect_seed, int layer, int elapsed)
 {
     unsigned int st = vfx_layer_seed(effect_seed, layer) ^ ((unsigned int)elapsed * 0x85EBCA6Bu);
     return st ? st : 1u;
 }
 
-/* Número em [-1, 1) a partir de um sorteio de 32 bits. */
 static float unit(unsigned int r)
 {
     return (float)(r >> 8) / 16777216.0f * 2.0f - 1.0f;
@@ -41,7 +38,6 @@ Vector2 vfx_screen_shake(const VfxScreen *s, unsigned int effect_seed, int layer
     return (Vector2){amp * ux, amp * uy};
 }
 
-/* shortcut: os alvos da cadeia ficam alocados até o fim do processo (sem vfx_shutdown). */
 static void load_pingpong(int w, int h, int linear)
 {
     for (int i = 0; i < 2; i++)
@@ -53,9 +49,6 @@ static int pp_complete(void)
     return !force_incomplete && rlFramebufferComplete(pp[0].id) && rlFramebufferComplete(pp[1].id);
 }
 
-/* Alvos do tamanho da cena; recriados se ela mudar de tamanho ou de formato (H1: float em linear). Sem float completo
- * (WebGL2 sem EXT_color_buffer_float), a cadeia linear cai para 8 bits: o degrau escuro some, mas nada fica sem desenho,
- * e o aviso fica em pp_degraded (vfx_last_error). */
 static void ensure_pingpong(int w, int h, int linear)
 {
     if (pp_w == w && pp_h == h && pp_linear == linear) return;
@@ -73,8 +66,6 @@ static void ensure_pingpong(int w, int h, int linear)
     pp_linear = linear;
 }
 
-/* Cópia de render texture sem mistura: a fonte substitui o destino, cor e alfa. BLEND_ALPHA multiplicaria o RGB
- * pelo alfa e elevaria o alfa ao quadrado a cada cópia. */
 static void begin_copy(void)
 {
     rlSetBlendFactors(RL_ONE, RL_ZERO, RL_FUNC_ADD);
@@ -83,7 +74,6 @@ static void begin_copy(void)
 
 static void end_copy(void) { EndBlendMode(); }
 
-/* Copia src (de cabeça para baixo) para o alvo atual, deslocada por off. A fonte tem altura negativa para voltar ao normal. */
 static void copy_rt(RenderTexture2D src, Vector2 off)
 {
     begin_copy();
@@ -91,7 +81,6 @@ static void copy_rt(RenderTexture2D src, Vector2 off)
     end_copy();
 }
 
-/* Um passo da cadeia: src pelo shader para dst (limpo antes). 1 = o shader desenhou; 0 = src segue como está. */
 static int post_pass(RenderTexture2D src, RenderTexture2D dst, const VfxShader *sh, int elapsed)
 {
     BeginTextureMode(dst);
@@ -103,8 +92,6 @@ static int post_pass(RenderTexture2D src, RenderTexture2D dst, const VfxShader *
     return drawn;
 }
 
-/* Passa src pelos shaders das camadas screen ativas, na ordem; devolve a render texture com o resultado.
- * k aponta para o proximo alvo livre de pp, para encadear com um passe anterior (ex.: glow). */
 static RenderTexture2D chain(const VfxEffect *e, int frame, RenderTexture2D src, int *k)
 {
     for (int i = 0; e && i < e->layer_count; i++) {
@@ -119,7 +106,6 @@ static RenderTexture2D chain(const VfxEffect *e, int frame, RenderTexture2D src,
     return src;
 }
 
-/* Soma dos shakes das camadas screen no quadro, arredondada para pixel inteiro. */
 static Vector2 total_shake(const VfxEffect *e, int frame)
 {
     Vector2 sum = {0, 0};
@@ -133,8 +119,6 @@ static Vector2 total_shake(const VfxEffect *e, int frame)
     return (Vector2){roundf(sum.x), roundf(sum.y)};
 }
 
-/* Encode linear -> sRGB (H1, C-H1-02): clamp em [0, 1] com guarda de NaN (NaN vira 0, +Inf vira 1), alfa intacto. Num
- * efeito srgb não roda: compose faz a cópia pura de sempre. */
 #define ENCODE_SLOT "__vfx_encode"
 static const char *ENCODE_SRC =
 "precision highp float;\n"
@@ -152,7 +136,6 @@ static const char *ENCODE_SRC =
 "  finalColor = vec4(l2s1(c.r), l2s1(c.g), l2s1(c.b), c.a);\n"
 "}\n";
 
-/* Shader do encode, compilado na primeira vez; NULL = não compilou (o erro vai para o log). */
 static const Shader *encode_shader(void)
 {
     static VfxShader slot;
@@ -169,7 +152,6 @@ static const Shader *encode_shader(void)
     return vfx_shader_use(&slot, 0);
 }
 
-/* Copia src para out (limpo antes), deslocado por off. Em linear, a cópia passa pelo encode para sRGB. */
 static void compose(RenderTexture2D src, RenderTexture2D out, Vector2 off, int linear)
 {
     const Shader *sh = linear ? encode_shader() : NULL;

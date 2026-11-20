@@ -1,4 +1,3 @@
-/* Texto JSON -> VfxEffect. Todo erro vira "linha N: ..." em err. */
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -26,8 +25,6 @@ int fail(Ctx *c, int line, const char *fmt, ...)
     return 1;
 }
 
-/* shortcut: a linha da camada i é a da i-ésima chave "type" do texto; erra se outro
- * objeto usar essa chave ou se uma camada não tiver "type". Melhorar ao ter o parser próprio. */
 static int layer_line(const Ctx *c, int i)
 {
     const char *p = c->text;
@@ -46,7 +43,6 @@ static const char *path(const Where *w, const char *key, char *buf)
     return buf;
 }
 
-/* Fim de uma string que começa na aspa p: o caractere após a aspa de fechamento, ou NULL se não fecha. */
 static const char *skip_str(const char *p)
 {
     for (p++; *p && *p != '"'; p++)
@@ -54,14 +50,12 @@ static const char *skip_str(const char *p)
     return *p ? p + 1 : NULL;
 }
 
-/* A string entre q (aspa de abertura) e end é a chave seg[0..n) seguida de ':'. */
 static int is_key(const char *q, const char *end, const char *seg, size_t n)
 {
     const char *a = end + strspn(end, " \t\r\n");
     return (size_t)(end - q - 2) == n && strncmp(q + 1, seg, n) == 0 && *a == ':';
 }
 
-/* Varre o texto por profundidade: só conta chave de nível 1 (dentro do '{' da raiz), nunca dentro de string. */
 int root_line(const Ctx *c, const char *key)
 {
     size_t n = strcspn(key, ".");
@@ -98,7 +92,6 @@ int get_num(const Where *w, const char *key, int required, double *v)
     return 0;
 }
 
-/* Inteiro obrigatório >= 1 (duration, frames). */
 static int get_pos_int(const Where *w, const char *key, int *v)
 {
     double d = 0;
@@ -108,7 +101,6 @@ static int get_pos_int(const Where *w, const char *key, int *v)
     return 0;
 }
 
-/* Com required = 0, dst traz o valor padrão. */
 static int get_str(const Where *w, const char *key, int required, char *dst)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(w->obj, key);
@@ -118,13 +110,11 @@ static int get_str(const Where *w, const char *key, int required, char *dst)
     return 0;
 }
 
-/* Nome de sprite sem barras nem "..": fica dentro de sprites/. */
 static int nome_seguro(const char *s)
 {
     return !strpbrk(s, "/\\") && !strstr(s, "..");
 }
 
-/* "#rrggbb" ou "#rrggbbaa"; 0 = ok. */
 int hex_color(const char *s, VfxColor *out)
 {
     unsigned v[4] = {0, 0, 0, 255};
@@ -168,7 +158,6 @@ static int parse_flash(const Where *w, VfxFlash *f)
     return 0;
 }
 
-/* Número ou lista de 1 a 4 números, em v[0..count-1]. */
 static int parse_uniform_value(const cJSON *it, VfxUniform *u)
 {
     int n = cJSON_IsArray(it) ? cJSON_GetArraySize(it) : 1;
@@ -182,7 +171,6 @@ static int parse_uniform_value(const cJSON *it, VfxUniform *u)
     return 0;
 }
 
-/* "uniforms": {nome: número | [números]}, no máximo VFX_MAX_UNIFORMS; ausente = nenhum. */
 static int parse_uniforms(const Where *w, VfxShader *s)
 {
     char key[VFX_NAME_LEN + 16];
@@ -206,10 +194,8 @@ static int parse_shader(const Where *w, VfxShader *s)
     return parse_uniforms(w, s);
 }
 
-/* Limites de um inteiro opcional, inclusive. */
 typedef struct { double lo, hi; } Intervalo;
 
-/* Inteiro opcional em [lo, hi]; *v traz o padrão. */
 static int get_int_range(const Where *w, const char *key, Intervalo r, int *v)
 {
     double d = *v;
@@ -241,7 +227,6 @@ static int parse_particles(const Where *w, VfxParticles *p)
     return parse_gradient(w, &p->color) || parse_position_2d(w, &p->x, &p->y) || parse_blend_2d(w, &p->blend);
 }
 
-/* Eixo opcional de "velocity" (padrão 0): número com |valor| <= VFX_LIMIT. */
 static int get_axis(const Where *w, const cJSON *obj, const char *key, float *dst)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(obj, key);
@@ -252,7 +237,6 @@ static int get_axis(const Where *w, const cJSON *obj, const char *key, float *ds
     return 0;
 }
 
-/* "velocity": {"x": n, "y": n} em px/s; ausente = (0, 0). */
 static int parse_velocity(const Where *w, VfxTrail *t)
 {
     const cJSON *v = cJSON_GetObjectItemCaseSensitive(w->obj, "velocity");
@@ -261,7 +245,6 @@ static int parse_velocity(const Where *w, VfxTrail *t)
     return get_axis(w, v, "x", &t->vx) || get_axis(w, v, "y", &t->vy);
 }
 
-/* Obrigatórios do rastro: width em (0, 1000] e duration inteiro em [1, 600]. */
 static int parse_trail_size(const Where *w, VfxTrail *t)
 {
     double width = 0, duration = 0;
@@ -273,7 +256,6 @@ static int parse_trail_size(const Where *w, VfxTrail *t)
     return 0;
 }
 
-/* Opcionais do rastro: velocity e gravity (padrão 0), texture (sprite) e gradient (padrão branco). */
 static int parse_trail_look(const Where *w, VfxTrail *t)
 {
     double gravity = 0;
@@ -292,7 +274,6 @@ static int parse_trail(const Where *w, VfxTrail *t)
     return parse_trail_size(w, t) || parse_trail_look(w, t) || parse_position_2d(w, &t->x, &t->y);
 }
 
-/* "screen": amplitude obrigatória em [0, 1000] px; decay em [0, 1] (padrão 0,3); shader opcional, e uniforms só com ele. */
 static int parse_screen(const Where *w, VfxScreen *s)
 {
     double amp = 0, decay = 0.3;
@@ -306,7 +287,6 @@ static int parse_screen(const Where *w, VfxScreen *s)
     return parse_shader(w, &s->post);
 }
 
-/* Campos próprios de cada tipo de camada; tipo desconhecido é erro. */
 static int parse_by_type(const Where *w, const char *type, VfxLayer *l)
 {
     if (strcmp(type, "flipbook") == 0) {
@@ -353,7 +333,7 @@ static int parse_layer(Ctx *c, const cJSON *o, int idx, VfxLayer *l)
 
 static int parse_root(Ctx *c, const cJSON *root, VfxEffect *e)
 {
-    Where w = {c, root, 0, -1}; /* raiz: a linha vem de root_line(), não de w.line */
+    Where w = {c, root, 0, -1};
     double seed = 0;
     const cJSON *layers = cJSON_GetObjectItemCaseSensitive(root, "layers");
     if (get_str(&w, "id", 1, e->id) || get_pos_int(&w, "duration", &e->duration)) return 1;

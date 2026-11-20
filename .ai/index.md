@@ -17,11 +17,15 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`_rules/tokensave-usage.md`](.ai/_rules/tokensave-usage.md) — **L0:** TokenSave só leitura no `@manager`/`@scout`; proibido `memory`, workers headless e `health`/`dead_code` via MCP `graph_root`. (`enforced_by: none`)
 
 ## Decisões (`decisions/`)
+- [`decisions/0006-editor-web-importador-godot-servidor-shaders.md`](.ai/decisions/0006-editor-web-importador-godot-servidor-shaders.md) [evidence_count: 1] — **L0:** Editor: geração/documento e fila descartam respostas superadas; importador Godot falha alto; serve.py rejeita %2e e DOS; .fs sem #version.
+- [`decisions/0005-pipeline-3d-e-parser-json.md`](.ai/decisions/0005-pipeline-3d-e-parser-json.md) [evidence_count: 1] — **L0:** 3D: HDR = vértice/8 (sRGB) ou u_hdr (linear, teto 65504); samplers desde a unidade 1; emissão como o Godot; defaults do parser.
+- [`decisions/0004-runtime-c99-core.md`](.ai/decisions/0004-runtime-c99-core.md) [evidence_count: 1] — **L0:** Núcleo C99: estado = f(efeito, frame); erro por camadas; pós em RGBA16F com degradação; slots __* separados; glow do Godot 4.7.2.
 - [`decisions/0003-triunvirato-automacao-headless-e-failover.md`](.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md) [evidence_count: 14] — **L0:** Dual-Engine sem Claude: Antigravity (Gemini 4 Neon/Hydrogen + Argon cond.) + Codex CLI (GPT-6.2 Sol/Astra).
 - [`decisions/0002-rollback-de-abertura-encadeada.md`](.ai/decisions/0002-rollback-de-abertura-encadeada.md) [evidence_count: 3] — **L0:** abrir(c) que falha sobre abrir(b)/irPara em voo volta ao estado a, anterior à cadeia.
 - [`decisions/0001-stack-architecture.md`](.ai/decisions/0001-stack-architecture.md) [evidence_count: 4] — **L0:** Runtime em C + raylib compilado para WebAssembly, painéis HTML/JS e servidor local Python.
   - *Relations:* `causes: []` | `fixes: []` | `contradicts: []`
   - *Links:* `cites: [_rules/critical-constraint.md]` | `cited_by: []`
+- [`tasks/issues-desculpas.md`](.ai/tasks/issues-desculpas.md) — **L0:** 15 abertas / 2 resolvidas (`DESC-001`, `DESC-005`) de 17 débitos técnicos: improviso, severidade e critério de aceite.
 
 ## Armadilhas (`gotchas/`)
 - [`gotchas/falso-positivo-sem-mutante-morto.md`](.ai/gotchas/falso-positivo-sem-mutante-morto.md) — **L0:** Testes que passam de primeira sem mutante morto isolado são falsos positivos; exigir mutante. (`evidence_count: 9`)

@@ -1,4 +1,3 @@
-// Campos 3D fora do esquema de parâmetros escalares. As mudanças passam pela fila do painel.
 var LIMITE_CAMPO_3D = 1e6;
 var PRIORIDADE_3D = { min: -128, max: 127, step: 1 };
 var POSITIVO_3D = { min: 0, max: LIMITE_CAMPO_3D, step: "any" };
@@ -48,7 +47,6 @@ function vetor3d(camada, caminho, padrao, spec) {
     return numero3d(caminho + "." + eixos[k], spec, v, function (novo) {
       var vetor = valorDoCaminho(camada, caminho, padrao).slice();
       vetor[k] = novo;
-      // O parser testa o comprimento ao quadrado em float.
       if (caminho === "direction" && !vetor.some(function (x) { return Math.fround(Math.fround(x) ** 2) > 0; })) {
         throw new Error("campo direction." + eixos[k] + " deve deixar a direção diferente de zero");
       }
@@ -125,7 +123,6 @@ function campos3d(_i, camada, sec) {
       ...vetor3d(camada, "gravity", [0, -9.8, 0], NUMERO_3D));
     emissao3d(camada, sec);
     material3d(camada, sec);
-    // O parser de particles3d aceita HDR em color e usa paradas hex em color_ramp.
     sec.append(...vetor3d(camada, "color", [1, 1, 1, 1], NUMERO_3D),
       blocoAparencia3d(camada, "color_ramp", [[0, "#ffffff"], [1, "#ffffff"]]),
       blocoAparencia3d(camada, "alpha_curve", [[0, 1], [1, 1]]));

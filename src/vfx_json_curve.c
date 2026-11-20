@@ -1,12 +1,9 @@
-/* Parser de curvas, faixas de parâmetros e gradientes sRGB. */
 #include <math.h>
 #include <string.h>
 #include "vfx_json_int.h"
 
-/* Ponto de curva (v[0]) ou de gradiente (v[0..3] = rgba) em t. */
 typedef struct { double t; double v[4]; } Stop;
 
-/* [t, v], t em (prev_t, 1], v número (curva) ou "#rrggbb[aa]" (gradiente); 0 = ok. */
 static int parse_stop(const cJSON *it, int color, double prev_t, Stop *s)
 {
     VfxColor c;
@@ -26,7 +23,6 @@ static int parse_stop(const cJSON *it, int color, double prev_t, Stop *s)
     return 0;
 }
 
-/* Devolve o número de pontos, ou 0 se a lista for inválida. */
 static int parse_stops(const cJSON *arr, int color, Stop *out)
 {
     int n = cJSON_IsArray(arr) ? cJSON_GetArraySize(arr) : 0;
@@ -36,7 +32,6 @@ static int parse_stops(const cJSON *arr, int color, Stop *out)
     return n;
 }
 
-/* Canal k em t: valor fixo fora das pontas, linear entre os pontos. */
 static double stops_at(const Stop *s, int n, int k, double t)
 {
     if (t <= s[0].t) return s[0].v[k];
@@ -59,7 +54,6 @@ int parse_curve(const Where *w, const char *key, const cJSON *arr, VfxParam *p)
     return 0;
 }
 
-/* {"min","max","curve"} em `key`; ausente mantém o padrão de *p. lo = menor min aceito. */
 int parse_param(const Where *w, const char *key, double lo, VfxParam *p)
 {
     const cJSON *o = cJSON_GetObjectItemCaseSensitive(w->obj, key);
@@ -69,7 +63,7 @@ int parse_param(const Where *w, const char *key, double lo, VfxParam *p)
     const cJSON *mx = cJSON_GetObjectItemCaseSensitive(o, "max");
     const cJSON *cv = cJSON_GetObjectItemCaseSensitive(o, "curve");
     if (!cJSON_IsNumber(mn) || !cJSON_IsNumber(mx)) return bad_field(w, key);
-    if (cv && (strcmp(key, "life") == 0 || strcmp(key, "angle") == 0)) return bad_field(w, key); /* sem sentido ao longo da vida */
+    if (cv && (strcmp(key, "life") == 0 || strcmp(key, "angle") == 0)) return bad_field(w, key);
     if (mn->valuedouble < lo || mx->valuedouble < mn->valuedouble || mx->valuedouble > VFX_LIMIT)
         return bad_field(w, key);
     p->min = (float)mn->valuedouble;
@@ -77,7 +71,6 @@ int parse_param(const Where *w, const char *key, double lo, VfxParam *p)
     return cv ? parse_curve(w, key, cv, p) : 0;
 }
 
-/* Paradas de cor `arr` ([t, "#rrggbb[aa]"]) viram VFX_CURVE_SAMPLES amostras em g; `key` nomeia o campo no erro. */
 int gradient_from(const Where *w, const char *key, const cJSON *arr, VfxGradient *g)
 {
     Stop st[VFX_MAX_STOPS];
@@ -94,7 +87,6 @@ int gradient_from(const Where *w, const char *key, const cJSON *arr, VfxGradient
     return 0;
 }
 
-/* "color": {"gradient": [...]} das partículas; ausente = sem gradiente (branco). */
 int parse_gradient(const Where *w, VfxGradient *g)
 {
     const cJSON *c = cJSON_GetObjectItemCaseSensitive(w->obj, "color");

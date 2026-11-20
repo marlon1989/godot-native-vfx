@@ -1,10 +1,8 @@
-/* Parâmetros editáveis por camada: aplicação validada (vfx_set_param) e esquema dos sliders. */
 #include <math.h>
 #include <stddef.h>
 #include <string.h>
 #include "vfx.h"
 
-/* Campo numérico editável: caminho, deslocamento dentro de `as`, faixa aceita e se é int. */
 typedef struct { const char *path; size_t off; float lo, hi; int is_int; } Slot;
 
 #define SLOT(T, path, field, lo, hi, is_int) {path, offsetof(T, field), (float)(lo), (float)(hi), is_int}
@@ -117,7 +115,6 @@ const char *vfx_param_apply(VfxLayer *l, const char *path, float v)
     return NULL;
 }
 
-/* Faixas dos sliders (dentro do que vfx_param_apply aceita); def = valor se o JSON omitir o campo. */
 #define POSITION_SCHEMA \
     "{\"path\":\"x\",\"min\":-320,\"max\":320,\"step\":1,\"def\":0}," \
     "{\"path\":\"y\",\"min\":-180,\"max\":180,\"step\":1,\"def\":0},"

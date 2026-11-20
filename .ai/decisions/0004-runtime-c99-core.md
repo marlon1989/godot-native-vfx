@@ -1,0 +1,81 @@
+---
+type: Decision
+title: "Runtime C99 Core: simulação 2D, pós-processamento linear, shaders, glow e rastro 2D"
+tier: semantic
+applies_to: ["src/**/*.c", "src/**/*.h"]
+paths: ["src/main.c", "src/stage.c", "src/vfx.c", "src/vfx.h", "src/vfx_params.c", "src/vfx_particles.c", "src/vfx_screen.c", "src/vfx_shader.c", "src/vfx_glow.c", "src/vfx_glow_src.c", "src/vfx_trail.c", "src/vfx_texture_linear.c"]
+enforced_by: none
+abstract: "Invariantes do núcleo C99: estado = f(efeito, frame) por resim, erro em camadas, FBO float com degradação, 7 slots internos __*, glow espelhando Godot 4.7.2, rlgl.h após raylib.h e mipmaps lineares na CPU."
+summary: "Consolida decisões extraídas de comentários de src/ (auditoria 2026-11-20): determinismo, API de erro, cadeia de pós em RGBA16F, slots de shader, glow, rastro 2D e texturas lineares. Débitos conhecidos em tasks/issues-desculpas.md (DESC-001..004)."
+evidence_count: 1
+supporting_sessions: []
+valid_from: 2026-11-20T00:00:00Z
+valid_to: null
+relations:
+  causes: []
+  fixes: []
+  contradicts: []
+  similarity_candidate: [decisions/0005-pipeline-3d-e-parser-json.md]
+cites: [decisions/0001-stack-architecture.md, _rules/critical-constraint.md, tasks/issues-desculpas.md]
+cited_by: []
+---
+
+# Runtime C99 Core: simulação 2D, pós-processamento linear, shaders, glow e rastro 2D
+
+## Status
+Aceito. Registro retroativo das decisões que viviam em comentários de `src/` (removidos pela catraca `no-comments`). Complementa `0001` (stack) sem alterá-lo.
+
+## Contexto
+`tools/check_rules.py` passou a proibir comentários. Cada comentário de decisão não óbvia foi promovido para cá; tautologias e desatualizados foram apenas apagados e as desculpas foram para `tasks/issues-desculpas.md`.
+
+## Decisão
+
+### 1. Host, núcleo e determinismo
+- `vfx.c` roda a mesma lógica no desktop e na web, sem `#ifdef __EMSCRIPTEN__` (paridade determinística, reforça `0001`).
+- No desktop, `draw_error()` desenha `vfx_last_error()` no canto da janela e o loop recarrega do disco. Na web, a página HTML mostra a barra vermelha e injeta o JSON com `vfx_load_json` depois de `vfx_play(1)`. Motivo: não acoplar `main.c` à DOM e manter a inicialização assíncrona compatível com Emscripten.
+- `ClearBackground(BLACK)` vem imediatamente antes de `vfx_present(shown)`: o shake desloca a cena e expõe faixas de borda sem cena.
+- Depois de `LoadRenderTextureEx(..., PIXELFORMAT_UNCOMPRESSED_R16G16B16A16)` confere-se `rlFramebufferComplete(scene.id)`, porque a função devolve `id > 0` mesmo com framebuffer incompleto (WebGL2 sem `EXT_color_buffer_float`).
+- O estado da simulação é função pura de `(efeito, frame)`, reconstruída por `resim()` desde o frame 0. Camadas depois de `end` passam por `reset_layer` (0 partículas vivas). `vfx_reseed()` só troca a seed e re-simula, sem recarregar texturas, malhas ou shaders.
+- Partículas 2D: CPU, passo fixo de `1/60 s`, pool estático `VfxParticle p[VFX_MAX_PARTICLES]` (sem `malloc`), `vfx_layer_seed` nunca devolve 0 (estado 0 trava o `xorshift32`). Sem feedback de GPU, a cópia de estado do `resim` é barata e o resultado é idêntico entre desktop e WebGL2.
+- `SCHEMA` (`vfx_params.c`) define faixas de slider estritamente dentro do que `vfx_param_apply` aceita, com `def` para omissão no JSON: tolerância de API/JSON é separada da faixa ergonômica da UI.
+
+### 2. API e erros
+- `vfx_load_json` carrega em um buffer `pending`; JSON inválido mantém o efeito anterior.
+- `vfx_load_shader` só guarda o fonte; a compilação ocorre no próximo desenho, com contexto GL ativo.
+- `vfx_last_error` prioriza `last_error` > `vfx_shader_error` > avisos de degradação float (`vfx_screen_warning`/`vfx_glow_warning`). Os avisos refletem o último `vfx_post_draw` e não somem com `set_param`/`set_uniform` nem ao carregar efeito novo antes do primeiro draw.
+- `vfx_shader_error` reporta: erro de camada do efeito > erro de slot interno > `uerr` do frame. Erro de anotação fica em `s->cerr` como erro de compilação até novo carregamento do mesmo shader.
+- Falha em `compile()` preserva o shader anterior compilado (`UnloadShader(sh)` é no-op no shader padrão): o efeito segue visível durante edição ao vivo com erro de sintaxe.
+
+### 3. Desenho 2D e captura
+- `draw_flash` replica a divisão inteira `((int)(center.x * 2.0f) - target.width) / 2` de `stage_draw` (evita desvio de 1 px em largura ímpar).
+- `paste` copia pixels com `memcpy`, não `ImageDrawImage` (sem mistura de alfa na tira). `on_stage` desenha fundo opaco antes do pós (shaders de pós amostram fundo opaco). `ImageFlipVertical` corrige a imagem de `RenderTexture`. `count * last_w * last_h * 4` usa `long long` contra `STRIP_MAX_BYTES` (sem overflow de `int`/OOM).
+- Modo linear (`C-H1-07`): o palco usa shader `s2l1` próprio, carregado uma vez, mantendo `stage` desacoplado de `vfxcore`, e troca `ClearBackground` por `DrawRectangle` sob `BeginShaderMode`, porque `ClearBackground` não passa por shader na raylib. Assim fundo, xadrez e sprite convertem sRGB→linear de modo uniforme.
+
+### 4. Contrato de dados em `vfx.h`
+- Cor HDR de partícula 3D vai no vértice como `rgb / VFX_HDR_SCALE` (`8`); o shader multiplica por `8`. `transform[12]` = base por linhas + origem (`Transform3D` do Godot). `cull` vale com e sem shader (padrão `back`). `shader.uniform_count + sampler_count <= VFX_MAX_UNIFORMS`. `VfxTrail3d.hdr_scale[3]` guarda o máximo por canal para recompor a rampa linear a partir dos bytes de `VfxGradient`.
+
+### 5. Ordem de `#include`
+- `#include "rlgl.h"` fica sempre depois de `raylib.h` (que chega via `vfx.h`), em `vfx_screen.c`, `vfx_shader.c`, `vfx_glow.c`, `vfx_trail.c` e nos arquivos 3D: ambos definem/usam `Matrix`, e a ordem inversa quebra a compilação. Isso fura de propósito a ordem alfabética.
+
+### 6. Pós-processamento (`vfx_screen.c`)
+- `vfx_screen_shake` é sem estado, derivado só de `(effect_seed, layer, elapsed)`. `vfx_screen_draw` exige nenhum alvo ativo na chamada.
+- `pp[2]` usa `R16G16B16A16` em linear; sem `EXT_color_buffer_float` degrada para 8 bits e avisa em `pp_degraded`.
+- `begin_copy` usa `BLEND_CUSTOM` (`RL_ONE`, `RL_ZERO`): `BLEND_ALPHA` elevaria o alfa ao quadrado. `copy_rt` usa altura negativa para inverter o Y do FBO. `chain` recebe o ponteiro `k` para encadear com um passe prévio (glow).
+- `ENCODE_SRC` converte linear→sRGB com `x > 0.0 ? min(x, 1.0) : 0.0` (NaN→`0`, +Inf→`1`, alfa intacto) e é pulado em efeitos sRGB.
+
+### 7. Gerenciador de shaders (`vfx_shader.c`)
+- `VFX_INTERNAL_SLOTS = 7` separa os slots `"__*"` (glow 3, HDR 2, encode 1, trail linear 1) da cota de usuário de `VFX_MAX_LAYERS`; o prefixo `__` é recusado a shaders de usuário.
+- `u_time`/`u_frame` recebem `elapsed` local ao `start` no 2D e o frame do efeito nos materiais 3D. `vfx_shader_post` usa altura negativa na fonte (FBO invertido).
+
+### 8. Glow (`vfx_glow.c`, `vfx_glow_src.c`)
+- O pipeline espelha o Godot 4.7.2 Forward+ em alvos `RGBA16F` com passes internos `BLUR`, `UP`, `ADD`. Se qualquer FBO float ficar incompleto (WebGL2 sem `EXT_color_buffer_float`), libera todos os alvos e desliga o glow.
+- Os shaders operam em coordenadas de imagem top-down (`n.y - 1 - linha`) e fixam as constantes do Godot: `cap=12`, `strength=1`, `bloom=0`, `exposure=1`, `WL=luma/12`.
+- O upsample é B-spline bicúbico de 4 toques (`tonemap.glsl` L266-330) e depende de `TEXTURE_FILTER_BILINEAR` e `TEXTURE_WRAP_CLAMP`.
+- Motivo geral: paridade matemática com o Godot, sem NaN/+Inf nem falha silenciosa em alvo LDR.
+
+### 9. Rastro 2D e texturas lineares
+- O rastro 2D é analítico e sem estado: `vfx_trail_point` recalcula pontos passados a cada quadro (seek sem dependência de ordem). `ribbon_triangles` chama `rlDrawRenderBatchActive` antes e depois de `rlDisableBackfaceCulling`, para a fita aparecer em qualquer orientação sem vazar o estado de culling para o batch vizinho.
+- Mipmaps de textura 3D em linear são gerados na CPU: média 2x2 simples de bytes em gama (`mip_down`, descarta coluna/linha ímpar, sem ponderar pelo alfa, como o Godot), sem `glGenerateMipmap`, convertidos nível a nível para `RGBA16F` por `half_of`. `half_of` supõe só normais IEEE-754, pois o menor positivo é `s2l(1/255) = 3e-4`. `RGBA16F` filtra no core do WebGL2; `RGBA32F` exigiria `OES_texture_float_linear`.
+
+## Consequências aceitas
+- Os recursos de GPU não têm liberação explícita (sem `vfx_shutdown`), a tabela de shaders não evita esgotamento, e o cache de folhas não checa limite: ver `DESC-001`, `DESC-003` e `DESC-004`. A captura da tira é O(N²) e depende do último alvo de `vfx_draw` (`DESC-002`).

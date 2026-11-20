@@ -1,10 +1,5 @@
-// Painel do efeito aberto (objeto global `efeito`): uma seção recolhível por camada, com campos estruturais,
-// sliders gerados pelo esquema do runtime (vfx_schema_json), uniforms anotados, curva e gradiente.
-// Slider e uniform são edições vivas: vão ao runtime e ao objeto; o resto é estrutural (editar/editarLeve, em app.js).
-// shortcut: valor do JSON fora da faixa do slider aparece preso na faixa; melhorar com faixa que acompanha o valor.
 var esquema = null;
-var CURVAS_DE_PARTICULA = ["scale", "speed", "gravity"]; // life e angle não aceitam curva no parser
-// Dica de cada parâmetro: a unidade que o runtime usa (o esquema não traz unidades).
+var CURVAS_DE_PARTICULA = ["scale", "speed", "gravity"];
 var DICAS = {
   x: "deslocamento horizontal em px", y: "deslocamento vertical em px",
   life: "vida em frames", speed: "velocidade em px/s", angle: "ângulo em graus", gravity: "gravidade em px/s²",
@@ -23,7 +18,6 @@ function dicaDoCampo(tipo, base) {
   return (tipo === "particles3d" && DICAS_3D[base]) || DICAS[base];
 }
 
-// Refaz o painel mantendo a rolagem: uma edição estrutural não deve jogar o usuário para o topo.
 function montarPainel(opcoes) {
   esquema = JSON.parse(Module.ccall("vfx_schema_json", "string", [], []));
   var campos = document.getElementById("campos"), painel = document.getElementById("painel");
@@ -84,37 +78,31 @@ function restaurarFoco(campos, foco) {
   if (typeof foco.selectionStart === "number") novo.setSelectionRange(foco.selectionStart, foco.selectionEnd);
 }
 
-// A atribuição de value não marca o controle novo como editado pelo usuário.
 function confirmarValorPendente() {
   if (this.value !== this.defaultValue) this.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
-// Seção de uma camada: o resumo tem a cor do tipo (a da barra). Abrir o resumo seleciona a camada (sem rolar);
-// fechar a selecionada deixa nenhuma selecionada.
 function secaoDaCamada(camada, i) {
   var sec = document.createElement("details");
   sec.dataset.camada = i;
   sec.open = selecionada === i;
   sec.append(elemento("summary", camada.type, rotuloDaCamada(camada, i)));
   sec.ontoggle = function () {
-    if (sec.open === (selecionada === i)) return; // já reflete a seleção (a abertura veio do próprio código)
+    if (sec.open === (selecionada === i)) return;
     selecionar(sec.open ? i : -1, false);
   };
   return sec;
 }
 
-// Só a seção da camada i fica aberta.
 function abrirSecoes(i) {
   document.querySelectorAll("#campos details").forEach(function (sec) { sec.open = +sec.dataset.camada === i; });
 }
 
-// Rola o painel até a seção da camada i.
 function rolarAte(i) {
   var sec = document.querySelector('#campos details[data-camada="' + i + '"]');
   if (sec) sec.scrollIntoView({ block: "start" });
 }
 
-// Rótulo de um campo: o nome (e a dica, em texto pequeno) à esquerda do controle.
 function campo(nome, controle, dica) {
   var rotulo = document.createElement("label");
   rotulo.dataset.campo = nome;
@@ -128,7 +116,6 @@ function nomeDoCampo(nome, dica) {
   return n;
 }
 
-// Entrada de número ou de slider com a faixa do esquema.
 function entrada(tipo, spec, valor) {
   var e = document.createElement("input");
   e.type = tipo;
@@ -139,8 +126,6 @@ function entrada(tipo, spec, valor) {
   return e;
 }
 
-// Slider e número editável sincronizados. aoMudar(v) tenta a mudança; depois os dois mostram o que o objeto guarda
-// (lerAtual): se o runtime recusou, o valor anterior; se o valor foi limitado, o limite.
 function ligarPar(s, n, aoMudar, lerAtual) {
   function aceitar(v) {
     aoMudar(v);
@@ -175,12 +160,10 @@ function camposDoEfeito(campos) {
     entradaNumerica("seed", efeito.seed, function (v) { editarLeve(function () { efeito.seed = v; }); }, "semente"));
 }
 
-// Muda um campo da camada e refaz o efeito (a timeline e o painel acompanham).
 function trocar(camada, chave) {
   return function (v) { return editar(function () { camada[chave] = v; }); };
 }
 
-// Fim da camada em frames (todo tipo): vazio = nunca. O texto vai a fimDigitado; se o parser recusar, o campo fica marcado.
 function campoFim(camada) {
   var n = document.createElement("input");
   n.type = "number";
@@ -210,7 +193,6 @@ function campoInicio(camada) {
   return campo("start", n, "quadro em que a camada começa");
 }
 
-// Seguir o movimento (camadas 3D). Marcado quando a chave falta: é o padrão do parser.
 function campoSeguir(camada) {
   var c = document.createElement("input");
   c.type = "checkbox";
@@ -232,20 +214,19 @@ function camposEstruturais(camada, campos) {
     campos.append(entradaNumerica("frames", camada.frames, trocar(camada, "frames")), corDoFlash(camada));
   }
   if (camada.type === "shader" || camada.type === "screen") {
-    var semShader = camada.type === "screen" ? [""] : []; // a tela pode não ter shader (só shake); "" = nenhum
+    var semShader = camada.type === "screen" ? [""] : [];
     campos.append(seletor("shader", semShader.concat(shaders), camada.shader || "", function (v) {
-      editar(function () { if (v) camada.shader = v; else delete camada.shader; delete camada.uniforms; }); // uniforms são do shader antigo
+      editar(function () { if (v) camada.shader = v; else delete camada.shader; delete camada.uniforms; });
     }));
   }
   if (camada.type === "trail") {
     campos.append(entradaNumerica("duration", camada.duration, trocar(camada, "duration"), "duração da fita (frames)"),
                   seletor("texture", [""].concat(folhas), camada.texture || "", function (v) {
-                    editar(function () { if (v) camada.texture = v; else delete camada.texture; }); // "" = sem textura
+                    editar(function () { if (v) camada.texture = v; else delete camada.texture; });
                   }));
   }
 }
 
-// Cor com seletor nativo e alfa num slider à parte (0 a 255, como o hex de 8 dígitos).
 function corDoFlash(camada) {
   var spec = { min: 0, max: 255, step: 1 }, c = document.createElement("input");
   var lerAlfa = function () { return paraRgba(camada.color)[3]; };
@@ -263,13 +244,11 @@ function corDoFlash(camada) {
   return campo("color", par, "cor e alfa");
 }
 
-// Valor do parâmetro no objeto (ex.: "life.min"), ou o padrão do esquema se o JSON omitir.
 function valorDoCaminho(camada, caminho, padrao) {
   var v = caminho.split(".").reduce(function (o, k) { return o == null ? o : o[k]; }, camada);
   return v == null ? padrao : v;
 }
 
-// Parâmetro min/max omitido no JSON, com os padrões do parser (os mesmos do esquema).
 function parametroPadrao(camada, chave) {
   var p = {};
   esquema[camada.type].forEach(function (s) {
@@ -282,16 +261,13 @@ function definirCaminho(camada, caminho, valor) {
   var partes = caminho.split(".");
   if (partes.length === 1) {
     camada[caminho] = valor;
-    if (caminho === "length") delete camada.length_seconds; // senão vfx_load_json prefere length_seconds ao length editado
+    if (caminho === "length") delete camada.length_seconds;
     return;
   }
   if (!camada[partes[0]]) camada[partes[0]] = parametroPadrao(camada, partes[0]);
   camada[partes[0]][partes[1]] = valor;
 }
 
-// Depois de set_param/set_uniform: recusa é a mensagem que o runtime dá ao recusar (começa com o nome da chamada).
-// Aviso de degradação (alvo float incompleto) fica na barra sem contar como recusa, e uma recusa repetida conta.
-// Comparar com a barra de antes não serve: uma recusa antiga que ainda está lá pareceria o aviso que volta.
 function recusouRuntime() {
   var msg = erroDoRuntime(), recusou = /^set_(param|uniform)\(/.test(msg);
   mostrar(msg);
@@ -314,13 +290,11 @@ function gravarAjuste(i, camada, gravar) {
   atualizarMarcador();
 }
 
-// Se o runtime recusar, a mensagem fica na barra e o objeto não muda.
 function ajustar(i, camada, caminho, v) {
   if (!camadaEditavel(i, camada) || !enviarParametro(i, caminho, v)) return;
   gravarAjuste(i, camada, function (c) { definirCaminho(c, caminho, v); });
 }
 
-// Um parâmetro: slider e número editável, com a dica da unidade.
 function parametro(camada_i, camada, spec) {
   var ler = function () { return valorDoCaminho(camada, spec.path, spec.def); };
   var s = entrada("range", spec, ler()), n = entrada("number", spec, ler());
@@ -330,7 +304,6 @@ function parametro(camada_i, camada, spec) {
   return campo(spec.path, par, dicaDoCampo(camada.type, spec.path.split(".")[0]));
 }
 
-// Controles dos parâmetros de uma camada: min e max de um mesmo parâmetro viram uma faixa.
 function controlesDoEsquema(camada_i, camada, specs) {
   return agruparFaixas(specs).map(function (item) {
     return Array.isArray(item) ? faixa(camada_i, camada, item[0], item[1]) : parametro(camada_i, camada, item);
@@ -357,7 +330,6 @@ function blocoCurva(camada, chave) {
   return bloco;
 }
 
-// Gradiente da camada: `color.gradient` nas partículas, `gradient` no rastro (0 = cabeça, 1 = cauda).
 function lerGradiente(camada) {
   return camada.type === "trail" ? camada.gradient : camada.color && camada.color.gradient;
 }

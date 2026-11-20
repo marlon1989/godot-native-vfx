@@ -1,26 +1,15 @@
-/* Rastro 3D (Fase 6E): os segmentos do emissor em CPU (refeitos do frame 0, como as partículas) e a fita entre eles,
- * desenhada com rlgl. A largura é o meio-eixo × curva(u); com billboard, o meio-eixo gira para a câmera.
- * shortcut (simplificações em relação ao GPUTrail3D.gd): dewiggle não existe, então a textura não se corrige pela curva
- * da largura; clip_overlaps não existe, e a fita pode cruzar a si mesma; snap_to_transform fica sempre ligado (cada
- * segmento é o do emissor no quadro, sem atraso); vertical_texture não existe (u segue a fita, v a atravessa); fixed_fps
- * é 60 fixos (VFX_FPS), não o refresh da tela (75 no caso citado); delay_trails_start fica no ProjectileMove.gd, não no
- * GPUTrail: o importador soma round(delay · 60) ao start dos rastros listados em trails (a rolagem conta desde o start,
- * e o GPUTrail a conta desde o ready, sem o atraso: a fase da rolagem difere do atraso vezes scroll);
- * o billboard não desloca a origem meia largura ao longo do movimento, como _update_billboard_transform faz. */
 #include <math.h>
 #include <string.h>
-#include "vfx_particles.h" /* vfx_curve_index */
-#include "vfx_particles3d.h" /* vfx_p3d_origin */
+#include "vfx_particles.h"
+#include "vfx_particles3d.h"
 #include "vfx_shader.h"
 #include "vfx_tex3d.h"
 #include "vfx_trail3d.h"
-#include "rlgl.h" /* depois do raylib.h, que define Matrix; rlgl.h só reaproveita o tipo */
+#include "rlgl.h"
 
-/* Vértices da fita para o desenho: static, a pilha do wasm é pequena. */
 static VfxTrailVtx strip_buf[6 * (VFX_TRAIL3D_MAX - 1)];
 
 #define TRAIL_LIN_SLOT "__vfx_trail_lin"
-/* Os bytes do vértice guardam sRGB ou RGB linear normalizado por canal. Em alvo sRGB a textura vem em gama. */
 static const char *TRAIL_LIN_SRC =
 "precision highp float;\n"
 "in vec2 fragTexCoord;\n"
@@ -47,7 +36,6 @@ static const char *TRAIL_LIN_SRC =
 "  finalColor = vec4(rgb, tx.a * fragColor.a);\n"
 "}\n";
 
-/* Fontes internos persistem entre cargas; consultar o registro evita um ready separado do estado do slot. */
 static const Shader *linear_shader(void)
 {
     static VfxShader slot = {.shader = TRAIL_LIN_SLOT};
@@ -70,12 +58,11 @@ static void cross3(const float *a, const float *b, float *out)
 
 void vfx_trail3d_reset(VfxTrailSim3d *s) { s->count = 0; }
 
-/* Guarda o segmento do quadro `frame`: centro na origem do emissor e meio-eixo na coluna y da base (m[1], m[4], m[7]). */
 void vfx_trail3d_step(VfxTrailSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame)
 {
     const VfxTrail3d *t = &l->as.trail3d;
     VfxSeg *g;
-    int cap = t->length > 1 ? t->length - 1 : 1; /* o GPUTrail desenha N − 1 segmentos */
+    int cap = t->length > 1 ? t->length - 1 : 1;
     if (s->count == cap) {
         memmove(s->seg, s->seg + 1, (size_t)(cap - 1) * sizeof s->seg[0]);
         s->count--;
@@ -85,9 +72,6 @@ void vfx_trail3d_step(VfxTrailSim3d *s, const VfxEffect *e, const VfxLayer *l, i
     for (int i = 0; i < 3; i++) g->h[i] = t->transform[1 + 3 * i];
 }
 
-/* Meio-eixo do segmento i, com a curva w. Sem billboard é o da base. Com billboard, é perpendicular à tangente do
- * movimento (diferença entre os vizinhos) e ao olhar (cross(posição − câmera, tangente)), com o mesmo comprimento.
- * Sem movimento não há tangente, e fica o da base. */
 static void half_width(const VfxTrailView *v, int i, float w, float *out)
 {
     const VfxSeg *g = v->s->seg;
@@ -105,8 +89,6 @@ static void half_width(const VfxTrailView *v, int i, float w, float *out)
     for (int k = 0; k < 3; k++) out[k] = d[k] / dl * hl * w;
 }
 
-/* Os dois vértices do segmento i (0 = o mais velho): u = idade/(N-1), com 0 no mais novo. A borda esquerda tem v = 0 e a
- * direita, v = 1. A textura usa uv − scroll · t (t em segundos desde o start); a cor é a rampa em u. */
 static void point(const VfxTrailView *v, int i, VfxTrailVtx out[2])
 {
     const VfxTrail3d *t = v->t;
@@ -160,7 +142,6 @@ static void emit(const VfxTrailVtx *q)
 static void bind_trail_shader(const Shader *sh, const VfxTrail3d *t, int linear)
 {
     float srgb_target = linear ? 0.0f : 1.0f;
-    /* A textura sRGB com use_red_as_alpha já traz o vermelho no alfa. */
     float red_alpha = linear && t->texture[0] && t->use_red_as_alpha ? 1.0f : 0.0f;
     float hdr_ramp = t->is_hdr ? 1.0f : 0.0f;
     const float *scale = t->is_hdr ? t->hdr_scale : (const float[3]){1, 1, 1};
@@ -171,7 +152,6 @@ static void bind_trail_shader(const Shader *sh, const VfxTrail3d *t, int linear)
     SetShaderValue(*sh, GetShaderLocation(*sh, "u_srgb_target"), &srgb_target, SHADER_UNIFORM_FLOAT);
 }
 
-/* O flush ainda no shader da fita envia texture0 e os triangulos antes de restaurar o estado do rlgl. */
 static void draw_strip(Texture2D tex, int m)
 {
     rlDisableBackfaceCulling();
@@ -184,8 +164,6 @@ static void draw_strip(Texture2D tex, int m)
     rlEnableBackfaceCulling();
 }
 
-/* Sem culling (a fita aparece dos dois lados) e sem escrita de profundidade, que o chamador ja desligou. A textura que
- * nao carregou nao desenha, como o flipbook. Em sRGB só a rampa float precisa do shader. */
 void vfx_trail3d_draw(const VfxTrailView *v, int linear)
 {
     const VfxTrail3d *t = v->t;
@@ -195,7 +173,6 @@ void vfx_trail3d_draw(const VfxTrailView *v, int linear)
     if (m == 0) return;
     tex = t->texture[0] ? vfx_3d_trail_texture(t->texture, t->use_red_as_alpha, linear) : vfx_3d_white();
     if (tex.id == 0) return;
-    /* Envia o batch anterior antes de configurar o shader e o uniform desta camada. */
     rlDrawRenderBatchActive();
     if (linear || t->is_hdr) {
         sh = linear_shader();

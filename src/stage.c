@@ -1,8 +1,6 @@
 #include <stdio.h>
 #include "stage.h"
 
-/* Palco em linear (H1, C-H1-07): o fundo e o sprite são sRGB e entram em linear; o encode da composição devolve para
- * sRGB. Shader próprio (stage não depende de vfxcore); carregado na primeira vez e mantido até o fim do processo. */
 #if defined(__EMSCRIPTEN__)
 #define STAGE_HEAD "#version 300 es\n"
 #else
@@ -94,7 +92,6 @@ Texture2D stage_get_target_texture(void)
     return (Texture2D){0};
 }
 
-/* Quadrados CHECK_B sobre o quadro já limpo em CHECK_A; cada linha de quadrados começa deslocada da anterior. */
 static void draw_checker(int width, int height)
 {
     for (int y = 0; y < height; y += CHECK_SIZE) {
@@ -104,7 +101,6 @@ static void draw_checker(int width, int height)
     }
 }
 
-/* Em linear, o fundo vira um retângulo sob o shader (ClearBackground não passa por shader); o xadrez e o sprite também. */
 static void draw_linear(Texture2D sprite, int width, int height)
 {
     Shader sh = linear_shader();

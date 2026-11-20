@@ -1,4 +1,3 @@
-/* Shaders por nome: cabeçalho da plataforma, anotações dos uniforms e desenho em tela cheia. */
 #include <ctype.h>
 #include <math.h>
 #include <stdarg.h>
@@ -6,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "vfx_shader.h"
-#include "rlgl.h" /* depois de raylib.h */
+#include "rlgl.h"
 
 #if defined(__EMSCRIPTEN__)
 static const int on_web = 1;
@@ -30,7 +29,6 @@ int vfx_is_ident(const char *s)
     return 1;
 }
 
-/* Uma linha do fonte. 0 = sem anotação, 1 = anotação lida em a, -1 = anotação malformada. */
 static int annot_line(const char *line, size_t len, Annot *a)
 {
     char buf[256], type[16];
@@ -49,7 +47,6 @@ static int annot_line(const char *line, size_t len, Annot *a)
     return strcmp(type, "vec3") == 0 ? 1 : -1;
 }
 
-/* Acrescenta a anotação em out[pos..]; devolve a nova posição (>= outsz se não coube). */
 static int meta_append(char *out, int outsz, int pos, const Annot *a)
 {
     const char *sep = pos > 1 ? "," : "";
@@ -85,22 +82,20 @@ int vfx_shader_meta_json(const char *src, char *out, int outsz)
     return 0;
 }
 
-/* Glow (3), HDR srgb/linear (2), encode e trail linear: nao disputam a tabela com os do usuario. */
 #define VFX_INTERNAL_SLOTS 7
-/* shortcut: no máximo VFX_MAX_LAYERS shaders do usuário (mais os internos, de nome "__...") guardados, sem remoção. */
 typedef struct {
     char name[VFX_NAME_LEN];
     char *src;
     int dirty, loaded;
     Shader sh;
-    char cerr[VFX_ERR_LEN]; /* erro da última carga (anotação) ou compilação */
+    char cerr[VFX_ERR_LEN];
 } Slot;
 
 static Slot slots[VFX_MAX_LAYERS + VFX_INTERNAL_SLOTS];
 static int slot_count, user_slots, internal_slots;
-static char uerr[VFX_ERR_LEN]; /* erro de uniform do quadro atual */
+static char uerr[VFX_ERR_LEN];
 static char captured[VFX_ERR_LEN];
-static int failed; /* o raylib avisou que a compilação falhou */
+static int failed;
 
 static Slot *find_slot(const char *name)
 {
@@ -109,10 +104,8 @@ static Slot *find_slot(const char *name)
     return NULL;
 }
 
-/* Shader interno: nome com prefixo "__" (__vfx_glow, __vfx_hdr). */
 static int internal_name(const char *name) { return name[0] == '_' && name[1] == '_'; }
 
-/* Slot de name, criado se preciso; NULL se a tabela encheu (a dos internos, "__...", é separada da do usuário). */
 static Slot *slot_for(const char *name)
 {
     Slot *s = find_slot(name);
@@ -125,7 +118,6 @@ static Slot *slot_for(const char *name)
     return s;
 }
 
-/* Erro de anotação fica no slot (cerr), como o de compilação: só um novo carregamento do mesmo shader o limpa. */
 int vfx_shader_store(const char *name, const char *source, char *err, int errsz)
 {
     char meta[VFX_META_LEN];
@@ -147,7 +139,6 @@ int vfx_shader_store(const char *name, const char *source, char *err, int errsz)
     return 0;
 }
 
-/* 1 = o shader já compilado não tem esse uniform (sem shader compilado, não dá para saber: 0). */
 int vfx_shader_lacks_uniform(const char *shader, const char *uniform)
 {
     const Slot *s = find_slot(shader);
@@ -160,7 +151,6 @@ const char *vfx_shader_source(const char *name)
     return s ? s->src : NULL;
 }
 
-/* Nome do shader de uma camada (shader, screen ou particles3d); "" quando a camada não tem shader. */
 static const char *shader_name(const VfxLayer *l)
 {
     if (l->type == VFX_LAYER_SHADER) return l->as.shader.shader;
@@ -169,8 +159,6 @@ static const char *shader_name(const VfxLayer *l)
     return "";
 }
 
-/* Ordem: erro do shader de uma camada do efeito; depois o de slot interno (glow, hdr: nenhuma camada os nomeia);
- * por fim o de uniform do quadro. */
 const char *vfx_shader_error(const VfxEffect *e)
 {
     for (int i = 0; e && i < e->layer_count; i++) {
@@ -191,7 +179,6 @@ void vfx_shader_clear_errors(void)
             slots[i].cerr[0] = '\0';
 }
 
-/* Guarda só as mensagens de erro do raylib durante a compilação. */
 static void on_log(int level, const char *text, va_list args)
 {
     char line[VFX_ERR_LEN];
@@ -205,7 +192,6 @@ static void on_log(int level, const char *text, va_list args)
     snprintf(captured + n, sizeof captured - n, "%s%s", n ? " " : "", line);
 }
 
-/* Compila o fonte atual; sucesso troca o shader, falha mantém o anterior e grava o erro. */
 static void compile(Slot *s)
 {
     size_t size = strlen(s->src) + 64;
@@ -220,7 +206,7 @@ static void compile(Slot *s)
     SetTraceLogCallback(NULL);
     free(code);
     if (failed || sh.id == 0 || sh.id == rlGetShaderIdDefault()) {
-        UnloadShader(sh); /* no-op para o shader padrão */
+        UnloadShader(sh);
         snprintf(s->cerr, sizeof s->cerr, "%s.fs (+%d linhas de cabeçalho): %.150s", s->name, on_web ? 2 : 1,
                  captured[0] ? captured : "falha ao compilar");
         return;
@@ -237,8 +223,6 @@ static void set_float(const Slot *s, const char *name, float v)
     if (loc >= 0) SetShaderValue(s->sh, loc, &v, SHADER_UNIFORM_FLOAT);
 }
 
-/* u_time e u_frame vêm de `elapsed`, o que o chamador passa: o quadro desde o start nas camadas 2D, o quadro do efeito
- * nos materiais 3D. 0 = algum uniform do JSON não existe no shader. */
 static int set_uniforms(const Slot *s, const VfxShader *l, int elapsed)
 {
     static const int types[] = {SHADER_UNIFORM_FLOAT, SHADER_UNIFORM_VEC2, SHADER_UNIFORM_VEC3, SHADER_UNIFORM_VEC4};
@@ -256,7 +240,6 @@ static int set_uniforms(const Slot *s, const VfxShader *l, int elapsed)
     return 1;
 }
 
-/* Slot pronto para desenhar: compila se preciso e põe os uniforms; NULL se não há shader compilado ou falta um uniform. */
 static const Slot *ready(const VfxShader *l, int elapsed)
 {
     Slot *s = find_slot(l->shader);
@@ -281,14 +264,12 @@ void vfx_shader_draw(const VfxShader *l, int elapsed, Texture2D quad, Vector2 si
     if (s) draw_quad(s, quad, (Rectangle){0, 0, (float)quad.width, (float)quad.height}, (Rectangle){0, 0, size.x, size.y});
 }
 
-/* Shader compilado de `l` com os uniforms e u_time = elapsed/60, para o desenho 3D; NULL se não está pronto. */
 const Shader *vfx_shader_use(const VfxShader *l, int elapsed)
 {
     const Slot *s = ready(l, elapsed);
     return s ? &s->sh : NULL;
 }
 
-/* A cena é uma render texture (de cabeça para baixo): o retângulo da fonte tem altura negativa para voltar ao normal. */
 int vfx_shader_post(const VfxShader *l, int elapsed, Texture2D scene)
 {
     const Slot *s = ready(l, elapsed);

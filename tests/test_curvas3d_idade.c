@@ -1,5 +1,3 @@
-/* Lote A2: curvas, rampa e escala das particles3d interpoladas na idade, com o meio texel do Godot. Os valores
- * esperados são calculados à mão (life 64, idade 8: x = 31,5/255 · 63 = 7,78, entre as amostras 7 e 8). */
 #include <math.h>
 #include <stdio.h>
 #include "vfx.h"
@@ -18,7 +16,6 @@ static void check(int cond, const char *what)
 
 static int near(float a, float b, float tol) { return fabsf(a - b) <= tol; }
 
-/* Carrega um efeito de duração 100 com a seed e a camada. Erro de carga é falha do teste. */
 static int load(const char *camada)
 {
     char json[2048];
@@ -31,8 +28,6 @@ static int load(const char *camada)
 
 static const VfxSim3d *sim0(void) { return vfx_layer_sim3d(0); }
 
-/* Rampa de quatro canais: a rampa vai de 0 a 252 em 63 intervalos, então a amostra i vale 4i em R e B, e 252 − 4i
- * em G e A. Com f = 0,78 entre as amostras 7 e 8, R e B dão 28 + 4f e G e A dão 224 − 4f. */
 static void test_rampa_quatro_canais(void)
 {
     const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":64,\"speed\":{\"min\":0,\"max\":0},"
@@ -47,8 +42,6 @@ static void test_rampa_quatro_canais(void)
     check(near(sim0()->p[0].rgba[3], (224.0f - 4.0f * f) / 255.0f, TOL), "rampa 4 canais: A interpola");
 }
 
-/* curve_xyz na idade 8: x plano, y = i/63 e z = 2i/63. Com o meio texel, y = 31,5/255 e z = 2 · 31,5/255 (a amostra
- * mais próxima daria 8/63 e 2 · 8/63). */
 static void test_curve_xyz_idade(void)
 {
     const char *CAMADA = "{\"type\":\"particles3d\",\"amount\":1,\"life\":64,\"speed\":{\"min\":0,\"max\":0},"

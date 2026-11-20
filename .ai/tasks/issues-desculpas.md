@@ -1,0 +1,192 @@
+# Issues de Desculpas (débito técnico removido dos comentários)
+
+Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **17 desculpas** — **2 resolvidas (`DESC-001`, `DESC-005`)**, **15 abertas (`DESC-002..DESC-004`, `DESC-006..DESC-017`)**.
+
+Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = limite artificial ou divergência do Godot; `baixa` = custo/ergonomia sem resultado errado.
+
+| ID | Status | Subsistema | Arquivo | Severidade |
+|---|---|---|---|---|
+| DESC-001 | resolvida | Núcleo Runtime | `src/vfx.c` (cache de folhas) | alta |
+| DESC-002 | aberta | Núcleo Runtime | `src/vfx.c` (captura da tira) | média |
+| DESC-003 | aberta | Pós-processamento | `src/vfx_screen.c` | baixa |
+| DESC-004 | aberta | Gerenciador de Shaders | `src/vfx_shader.c` | média |
+| DESC-005 | resolvida | Renderização 3D | `src/vfx_3d.c` | média |
+| DESC-006 | aberta | Simulação 3D | `src/vfx_particles3d.c` (`noise3`) | média |
+| DESC-007 | aberta | Simulação 3D | `src/vfx_particles3d.c` (`turbulence`) | alta |
+| DESC-008 | aberta | Rastro 3D | `src/vfx_trail3d.c` | média |
+| DESC-009 | aberta | Parser JSON | `src/vfx_json.c` | baixa |
+| DESC-010 | aberta | Editor Web | `web/app.js` | média |
+| DESC-011 | aberta | Editor Web | `web/painel.js` | baixa |
+| DESC-012 | aberta | Editor Web | `web/painel_uniforms.js` | baixa |
+| DESC-013 | aberta | Editor Web | `web/curva.js` | média |
+| DESC-014 | aberta | Importador Godot | `web/godot_import.js` (`caminho`) | média |
+| DESC-015 | aberta | Importador Godot | `web/godot_import.js` (`camadasDaInstancia`) | média |
+| DESC-016 | aberta | Importador Godot | `web/godot_prefab.js` | média |
+| DESC-017 | aberta | Simulação 3D (`one_shot`) | `src/vfx_particles3d.c` (via `tests/test_nascimento3d.c`) | baixa |
+
+## Runtime C99 (Núcleo, Pós-processamento, Shaders)
+
+### DESC-001 — Cache de folhas sem limite checado *(Resolvida)*
+- **status:** `resolvida` (2026-11-20) — `src/vfx.c` (`vfx_sheet_texture`), `src/vfx_layer.h`, `tests/test_sheet_cache.c`.
+- **subsistema:** Núcleo Runtime
+- **arquivo:** `src/vfx.c`
+- **linha_original:** `31-32`
+- **comentario_original:** `/* shortcut: cache de folhas por nome, até VFX_MAX_LAYERS; falha de carga também fica em cache até o próximo vfx_load_json. */`
+- **improviso:** `sheet_texture()` grava em `sheets[VFX_MAX_LAYERS]` sem checar `sheet_count < VFX_MAX_LAYERS` nem truncar `strcpy(sheets[sheet_count].name, name)`, e mantém em cache texturas cuja carga falhou (`tex.id == 0`) até o próximo `vfx_load_json`.
+- **severidade:** alta (escrita fora do vetor / estouro de `name` em C).
+- **correcao_sugerida / criterio_de_aceite:** checar `sheet_count < VFX_MAX_LAYERS` e o tamanho de `name`, sinalizando erro em `last_error`; não cachear falha de `LoadTexture` (ou permitir nova tentativa). Teste vermelho: efeito com mais de `VFX_MAX_LAYERS` folhas distintas devolve erro em `vfx_last_error()` sem corromper memória.
+- **resolucao:** `vfx_sheet_texture` agora valida `len >= VFX_NAME_LEN`, rejeita `sheet_count >= VFX_MAX_LAYERS` com erro explícito `"sheet: ..."` em `last_error` e retorna `tex` sem cachear quando `tex.id == 0`; coberto por `tests/test_sheet_cache.c` com mutantes mortos.
+
+### DESC-002 — Captura da tira depende de estado global e re-simula do zero
+- **subsistema:** Núcleo Runtime
+- **arquivo:** `src/vfx.c`
+- **linha_original:** `382-383`
+- **comentario_original:** `/* shortcut: o flash usa o último alvo de vfx_draw (sem alvo, retorna 0); cada quadro re-simula do zero, custo quadrático na duração. Melhorar com efeitos longos (centenas de frames). */`
+- **improviso:** `vfx_capture_strip()` depende do estado global implícito (`last_target`, `last_w`, `last_h`) da última chamada de `vfx_draw`, e `draw_strip_frame()` executa `resim()` desde o frame 0 para cada quadro da tira (custo O(N²)).
+- **severidade:** média (retorna 0 sem alvo; lento em efeitos de centenas de frames).
+- **correcao_sugerida / criterio_de_aceite:** receber alvo e dimensões explicitamente (ou separar a inicialização da captura) e simular incrementalmente de `0` até `duration` em O(N), restaurando o estado ao final. Aceite: tira de efeito longo com tempo linear em frames e saída byte a byte igual à atual.
+
+### DESC-003 — Alvos da cadeia de pós nunca liberados
+- **subsistema:** Pós-processamento e Cadeia Linear
+- **arquivo:** `src/vfx_screen.c`
+- **linha_original:** `44`
+- **comentario_original:** `/* shortcut: os alvos da cadeia ficam alocados até o fim do processo (sem vfx_shutdown). */`
+- **improviso:** `pp[2]` (`load_pingpong`) permanece alocado na GPU durante toda a vida do processo por falta de `vfx_shutdown`; mesmo padrão nos caches estáticos de `stage.c`, `vfx_glow.c` e `vfx_shader.c`.
+- **severidade:** baixa (processo curto; vaza só ao encerrar).
+- **correcao_sugerida / criterio_de_aceite:** expor `vfx_shutdown()` que libere render textures, shaders e buffers de `vfx_screen.c`, `stage.c`, `vfx_glow.c` e `vfx_shader.c`. Aceite: chamar `vfx_shutdown()` duas vezes não falha e uma recarga depois dele reconstrói os recursos.
+
+### DESC-004 — Tabela de shaders sem remoção
+- **subsistema:** Gerenciador de Shaders
+- **arquivo:** `src/vfx_shader.c`
+- **linha_original:** `90`
+- **comentario_original:** `/* shortcut: no máximo VFX_MAX_LAYERS shaders do usuário (mais os internos, de nome "__...") guardados, sem remoção. */`
+- **improviso:** a tabela estática `slots[VFX_MAX_LAYERS + VFX_INTERNAL_SLOTS]` não remove nem substitui entradas; depois de carregar mais de `VFX_MAX_LAYERS` nomes distintos de shader de usuário, novas cargas falham.
+- **severidade:** média (sessão longa de edição de shaders esgota a cota).
+- **correcao_sugerida / criterio_de_aceite:** descarte/evicção (LRU ou descarregar shaders não referenciados pelo efeito ativo) com `UnloadShader` e `free`. Aceite: carregar `VFX_MAX_LAYERS + 1` nomes distintos em sequência não falha e o shader do efeito ativo nunca é removido.
+
+## Pipeline 3D e Parser JSON (C99)
+
+### DESC-005 — `fixed_y` desenha como `enabled` *(Resolvida)*
+- **status:** `resolvida` (2026-11-20) — `src/vfx_3d.c` (`draw_facing`, `camera_axes`, `mesh_matrix`), `tests/test_billboard_fixed_y.c`.
+- **subsistema:** Renderização 3D
+- **arquivo:** `src/vfx_3d.c`
+- **linha_original:** `137-138`
+- **comentario_original:** `/* Uma partícula: quad no plano da base (billboard none) ou de frente para a câmera. shortcut: fixed_y desenha como enabled (o eixo y não é travado para cima na câmera). */`
+- **improviso:** `draw_particle` trata `VFX_BB_FIXED_Y` igual a `VFX_BB_ENABLED` (`else draw_facing(...)`), girando a quad livremente para a câmera sem travar o eixo Y no Y do mundo.
+- **severidade:** média (divergência visual do `BILLBOARD_FIXED_Y` do Godot).
+- **correcao_sugerida / criterio_de_aceite:** em `draw_facing` e `mesh_matrix`, quando `c->billboard == VFX_BB_FIXED_Y`, fixar `up` em `(0, 1, 0)` do mundo em vez do Y da matriz de visão. Aceite: oráculo/teste com câmera inclinada mostra a quad vertical.
+- **resolucao:** `draw_facing` trava `up` em `(0, 1, 0)` para `VFX_BB_FIXED_Y` e `camera_axes` zera `f.y` (com fallback `f.z = -1` se `fx^2 + fz^2 < 1e-12`) quando `fixed_y` está ativo em `mesh_matrix`; coberto por `tests/test_billboard_fixed_y.c` (quad e malha `.obj`) com mutantes mortos.
+
+### DESC-006 — `noise3` não é curl noise
+- **subsistema:** Simulação 3D
+- **arquivo:** `src/vfx_particles3d.c`
+- **linha_original:** `232`
+- **comentario_original:** `/* shortcut: ruído senoidal barato e determinístico em [-1,1]^3; não é o curl noise do Godot. */`
+- **improviso:** `noise3` usa combinação trigonométrica simples (`sinf`/`cosf`) no lugar do campo de curl noise 3D do Godot.
+- **severidade:** média (turbulência com perfil diferente do Godot).
+- **correcao_sugerida / criterio_de_aceite:** implementação determinística de curl noise 3D (rotacional de campo potencial gradient/simplex) alinhada ao `ParticleProcessMaterial`. Aceite: oráculo medido com tolerância e teto de SE fixados antes da implementação.
+
+### DESC-007 — `turbulence` ignora `strength`
+- **subsistema:** Simulação 3D
+- **arquivo:** `src/vfx_particles3d.c`
+- **linha_original:** `243-245`
+- **comentario_original:** `/* Turbulência do ParticleProcessMaterial: ... shortcut: n vem de noise3 (um período TAU por unidade de ruído), não do curl noise; strength não entra. */`
+- **improviso:** `turbulence` usa a direção unitária de `noise3` em vez de curl noise e ignora `t->strength`, que `vfx_json3d.c` parseia mas a simulação nunca aplica.
+- **severidade:** alta (parâmetro aceito no JSON sem efeito: falha silenciosa).
+- **correcao_sugerida / criterio_de_aceite:** usar curl noise real e aplicar `t->strength` ao módulo/taxa da turbulência como o `ParticleProcessMaterial`. Aceite: teste com `strength` 0 e 2 produz deslocamentos distintos.
+
+### DESC-008 — Rastro 3D omite 7 comportamentos do `GPUTrail3D.gd`
+- **subsistema:** Rastro 3D
+- **arquivo:** `src/vfx_trail3d.c`
+- **linha_original:** `1-9`
+- **comentario_original:** `/* Rastro 3D (Fase 6E): ... shortcut (simplificações em relação ao GPUTrail3D.gd): dewiggle não existe...; clip_overlaps não existe...; snap_to_transform fica sempre ligado...; vertical_texture não existe...; fixed_fps é 60 fixos (VFX_FPS)...; delay_trails_start fica no ProjectileMove.gd... (a fase da rolagem difere do atraso vezes scroll); o billboard não desloca a origem meia largura ao longo do movimento, como _update_billboard_transform faz. */`
+- **improviso:** faltam `dewiggle`, `clip_overlaps` e `vertical_texture`; `snap_to_transform` fica sempre ativo; `fixed_fps` é fixo em 60 (`VFX_FPS`); a fase da rolagem conta de `start` e não de `ready` (diverge em `delay * scroll` com `delay_trails_start`); o billboard não desloca a origem meia largura, ao contrário de `_update_billboard_transform`.
+- **severidade:** média.
+- **correcao_sugerida / criterio_de_aceite:** correção de UV para `dewiggle`, deslocamento de meia largura no billboard e offset inicial de fase de `scroll` que compense `delay_trails_start`; os demais itens entram só se um prefab real os usar. Aceite: um item por lote, com oráculo Godot.
+
+### DESC-009 — Linha de erro por camada estimada por `strstr`
+- **subsistema:** Parser JSON
+- **arquivo:** `src/vfx_json.c`
+- **linha_original:** `29-30`
+- **comentario_original:** `/* shortcut: a linha da camada i é a da i-ésima chave "type" do texto; erra se outro objeto usar essa chave ou se uma camada não tiver "type". Melhorar ao ter o parser próprio. */`
+- **improviso:** `layer_line()` estima a linha de `layers[i]` procurando por `strstr` a `(i+1)`-ésima ocorrência de `"type"`; erra se outro objeto contiver `"type"` ou se uma camada omitir `"type"`.
+- **severidade:** baixa (só a linha mostrada no erro fica errada).
+- **correcao_sugerida / criterio_de_aceite:** percorrer o texto respeitando strings e profundidade de `{`/`[` (como `root_line()`) para achar o array `"layers"` e o início de cada `layers[i]`. Aceite: JSON com `"type"` aninhado fora de `layers` e camada sem `"type"` reportam a linha correta.
+
+## Editor Web
+
+### DESC-010 — Espera heurística de dois quadros para ler erro de shader
+- **subsistema:** Núcleo do Editor
+- **arquivo:** `web/app.js`
+- **linha_original:** `62`
+- **comentario_original:** `// shortcut: o shader compila no próximo desenho e dois quadros bastam (heurística; aba oculta só mostra o erro ao voltar). Melhorar com um sinal do runtime.`
+- **improviso:** `doisQuadros()` espera 2 `requestAnimationFrame` antes de consultar `vfx_last_error()` depois de `vfx_load_json`; com a aba oculta o erro só aparece ao voltar.
+- **severidade:** média (condição de corrida por tempo).
+- **correcao_sugerida / criterio_de_aceite:** compilar shaders de forma explícita na carga ou expor sinal/callback determinístico do runtime C quando a compilação terminar ou falhar. Aceite: erro de shader aparece sem depender de quadros, inclusive em aba oculta.
+
+### DESC-011 — Slider preso à faixa do esquema
+- **subsistema:** Painel
+- **arquivo:** `web/painel.js`
+- **linha_original:** `4`
+- **comentario_original:** `// shortcut: valor do JSON fora da faixa do slider aparece preso na faixa; melhorar com faixa que acompanha o valor.`
+- **improviso:** sliders usam `spec.min`/`spec.max` estáticos do esquema; valor válido do JSON fora dessa faixa aparece preso na extremidade.
+- **severidade:** baixa (o JSON não muda; só a exibição engana).
+- **correcao_sugerida / criterio_de_aceite:** expandir `min`/`max` do slider (ou indicar faixa excedida) quando o valor do JSON ultrapassar os limites do esquema. Aceite: valor fora da faixa aparece sem ser reescrito.
+
+### DESC-012 — Controle para uniform eliminado pelo driver
+- **subsistema:** Painel Uniforms
+- **arquivo:** `web/painel_uniforms.js`
+- **linha_original:** `4`
+- **comentario_original:** `// shortcut: uniform anotado que o driver eliminou (não usado) ganha controle que não faz nada; melhorar checando GetShaderLocation.`
+- **improviso:** o painel gera controle para toda anotação `@range`/`@color` do `.fs`, mesmo quando o driver GLSL eliminou o uniform.
+- **severidade:** baixa.
+- **correcao_sugerida / criterio_de_aceite:** filtrar ou marcar como inativos no runtime C com `GetShaderLocation(shader, name) >= 0` ao montar `vfx_shader_uniforms_json`. Aceite: uniform não usado não ganha controle, ou aparece desabilitado.
+
+### DESC-013 — Eixo vertical da curva fixo na criação
+- **subsistema:** Editor de Curva
+- **arquivo:** `web/curva.js`
+- **linha_original:** `2-3`
+- **comentario_original:** `// shortcut: o eixo vertical é fixo na criação do editor (de min(0, pontos) a max(2, pontos)); para valores` / `// fora dele, edite o JSON; melhorar com zoom vertical.`
+- **improviso:** `faixaDaCurva(pontos)` fixa `ed.f` uma única vez em `montarCurva`; pontos fora de `[min(0, pontos), max(2, pontos)]` não são editáveis pela UI e exigem edição manual do JSON.
+- **severidade:** média.
+- **correcao_sugerida / criterio_de_aceite:** zoom/pan vertical ou expansão dinâmica do intervalo ao mover/digitar pontos fora da faixa inicial. Aceite: ponto com valor fora da faixa inicial é editável pela UI.
+
+## Importador Godot
+
+### DESC-014 — Texturas assumidas em `Textures/`
+- **subsistema:** Importador Godot
+- **arquivo:** `web/godot_import.js`
+- **linha_original:** `26`
+- **comentario_original:** `// shortcut: o .godot não guarda a pasta de origem; no demo todas as texturas importadas estão em Textures/.`
+- **improviso:** `caminho(res)` assume que toda textura `.godot/imported/<nome>-<hash>.ctex` vem de `demo/Textures/<nome>`; perde subpastas reais se existirem.
+- **severidade:** média (textura errada ou ausente em outro projeto).
+- **correcao_sugerida / criterio_de_aceite:** ler o `.import` correspondente ou receber um mapa `res://` real do projeto. Aceite: textura em subpasta resolve ao caminho original.
+
+### DESC-015 — Instância de prefab ignora o transform da raiz
+- **subsistema:** Importador Godot
+- **arquivo:** `web/godot_import.js`
+- **linha_original:** `361`
+- **comentario_original:** `// shortcut: instância sem transform usa a identidade, não o da raiz do prefab; ler a raiz se algum prefab tiver.`
+- **improviso:** `camadasDaInstancia` aplica só `P = transformacao(no, r)` e ignora o `transform` do nó raiz do `.tscn` instanciado (`mundo()` devolve `IDENTIDADE` quando `no.pai === undefined`).
+- **severidade:** média (posição/rotação erradas se um prefab tiver transform na raiz).
+- **correcao_sugerida / criterio_de_aceite:** compor `matriz(raiz.props.transform)` antes de `c.transform` ao importar instâncias de `.tscn`. Aceite: prefab de teste com raiz transladada importa na posição correta.
+
+### DESC-016 — Tempo de voo do projétil fixo
+- **subsistema:** Importador Godot (prefabs)
+- **arquivo:** `web/godot_prefab.js`
+- **linha_original:** `7`
+- **comentario_original:** `// shortcut: tempo de voo fixo, sem colisão física; trocar quando houver colisão.`
+- **improviso:** `VOO = 90` fixa o voo em 90 quadros (1,5 s) em vez de calcular o instante real de impacto.
+- **severidade:** média (`end` das camadas e `start` de `Impact/` ficam errados se a velocidade ou a distância mudar).
+- **correcao_sugerida / criterio_de_aceite:** calcular o quadro de contato por colisão física (ex.: com `floor` ou a geometria da cena) para derivar `end` das camadas e `start` de `Impact/`. Aceite: prefab com outra velocidade gera `Impact/` no quadro de contato calculado.
+
+## Testes 3D (inferência sem fonte do Godot)
+
+### DESC-017 — Limite inteiro `t_i >= life - 1` do `one_shot` inferido sem ler o fonte do Godot
+- **subsistema:** Simulação 3D (`one_shot`)
+- **arquivo:** `tests/test_nascimento3d.c` / `src/vfx_particles3d.c` (`birth_age`)
+- **linha_original:** `1-6` (`tests/test_nascimento3d.c`)
+- **comentario_original:** `/* ... F1b: one_shot não emite a partícula com 0 < t_i no último quadro do ciclo (t_i >= life − 1). Regra inferida de medição em harness de rascunho (24 seeds, 2026-11-09...); o mecanismo do Godot não foi lido no fonte. O limite inteiro (t_i == life − 1 fica de fora) é convenção. */`
+- **improviso:** a exclusão de `t_i == life - 1` no `one_shot` foi adotada como convenção empírica a partir de 24 seeds sem confirmar no shader/C++ do `GPUParticles3D` do Godot 4.7.2.
+- **severidade:** baixa (regra empírica já calibrada contra 24 seeds, mas sem prova no fonte do Godot).
+- **correcao_sugerida / criterio_de_aceite:** inspecionar o código-fonte real do `GPUParticles3D` / shader padrão do Godot 4.7.2 para confirmar se o caso exato `t_i == life - 1` emite ou não, registrando a confirmação no ADR `0005` ou ajustando `birth_age` com teste se divergir.

@@ -1,16 +1,12 @@
-// Editor de gradiente: paradas [t, "#rrggbb[aa]"] ou [t, [r, g, b, a]]. Clique adiciona, arrastar o marcador
-// move, botão direito remove; a parada escolhida tem seletor de cor e de alfa.
 var Paradas = typeof require === "function" ? require("./paradas.js") : Paradas;
 
 var GRAD_W = 240, GRAD_BARRA = 16, GRAD_H = 24, GRAD_RAIO = 7;
 var GRAD_MAX_RGB = 1e6;
 
-// "#rrggbb" ou "#rrggbbaa" -> [r, g, b, a] (a = 255 se omitido).
 function paraRgba(hex) {
   return [1, 3, 5, 7].map(function (k) { return k < hex.length ? parseInt(hex.substr(k, 2), 16) : 255; });
 }
 
-// [r, g, b, a] -> "#rrggbb", com "aa" só se o alfa não for 255.
 function deRgba(c) {
   var canais = c[3] === undefined || c[3] === 255 ? c.slice(0, 3) : c.slice(0, 4);
   return "#" + canais.map(function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
@@ -18,7 +14,6 @@ function deRgba(c) {
 
 function rampaHdr(paradas) { return Array.isArray(paradas[0][1]); }
 
-// Interpolação por canal, com arredondamento apenas no formato de 8 bits.
 function gradienteEm(paradas, t) {
   var s = Paradas.segmento(paradas, t), hdr = rampaHdr(paradas);
   var a = hdr ? s[0] : paraRgba(s[0]), b = hdr ? s[1] : paraRgba(s[1]);
@@ -50,7 +45,6 @@ function desenharGradiente(ed) {
   });
 }
 
-// Mostra a cor e o alfa da parada escolhida nos controles.
 function sincronizarGradiente(ed) {
   var cor = ed.p[ed.sel][1], c = ed.hdr ? cor : paraRgba(cor);
   ed.cor.value = deRgba(ed.hdr ? rgbParaTela(c, intensidadeHdr(c)) : c.slice(0, 3));
@@ -73,13 +67,13 @@ function lerPonteiroGradiente(ed, e) {
 }
 
 function comecarArrastoGradiente(ed, e) {
-  if (e.button !== 0 || ed.i >= 0) return; // com um arrasto em curso, outro ponteiro é ignorado
+  if (e.button !== 0 || ed.i >= 0) return;
   var m = lerPonteiroGradiente(ed, e), antes = ed.p;
   if (m.perto < 0 && !m.naBarra) return;
   if (m.perto < 0) {
     var cor = gradienteEm(antes, m.t);
     ed.p = Paradas.adicionar(antes, m.t, ed.hdr ? cor : deRgba(cor));
-    if (ed.p === antes) return; // 16 paradas (ou t repetido): nada foi adicionado, nada a selecionar
+    if (ed.p === antes) return;
     m.perto = ed.p.findIndex(function (p) { return antes.indexOf(p) < 0; });
   }
   ed.antes = antes;
@@ -101,7 +95,7 @@ function apagarParadaGradiente(ed, i) {
   if (i < 0) return;
   var p = Paradas.remover(ed.p, i);
   if (p === ed.p) return;
-  ed.i = -1; // apagar confirma o arrasto em curso: o estado já inclui o arrasto
+  ed.i = -1;
   ed.p = p;
   if (i < ed.sel) ed.sel--; else ed.sel = Math.min(ed.sel, ed.p.length - 1);
   sincronizarGradiente(ed);
@@ -110,7 +104,7 @@ function apagarParadaGradiente(ed, i) {
 }
 
 function gravarCorGradiente(ed, cor) {
-  ed.i = -1; // a troca confirma o arrasto em curso: o estado já inclui o arrasto
+  ed.i = -1;
   ed.p = ed.p.map(function (p, i) { return i === ed.sel ? [p[0], cor] : p; });
   sincronizarGradiente(ed);
   desenharGradiente(ed);
@@ -179,7 +173,6 @@ function montarIntensidadeGradiente(ed) {
   return n;
 }
 
-// `aoMudar(paradas)` é chamado ao soltar um marcador, apagar um ou mudar cor/alfa; `paradas` não é alterado.
 function montarGradiente(paradas, aoMudar) {
   var raiz = document.createElement("div"), hdr = rampaHdr(paradas);
   var ed = { cv: document.createElement("canvas"), cor: document.createElement("input"),
