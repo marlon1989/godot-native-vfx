@@ -6,9 +6,11 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, blindagem Web/WASM e inspetor completo 2D `(x,y)`/`blend` + 3D/HDR PASS.
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2; web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e servidor Python stdlib.
-- **Repositório:** HEAD `d83edae` em `master` [measured, git].
+- **Repositório:** HEAD `d1f12e1` em `master` [measured, git].
 
 ## 2. Marcos e decisões consolidadas
+
+- [x] Auditoria de Comentários, Catraca & `DESC-001`/`DESC-005` (`comment-audit-and-ratchet-v020`) — 66 arqs de produção (`src/`, `web/`, `server/`, `shaders/`) zerados (`-747` linhas líquidas; `7` `@range`/`@color` e `4` docstrings mantidos), ADRs `0004..0006`, regra `no-comments` em `tools/check_rules.py` + `.vfx-comment-baseline.json`, skill `/delete-comment` (regra 1-para-1), 1º lote `tests/` (`15` testes 3D, `-267` linhas, saldo `74` arqs/`1.049` comentários) e quitação TDD de `DESC-001` (`vfx_sheet_texture`) + `DESC-005` (`VFX_BB_FIXED_Y`) (`d1f12e1`, `102/102` desktop, `2/2` web) — `.ai/sessions/2026-11-20-01-compact-comment-audit-ratchet.md`.
 
 - [x] Higiene TokenSave + DAG 3D (`higiene-tokensave-e-dag3d-v020`) — `graphify-out/` removido, `.tokensave` higienizado (`0` findings) e regra em `.ai/_rules/tokensave-usage.md` (`0374187`); `vfx_tex3d.{h,c}` extraído preservando `vfx_texture_linear.c`, `linear_mode` global removido e ciclo 3D zerado (`d83edae`, `100/100` desktop, `2/2` web) — `.ai/sessions/2026-11-19-01-compact-tokensave-dag3d.md`.
 - [x] Fatiamento 500L + Calibração `Gemini 4 Neon` (`fatiamento-500l-e-neon-v020`) — 6 arquivos no teto fatiados para `<= 412L` (`5851cd3`, `99/99` desktop, `2/2` web, `0` violações) e `Gemini 4 Neon` (`AA v2.2.0`) integrado à esteira com gatilho `high` em C/shaders (`9a2b0d0`) — `.ai/sessions/2026-11-18-07-compact-fatiamento-500l-e-neon.md`.
