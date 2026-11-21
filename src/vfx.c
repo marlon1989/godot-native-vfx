@@ -119,6 +119,7 @@ int vfx_load_json(const char *json)
     vfx_3d_free_textures();
     vfx_mat3d_free();
     effect = pending;
+    vfx_shader_set_active(&effect);
     stage_set_linear(effect.linear);
     has_effect = 1;
     if (frame >= effect.duration) frame = 0;
@@ -142,6 +143,8 @@ int vfx_load_shader(const char *name, const char *source)
     }
     return vfx_shader_store(name, source, last_error, sizeof last_error);
 }
+
+int vfx_shader_missing(const char *name) { return vfx_shader_source(name) == NULL; }
 
 static VfxShader *shader_of(VfxLayer *l)
 {

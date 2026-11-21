@@ -45,7 +45,8 @@ async function aplicar(completo, opcoes) {
   if (completo) await carregarShaders();
   if (minha !== geracao) return false;
   var rc = Module.ccall("vfx_load_json", "number", ["string"], [serializar(efeito)]);
-  mostrar(rc ? erroDoRuntime() : "");
+  if (!rc && completo && typeof reinstalarPendentes === "function" && reinstalarPendentes()) mostrar(erroDoRuntime());
+  else mostrar(rc ? erroDoRuntime() : "");
   if (rc) return false;
   atualizarMarcador();
   if (!completo) return true;

@@ -205,6 +205,7 @@ const char *vfx_last_error(void);
 void vfx_set_param(int layer, const char *path, float value);
 void vfx_set_uniform(int layer, const char *name, const float *v, int n);
 int  vfx_load_shader(const char *name, const char *source);
+int  vfx_shader_missing(const char *name);
 const char *vfx_shader_uniforms_json(int layer);
 void vfx_play(int loop);
 void vfx_pause(void);

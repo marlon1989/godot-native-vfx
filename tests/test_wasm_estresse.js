@@ -173,6 +173,19 @@ function reflectedUniforms(module, name) {
   return JSON.parse(text);
 }
 
+function checkShaderEviction(module) {
+  const src = "in vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\nvoid main() { finalColor = vec4(1.0); }\n";
+  loadJson(module, JSON.stringify({ id: "vazio", duration: 10, seed: 1, layers: [] }), "limpar pins");
+  for (let i = 0; i < 33; i++) {
+    const rc = module.ccall("vfx_load_shader", "number", ["string", "string"], [`ev_${i}`, src]);
+    assert.equal(rc, 0, `ev_${i}: vfx_load_shader falhou`);
+  }
+  assert.equal(module.ccall("vfx_shader_missing", "number", ["string"], ["ev_0"]), 1, "ev_0 deveria ter sido evictado");
+  assert.equal(module.ccall("vfx_shader_missing", "number", ["string"], ["ev_32"]), 0, "ev_32 deveria estar residente");
+  assert.equal(module.ccall("vfx_load_shader", "number", ["string", "string"], ["ev_0", src]), 0, "reinstalar ev_0");
+  assert.equal(module.ccall("vfx_shader_missing", "number", ["string"], ["ev_0"]), 0, "ev_0 voltou a residir");
+}
+
 function checkShaders(module) {
   const names = shaderNames();
   assert.deepEqual(names, Object.keys(EXPECTED_UNIFORMS).sort(), "lista de shaders mudou sem oráculo de reflexão");
@@ -213,4 +226,5 @@ test("blindagem da API e memória no WebAssembly", async (t) => {
   await t.test("muta seed, duração e parâmetros vivos", () => checkDynamicParams(module));
   await t.test("carrega e reflete todos os shaders", () => checkShaders(module));
   await t.test("resiste a 100 trocas sem crescimento do heap", () => checkEndurance(module, fixtures));
+  await t.test("evicta shaders LRU acima de 32 e sinaliza ausencia", () => checkShaderEviction(module));
 });

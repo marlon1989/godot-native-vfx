@@ -89,10 +89,13 @@ typedef struct {
     int dirty, loaded;
     Shader sh;
     char cerr[VFX_ERR_LEN];
+    unsigned long long used_seq;
 } Slot;
 
 static Slot slots[VFX_MAX_LAYERS + VFX_INTERNAL_SLOTS];
 static int slot_count, user_slots, internal_slots;
+static const VfxEffect *active_effect;
+static unsigned long long use_clock;
 static char uerr[VFX_ERR_LEN];
 static char captured[VFX_ERR_LEN];
 static int failed;
@@ -106,36 +109,100 @@ static Slot *find_slot(const char *name)
 
 static int internal_name(const char *name) { return name[0] == '_' && name[1] == '_'; }
 
+static const char *shader_name(const VfxLayer *l)
+{
+    if (l->type == VFX_LAYER_SHADER) return l->as.shader.shader;
+    if (l->type == VFX_LAYER_SCREEN) return l->as.screen.post.shader;
+    if (l->type == VFX_LAYER_PARTICLES3D) return l->as.particles3d.shader.shader;
+    return "";
+}
+
+static int is_active_shader(const char *name)
+{
+    for (int i = 0; active_effect && i < active_effect->layer_count; i++)
+        if (strcmp(shader_name(&active_effect->layers[i]), name) == 0) return 1;
+    return 0;
+}
+
+static Slot *evict_victim(void)
+{
+    Slot *victim = NULL;
+    for (int i = 0; i < slot_count; i++) {
+        if (internal_name(slots[i].name) || is_active_shader(slots[i].name)) continue;
+        if (!victim || slots[i].used_seq < victim->used_seq) victim = &slots[i];
+    }
+    return victim;
+}
+
+static void reset_slot(Slot *s, const char *name)
+{
+    if (s->loaded) UnloadShader(s->sh);
+    free(s->src);
+    memset(s, 0, sizeof *s);
+    strcpy(s->name, name);
+}
+
 static Slot *slot_for(const char *name)
 {
     Slot *s = find_slot(name);
     int internal = internal_name(name);
     int *used = internal ? &internal_slots : &user_slots;
-    if (s || *used >= (internal ? VFX_INTERNAL_SLOTS : VFX_MAX_LAYERS)) return s;
-    s = &slots[slot_count++];
-    strcpy(s->name, name);
-    (*used)++;
+    if (s) return s;
+    if (*used < (internal ? VFX_INTERNAL_SLOTS : VFX_MAX_LAYERS)) {
+        s = &slots[slot_count++];
+        strcpy(s->name, name);
+        (*used)++;
+        return s;
+    }
+    if (internal) return NULL;
+    s = evict_victim();
+    if (s) reset_slot(s, name);
     return s;
+}
+
+static int store_meta_error(const char *name, const char *meta, char *err, int errsz)
+{
+    Slot *s = find_slot(name);
+    int internal = internal_name(name);
+    int *used = internal ? &internal_slots : &user_slots;
+    if (!s && *used < (internal ? VFX_INTERNAL_SLOTS : VFX_MAX_LAYERS)) {
+        s = &slots[slot_count++];
+        strcpy(s->name, name);
+        (*used)++;
+    }
+    if (s) {
+        s->used_seq = ++use_clock;
+        snprintf(s->cerr, sizeof s->cerr, "%.60s.fs: %.150s", name, meta);
+    } else {
+        snprintf(err, (size_t)errsz, "%.60s.fs: %.150s", name, meta);
+    }
+    return 1;
 }
 
 int vfx_shader_store(const char *name, const char *source, char *err, int errsz)
 {
     char meta[VFX_META_LEN];
-    Slot *s = vfx_is_ident(name) ? slot_for(name) : NULL;
-    char *copy = s ? malloc(strlen(source) + 1) : NULL;
+    char *copy = vfx_is_ident(name) && source ? malloc(strlen(source) + 1) : NULL;
     if (!copy) {
         snprintf(err, (size_t)errsz, "shader \"%.60s\": nome inválido, shaders demais ou sem memória", name);
         return 1;
     }
-    if (vfx_shader_meta_json(source, meta, sizeof meta)) {
+    strcpy(copy, source);
+    if (vfx_shader_meta_json(copy, meta, sizeof meta)) {
         free(copy);
-        snprintf(s->cerr, sizeof s->cerr, "%.60s.fs: %.150s", name, meta);
+        return store_meta_error(name, meta, err, errsz);
+    }
+    Slot *s = slot_for(name);
+    if (!s) {
+        free(copy);
+        snprintf(err, (size_t)errsz, "shader \"%.60s\": nome inválido, shaders demais ou sem memória", name);
         return 1;
     }
     free(s->src);
-    s->src = strcpy(copy, source);
+    s->src = copy;
     s->dirty = 1;
     s->cerr[0] = '\0';
+    s->used_seq = ++use_clock;
     return 0;
 }
 
@@ -147,16 +214,18 @@ int vfx_shader_lacks_uniform(const char *shader, const char *uniform)
 
 const char *vfx_shader_source(const char *name)
 {
-    const Slot *s = find_slot(name);
-    return s ? s->src : NULL;
+    Slot *s = find_slot(name);
+    if (!s || !s->src) return NULL;
+    s->used_seq = ++use_clock;
+    return s->src;
 }
 
-static const char *shader_name(const VfxLayer *l)
+void vfx_shader_set_active(const VfxEffect *e) { active_effect = e; }
+
+int vfx_shader_active_missing(const char *name)
 {
-    if (l->type == VFX_LAYER_SHADER) return l->as.shader.shader;
-    if (l->type == VFX_LAYER_SCREEN) return l->as.screen.post.shader;
-    if (l->type == VFX_LAYER_PARTICLES3D) return l->as.particles3d.shader.shader;
-    return "";
+    const Slot *s = find_slot(name);
+    return is_active_shader(name) && (!s || !s->src);
 }
 
 const char *vfx_shader_error(const VfxEffect *e)
@@ -253,6 +322,7 @@ static const Slot *ready(const VfxShader *l, int elapsed)
         snprintf(uerr, sizeof uerr, "shader \"%.60s\" não carregado", l->shader);
         return NULL;
     }
+    s->used_seq = ++use_clock;
     if (s->dirty) compile(s);
     return s->loaded && set_uniforms(s, l, elapsed) ? s : NULL;
 }

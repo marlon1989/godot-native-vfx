@@ -2,6 +2,7 @@
 #include "rlgl.h"
 #include "stage.h"
 #include "vfx.h"
+#include "vfx_shader.h"
 
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
@@ -17,6 +18,21 @@ static RenderTexture2D shown;
 static long long last_json_time = 0;
 static long long last_shader_time = 0;
 
+static void load_missing_active_shaders(void)
+{
+    FilePathList files = LoadDirectoryFilesEx("shaders", ".fs", false);
+    for (unsigned int i = 0; i < files.count; i++) {
+        const char *name = GetFileNameWithoutExt(files.paths[i]);
+        if (!vfx_shader_active_missing(name)) continue;
+        char *text = LoadFileText(files.paths[i]);
+        if (text) {
+            vfx_load_shader(name, text);
+            UnloadFileText(text);
+        }
+    }
+    UnloadDirectoryFiles(files);
+}
+
 static void reload_if_changed(void)
 {
     long long t = GetFileModTime("vfx/teste.json");
@@ -24,7 +40,7 @@ static void reload_if_changed(void)
     last_json_time = t;
     char *text = LoadFileText("vfx/teste.json");
     if (text) {
-        vfx_load_json(text);
+        if (vfx_load_json(text) == 0) load_missing_active_shaders();
         UnloadFileText(text);
     }
 }

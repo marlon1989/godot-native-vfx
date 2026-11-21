@@ -1,6 +1,6 @@
 # Issues de Desculpas (débito técnico removido dos comentários)
 
-Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **23 desculpas** — **5 resolvidas (`DESC-001`, `DESC-002`, `DESC-005`, `DESC-006`, `DESC-007`)**, **18 abertas (`DESC-003..DESC-004`, `DESC-008..DESC-023`)**.
+Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **23 desculpas** — **6 resolvidas (`DESC-001`, `DESC-002`, `DESC-004`, `DESC-005`, `DESC-006`, `DESC-007`)**, **17 abertas (`DESC-003`, `DESC-008..DESC-023`)**.
 
 Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = limite artificial ou divergência do Godot; `baixa` = custo/ergonomia sem resultado errado.
 
@@ -9,7 +9,7 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 | DESC-001 | resolvida | Núcleo Runtime | `src/vfx.c` (cache de folhas) | alta |
 | DESC-002 | resolvida | Núcleo Runtime | `src/vfx.c` (captura da tira) | média |
 | DESC-003 | aberta | Pós-processamento | `src/vfx_screen.c` | baixa |
-| DESC-004 | aberta | Gerenciador de Shaders | `src/vfx_shader.c` | média |
+| DESC-004 | resolvida | Gerenciador de Shaders | `src/vfx_shader.c` | média |
 | DESC-005 | resolvida | Renderização 3D | `src/vfx_3d.c` | média |
 | DESC-006 | resolvida | Simulação 3D | `src/vfx_particles3d.c` (`noise3`) | média |
 | DESC-007 | resolvida | Simulação 3D | `src/vfx_particles3d.c` (`turbulence`) | alta |
@@ -63,7 +63,8 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **severidade:** baixa (processo curto; vaza só ao encerrar).
 - **correcao_sugerida / criterio_de_aceite:** expor `vfx_shutdown()` que libere render textures, shaders e buffers de `vfx_screen.c`, `stage.c`, `vfx_glow.c` e `vfx_shader.c`. Aceite: chamar `vfx_shutdown()` duas vezes não falha e uma recarga depois dele reconstrói os recursos.
 
-### DESC-004 — Tabela de shaders sem remoção
+### DESC-004 — Tabela de shaders sem remoção *(Resolvida)*
+- **status:** `resolvida` (2026-11-21) — `src/vfx_shader.h`, `src/vfx_shader.c`, `src/vfx.h`, `src/vfx.c`, `src/main.c`, `CMakeLists.txt`, `web/carga_shaders.js`, `web/app.js`, `tests/test_shader_evict.c`, `tests/test_maquina_shaders.js`, `tests/test_wasm_estresse.js`.
 - **subsistema:** Gerenciador de Shaders
 - **arquivo:** `src/vfx_shader.c`
 - **linha_original:** `90`
@@ -71,6 +72,7 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **improviso:** a tabela estática `slots[VFX_MAX_LAYERS + VFX_INTERNAL_SLOTS]` não remove nem substitui entradas; depois de carregar mais de `VFX_MAX_LAYERS` nomes distintos de shader de usuário, novas cargas falham.
 - **severidade:** média (sessão longa de edição de shaders esgota a cota).
 - **correcao_sugerida / criterio_de_aceite:** descarte/evicção (LRU ou descarregar shaders não referenciados pelo efeito ativo) com `UnloadShader` e `free`. Aceite: carregar `VFX_MAX_LAYERS + 1` nomes distintos em sequência não falha e o shader do efeito ativo nunca é removido.
+- **resolucao:** `vfx_shader_store` valida identificador, copia o fonte imediatamente (sem UAF em aliasing com `vfx_shader_source`), valida metadados `@range`/`@color` antes de evictar (preservando os `32` residentes e o LRU em erro) e evicta o slot de usuário menos recentemente usado (`used_seq`/`use_clock` 64-bit atualizado em `store`, `ready` e `vfx_shader_source`), protegendo slots internos `"__*"` e todos os shaders do efeito ativo (`vfx_shader_set_active(&effect)` em `vfx_load_json`, cobrindo `SHADER`, `SCREEN` e `PARTICLES3D`), liberando GPU/memória via `UnloadShader` + `free` + `memset` e recusando se todos os `32/32` estiverem ativos; `vfx_shader_missing` / `vfx_shader_active_missing` garantem recarga na revisita após evicção no desktop (`src/main.c`) e no editor web (`web/carga_shaders.js` + `web/app.js` com reinstalação de pendentes após `vfx_load_json` em trocas `32/32`); coberto por `tests/test_shader_evict.c`, `tests/test_maquina_shaders.js` e `tests/test_wasm_estresse.js` com `7` mutantes mortos isoladamente.
 
 ## Pipeline 3D e Parser JSON (C99)
 

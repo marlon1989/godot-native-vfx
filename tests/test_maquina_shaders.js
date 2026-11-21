@@ -33,7 +33,9 @@ function harness(layers) {
         h.shaders.push([v[0], v[1]]);
         return h.status[v[0]] || 0;
       }
-      return nome === "vfx_last_error" ? "" : 0;
+      if (nome === "vfx_shader_missing") return h.missing && h.missing[v[0]] ? 1 : 0;
+      if (nome === "vfx_load_json") return h.onLoadJson ? h.onLoadJson(v[0]) : 0;
+      return nome === "vfx_last_error" ? (h.erro || "") : 0;
     } },
   };
   vm.createContext(h.ctx);
@@ -179,4 +181,42 @@ test("Lote 2: shader recusado pelo runtime é buscado e entregue novamente", asy
   await carregar(h);
   assert.deepEqual(urls(h), ["/shaders/A.fs", "/shaders/B.fs", "/shaders/A.fs"]);
   assert.deepEqual(h.shaders.map(([nome]) => nome), ["A", "B", "A"]);
+});
+
+test("DESC-004: shader em cache JS mas evictado no runtime é reinstalado sem novo fetch", async () => {
+  const h = harness(AB());
+  h.missing = {};
+  await carregar(h);
+  h.missing.A = 1;
+  await carregar(h);
+  assert.deepEqual(urls(h), ["/shaders/A.fs", "/shaders/B.fs"]);
+  assert.deepEqual(h.shaders, [["A", "fonte:/shaders/A.fs"], ["B", "fonte:/shaders/B.fs"], ["A", "fonte:/shaders/A.fs"]]);
+});
+
+test("DESC-004: aplicar(true) reinstala shader pendente após vfx_load_json liberar 32/32 pins e reporta erro se persistir", async () => {
+  const h = harness([{ type: "shader", start: 0, shader: "novo" }]);
+  h.ctx.montarPainel = () => {};
+  h.ctx.montarTimeline = () => {};
+  h.ctx.marcarCampo = () => {};
+  h.status.novo = 1;
+  h.erro = "shaders demais";
+  h.onLoadJson = () => { h.status.novo = 0; h.erro = ""; return 0; };
+  const p = h.ctx.aplicar(true);
+  await servir(h, "f:");
+  assert.equal(await p, true);
+  assert.deepEqual(urls(h), ["/shaders/novo.fs"]);
+  assert.deepEqual(h.shaders, [["novo", "f:/shaders/novo.fs"], ["novo", "f:/shaders/novo.fs"]]);
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "");
+
+  const hErr = harness([{ type: "shader", start: 0, shader: "ruim" }]);
+  hErr.ctx.montarPainel = () => {};
+  hErr.ctx.montarTimeline = () => {};
+  hErr.ctx.marcarCampo = () => {};
+  hErr.status.ruim = 1;
+  hErr.erro = "ruim.fs: falha persistente";
+  hErr.onLoadJson = () => 0;
+  const pErr = hErr.ctx.aplicar(true);
+  await servir(hErr, "f:");
+  await pErr;
+  assert.equal(hErr.ctx.document.getElementById("erroTexto").textContent, "ruim.fs: falha persistente");
 });

@@ -11,6 +11,8 @@ int vfx_is_ident(const char *s);
 int vfx_shader_store(const char *name, const char *source, char *err, int errsz);
 const char *vfx_shader_source(const char *name);
 const char *vfx_shader_error(const VfxEffect *e);
+void vfx_shader_set_active(const VfxEffect *e);
+int vfx_shader_active_missing(const char *name);
 int vfx_shader_lacks_uniform(const char *shader, const char *uniform);
 void vfx_shader_frame_begin(void);
 void vfx_shader_clear_errors(void);
