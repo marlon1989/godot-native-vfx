@@ -253,7 +253,7 @@ void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *
         const VfxLayer *l = &e->layers[i];
         if (!vfx_layer_live(l, frame)) continue;
         if (l->type == VFX_LAYER_TRAIL3D) {
-            VfxTrailView tv = {&l->as.trail3d, &trails[i], ctx.cam.position, frame - l->start};
+            VfxTrailView tv = {&l->as.trail3d, &trails[i], ctx.cam.position, frame};
             vfx_trail3d_draw(&tv, ctx.linear);
         } else if (l->start == 0 || frame > l->start) {
             ctx.layer = i;

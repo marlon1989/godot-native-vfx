@@ -85,7 +85,7 @@ int vfx_shader_meta_json(const char *src, char *out, int outsz)
 #define VFX_INTERNAL_SLOTS 7
 typedef struct {
     char name[VFX_NAME_LEN];
-    char *src;
+    char *src, *vsrc;
     int dirty, loaded;
     Shader sh;
     char cerr[VFX_ERR_LEN];
@@ -136,10 +136,13 @@ static Slot *evict_victim(void)
 
 static void reset_slot(Slot *s, const char *name)
 {
+    char saved[VFX_NAME_LEN];
+    strcpy(saved, name);
     if (s->loaded) UnloadShader(s->sh);
     free(s->src);
+    free(s->vsrc);
     memset(s, 0, sizeof *s);
-    strcpy(s->name, name);
+    strcpy(s->name, saved);
 }
 
 static Slot *slot_for(const char *name)
@@ -206,6 +209,30 @@ int vfx_shader_store(const char *name, const char *source, char *err, int errsz)
     return 0;
 }
 
+int vfx_shader_set_vs(const char *name, const char *vsrc)
+{
+    Slot *s = name ? find_slot(name) : NULL;
+    if (!s) return 1;
+    if (!vsrc) {
+        if (!s->vsrc) return 0;
+        free(s->vsrc);
+        s->vsrc = NULL;
+        s->dirty = 1;
+        return 0;
+    }
+    if (s->vsrc && strcmp(s->vsrc, vsrc) == 0) return 0;
+    char *copy = malloc(strlen(vsrc) + 1);
+    if (!copy) {
+        snprintf(s->cerr, sizeof s->cerr, "%.60s.vs: sem memória", s->name);
+        return 1;
+    }
+    strcpy(copy, vsrc);
+    free(s->vsrc);
+    s->vsrc = copy;
+    s->dirty = 1;
+    return 0;
+}
+
 int vfx_shader_lacks_uniform(const char *shader, const char *uniform)
 {
     const Slot *s = find_slot(shader);
@@ -267,18 +294,37 @@ static void on_log(int level, const char *text, va_list args)
     captured[n + len] = '\0';
 }
 
+static char *build_code(const char *src)
+{
+    if (!src) return NULL;
+    size_t size = strlen(src) + 64;
+    char *code = malloc(size);
+    if (code) vfx_shader_build(on_web, src, code, (int)size);
+    return code;
+}
+
+static int build_pair(Slot *s, char **code, char **vcode)
+{
+    *code = build_code(s->src);
+    *vcode = build_code(s->vsrc);
+    if (*code && (!s->vsrc || *vcode)) return 0;
+    snprintf(s->cerr, sizeof s->cerr, "%.60s.%s: sem memória ao montar shader", s->name, *code ? "vs" : "fs");
+    free(*code);
+    free(*vcode);
+    return 1;
+}
+
 static void compile(Slot *s)
 {
-    size_t size = strlen(s->src) + 64;
-    char *code = malloc(size);
+    char *code, *vcode;
+    if (build_pair(s, &code, &vcode)) return;
     s->dirty = 0;
-    if (!code) return;
-    vfx_shader_build(on_web, s->src, code, (int)size);
     captured[0] = '\0';
     failed = 0;
     SetTraceLogCallback(on_log);
-    Shader sh = LoadShaderFromMemory(NULL, code);
+    Shader sh = LoadShaderFromMemory(vcode, code);
     SetTraceLogCallback(NULL);
+    free(vcode);
     free(code);
     if (failed || sh.id == 0 || sh.id == rlGetShaderIdDefault()) {
         UnloadShader(sh);

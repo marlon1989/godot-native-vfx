@@ -1,6 +1,6 @@
 # Issues de Desculpas (débito técnico removido dos comentários)
 
-Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **25 desculpas** — **6 resolvidas (`DESC-001`, `DESC-002`, `DESC-004`, `DESC-005`, `DESC-006`, `DESC-007`)**, **19 abertas (`DESC-003`, `DESC-008..DESC-025`)**.
+Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **25 desculpas** — **7 resolvidas (`DESC-001`, `DESC-002`, `DESC-004`, `DESC-005`, `DESC-006`, `DESC-007`, `DESC-008`)**, **18 abertas (`DESC-003`, `DESC-009..DESC-025`)**.
 
 Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = limite artificial ou divergência do Godot; `baixa` = custo/ergonomia sem resultado errado.
 
@@ -13,7 +13,7 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 | DESC-005 | resolvida | Renderização 3D | `src/vfx_3d.c` | média |
 | DESC-006 | resolvida | Simulação 3D | `src/vfx_particles3d.c` (`noise3`) | média |
 | DESC-007 | resolvida | Simulação 3D | `src/vfx_particles3d.c` (`turbulence`) | alta |
-| DESC-008 | aberta | Rastro 3D | `src/vfx_trail3d.c` | média |
+| DESC-008 | resolvida | Rastro 3D | `src/vfx_trail3d.c` | média |
 | DESC-009 | aberta | Parser JSON | `src/vfx_json.c` | baixa |
 | DESC-010 | aberta | Editor Web | `web/app.js` | média |
 | DESC-011 | aberta | Editor Web | `web/painel.js` | baixa |
@@ -111,7 +111,8 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **correcao_sugerida / criterio_de_aceite:** usar curl noise real e aplicar `t->strength` ao módulo/taxa da turbulência como o `ParticleProcessMaterial`. Aceite: teste com `strength` 0 e 2 produz deslocamentos distintos.
 - **resolucao:** `vfx_noise_direction` aplica `adj_contrast = max(strength - 1, 0) * 70` no `epsilon = 0.001 + adj_contrast` do `curl_3d` e `mix(0.9 * dir, dir, strength - 9)` exatamente como o `ParticleProcessMaterial` do Godot 4.7.2-stable, e `src/vfx_json3d.c` restringe `turbulence.strength` à faixa `[0.01, 20]` (evitando vetor nulo em `strength = 0`); coberto por `tests/test_turbulencia3d.c` e `tests/test_vfx_json3d.c` com 4 mutantes mortos.
 
-### DESC-008 — Rastro 3D omite 7 comportamentos do `GPUTrail3D.gd`
+### DESC-008 — Rastro 3D omite 7 comportamentos do `GPUTrail3D.gd` *(Resolvida)*
+- **status:** `resolvida` (2026-11-21) — `src/vfx_trail3d.{h,c}`, `src/vfx_3d.c`, `src/vfx_shader.{h,c}`, `tests/test_trail3d.c`, `tests/test_trail3d_dewiggle.c`.
 - **subsistema:** Rastro 3D
 - **arquivo:** `src/vfx_trail3d.c`
 - **linha_original:** `1-9`
@@ -119,6 +120,7 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **improviso:** faltam `dewiggle`, `clip_overlaps` e `vertical_texture`; `snap_to_transform` fica sempre ativo; `fixed_fps` é fixo em 60 (`VFX_FPS`); a fase da rolagem conta de `start` e não de `ready` (diverge em `delay * scroll` com `delay_trails_start`); o billboard não desloca a origem meia largura, ao contrário de `_update_billboard_transform`.
 - **severidade:** média.
 - **correcao_sugerida / criterio_de_aceite:** correção de UV para `dewiggle`, deslocamento de meia largura no billboard e offset inicial de fase de `scroll` que compense `delay_trails_start`; os demais itens entram só se um prefab real os usar. Aceite: um item por lote, com oráculo Godot.
+- **resolucao:** corrigidas as 2 divergências reais ativas escolhidas na Opção 1: (a) `vfx_3d_draw` passa o `frame` global no `VfxTrailView` e `scroll_phase` aplica `posmod` em `double` (`fmod(frame * speed, VFX_FPS) / VFX_FPS`) em `u_uv_offset` após o `dewiggle`, mantendo `color_ramp` sem rolagem (`GPUTrail3D.gd:184–185`), e (b) implementado `dewiggle` projetivo para UV e rampa RGBA (`TRAIL_LIN_VS` + `TRAIL_LIN_SRC` em `"__vfx_trail_lin"` via `vfx_shader_set_vs` + `rlNormal3f(w, 0, 0)`, com guarda `fragScale != 0.0`, ramo direto sRGB sem HDR, reset de normal `(0, 0, 0)` em `draw_strip` e `vfx_shader.c` endurecido contra aliasing em `reset_slot` e OOM em `build_pair`/`set_vs`), ativo em `linear`, `srgb` + HDR e `srgb` sem HDR; provado em `.ai/decisions/0005-pipeline-3d-e-parser-json.md` o cancelamento do deslocamento do billboard para o caso não degenerado `basis[1] × tangent != 0`. Residuais explicitamente aceitos documentados na ADR 0005: `clip_overlaps` de `flags = 46` (em `vfx_Projectile01.tscn`, sem efeito em trajetórias retilíneas mas ausente para curvas auto-intersectantes), reamostragem `fixed_fps = 75 -> 60 Hz` (`10` vs `12` amostras em `0.16s`), ramo paralelo `basis[1] × tangent == 0`, `vertical_texture` (`false`) e `snap_to_transform` (`false` em `flags = 46`). Coberto por `tests/test_trail3d.c` e `tests/test_trail3d_dewiggle.c` com 7 mutantes (`M1`–`M6b`) mortos isoladamente.
 
 ### DESC-009 — Linha de erro por camada estimada por `strstr`
 - **subsistema:** Parser JSON

@@ -10,12 +10,31 @@
 static VfxTrailVtx strip_buf[6 * (VFX_TRAIL3D_MAX - 1)];
 
 #define TRAIL_LIN_SLOT "__vfx_trail_lin"
+static const char *TRAIL_LIN_VS =
+"precision highp float;\n"
+"in vec3 vertexPosition;\n"
+"in vec2 vertexTexCoord;\n"
+"in vec3 vertexNormal;\n"
+"in vec4 vertexColor;\n"
+"out vec2 fragTexCoord;\n"
+"out vec4 fragColor;\n"
+"out float fragScale;\n"
+"uniform mat4 mvp;\n"
+"void main() {\n"
+"  fragScale = vertexNormal.x;\n"
+"  fragTexCoord = vertexTexCoord * fragScale;\n"
+"  fragColor = vertexColor * fragScale;\n"
+"  gl_Position = mvp * vec4(vertexPosition, 1.0);\n"
+"}\n";
+
 static const char *TRAIL_LIN_SRC =
 "precision highp float;\n"
 "in vec2 fragTexCoord;\n"
 "in vec4 fragColor;\n"
+"in float fragScale;\n"
 "out vec4 finalColor;\n"
 "uniform highp sampler2D texture0;\n"
+"uniform vec2 u_uv_offset;\n"
 "uniform float u_red_alpha;\n"
 "uniform vec3 u_hdr;\n"
 "uniform float u_hdr_ramp;\n"
@@ -26,22 +45,33 @@ static const char *TRAIL_LIN_SRC =
 "vec3 s2l(vec3 x) { return vec3(s2l1(x.r), s2l1(x.g), s2l1(x.b)); }\n"
 "float l2s1(float x) { return x < 0.0031308 ? 12.92 * x : 1.055 * pow(x, 1.0 / 2.4) - 0.055; }\n"
 "void main() {\n"
-"  vec4 tx = texture(texture0, fragTexCoord);\n"
+"  vec2 raw_uv = fragScale != 0.0 ? fragTexCoord / fragScale : vec2(0.0);\n"
+"  vec4 col = fragScale != 0.0 ? fragColor / fragScale : vec4(0.0);\n"
+"  vec4 tx = texture(texture0, raw_uv - u_uv_offset);\n"
 "  if (u_red_alpha > 0.5) tx = vec4(1.0, 1.0, 1.0, tx.r);\n"
-"  vec3 rgb = u_hdr_ramp > 0.5 ? fragColor.rgb * u_hdr : s2l(fragColor.rgb);\n"
-"  if (u_srgb_target > 0.5) {\n"
-"    rgb *= s2l(tx.rgb);\n"
-"    rgb = vec3(l2s1(rgb.r), l2s1(rgb.g), l2s1(rgb.b));\n"
-"  } else rgb *= tx.rgb;\n"
-"  finalColor = vec4(rgb, tx.a * fragColor.a);\n"
+"  vec3 rgb;\n"
+"  if (u_srgb_target > 0.5 && u_hdr_ramp <= 0.5) {\n"
+"    rgb = col.rgb * tx.rgb;\n"
+"  } else {\n"
+"    rgb = u_hdr_ramp > 0.5 ? col.rgb * u_hdr : s2l(col.rgb);\n"
+"    if (u_srgb_target > 0.5) {\n"
+"      rgb *= s2l(tx.rgb);\n"
+"      rgb = vec3(l2s1(rgb.r), l2s1(rgb.g), l2s1(rgb.b));\n"
+"    } else rgb *= tx.rgb;\n"
+"  }\n"
+"  finalColor = vec4(rgb, tx.a * col.a);\n"
 "}\n";
 
-static const Shader *linear_shader(void)
+static const Shader *trail_shader(void)
 {
     static VfxShader slot = {.shader = TRAIL_LIN_SLOT};
     char err[VFX_ERR_LEN];
     if (!vfx_shader_source(TRAIL_LIN_SLOT) && vfx_shader_store(TRAIL_LIN_SLOT, TRAIL_LIN_SRC, err, sizeof err)) {
         TraceLog(LOG_WARNING, "%s", err);
+        return NULL;
+    }
+    if (vfx_shader_set_vs(TRAIL_LIN_SLOT, TRAIL_LIN_VS)) {
+        TraceLog(LOG_WARNING, "%s", vfx_shader_error(NULL));
         return NULL;
     }
     return vfx_shader_use(&slot, 0);
@@ -94,7 +124,7 @@ static void point(const VfxTrailView *v, int i, VfxTrailVtx out[2])
     const VfxTrail3d *t = v->t;
     const VfxSeg *g = &v->s->seg[i];
     int n = v->s->count, k;
-    float u = (float)(n - 1 - i) / (float)(t->length - 1), w = 1, half[3], secs = v->elapsed / (float)VFX_FPS;
+    float u = (float)(n - 1 - i) / (float)(t->length - 1), w = 1, half[3];
     VfxColor c = {255, 255, 255, 255};
     k = vfx_curve_index(u);
     if (t->curve.has_curve) w = t->curve.curve[k];
@@ -103,8 +133,9 @@ static void point(const VfxTrailView *v, int i, VfxTrailVtx out[2])
     for (int s = 0; s < 2; s++) {
         float sg = s == 0 ? 1.0f : -1.0f;
         out[s].p = (Vector3){g->c[0] + sg * half[0], g->c[1] + sg * half[1], g->c[2] + sg * half[2]};
-        out[s].uv[0] = u - t->scroll[0] * secs;
-        out[s].uv[1] = (float)s - t->scroll[1] * secs;
+        out[s].uv[0] = u;
+        out[s].uv[1] = (float)s;
+        out[s].scale = w;
         out[s].rgba[0] = c.r;
         out[s].rgba[1] = c.g;
         out[s].rgba[2] = c.b;
@@ -134,18 +165,29 @@ int vfx_trail3d_strip(const VfxTrailView *v, VfxTrailVtx *out)
 
 static void emit(const VfxTrailVtx *q)
 {
+    rlNormal3f(q->scale, 0.0f, 0.0f);
     rlTexCoord2f(q->uv[0], q->uv[1]);
     rlColor4ub(q->rgba[0], q->rgba[1], q->rgba[2], q->rgba[3]);
     rlVertex3f(q->p.x, q->p.y, q->p.z);
 }
 
-static void bind_trail_shader(const Shader *sh, const VfxTrail3d *t, int linear)
+static float scroll_phase(int frame, float speed)
 {
+    double m = fmod((double)frame * (double)speed, (double)VFX_FPS);
+    if (m < 0.0) m += (double)VFX_FPS;
+    return (float)(m / (double)VFX_FPS);
+}
+
+static void bind_trail_shader(const Shader *sh, const VfxTrailView *v, int linear)
+{
+    const VfxTrail3d *t = v->t;
+    float uv_offset[2] = {scroll_phase(v->frame, t->scroll[0]), scroll_phase(v->frame, t->scroll[1])};
     float srgb_target = linear ? 0.0f : 1.0f;
     float red_alpha = linear && t->texture[0] && t->use_red_as_alpha ? 1.0f : 0.0f;
     float hdr_ramp = t->is_hdr ? 1.0f : 0.0f;
     const float *scale = t->is_hdr ? t->hdr_scale : (const float[3]){1, 1, 1};
     BeginShaderMode(*sh);
+    SetShaderValue(*sh, GetShaderLocation(*sh, "u_uv_offset"), uv_offset, SHADER_UNIFORM_VEC2);
     SetShaderValue(*sh, GetShaderLocation(*sh, "u_red_alpha"), &red_alpha, SHADER_UNIFORM_FLOAT);
     SetShaderValue(*sh, GetShaderLocation(*sh, "u_hdr"), scale, SHADER_UNIFORM_VEC3);
     SetShaderValue(*sh, GetShaderLocation(*sh, "u_hdr_ramp"), &hdr_ramp, SHADER_UNIFORM_FLOAT);
@@ -159,6 +201,7 @@ static void draw_strip(Texture2D tex, int m)
     rlBegin(RL_TRIANGLES);
     for (int i = 0; i < m; i++) emit(&strip_buf[i]);
     rlEnd();
+    rlNormal3f(0.0f, 0.0f, 0.0f);
     rlDrawRenderBatchActive();
     rlSetTexture(0);
     rlEnableBackfaceCulling();
@@ -168,19 +211,17 @@ void vfx_trail3d_draw(const VfxTrailView *v, int linear)
 {
     const VfxTrail3d *t = v->t;
     Texture2D tex;
-    const Shader *sh = NULL;
+    const Shader *sh;
     int m = vfx_trail3d_strip(v, strip_buf);
     if (m == 0) return;
     tex = t->texture[0] ? vfx_3d_trail_texture(t->texture, t->use_red_as_alpha, linear) : vfx_3d_white();
     if (tex.id == 0) return;
     rlDrawRenderBatchActive();
-    if (linear || t->is_hdr) {
-        sh = linear_shader();
-        if (!sh) return;
-    }
+    sh = trail_shader();
+    if (!sh) return;
     BeginBlendMode(BLEND_ALPHA);
-    if (sh) bind_trail_shader(sh, t, linear);
+    bind_trail_shader(sh, v, linear);
     draw_strip(tex, m);
-    if (sh) EndShaderMode();
+    EndShaderMode();
     EndBlendMode();
 }

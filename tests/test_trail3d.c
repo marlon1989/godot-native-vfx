@@ -89,6 +89,26 @@ static void test_largura(void)
     check(near(out[0].p.y, 1.0f / 9.0f) && near(out[1].p.y, -1.0f / 9.0f),
           "mais velho: largura 1/9 (curva em u = 8/9, amostra 56)");
     check(near(out[44].p.y, 1.0f) && near(out[46].p.y, -1.0f), "mais novo: largura cheia (y = +1 e -1)");
+    check(near(out[0].scale, 1.0f / 9.0f) && near(out[44].scale, 1.0f),
+          "scale do dewiggle acompanha a curva de largura");
+}
+
+static void test_scale_sem_curva(void)
+{
+    VfxTrailVtx out[6 * (VFX_TRAIL3D_MAX - 1)];
+    VfxEffect e;
+    char json[600], err[VFX_ERR_LEN];
+    if (!load(CURTO)) return;
+    texto(CURTO, json, sizeof json);
+    if (vfx_parse(json, &e, err, sizeof err)) {
+        check(0, err);
+        return;
+    }
+    vfx_seek(4);
+    VfxTrailView v = {&e.layers[0].as.trail3d, vfx_layer_trail3d(0), (Vector3){0, 0, 5}, 4};
+    int n = vfx_trail3d_strip(&v, out);
+    check(n > 0 && near(out[0].scale, 1.0f) && near(out[n - 1].scale, 1.0f),
+          "sem curva: scale vale 1 em toda a fita");
 }
 
 static void test_determinismo(void)
@@ -113,6 +133,7 @@ int main(void)
     test_segmentos();
     test_sem_fita_com_um_segmento();
     test_largura();
+    test_scale_sem_curva();
     test_determinismo();
     return ok ? 0 : 1;
 }
