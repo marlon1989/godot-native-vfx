@@ -1,5 +1,3 @@
-// Fase 4: serialização canônica, efeito novo, camadas padrão, fim de cada camada, e a prova de que o
-// parser C real aceita o que a página gera (VFX_PARSE_CHECK = executável tests/parse_check, vem do ctest).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -10,7 +8,6 @@ const Paradas = require("../web/paradas.js");
 const { serializar, canonico, novoEfeito, camadaPadrao } = require("../web/efeito.js");
 const { fimDaCamada, inicioDaCamada, totalDaTimeline, TIPOS_DE_CAMADA } = require("../web/timeline.js");
 
-// A saída canônica de `embaralhado` no teste de serializar: ordem de chaves fixa, 2 espaços.
 const SERIALIZADO_ESPERADO = [
   "{",
   '  "id": "p",',
@@ -94,22 +91,20 @@ test("serializar: camada trail na ordem fixa (tipo, início, largura, duração,
 });
 
 test("fimDaCamada: calculado à mão para cada tipo", () => {
-  assert.equal(fimDaCamada({ type: "flipbook", start: 2, frames: 8, fps: 10 }, 48), 50); // 2 + 8*60/10
+  assert.equal(fimDaCamada({ type: "flipbook", start: 2, frames: 8, fps: 10 }, 48), 50);
   assert.equal(fimDaCamada({ type: "flipbook", start: 0, frames: 8, fps: 30 }, 48), 16);
   assert.equal(fimDaCamada({ type: "flash", start: 5, frames: 12 }, 48), 17);
   assert.equal(fimDaCamada({ type: "particles", start: 2, burst: 30, life: { min: 20, max: 40 } }, 48), 42);
-  assert.equal(fimDaCamada({ type: "particles", start: 2, rate: 5, life: { min: 20, max: 40 } }, 48), 88); // 48 + 40
+  assert.equal(fimDaCamada({ type: "particles", start: 2, rate: 5, life: { min: 20, max: 40 } }, 48), 88);
   assert.equal(fimDaCamada({ type: "shader", start: 10, shader: "s" }, 48), 48);
 });
 
-// Fase 6C: one_shot acaba em start + life·(2 − explosiveness); sem one_shot, vai até o fim do efeito.
 test("fimDaCamada: end corta a barra (Fase 6G); end além do fim natural não estende", () => {
-  assert.equal(fimDaCamada({ type: "flipbook", start: 2, frames: 8, fps: 10, end: 30 }, 48), 30); // natural 50
-  assert.equal(fimDaCamada({ type: "flash", start: 5, frames: 12, end: 200 }, 48), 17); // natural 17
+  assert.equal(fimDaCamada({ type: "flipbook", start: 2, frames: 8, fps: 10, end: 30 }, 48), 30);
+  assert.equal(fimDaCamada({ type: "flash", start: 5, frames: 12, end: 200 }, 48), 17);
   assert.equal(fimDaCamada({ type: "particles", start: 0, burst: 3, life: { min: 100, max: 100 }, end: 20 }, 48), 20);
 });
 
-// C-C05: end 0 é estado que o parser recusa (o painel o desfaz); se existir, limita o fim a 0. Ausente não muda nada.
 test("fimDaCamada: end 0 limita o fim a 0; end ausente vale o fim natural", () => {
   assert.equal(fimDaCamada({ type: "shader", start: 0, shader: "s", end: 0 }, 60), 0);
   assert.equal(fimDaCamada({ type: "shader", start: 0, shader: "s" }, 60), 60);
@@ -136,8 +131,6 @@ test("start ausente vale 0 (padrão do parser), sem NaN", () => {
   assert.equal(fimDaCamada({ type: "particles", life: { min: 20, max: 40 } }, 48), 40);
   assert.equal(totalDaTimeline({ duration: 10, layers: [{ type: "flash", frames: 12 }] }), 12);
 });
-
-// --- o parser C real como juiz ---------------------------------------------------------------------
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vfx-web-"));
 let n = 0;
@@ -207,14 +200,13 @@ test("parser C: o limite de 16 paradas é o do editor", () => {
 test("parser C: edições de pontos continuam aceitas", () => {
   let curva = [[0, 1], [1, 0]];
   curva = Paradas.adicionar(curva, 0.5, 2);
-  curva = Paradas.mover(curva, 1, 9, 3); // preso antes do último
+  curva = Paradas.mover(curva, 1, 9, 3);
   curva = Paradas.mover(curva, 0, -9, 1);
   curva = Paradas.remover(curva, 2);
   const r = parseNoC(serializar(particulasCom(curva, [[0, "#ffffff"], [1, "#ffffff00"]])));
   assert.equal(r.status, 0, r.stdout);
 });
 
-// Fase 5 (etapa C): camada screen na página. Padrão, ordem das chaves, fim na timeline e o parser C.
 test("screen: camada padrão de shake curto, sem shader até escolher um", () => {
   assert.deepEqual(camadaPadrao("screen"), { type: "screen", start: 0, amplitude: 12, decay: 0.3 });
 });

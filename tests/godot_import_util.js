@@ -1,4 +1,3 @@
-// Helpers dos testes do importador Godot (Fase 6A): leitura de sprites/demo, cenas sintéticas e o efeito importado.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -6,7 +5,6 @@ const { importarTscn } = require("../web/godot_import.js");
 
 const DEMO = path.join(__dirname, "..", "sprites", "demo");
 const ler = (rel) => fs.readFileSync(path.join(DEMO, rel), "utf8");
-// Leitor de res://, como a página passa ao importador: o caminho relativo a sprites/demo.
 const lerRes = (res) => ler(res.replace("res://", ""));
 const efeito = (rel, id) => importarTscn(ler(rel), id || "teste", lerRes);
 const PREFABS = [
@@ -21,7 +19,6 @@ const camada = (e, nome) => {
   return c;
 };
 
-// Cenas sintéticas: só o necessário para cada regra.
 const CENA = (...blocos) => "[gd_scene load_steps=2 format=3]\n\n" + blocos.join("");
 const NO = (nome, tipo, pai, linhas) =>
   '[node name="' + nome + '" type="' + tipo + '"' + (pai === undefined ? "" : ' parent="' + pai + '"') +

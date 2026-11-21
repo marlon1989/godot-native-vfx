@@ -1,6 +1,3 @@
-// Fase 6G: prefabs compostos (muzzle e impacto de uma raiz ProjectileMove.gd). Os arquivos reais de sprites/demo são
-// usados onde o número importa (sem pular: se faltarem, o teste falha); as cenas sintéticas cobrem cada regra de erro.
-// Oráculos escritos à mão: a conta do impacto está no comentário de T-04.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -24,7 +21,6 @@ const NO = (nome, tipo, pai, linhas) =>
   "]\n" + (linhas || []).join("\n") + "\n\n";
 const EXT = (tipo, id, caminho) => '[ext_resource type="' + tipo + '" path="' + caminho + '" id="' + id + '"]\n\n';
 const RAIZ = NO("Raiz", "Node3D", undefined, []);
-// Raiz ProjectileMove com um emissor; muzzle e impacto são os prefabs (res:// ou ausentes).
 const PROJETIL = (opcoes) => {
   const o = opcoes || {};
   const linhas = ['script = ExtResource("s")', "speed = " + (o.speed === undefined ? "14.0" : o.speed)];
@@ -45,11 +41,6 @@ const erroDe = (fn) => {
   assert.fail("esperava erro");
 };
 
-// ---------- T-04: Projectile01 real, oráculo à mão ----------
-// Impacto: T(d) · R_y(180°) · T_local, com d = velocity · 90 / 60 = [0, 0, -14 · 1,5] = [0, 0, -21].
-// ImpactParticlesBright tem T_local = b [-1,0,-8.74228e-08, 0,1,0, 8.74228e-08,0,-1], o [0,0,0.194093].
-// R · b negaria as linhas 0 e 2: b' = [1,0,8.74228e-08, 0,1,0, -8.74228e-08,0,1]; o' = R·o + d = [0,0,-0.194093 - 21].
-// Duração: o maior fim é o BeamDark do impacto (start 90 + 3.5 s = 210) = 300; o muzzle acaba em 48; o projétil em 90.
 test("T-04 Projectile01 real: impacto parado virado para a normal, muzzle com o projétil, fim em 90", () => {
   const e = efeito("Prefabs/vfx_Projectile01.tscn", "p1");
   assert.deepEqual(e.motion, { velocity: [0, 0, -14] });
@@ -83,7 +74,6 @@ test("T-04 Projectile02 real: 9 + 6 + 9 = 24 camadas", () => {
   assert.equal(e.layers.filter((l) => l.name.indexOf("Impact/") === 0).length, 9);
 });
 
-// ---------- T-01: prefab ausente, ilegível ou vazio -> erro com caminho e propriedade ----------
 test("T-01 muzzle_prefab ausente (ler lança): erro cita res:// e a propriedade", () => {
   const msg = erroDe(() => importarTscn(PROJETIL({ muzzle: "res://Prefabs/Nao.tscn" }), "p", () => { throw new Error("ENOENT"); }));
   assert.match(msg, /muzzle_prefab/);
@@ -118,7 +108,6 @@ test("T-01 propriedade ausente no .tscn não é erro: projétil sem prefab", () 
   assert.equal(e.layers[0].end, 90);
 });
 
-// ---------- T-02: ciclo e profundidade ----------
 test("T-02 auto-referência (muzzle aponta para si mesmo): erro com a cadeia, sem estouro", () => {
   const a = PROJETIL({ muzzle: "res://a.tscn" });
   const msg = erroDe(() => importarTscn(a, "p", mapa({ "res://a.tscn": a })));
@@ -149,7 +138,6 @@ test("T-02 profundidade: 4 prefabs aninhados passam; o quinto dá erro de limite
   assert.match(msg, /limite/);
 });
 
-// ---------- T-03: nomes de camada únicos depois do prefixo ----------
 test("T-03 colisão de nome dentro do mesmo prefab: erro, sem renomear", () => {
   const dup = PREFAB(
     NO("Grupo1", "Node3D", ".", []), NO("X", "GPUParticles3D", "Grupo1", []),
@@ -167,7 +155,6 @@ test("T-03 nomes únicos: caso feliz, e o mesmo nome em muzzle e impacto não co
   assert.equal(new Set(e.layers.map((l) => l.name)).size, e.layers.length);
 });
 
-// ---------- T-06: speed inválido e valores não finitos ----------
 test("T-06 speed 0 ou não finito: erro no importador, nunca null no JSON", () => {
   assert.match(erroDe(() => importarTscn(PROJETIL({ speed: "0.0" }), "p", mapa({}))), /speed/);
   assert.match(erroDe(() => importarTscn(PROJETIL({ speed: "1e400" }), "p", mapa({}))), /speed/);
@@ -177,15 +164,11 @@ test("T-06 derivado não finito (speed 1e308 · 90 / 60 dá infinito): erro, sem
   const pre = PREFAB(NO("X", "GPUParticles3D", ".", []));
   const msg = erroDe(() => importarTscn(PROJETIL({ speed: "1e308", impact: "res://i.tscn" }), "p", mapa({ "res://i.tscn": pre })));
   assert.match(msg, /finito/);
-  // Caso válido: todo float derivado (velocity e transforms, com o impacto girado) é finito, então nenhum vira null.
   const real = efeito("Prefabs/vfx_Projectile01.tscn", "p1");
   assert.ok(real.motion.velocity.every(Number.isFinite));
   real.layers.forEach((c) => assert.ok(c.transform.every(Number.isFinite), c.name));
 });
 
-// ---------- I1: nó de cena com instance= (VFX_AoE instancia AoE01 e AoE02) ----------
-// Oráculo à mão: instância com base girada 90° em Y (linhas [0,0,1],[0,1,0],[-1,0,0]) e origem [10,0,0]; a camada do
-// prefab tem base identidade e origem [1,0,0]. Base = a da instância; origem = B·[1,0,0] + [10,0,0] = [10, 0, -1].
 const INST = (nome, linhas) =>
   '[node name="' + nome + '" parent="." instance=ExtResource("p")]\n' + (linhas || []).join("\n") + "\n\n";
 const CENA_INST = (...nos) => CENA(EXT("PackedScene", "p", "res://pre.tscn"), RAIZ, ...nos);
@@ -221,7 +204,6 @@ test("I1 VFX_AoE real: AoE01 na origem e AoE02 deslocado 10 em x, com as camadas
   assert.ok(cena.camera && cena.glow, "câmera e glow da cena continuam");
 });
 
-// ---------- T-13: round-trip do editor preserva end e follow ----------
 test("T-13 editor: end e follow sobrevivem ao round-trip canônico", () => {
   const texto = serializar({
     id: "r", duration: 120, seed: 1,

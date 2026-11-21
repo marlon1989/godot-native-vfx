@@ -1,5 +1,3 @@
-// Fase 6F: "glow" da raiz pelo WorldEnvironment (Environment.glow_*). Os prefabs reais de sprites/demo têm glow_enabled.
-// Padrões das chaves que faltam: os do Godot 4.4 (o Godot não grava a propriedade que vale o padrão), não os do demo.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -20,7 +18,6 @@ const NO = (nome, tipo, pai, linhas) =>
   "]\n" + (linhas || []).join("\n") + "\n\n";
 const SUB = (tipo, id, linhas) => '[sub_resource type="' + tipo + '" id="' + id + '"]\n' + (linhas || []).join("\n") + "\n\n";
 const RAIZ = NO("Raiz", "Node3D", undefined, []);
-// Cena com um Environment cujas únicas propriedades são as de `linhas`.
 const comAmbiente = (...linhas) =>
   importarTscn(CENA(SUB("Environment", "E", linhas), RAIZ, NO("WE", "WorldEnvironment", ".", ['environment = SubResource("E")'])), "d");
 
@@ -80,7 +77,6 @@ test("propriedades que mudam a conta e não são portadas: erro com o nome; os p
   assert.deepEqual(ok.glow, { enabled: true, threshold: 1, scale: 2, intensity: 0.3, levels: [0, 0.8, 0.4, 0.1, 0, 0, 0], blend: 0 });
 });
 
-// Ida e volta: o texto que a página salva com valores fora do padrão passa no parser C real (VFX_PARSE_CHECK).
 test("glow fora do padrão: o texto salvo tem todas as chaves e o parser C real aceita", () => {
   const bin = process.env.VFX_PARSE_CHECK;
   assert.ok(bin, "defina VFX_PARSE_CHECK com o executável parse_check (o ctest faz isso)");

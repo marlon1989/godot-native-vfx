@@ -1,5 +1,3 @@
-// Fase 6D: materiais de shader (ShaderMaterial, VisualShader e .tres), a classificação dos shaders portados e os
-// uniforms dos prefabs da demo. Os arquivos são os reais de sprites/demo.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -15,7 +13,6 @@ test("shader externo (.tres) é lido por ler e classificado; GradientTexture2D s
       "shader_parameter/Speed = Vector2(0, -2)"]),
     RAIZ,
     NO("P", "GPUParticles3D", ".", ['material_override = SubResource("SM")'])), "d", lerRes);
-  // Sem MainTex na instância: o uniform de textura fica de fora (o runtime usa branco).
   assert.deepEqual(camada(e, "P").material, {
     shader: "godot_scroll",
     blend: "add",
@@ -69,7 +66,6 @@ test("6D: shader externo sem ler é erro com o nome do arquivo", () => {
     NO("P", "GPUParticles3D", ".", ['material_override = SubResource("SM")'])), "d"), /S_Test/);
 });
 
-// [shader, blend, cull, billboard] de cada VisualShader dos prefabs e dos .tres da demo, pela chave do arquivo.
 function classificarDemo() {
   const INLINE = /\[sub_resource type="VisualShader" id="([^"]+)"\]\ncode = "([\s\S]*?)"\n/g;
   const achados = {};
@@ -133,7 +129,6 @@ test("6D: todo material de shader da demo traz as texturas do seu shader (nenhum
       for (const nome of SAMPLERS[m.shader]) assert.ok(m.uniforms[nome], rel + " " + c.name + ": " + nome);
     }
   }
-  // 6G: o Projectile01 agora traz o impacto composto, e o Fire dele (ShaderMaterial) entra no conjunto: 3 + 5 + 5 + 1 + 4.
   assert.equal(usados, 18, "18 GPUParticles3D com ShaderMaterial nos prefabs (3 + 5 + 5 + 1 + 4)");
 });
 

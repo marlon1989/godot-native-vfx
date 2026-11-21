@@ -1,4 +1,3 @@
-// Fase 6A/6C/6G: os arquivos reais de sprites/demo importados (AoE01, Projectile01, VFX_Sparks e os demais prefabs).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -7,8 +6,6 @@ const os = require("node:os");
 const { spawnSync } = require("node:child_process");
 const { serializar } = require("../web/efeito.js");
 const { camada, efeito } = require("./godot_import_util.js");
-
-// Arquivos reais de sprites/demo.
 
 test("a curva de escala do Impact02 preserva o pico entre os passos da grade uniforme", () => {
   const p = camada(efeito("Prefabs/vfx_Projectile02_Impact.tscn"), "ImpactParticlesBright1");
@@ -64,8 +61,6 @@ test("AoE01: transform com a base de -90 graus em X, emissão e textura por Comp
 });
 
 test("curva Curve_ulx4j (AoE01): 16 amostras em k/15; t=0 -> 1; t=1 -> 0; meio a Bézier calculada à mão", () => {
-  // Bézier de (0,1) a (1,0) com tangente direita -1.50605 no início: P1 = 1 - 1.50605/3 = 0.497983,
-  // P2 = 0. Em u = 7/15: (1-u)^3 + 3(1-u)^2 u * 0.497983 = 0.350012, arredondado a 0.35.
   const a = camada(efeito("Prefabs/AoE01.tscn"), "AnticipationParticles").alpha_curve;
   assert.equal(a.length, 16);
   assert.deepEqual(a[0], [0, 1]);
@@ -73,10 +68,6 @@ test("curva Curve_ulx4j (AoE01): 16 amostras em k/15; t=0 -> 1; t=1 -> 0; meio a
   assert.deepEqual(a[15], [1, 0]);
 });
 
-// Fase 6C: ParticleProcessMaterial_3ldrp (AnticipationParticles) tem radial_accel_curve e damping_curve.
-// Radial: Curve_hxiss, (0,10) -> (1,0) com tangentes 0: B(u) = 10(1-u)^2(1+2u); em u = 8/15, 4.50074 -> 4.501.
-// Damping: Curve_t2tgn, (0,1) -> (1,100) com tangente esquerda 297.519 no fim: p2 = 100 - 297.519/3 = 0.827;
-// em u = 8/15, 15.94977 -> 15.95.
 test("AoE01 AnticipationParticles: radial_accel e damping trazem a curva (16 amostras)", () => {
   const p = camada(efeito("Prefabs/AoE01.tscn"), "AnticipationParticles");
   assert.equal(p.radial_accel.curve.length, 16);
@@ -149,12 +140,10 @@ test("VFX_Sparks: transforms compostos com o pai, colisão e chão em -0.9 (caix
   assert.deepEqual(s[1].transform, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.625947, -4]);
   assert.deepEqual(s[0].collision, { bounce: 0.3, friction: 0 });
   assert.deepEqual(s[1].collision, { bounce: 0.3, friction: 0 });
-  // Ground em y=-1; caixa de escala y 0.1 e tamanho 2: topo = -1 + 0.1 * 2 / 2.
   assert.equal(e.floor, -0.9);
   assert.equal(e.duration, 60);
 });
 
-// A saída do importador, no texto que a página salva, passa no parser C real (VFX_PARSE_CHECK, como test_web.js).
 test("saída do importador passa no parser C real: 8 prefabs e VFX_Sparks", () => {
   const bin = process.env.VFX_PARSE_CHECK;
   assert.ok(bin, "defina VFX_PARSE_CHECK com o executável parse_check (o ctest faz isso)");

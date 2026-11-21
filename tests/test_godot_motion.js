@@ -1,5 +1,3 @@
-// Fase 6E: "motion" da raiz pelo script ProjectileMove.gd (velocity [0,0,-speed], o FORWARD do Godot). Os prefabs são
-// os reais de sprites/demo (sem pular: se faltarem, o teste falha); as cenas sintéticas cobrem só a regra.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

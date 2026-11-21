@@ -1,5 +1,3 @@
-// Fase 5 (etapa A): pilha de desfazer, não salvo, erro apontando o campo, atalhos, conversão pixel->quadro,
-// régua, seleção de camada e agrupamento dos min/max do esquema. Funções puras: nada de DOM aqui.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
@@ -59,7 +57,6 @@ test("erro do runtime: aponta o campo e a camada que a mensagem cita", () => {
   assert.equal(campoDoErro(""), null);
 });
 
-// Alvos com o foco, como {tag, tipo} do elemento.
 const CORPO = { tag: "BODY", tipo: "" };
 const campoDe = (tag, tipo = "") => ({ tag, tipo });
 const tecla = (key, extra = {}) => Object.assign({ key, ctrlKey: false, metaKey: false, shiftKey: false }, extra);

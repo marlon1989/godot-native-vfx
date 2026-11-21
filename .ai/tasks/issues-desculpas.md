@@ -1,6 +1,6 @@
 # Issues de Desculpas (débito técnico removido dos comentários)
 
-Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **25 desculpas** — **7 resolvidas (`DESC-001`, `DESC-002`, `DESC-004`, `DESC-005`, `DESC-006`, `DESC-007`, `DESC-008`)**, **18 abertas (`DESC-003`, `DESC-009..DESC-025`)**.
+Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **27 desculpas** — **7 resolvidas (`DESC-001`, `DESC-002`, `DESC-004`, `DESC-005`, `DESC-006`, `DESC-007`, `DESC-008`)**, **20 abertas (`DESC-003`, `DESC-009..DESC-027`)**.
 
 Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = limite artificial ou divergência do Godot; `baixa` = custo/ergonomia sem resultado errado.
 
@@ -31,6 +31,8 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 | DESC-023 | aberta | Testes da Tira (`report_diff`) | `tests/test_strip.c` | baixa |
 | DESC-024 | aberta | Testes de Glow (`NaN` sRGB) | `tests/test_glow.c` | baixa |
 | DESC-025 | aberta | Testes de Glow (`half-float` subnormal) | `tests/test_glow_godot.c` | baixa |
+| DESC-026 | aberta | Testes JS (harness VM duplicado + JSON) | `tests/test_novo_restaura.js`, `tests/test_low_c.js`, `tests/test_gestos.js` | baixa |
+| DESC-027 | aberta | Testes JS (stubs permissivos e fila pendente) | `tests/test_low_c.js`, `tests/test_novo_restaura.js`, `tests/test_fila_correcoes.js`, `tests/test_salvar_em_voo.js` | baixa |
 
 ## Runtime C99 (Núcleo, Pós-processamento, Shaders)
 
@@ -284,3 +286,23 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **improviso:** o conversor de referência IEEE-754 `half-float` do teste retorna zero com sinal na faixa subnormal (`< 2^-14`) em vez de arredondar subnormais.
 - **severidade:** baixa (as cenas atuais do teste não exercitam magnitudes subnormais).
 - **correcao_sugerida / criterio_de_aceite:** implementar arredondamento completo de subnormais no conversor de referência de `test_glow_godot.c` e cobrir limites entre zero, subnormal e normal.
+
+## Testes JS / Editor / Godot (auditoria de comentários)
+
+### DESC-026 — Harness VM duplicado em `test_novo_restaura.js` e comparação `cross-realm` via JSON
+- **subsistema:** Testes JS (Harness VM)
+- **arquivo:** `tests/test_novo_restaura.js` (e `tests/test_low_c.js`, `tests/test_gestos.js`)
+- **linha_original:** `3` (`test_low_c.js:435`, `test_gestos.js:82`)
+- **comentario_original:** `// Contexto vm como em test_low_c.js; o harness é repetido aqui (test_low_c.js já passa de 450 linhas).` e `// JSON: o array vem do contexto vm (outro realm) e deepStrictEqual compara protótipos.`
+- **improviso:** a configuração de contexto `vm` foi copiada em `test_novo_restaura.js` para não estourar o teto de 500 linhas de `test_low_c.js`, e arrays oriundos de `vm` são serializados via `JSON.parse(JSON.stringify(...))` antes de `assert.deepStrictEqual`.
+- **severidade:** baixa (duplicação local restrita a testes, sensível a `-0`/`undefined` na serialização).
+- **correcao_sugerida / criterio_de_aceite:** extrair o harness VM comum para um módulo auxiliar de testes (`<= 500L`) e clonar valores do realm com `Array.from` / `structuredClone` antes de comparar.
+
+### DESC-027 — Stubs permissivos de fetch e fila rejeitada em testes da máquina de edição
+- **subsistema:** Testes JS (Fila / Abertura / Salvamento)
+- **arquivo:** `tests/test_low_c.js`, `tests/test_novo_restaura.js`, `tests/test_fila_correcoes.js`, `tests/test_salvar_em_voo.js`
+- **linha_original:** `test_low_c.js:390`, `test_novo_restaura.js:107`, `test_fila_correcoes.js:19, 21-22`, `test_salvar_em_voo.js:71`
+- **comentario_original:** `// se o refazer pedir o shader de b, responde`, `// o restauro do b (sem a correção) pede o shader do b`, `// o timer não é o assunto... / no HEAD a fila fica rejeitada...` e `// o restauro de irPara fica pendente no harness: não se espera p`
+- **improviso:** stubs de shader respondem a requisições extras de efeitos errados para alcançar asserções posteriores, um teste dispara o fechamento manual com `.catch` silencioso em `filaDeEdicoes`, e outro deixa a promessa `irPara` pendente ao concluir.
+- **severidade:** baixa (testes passam, mas mascarariam requisições espúrias se falhas intermediárias deixassem de disparar a asserção final).
+- **correcao_sugerida / criterio_de_aceite:** falhar imediatamente em fetch inesperado de shader, usar relógio falso/`Promise.allSettled` explícito em `test_fila_correcoes.js` e aguardar a resolução controlada de `irPara` em `test_salvar_em_voo.js`.

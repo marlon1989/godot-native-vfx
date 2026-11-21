@@ -1,5 +1,3 @@
-// N1: salvar() durante uma troca de efeito em voo (irPara ou abrir, ainda no aplicar) não grava o efeito que o runtime
-// ainda não aceitou no arquivo de ARQUIVO. Depois da troca, salvar() volta a gravar.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -23,7 +21,7 @@ function harness() {
     fetch: (url, op) => {
       if (op && op.method === "PUT") { h.puts.push(url); return Promise.resolve(resposta("")); }
       if (url === "/vfx/") return Promise.resolve(resposta("[]"));
-      return new Promise((ok) => h.fila.push({ url, ok })); // GET do arquivo: o teste responde quando quiser
+      return new Promise((ok) => h.fila.push({ url, ok }));
     },
     document: { getElementById: (id) => (h.elementos[id] ||= el()), querySelectorAll: () => [], addEventListener() {} },
     window: {}, EventSource: class {}, Option: class { constructor(t, v) { this.textContent = t; this.value = v; } },
@@ -35,7 +33,6 @@ function harness() {
     vm.runInContext(fs.readFileSync(path.join(WEB, m[1]), "utf8"), h.ctx, { filename: m[1] });
   }
   Object.assign(h.ctx, { montarPainel() {}, montarTimeline() {}, marcarCampo() {}, abrirSecoes() {}, rolarAte() {}, atualizarMarcador() {} });
-  // aplicar segura a troca até o teste decidir: é o intervalo em que salvar() não pode gravar.
   h.ctx.aplicar = () => new Promise((r, j) => { h.acabar = () => r(true); h.rejeitar = (e) => j(e); });
   return h;
 }
@@ -68,7 +65,7 @@ test("N1c: aplicar rejeitado no irPara devolve o contador a zero; salvo não mud
   await esperar();
   assert.equal(h.ctx.salvo, SALVO_A, "salvo não muda no voo");
   h.rejeitar(new Error("falha do runtime"));
-  await esperar(); // o restauro de irPara fica pendente no harness: não se espera p
+  await esperar();
   await esperar();
   h.ctx.salvar();
   await esperar();

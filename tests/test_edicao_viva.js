@@ -1,5 +1,3 @@
-// Caracterização da máquina MV (edição viva: pendente, fechamento, antesDaEdicaoViva, fecharEdicaoViva) em edicao_viva.js.
-// Testes diretos nas funções, sem fetch: passam no HEAD e não mudam na extração (G0b, C2).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -7,7 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const RAIZ = path.join(__dirname, "..");
-const PAUSA_VIVA = 400; // PAUSA_DA_EDICAO_VIVA de edicao_viva.js
+const PAUSA_VIVA = 400;
 const efeitoJson = (seed = 1) => JSON.stringify({ id: "a", duration: 60, seed, layers: [{ type: "flash", start: 0, frames: 2 }] });
 
 function harness(texto) {
@@ -45,7 +43,6 @@ test("MV: descartarEdicaoViva zera o timer, a pendência e o documento", () => {
   assert.deepEqual([ctx.fechamento, ctx.pendente, ctx.documentoDaViva], [null, null, null]);
 });
 
-// Vivas seguidas dentro da pausa: o estado guardado é o da primeira; a pausa só conta a partir da última.
 test("MV: duas vivas dentro da pausa viram uma entrada, com o estado de antes da primeira", async () => {
   const h = harness(efeitoJson(1));
   h.ctx.antesDaEdicaoViva();
@@ -58,7 +55,6 @@ test("MV: duas vivas dentro da pausa viram uma entrada, com o estado de antes da
   assert.equal(h.ctx.pendente, null, "a viva fechou");
 });
 
-// fecharEdicaoViva compara a pendência com o que o painel mostra: igual não entra na pilha; diferente entra.
 test("MV: fecharEdicaoViva sem mudança em relação ao painel não empilha; com mudança empilha o estado de antes", () => {
   const h = harness(efeitoJson(1));
   h.ctx.antesDaEdicaoViva();
@@ -72,8 +68,6 @@ test("MV: fecharEdicaoViva sem mudança em relação ao painel não empilha; com
   assert.equal(JSON.parse(h.ctx.historico.desfazer.at(-1)).seed, 1);
 });
 
-// limparHistorico (efeito novo ou carregado) descarta a viva pendente e cancela o fechamento agendado:
-// uma viva nova começada logo depois não pode ser fechada pelo timer da antiga.
 test("MV: limparHistorico zera a pendência; uma viva nova depois dela fecha só na sua própria pausa", async () => {
   const h = harness(efeitoJson(1));
   h.ctx.antesDaEdicaoViva();
@@ -81,12 +75,12 @@ test("MV: limparHistorico zera a pendência; uma viva nova depois dela fecha só
   h.ctx.limparHistorico();
   assert.equal(h.ctx.pendente, null, "pendência zerada");
   await new Promise((r) => setTimeout(r, 200));
-  h.ctx.antesDaEdicaoViva();                       // viva nova, 200 ms depois da limpeza
+  h.ctx.antesDaEdicaoViva();
   h.ctx.efeito.seed = 5;
-  await new Promise((r) => setTimeout(r, PAUSA_VIVA - 100)); // 400 ms desde a antiga: o timer antigo já teria disparado
+  await new Promise((r) => setTimeout(r, PAUSA_VIVA - 100));
   assert.equal(h.ctx.historico.desfazer.length, 0, "a viva nova ainda não fechou");
   assert.notEqual(h.ctx.pendente, null, "a viva nova segue pendente");
-  await esperarPausa();                            // a pausa da viva nova passa
+  await esperarPausa();
   assert.equal(h.ctx.historico.desfazer.length, 1, "a viva nova fecha na sua pausa");
   assert.equal(JSON.parse(h.ctx.historico.desfazer.at(-1)).seed, 2, "com o estado de antes dela (seed 2, antes de 5)");
 });

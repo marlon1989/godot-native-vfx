@@ -1,11 +1,7 @@
-// Correções A1 e A2 da fila de edições (web/fila.js), vistas pela timeline: a fila não fica rejeitada quando o fechamento
-// da viva lança (A1), e uma mudança que lança volta ao efeito de antes, com o motivo na barra (A2).
-// Harness em tests/harness_fila.js (compartilhado com test_fila_painel.js, lote R1).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { esperar, resposta, efeitoJson, SHADER, FLASH, PAUSA_VIVA, ultimoCarregado, harness, drenar } = require("./harness_fila.js");
 
-// A1: o fechamento da viva lança na fila (uma vez). A fila não pode ficar rejeitada: a edição seguinte roda e conclui.
 test("A1: fecharEdicaoViva que lança na fila não pula a edição seguinte", async () => {
   const h = harness(efeitoJson([FLASH]));
   const fechar = h.ctx.fecharEdicaoViva;
@@ -15,11 +11,10 @@ test("A1: fecharEdicaoViva que lança na fila não pula a edição seguinte", as
     lancou = true;
     throw new Error("falha injetada no fechamento");
   };
-  h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", 5);      // viva: a pausa agendaria o fechamento (fecharNaFila pelo timer)
-  clearTimeout(h.ctx.fechamento);                             // o timer não é o assunto: o fechamento que ele faria roda agora, na fila
-  h.ctx.fecharNaFila();                                       // lança na fila
-  h.ctx.filaDeEdicoes.catch(() => {});                        // no HEAD a fila fica rejeitada: sem isso o erro vira "unhandled" e
-                                                              // o teste cai antes da asserção (a edição pulada); no código novo não há erro
+  h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", 5);
+  clearTimeout(h.ctx.fechamento);
+  h.ctx.fecharNaFila();
+  h.ctx.filaDeEdicoes.catch(() => {});
   const pe = h.ctx.editar(() => { h.ctx.efeito.duration = 77; }).catch((e) => e);
   await drenar(h);
   assert.equal(h.ctx.efeito.duration, 77, "a edição seguinte roda");
@@ -27,7 +22,6 @@ test("A1: fecharEdicaoViva que lança na fila não pula a edição seguinte", as
   assert.equal(await pe, undefined, "a edição seguinte não rejeita");
 });
 
-// A2: a mudança lança depois de alterar o efeito. O efeito volta ao de antes, a barra mostra o motivo e a pilha fica como estava.
 test("A2: mudança que lança depois de alterar o efeito volta ao de antes, mostra o motivo, e a edição seguinte roda", async () => {
   const h = harness(efeitoJson([FLASH]));
   const pe = h.ctx.editar(() => { h.ctx.efeito.layers.push(SHADER); throw new Error("falha na mudança"); }).catch((e) => e);
@@ -42,12 +36,10 @@ test("A2: mudança que lança depois de alterar o efeito volta ao de antes, most
   assert.equal(await pe, undefined, "a edição que falhou não rejeita");
 });
 
-// A2 (viva): editarLeve que lança depois de mexer na seed. A viva fica sem mudança líquida: a seed volta, nada entra na pilha
-// e o fechamento que a pausa agenda não empilha o estado de antes.
 test("A2 viva: editarLeve que lança depois de alterar a seed volta à seed de antes e não entra na pilha", async () => {
   const h = harness(efeitoJson([FLASH]));
   const pe = h.ctx.editarLeve(() => { h.ctx.efeito.seed = 9; throw new Error("falha na viva"); }).catch((e) => e);
-  await new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));   // a pausa passa: o fechamento da viva roda na fila
+  await new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));
   await h.ctx.filaDeEdicoes;
   assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson([FLASH]), "a seed volta à de antes");
   assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "falha na viva", "a barra mostra o motivo");
@@ -55,14 +47,13 @@ test("A2 viva: editarLeve que lança depois de alterar a seed volta à seed de a
   assert.equal(await pe, undefined, "a viva que falhou não rejeita");
 });
 
-// Viva A em curso quando a mudança lança: a guarda não sobrescreve o pendente de A (sem ela, a entrada seed 1 se perde).
 test("viva em curso quando uma mudança lança: a viva fecha com a seed de antes dela, e a mudança volta à seed da viva", async () => {
   const h = harness(efeitoJson([FLASH]));
-  const pa = h.ctx.editarLeve(() => { h.ctx.efeito.seed = 5; });                                                       // passo 1: abre a viva A (pendente = seed 1)
-  const pb = h.ctx.editarLeve(() => { h.ctx.efeito.seed = 9; throw new Error("falha na mudança"); }).catch((e) => e);  // passo 2: lança depois de mexer
+  const pa = h.ctx.editarLeve(() => { h.ctx.efeito.seed = 5; });
+  const pb = h.ctx.editarLeve(() => { h.ctx.efeito.seed = 9; throw new Error("falha na mudança"); }).catch((e) => e);
   await pa;
   assert.equal(await pb, undefined, "a mudança que falhou não rejeita");
-  await new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));                                                            // passo 3: a pausa passa e a viva A fecha na fila
+  await new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));
   await h.ctx.filaDeEdicoes;
   assert.equal(h.ctx.historico.desfazer.length, 1, "a viva A entra na pilha");
   assert.equal(JSON.parse(h.ctx.historico.desfazer[0]).seed, 1, "a entrada da viva A tem a seed de antes dela (1)");
@@ -70,7 +61,6 @@ test("viva em curso quando uma mudança lança: a viva fecha com a seed de antes
   assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "falha na mudança", "a barra mostra o motivo");
 });
 
-// G3: deslocar/remover mexem na selecionada junto com a edição; se a guarda ignora ou o runtime recusa, ela não sai do lugar.
 test("G3 deslocar com edição que dá certo: a selecionada acompanha a camada movida", async () => {
   const h = harness(efeitoJson([SHADER, FLASH]));
   h.ctx.selecionada = 0;
@@ -83,7 +73,7 @@ test("G3 deslocar com edição que dá certo: a selecionada acompanha a camada m
 test("G3 deslocar com abrir em voo (a guarda ignora a edição): a selecionada não muda", async () => {
   const h = harness(efeitoJson([SHADER, FLASH]));
   h.ctx.selecionada = 0;
-  h.ctx.efeitoDoPainel = {}; // o painel ainda é de outro efeito: mudar() não aplica
+  h.ctx.efeitoDoPainel = {};
   h.ctx.acoesDaTimeline.deslocar(0, 1);
   await drenar(h);
   assert.equal(h.ctx.efeito.layers[0].type, "shader", "o efeito não mudou");
@@ -95,23 +85,22 @@ test("G3 remover com o runtime recusando: a selecionada volta à camada de antes
   h.ctx.selecionada = 1;
   const pe = h.ctx.acoesDaTimeline.remover(0);
   await esperar();
-  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));   // a edição: o shader "onda" dá 404
+  h.fila.splice(0).forEach((p) => p.ok(resposta("", false)));
   await esperar();
-  h.fila.splice(0).forEach((p) => p.ok(resposta("fonte")));     // o restauro: "onda" carrega
-  await h.ctx.filaDeEdicoes; // remover não retorna a promessa: espera a fila, com o restauro
+  h.fila.splice(0).forEach((p) => p.ok(resposta("fonte")));
+  await h.ctx.filaDeEdicoes;
   assert.equal(h.ctx.efeito.layers.length, 2, "o efeito de antes tem as duas camadas");
   assert.equal(h.ctx.selecionada, 1, "a seleção volta à camada de antes, não à que subiu de posição");
 });
 
-// G4: uma edição entra na fila com o efeito de a; antes da vez dela, um abrir(b) troca o efeito. Ela não pode mexer no b.
 const JSON_B = (layers) => JSON.stringify({ id: "b", duration: 90, seed: 1, layers });
 const carregouBMexido = (h) => h.chamadas.some((c) => c.nome === "vfx_load_json" && JSON.parse(c.args[0]).id === "b" && JSON.parse(c.args[0]).layers[0].start === 5);
 
 test("G4-a: edição na fila quando um abrir(b) está em voo (parado no shader): o b não muda", async () => {
   const h = harness(efeitoJson([SHADER]));
-  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });          // edição 1: em voo, parada no shader do a
+  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });
   await esperar();
-  h.ctx.editar(() => { h.ctx.efeito.layers[0].start = 5; });    // edição 2: entra na fila (a guarda passa: o painel é do a)
+  h.ctx.editar(() => { h.ctx.efeito.layers[0].start = 5; });
   const pa = h.ctx.abrir("b.json");
   await esperar();
   h.fila.find((p) => p.url === "/vfx/b.json").ok(resposta(JSON_B([SHADER])));
@@ -125,12 +114,12 @@ test("G4-a: edição na fila quando um abrir(b) está em voo (parado no shader):
 
 test("G4-b: abrir(b) termina entre a entrada da edição na fila e a vez dela: a edição é descartada", async () => {
   const h = harness(efeitoJson([SHADER]));
-  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });          // edição 1: em voo, parada no shader do a
+  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });
   await esperar();
-  h.ctx.editar(() => { h.ctx.efeito.layers[0].start = 5; });    // edição 2: na fila
+  h.ctx.editar(() => { h.ctx.efeito.layers[0].start = 5; });
   const pa = h.ctx.abrir("b.json");
   await esperar();
-  h.fila.find((p) => p.url === "/vfx/b.json").ok(resposta(JSON_B([FLASH]))); // b sem shader: o abrir termina sozinho
+  h.fila.find((p) => p.url === "/vfx/b.json").ok(resposta(JSON_B([FLASH])));
   await pa;
   assert.equal(h.ctx.emAbertura, null, "o abrir terminou antes da vez da edição 2");
   await drenar(h);
@@ -140,7 +129,6 @@ test("G4-b: abrir(b) termina entre a entrada da edição na fila e a vez dela: a
   assert.equal(h.ctx.naoSalvo(), false, "o b aberto não fica marcado como não salvo");
 });
 
-// not_against do G4: o desfazer troca o efeito (irPara), mas uma edição feita depois dele na fila continua valendo.
 test("G4-c: edição na fila atrás de um desfazer continua valendo", async () => {
   const h = harness(efeitoJson([FLASH]));
   await h.ctx.editar(() => { h.ctx.efeito.duration = 77; });
@@ -153,7 +141,6 @@ test("G4-c: edição na fila atrás de um desfazer continua valendo", async () =
   assert.equal(ultimoCarregado(h).seed, 9);
 });
 
-// F3, F4: a fila de edições com documentos que trocam no meio (novo, abrir). O JSON de /vfx/ é a lista de arquivos.
 const listaDe = (nomes) => ({ ok: true, status: 200, json: async () => nomes, text: async () => JSON.stringify(nomes) });
 const naFila = (h, url) => h.fila.filter((p) => p.url === url).at(-1);
 
@@ -161,14 +148,14 @@ test("F3: edição enfileirada antes de novo() não muta o efeito novo", async (
   const h = harness(efeitoJson([SHADER]));
   h.ctx.confirm = () => true;
   h.ctx.prompt = () => "novo1";
-  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });        // E0: em voo, parada no shader do a
+  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });
   await esperar();
-  h.ctx.editar(() => { h.ctx.efeito.duration = 99; });        // E1: na fila, atrás de E0
-  const pn = h.ctx.novo(); await esperar();                   // novo: pede a lista de efeitos
+  h.ctx.editar(() => { h.ctx.efeito.duration = 99; });
+  const pn = h.ctx.novo(); await esperar();
   naFila(h, "/vfx/").ok(listaDe(["a.json"])); await esperar();
   naFila(h, "/vfx/").ok(listaDe(["a.json", "novo1.json"])); await pn;
   assert.equal(h.ctx.ARQUIVO, "novo1.json", "o novo está aberto");
-  h.fila.find((p) => p.url === "/shaders/onda.fs").ok(resposta("fonte")); // E0 termina depois do novo
+  h.fila.find((p) => p.url === "/shaders/onda.fs").ok(resposta("fonte"));
   await drenar(h);
   assert.notEqual(h.ctx.efeito.duration, 99, "E1 (de antes do novo) não muta o novo");
   assert.notEqual(ultimoCarregado(h).duration, 99, "o runtime não recebe o novo mexido");
@@ -176,19 +163,18 @@ test("F3: edição enfileirada antes de novo() não muta o efeito novo", async (
 
 test("F4-a: edição em voo que dá certo depois de abrir(b) concluir não empilha o estado de a no histórico de b", async () => {
   const h = harness(efeitoJson([SHADER]));
-  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });        // E1: em voo, parada no shader do a
+  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });
   await esperar();
-  const pa = h.ctx.abrir("b.json"); await esperar();          // b sem camadas: conclui sem shader
+  const pa = h.ctx.abrir("b.json"); await esperar();
   h.fila.find((p) => p.url === "/vfx/b.json").ok(resposta(JSON_B([])));
   await pa;
-  await drenar(h);                                            // E1 termina depois de b
+  await drenar(h);
   assert.equal(h.ctx.efeito.id, "b");
   assert.equal(h.ctx.historico.desfazer.length, 0, "a entrada do a não cai na pilha do b");
 });
 
 test("F4-b: edição em voo que falha depois de abrir(b) concluir não volta a a por cima de b", async () => {
   const h = harness(efeitoJson([SHADER]));
-  // o runtime recusa só a 2ª carga (a da edição, depois de b): a falha vem do runtime com b já no lugar
   let cargas = 0;
   const ccall = h.ctx.Module.ccall;
   h.ctx.Module.ccall = (nome, tipo, tipos, args) => {
@@ -196,7 +182,7 @@ test("F4-b: edição em voo que falha depois de abrir(b) concluir não volta a a
     if (nome === "vfx_last_error" && cargas === 2) return "recusado pelo runtime";
     return ccall(nome, tipo, tipos, args);
   };
-  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });        // E1: em voo, parada no shader do a
+  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });
   await esperar();
   const pa = h.ctx.abrir("b.json"); await esperar();
   h.fila.find((p) => p.url === "/vfx/b.json").ok(resposta(JSON_B([])));
@@ -207,7 +193,6 @@ test("F4-b: edição em voo que falha depois de abrir(b) concluir não volta a a
   assert.equal(h.ctx.ARQUIVO, "b.json");
 });
 
-// Respostas de /vfx/ (a lista de efeitos) na ordem em que chegam: uma por chamada; a última repete.
 async function responderVfx(h, listas) {
   for (let i = 0; i < 10; i++) {
     await esperar();
@@ -239,14 +224,14 @@ test("F3c: importarGodot faz as edições enfileiradas antes do import não vale
   h.ctx.confirm = () => true;
   h.ctx.Module.FS = { readFile: () => "" };
   h.ctx.GodotImport = { importarTscn: () => ({ id: "x", duration: 10, seed: 1, layers: [] }) };
-  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });     // E_s: em voo, parada no shader do a
+  h.ctx.editar(() => { h.ctx.efeito.duration = 77; });
   await esperar();
-  h.ctx.editar(() => { h.ctx.efeito.duration = 99; });     // E1: na fila, atrás de E_s
+  h.ctx.editar(() => { h.ctx.efeito.duration = 99; });
   const pi = h.ctx.importarGodot("/sprites/demo/x.tscn");
   await responderVfx(h, [["a.json"], ["a.json", "x.json"]]);
   await pi;
   assert.equal(h.ctx.ARQUIVO, "x.json");
-  h.fila.find((p) => p.url === "/shaders/onda.fs").ok(resposta("fonte")); // E_s termina depois do import
+  h.fila.find((p) => p.url === "/shaders/onda.fs").ok(resposta("fonte"));
   await drenar(h);
   assert.notEqual(h.ctx.efeito.duration, 99, "E1 (de antes do import) não muta o importado");
   assert.equal(h.ctx.ARQUIVO, "x.json");
@@ -272,7 +257,7 @@ test("T-P1-1: slider de camada removida não chega ao runtime nem ao restauro", 
   assert.equal(h.ctx.efeito.layers[0].frames, 8, "o índice antigo agora pertence à outra camada");
   acionarInput(campo.filhos[1].filhos[0], "5");
   const pendente = h.ctx.pendente;
-  h.fila.shift().ok(resposta("", false)); // falha da remoção, seguida de restauro bem-sucedido
+  h.fila.shift().ok(resposta("", false));
   await drenar(h);
   h.ctx.fecharEdicaoViva();
   assert.equal(chamadasDe(h, "vfx_set_param").length, 0, "o slider defasado não escreve no runtime");

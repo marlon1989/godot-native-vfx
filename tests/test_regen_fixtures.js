@@ -1,4 +1,3 @@
-// T2: tools/regen_fixtures.js confere por padrão e só grava com VFX_UPDATE_BASELINE=1.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

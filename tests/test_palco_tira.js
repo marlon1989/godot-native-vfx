@@ -1,4 +1,3 @@
-// Lote 2: blinda as costuras DOM dos controles de palco e da captura de tira.
 "use strict";
 
 const test = require("node:test");

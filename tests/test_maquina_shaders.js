@@ -1,6 +1,3 @@
-// Caracterização da máquina de estado geracaoShaders (carregarShaders): o que cada chamada busca e entrega ao runtime,
-// e o que uma chamada superada por outra deixa de fazer. Carrega os scripts de web/ na ordem das tags <script src> do
-// shell.html (lido aqui), para seguir valendo quando a função mudar de arquivo sem mudar este teste.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -17,7 +14,6 @@ function scriptsDoShell() {
   return lista;
 }
 
-// fetch só responde quando o teste manda (h.fila); vfx_load_shader vai para h.shaders. Arquivo listado e ausente: lança.
 function harness(layers) {
   const h = { fila: [], shaders: [], status: {}, fonteDeEventos: null };
   const el = () => ({ style: {}, options: [], hidden: false, value: "", textContent: "", append(o) { this.options.push(o); } });
@@ -44,14 +40,12 @@ function harness(layers) {
   return h;
 }
 
-// Resposta HTTP; lida = true quando alguém chama text(). corpo pode ser uma promessa (corpo adiado).
 function resposta(corpo, status = 200) {
   const r = { ok: status >= 200 && status < 300, status, lida: false };
   r.text = async () => { r.lida = true; return corpo; };
   return r;
 }
 
-// Responde, na ordem, todo fetch ainda pendente (de qualquer chamada) até a fila parar de crescer.
 async function servir(h, prefixo) {
   for (let i = 0; i < 20; i++) {
     await esperar();
@@ -83,10 +77,10 @@ test("MS T1: uma chamada busca cada shader distinto uma vez, na ordem das camada
 
 test("MS T2: superada enquanto espera o fetch: a velha não lê o corpo nem segue; a nova carrega tudo", async () => {
   const h = harness(DOIS());
-  const p1 = h.ctx.carregarShaders(); await esperar(); // f[0]: onda da velha
-  const p2 = h.ctx.carregarShaders(); await esperar(); // f[1]: onda da nova
+  const p1 = h.ctx.carregarShaders(); await esperar();
+  const p2 = h.ctx.carregarShaders(); await esperar();
   const velha = resposta("velha");
-  responder(h, 0, velha); await esperar();            // a velha recebe a resposta já superada
+  responder(h, 0, velha); await esperar();
   await servir(h, "nova:");
   await Promise.all([p1, p2]);
   assert.equal(velha.lida, false, "a chamada superada não lê o corpo");
@@ -97,10 +91,10 @@ test("MS T2: superada enquanto espera o fetch: a velha não lê o corpo nem segu
 test("MS T3: superada entre o fetch e o text(): o corpo velho não entra e a velha não segue", async () => {
   const h = harness(DOIS());
   let chegar;
-  const p1 = h.ctx.carregarShaders(); await esperar();               // f[0]: onda da velha
-  responder(h, 0, resposta(new Promise((ok) => { chegar = ok; }))); await esperar(); // velha presa no text()
-  const p2 = h.ctx.carregarShaders(); await esperar();               // f[1]: onda da nova, ainda sem resposta
-  chegar("velha"); await esperar();                                  // o corpo velho chega antes da resposta nova
+  const p1 = h.ctx.carregarShaders(); await esperar();
+  responder(h, 0, resposta(new Promise((ok) => { chegar = ok; }))); await esperar();
+  const p2 = h.ctx.carregarShaders(); await esperar();
+  chegar("velha"); await esperar();
   await servir(h, "nova:");
   await Promise.all([p1, p2]);
   assert.deepEqual(urls(h), ["/shaders/onda.fs", "/shaders/onda.fs", "/shaders/brilho.fs"], "a velha não busca o próximo");
@@ -125,10 +119,10 @@ test("MS T4: HTTP não-ok na chamada atual rejeita com 'shaders/<nome>.fs: HTTP 
 
 test("MS T5: 404 de uma chamada já superada resolve sem lançar e não carrega nada dela", async () => {
   const h = harness(DOIS());
-  const p1 = h.ctx.carregarShaders(); await esperar(); // f[0]: onda da velha
-  const p2 = h.ctx.carregarShaders(); await esperar(); // f[1]: onda da nova
+  const p1 = h.ctx.carregarShaders(); await esperar();
+  const p2 = h.ctx.carregarShaders(); await esperar();
   responder(h, 0, resposta("", 404));
-  const velha = assert.doesNotReject(p1, "a chamada superada não propaga o 404"); // termina junto com a nova (T6)
+  const velha = assert.doesNotReject(p1, "a chamada superada não propaga o 404");
   await servir(h, "nova:");
   await p2;
   await velha;
@@ -136,13 +130,11 @@ test("MS T5: 404 de uma chamada já superada resolve sem lançar e não carrega 
   assert.deepEqual(h.shaders, NOVA_DOS_DOIS);
 });
 
-// Quem esperava a superada (aplicar) entrega o efeito atual ao runtime: ela só termina quando os shaders da nova chegaram,
-// e com o erro dela; senão uma edição com shader "daria certo" sem o shader.
 test("MS T6: a superada termina só depois da nova, e rejeita com o erro da nova", async () => {
   const h = harness(DOIS());
   let velhaTerminou = false, erro = null;
   const p1 = h.ctx.carregarShaders().then(() => { velhaTerminou = true; }, (e) => { erro = e; }); await esperar();
-  h.ctx.carregarShaders().catch(() => {}); await esperar(); // f[1]: onda da nova
+  h.ctx.carregarShaders().catch(() => {}); await esperar();
   responder(h, 0, resposta("velha")); for (let i = 0; i < 5; i++) await esperar();
   assert.equal(velhaTerminou || erro !== null, false, "a superada ainda espera pela nova");
   responder(h, 1, resposta("", 404));

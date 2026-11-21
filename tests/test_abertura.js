@@ -1,7 +1,3 @@
-// Caracterização de abrir() (a máquina de abertura de arquivo): o que uma abertura bem-sucedida, recusada pelo servidor,
-// com JSON inválido, recusada pelo runtime ou superada por outra deixa no estado. Carrega os scripts de web/ na ordem das
-// tags <script src> do shell.html (lido aqui), para seguir valendo quando a função mudar de arquivo sem mudar este teste.
-// Os textos esperados de `salvo` e do runtime são literais (formato canônico de serializar), não a saída de canonico().
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -27,7 +23,6 @@ const SALVO_B = '{\n  "id": "b",\n  "duration": 90,\n  "seed": 1,\n  "layers": [
 const SALVO_C = '{\n  "id": "c",\n  "duration": 45,\n  "seed": 1,\n  "layers": []\n}';
 const SALVO_B_SHADER = '{\n  "id": "b",\n  "duration": 90,\n  "seed": 1,\n  "layers": [\n    {\n      "type": "shader",\n      "start": 0,\n      "shader": "onda"\n    }\n  ]\n}';
 
-// fetch só responde quando o teste manda (h.fila). vfx_load_json recusa se h.recusar disser; erro = motivo do runtime.
 function harness() {
   const h = { fila: [], carregados: [], shaders: [], limpezas: 0, erro: "", recusar: () => false, elementos: {} };
   const el = () => ({ style: {}, options: [], hidden: false, value: "", textContent: "", append(o) { this.options.push(o); } });
@@ -44,9 +39,8 @@ function harness() {
   };
   vm.createContext(h.ctx);
   for (const f of scriptsDoShell()) vm.runInContext(fs.readFileSync(path.join(WEB, f), "utf8"), h.ctx, { filename: f });
-  // Stubs da página (painel e timeline desenham no DOM; o teste não os exercita). Depois da carga: os scripts os definem.
   Object.assign(h.ctx, { montarPainel() {}, montarTimeline() {}, marcarCampo() {}, abrirSecoes() {}, rolarAte() {} });
-  h.limparReal = h.ctx.limparHistorico; // o de web/historico.js (também zera fechamento e pendente), para quem precisa dele
+  h.limparReal = h.ctx.limparHistorico;
   h.ctx.limparHistorico = () => { h.limpezas++; };
   return h;
 }
@@ -87,9 +81,6 @@ test("a) sucesso: efeito, salvo e ARQUIVO são os do arquivo; seleção -1; limp
   assert.equal(erroDe(h), "");
 });
 
-// Servidor (server/serve.py), verificado em 2026-11-08: GET de vfx/<nome>.json com leitura negada (PermissionError)
-// responde 404 "File not found" (send_head de http.server, Python 3.12.10, trata o OSError do open()); sem a negação
-// responde 200. Por isso o arquivo sem permissão chega a abrir() como HTTP 404, igual ao inexistente.
 test("b) HTTP 404: mantém efeito, salvo, ARQUIVO e seleção de antes e mostra 'vfx/b.json: HTTP 404'", async () => {
   const h = comA(harness());
   const antes = h.ctx.efeito;
@@ -131,8 +122,8 @@ test("d) runtime recusa (vfx_load_json != 0): restaura efeito, salvo, ARQUIVO e 
 
 test("e1) dois abrir(): b superada responde 404 depois de c; b não mostra erro nem restaura; vale c", async () => {
   const h = comA(harness());
-  const pb = h.ctx.abrir("b.json"); await esperar();   // fila[0]: b
-  const pc = h.ctx.abrir("c.json"); await esperar();   // fila[1]: c
+  const pb = h.ctx.abrir("b.json"); await esperar();
+  const pc = h.ctx.abrir("c.json"); await esperar();
   h.fila[1].ok(resposta(JSON_C)); await pc;
   h.fila[0].ok(resposta("nao lido", 404)); await pb;
   assert.equal(erroDe(h), "", "a superada não mostra erro");
@@ -161,9 +152,9 @@ test("e2) dois abrir(): b superada chega com texto válido antes de c; b não ch
 
 test("e3) abrir(b) superada enquanto aplicar espera o shader: o runtime só recebe c", async () => {
   const h = comA(harness());
-  const pb = h.ctx.abrir("b.json"); await esperar();          // fila[0]: b
-  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
-  const pc = h.ctx.abrir("c.json"); await esperar();          // fila[2]: c
+  const pb = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();
+  const pc = h.ctx.abrir("c.json"); await esperar();
   h.fila[2].ok(resposta(JSON_C)); await pc;
   h.fila[1].ok(resposta("fonte da onda")); await pb;
   assert.deepEqual(h.carregados, [SALVO_C]);
@@ -179,7 +170,7 @@ test("f) com aplicar em voo (espera o shader), emAbertura guarda o estado de ant
   const h = comA(harness());
   const antes = h.ctx.efeito;
   const p = h.ctx.abrir("b.json"); await esperar();
-  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();   // aplicar espera carregarShaders: fila[1] é o shader
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();
   assert.equal(h.fila[1].url, "/shaders/onda.fs");
   const em = h.ctx.emAbertura;
   assert.equal(em.minha, 1);
@@ -198,8 +189,6 @@ test("f) com aplicar em voo (espera o shader), emAbertura guarda o estado de ant
   assert.deepEqual(h.carregados, [SALVO_B_SHADER]);
 });
 
-// G5: abrir(c) sobre abrir(b) em voo (b já gravou efeito, ARQUIVO e salvo). Se c falha, volta ao a (o de antes de b), não ao b,
-// e entrega o a de novo ao runtime (que pode estar com o b). A seleção não é conferida: o restauro a ajusta ao efeito (sem camadas).
 function confereVoltaAoA(h, antes, erro) {
   assert.equal(h.ctx.efeito, antes, "efeito volta ao a (mesmo objeto), não ao b");
   assert.equal(h.ctx.ARQUIVO, "a.json", "ARQUIVO volta ao de antes de b");
@@ -214,12 +203,12 @@ function confereVoltaAoA(h, antes, erro) {
 test("G5-a: abrir(c) com HTTP 404 sobre abrir(b) parado no shader: volta ao a", async () => {
   const h = comA(harness());
   const antes = h.ctx.efeito;
-  const pb = h.ctx.abrir("b.json"); await esperar();          // fila[0]: b
-  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
-  const pc = h.ctx.abrir("c.json"); await esperar();          // fila[2]: c
+  const pb = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();
+  const pc = h.ctx.abrir("c.json"); await esperar();
   h.fila[2].ok(resposta("nao lido", 404)); await pc;
   confereVoltaAoA(h, antes, "vfx/c.json: HTTP 404");
-  h.fila[1].ok(resposta("fonte da onda")); await pb;          // b superada termina: não restaura nada
+  h.fila[1].ok(resposta("fonte da onda")); await pb;
   assert.equal(h.ctx.efeito, antes);
   assert.equal(h.ctx.ARQUIVO, "a.json");
   assert.equal(h.ctx.salvo, SALVO_A);
@@ -227,7 +216,6 @@ test("G5-a: abrir(c) com HTTP 404 sobre abrir(b) parado no shader: volta ao a", 
 
 test("G5-b: abrir(c) recusado pelo runtime sobre abrir(b) parado no shader: volta ao a e mostra o motivo", async () => {
   const h = comA(harness());
-  // o erro do runtime vale só para a carga recusada: o restauro aceito o apaga, e só mostrar(motivo) o devolve à barra
   h.recusar = (texto) => { h.erro = texto === SALVO_C ? "motivo do runtime" : ""; return texto === SALVO_C; };
   const antes = h.ctx.efeito;
   const pb = h.ctx.abrir("b.json"); await esperar();
@@ -240,99 +228,90 @@ test("G5-b: abrir(c) recusado pelo runtime sobre abrir(b) parado no shader: volt
   assert.equal(h.ctx.ARQUIVO, "a.json");
 });
 
-// F1: a cadeia b -> c -> d. Quando d falha, b e c já foram superados: o de antes é o de a, não o de b.
 test("F1: abrir(d) recusado (404) com b parado no shader e c em voo: volta ao a, não ao b", async () => {
   const h = comA(harness());
   const antes = h.ctx.efeito;
-  const pb = h.ctx.abrir("b.json"); await esperar();          // fila[0]: b
-  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
-  const pc = h.ctx.abrir("c.json"); await esperar();          // fila[2]: c, em voo
-  const pd = h.ctx.abrir("d.json"); await esperar();          // fila[3]: d
+  const pb = h.ctx.abrir("b.json"); await esperar();
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();
+  const pc = h.ctx.abrir("c.json"); await esperar();
+  const pd = h.ctx.abrir("d.json"); await esperar();
   h.fila[3].ok(resposta("nao lido", 404)); await pd;
   assert.equal(h.ctx.efeito, antes, "volta ao a (mesmo objeto), não ao b");
   assert.equal(h.ctx.ARQUIVO, "a.json", "ARQUIVO de a");
   assert.equal(h.ctx.salvo, SALVO_A, "salvo de a");
   assert.equal(h.ctx.emAbertura, null, "emAbertura limpo");
-  h.fila[2].ok(resposta(JSON_C)); await pc;                   // c superada: não restaura nada
-  h.fila[1].ok(resposta("fonte da onda")); await pb;          // b superada: não restaura nada
+  h.fila[2].ok(resposta(JSON_C)); await pc;
+  h.fila[1].ok(resposta("fonte da onda")); await pb;
   assert.equal(h.ctx.efeito, antes);
   assert.equal(h.ctx.ARQUIVO, "a.json");
 });
 
-// F1b: um irPara em voo sobre abrir(b) não tira o "antes do abrir": se um abrir(c) seguinte falha, volta ao a (decisão do
-// usuário), nunca a b.json com o conteúdo do irPara (um Salvar ali gravaria o x dentro de b.json).
 test("F1b: abrir(c) recusado (404) com b parado no shader e um irPara em voo: volta ao a, não a b.json com o x", async () => {
   const h = comA(harness());
   const antes = h.ctx.efeito;
   const JSON_X = JSON.stringify({ id: "x", duration: 10, seed: 1, layers: [{ type: "shader", start: 0, shader: "onda" }] });
   const pb = h.ctx.abrir("b.json"); await esperar();
-  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
-  const pi = h.ctx.irPara(JSON_X); await esperar();           // fila[2]: shader onda do x, irPara em voo
-  const pc = h.ctx.abrir("c.json"); await esperar();          // fila[3]: c
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();
+  const pi = h.ctx.irPara(JSON_X); await esperar();
+  const pc = h.ctx.abrir("c.json"); await esperar();
   h.fila[3].ok(resposta("nao lido", 404)); await pc;
   assert.equal(h.ctx.efeito, antes, "volta ao a (mesmo objeto), não ao x");
   assert.equal(h.ctx.ARQUIVO, "a.json", "ARQUIVO de a, não b.json");
   assert.equal(h.ctx.salvo, SALVO_A, "salvo de a");
   assert.equal(h.ctx.emAbertura, null, "emAbertura limpo");
-  h.fila[2].ok(resposta("fonte")); await pi;                  // o irPara superado termina: não muda o estado
+  h.fila[2].ok(resposta("fonte")); await pi;
   h.fila[1].ok(resposta("fonte da onda")); await pb;
   assert.equal(h.ctx.efeito, antes);
   assert.equal(h.ctx.ARQUIVO, "a.json");
   assert.equal(h.ctx.salvo, SALVO_A);
 });
 
-// F1c: o irPara que superou o abrir(b) é recusado pelo runtime e o restauro deixa o b aberto. O abrir(b) já não está em voo:
-// um abrir(d) que falha depois volta ao b (com as edições feitas nele), não ao a de antes do b.
 test("F1c: irPara recusado sobre abrir(b) em voo deixa o b aberto; abrir(d) 404 depois volta ao b editado", async () => {
   const h = comA(harness());
   h.recusar = (texto) => JSON.parse(texto).id === "x";
   const JSON_X = JSON.stringify({ id: "x", duration: 10, seed: 1, layers: [] });
   const pb = h.ctx.abrir("b.json"); await esperar();
-  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
-  const pi = h.ctx.irPara(JSON_X); await esperar();           // o runtime recusa o x; o restauro volta ao b e pede o shader: fila[2]
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();
+  const pi = h.ctx.irPara(JSON_X); await esperar();
   h.fila[2].ok(resposta("fonte")); await pi;
-  h.fila[1].ok(resposta("fonte da onda")); await pb;          // o abrir(b) superado termina: não muda o estado
+  h.fila[1].ok(resposta("fonte da onda")); await pb;
   assert.equal(h.ctx.efeito.id, "b", "o b ficou aberto depois do irPara recusado");
   assert.equal(h.ctx.ARQUIVO, "b.json");
   assert.equal(h.ctx.emAbertura, null, "nenhum abrir em voo: o irPara recusado soltou o emAbertura");
-  h.ctx.efeito.seed = 77;                                     // edição do usuário no b
-  const pd = h.ctx.abrir("d.json"); await esperar();          // fila[3]: d
+  h.ctx.efeito.seed = 77;
+  const pd = h.ctx.abrir("d.json"); await esperar();
   h.fila[3].ok(resposta("nao lido", 404)); await pd;
   assert.equal(h.ctx.efeito.id, "b", "volta ao b, não ao a de antes dele");
   assert.equal(h.ctx.efeito.seed, 77, "a edição feita no b não se perde");
   assert.equal(h.ctx.ARQUIVO, "b.json");
 });
 
-// F1d: dois irPara sobrepostos sobre abrir(b) em voo (o x com shader, o y sem): o y é o mais novo e termina antes. Nenhum abrir
-// segue em voo, então o abrir(d) que falha depois volta ao y editado, não ao a de antes do b.
 test("F1d: dois irPara sobrepostos sobre abrir(b) em voo; abrir(d) 404 depois volta ao y editado", async () => {
   const h = comA(harness());
   const JSON_X = JSON.stringify({ id: "x", duration: 10, seed: 1, layers: [{ type: "shader", start: 0, shader: "onda" }] });
   const JSON_Y = JSON.stringify({ id: "y", duration: 10, seed: 1, layers: [] });
   const pb = h.ctx.abrir("b.json"); await esperar();
-  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
-  const px = h.ctx.irPara(JSON_X); await esperar();           // fila[2]: shader onda do x, em voo
-  await h.ctx.irPara(JSON_Y);                                 // o y supera o x e termina na hora (sem shader)
-  h.fila[2].ok(resposta("fonte")); await px;                  // o x superado termina
-  h.fila[1].ok(resposta("fonte da onda")); await pb;          // o abrir(b) superado termina
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();
+  const px = h.ctx.irPara(JSON_X); await esperar();
+  await h.ctx.irPara(JSON_Y);
+  h.fila[2].ok(resposta("fonte")); await px;
+  h.fila[1].ok(resposta("fonte da onda")); await pb;
   assert.equal(h.ctx.efeito.id, "y");
   assert.equal(h.ctx.emAbertura, null, "o irPara mais novo terminou: nenhum abrir segue em voo");
-  h.ctx.efeito.seed = 99;                                     // edição do usuário no y
-  const pd = h.ctx.abrir("d.json"); await esperar();          // fila[3]: d
+  h.ctx.efeito.seed = 99;
+  const pd = h.ctx.abrir("d.json"); await esperar();
   h.fila[3].ok(resposta("nao lido", 404)); await pd;
   assert.equal(h.ctx.efeito.id, "y", "volta ao y, não ao a de antes do b");
   assert.equal(h.ctx.efeito.seed, 99, "a edição feita no y não se perde");
 });
 
-// Pendência (a): dois irPara sobrepostos sobre abrir(b) em voo. O y supera o x, que já tinha superado o b: ao terminar, o
-// arquivo e o salvo voltam aos de antes do b (a.json), não ficam b.json com o conteúdo do y (um Salvar gravaria o y em b.json).
 test("P-a: dois irPara sobre abrir(b) em voo: o mais novo devolve ARQUIVO e salvo de antes do b", async () => {
   const h = comA(harness());
   const JSON_X = JSON.stringify({ id: "x", duration: 10, seed: 1, layers: [{ type: "shader", start: 0, shader: "onda" }] });
   const JSON_Y = JSON.stringify({ id: "y", duration: 10, seed: 1, layers: [] });
   const pb = h.ctx.abrir("b.json"); await esperar();
-  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
-  const px = h.ctx.irPara(JSON_X); await esperar();           // fila[2]: shader onda do x, em voo
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();
+  const px = h.ctx.irPara(JSON_X); await esperar();
   assert.equal(await h.ctx.irPara(JSON_Y), true);
   assert.equal(h.ctx.ARQUIVO, "a.json", "não fica b.json com o y");
   assert.equal(h.ctx.salvo, SALVO_A);
@@ -342,16 +321,15 @@ test("P-a: dois irPara sobre abrir(b) em voo: o mais novo devolve ARQUIVO e salv
   assert.equal(h.ctx.ARQUIVO, "a.json");
 });
 
-// Pendência (b): um desfazer em voo superado por abrir(c) que falha (o estado volta ao a) não anda a pilha.
 test("P-b: desfazer em voo superado por abrir(c) 404 sobre abrir(b): a pilha não anda", async () => {
   const h = comA(harness());
   const JSON_X = JSON.stringify({ id: "x", duration: 10, seed: 1, layers: [{ type: "shader", start: 0, shader: "onda" }] });
   h.ctx.empilharEstado(h.ctx.historico, JSON_X);
   const pb = h.ctx.abrir("b.json"); await esperar();
-  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader onda de b, em voo
-  const pd = h.ctx.andarHistorico("desfazer"); await esperar(); await esperar(); // fila[2]: shader do x, desfazer em voo
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();
+  const pd = h.ctx.andarHistorico("desfazer"); await esperar(); await esperar();
   assert.equal(h.fila[2].url, "/shaders/onda.fs");
-  const pc = h.ctx.abrir("c.json"); await esperar();          // fila[3]: c
+  const pc = h.ctx.abrir("c.json"); await esperar();
   h.fila[3].ok(resposta("nao lido", 404)); await pc;
   h.fila[2].ok(resposta("fonte")); await pd;
   h.fila[1].ok(resposta("fonte da onda")); await pb;
@@ -362,32 +340,30 @@ test("P-b: desfazer em voo superado por abrir(c) 404 sobre abrir(b): a pilha nã
 
 test("P-c: abrir(d) que termina durante o restauro de c: a barra não volta ao erro de c", async () => {
   const h = comA(harness());
-  h.ctx.efeito = JSON.parse(JSON_B_SHADER); h.ctx.efeito.id = "a"; // o a tem shader: o restauro dele espera o fetch
+  h.ctx.efeito = JSON.parse(JSON_B_SHADER); h.ctx.efeito.id = "a";
   const JSON_D = JSON.stringify({ id: "d", duration: 5, seed: 1, layers: [] });
   const pb = h.ctx.abrir("b.json"); await esperar();
-  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader de b, em voo
-  const pc = h.ctx.abrir("c.json"); await esperar();          // fila[2]: c
-  h.fila[2].ok(resposta("nao lido", 404)); await esperar();   // restauro do a: fila[3] = shader do a
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();
+  const pc = h.ctx.abrir("c.json"); await esperar();
+  h.fila[2].ok(resposta("nao lido", 404)); await esperar();
   assert.equal(h.fila[3].url, "/shaders/onda.fs");
-  const pd = h.ctx.abrir("d.json"); await esperar();          // fila[4]: d
+  const pd = h.ctx.abrir("d.json"); await esperar();
   h.fila[4].ok(resposta(JSON_D)); await pd;
   assert.equal(erroDe(h), "");
   h.fila[3].ok(resposta("fonte")); await pc;
-  assert.equal(erroDe(h), "", "o motivo do c superado não volta à barra"); // antes de pb: o fim do b limparia a barra
+  assert.equal(erroDe(h), "", "o motivo do c superado não volta à barra");
   h.fila[1].ok(resposta("fonte da onda")); await pb;
   assert.equal(h.ctx.efeito.id, "d");
   assert.equal(h.ctx.ARQUIVO, "d.json");
 });
 
-// Checker (P-b): sem abrir em voo, o abrir(c) que falha restaura o efeito de antes dele, que já é o desfeito (X): o desfazer
-// valeu, então a pilha anda (o X sai do desfazer e o a vai para o refazer).
 test("P-b2: desfazer em voo superado por abrir(c) 404 sem abrir anterior: o efeito fica no desfeito e a pilha anda", async () => {
   const h = comA(harness());
   const JSON_X = JSON.stringify({ id: "x", duration: 10, seed: 1, layers: [{ type: "shader", start: 0, shader: "onda" }] });
   h.ctx.empilharEstado(h.ctx.historico, JSON_X);
-  const pd = h.ctx.andarHistorico("desfazer"); await esperar(); await esperar(); // fila[0]: shader do x, desfazer em voo
+  const pd = h.ctx.andarHistorico("desfazer"); await esperar(); await esperar();
   assert.equal(h.fila[0].url, "/shaders/onda.fs");
-  const pc = h.ctx.abrir("c.json"); await esperar();          // fila[1]: c
+  const pc = h.ctx.abrir("c.json"); await esperar();
   h.fila[1].ok(resposta("nao lido", 404)); await pc;
   h.fila[0].ok(resposta("fonte")); await pd;
   assert.equal(h.ctx.efeito.id, "x", "o abrir que falhou voltou ao efeito desfeito");
@@ -395,7 +371,6 @@ test("P-b2: desfazer em voo superado por abrir(c) 404 sem abrir anterior: o efei
   assert.deepEqual(Array.from(h.ctx.historico.refazer, (t) => JSON.parse(t).id), ["a"], "o a foi para o refazer");
 });
 
-// LOW do G0e: abrir zera a seleção mesmo quando o efeito novo tem camadas bastantes para a de antes valer (a remontagem não a zera).
 test("L1: abrir(b) com camadas: a seleção de antes (1) vira -1", async () => {
   const h = comA(harness());
   const FLASH = { type: "flash", start: 0, color: "#ffffff", intensity: 1, frames: 2 };
@@ -410,7 +385,7 @@ test("L2: abrir(c) 404 sobre abrir(b) e o runtime recusa o a de volta: o painel 
   const antes = h.ctx.efeito;
   h.recusar = (texto) => texto === SALVO_A;
   const pb = h.ctx.abrir("b.json"); await esperar();
-  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();     // fila[1]: shader de b, em voo
+  h.fila[0].ok(resposta(JSON_B_SHADER)); await esperar();
   const pc = h.ctx.abrir("c.json"); await esperar();
   h.fila[2].ok(resposta("nao lido", 404)); await pc;
   assert.equal(h.ctx.efeito, antes);
@@ -423,9 +398,9 @@ test("L3: desfazer em voo e abrir(c) com o mesmo conteúdo dá certo: a pilha no
   h.ctx.limparHistorico = () => { h.limpezas++; h.limparReal(); };
   const JSON_X = JSON.stringify({ id: "x", duration: 10, seed: 1, layers: [{ type: "shader", start: 0, shader: "onda" }] });
   h.ctx.empilharEstado(h.ctx.historico, JSON_X);
-  const pd = h.ctx.andarHistorico("desfazer"); await esperar(); await esperar(); // fila[0]: shader do x, desfazer em voo
-  const pc = h.ctx.abrir("c.json"); await esperar();          // fila[1]: c
-  h.fila[1].ok(resposta(JSON_X)); await esperar();            // fila[2]: shader do c
+  const pd = h.ctx.andarHistorico("desfazer"); await esperar(); await esperar();
+  const pc = h.ctx.abrir("c.json"); await esperar();
+  h.fila[1].ok(resposta(JSON_X)); await esperar();
   h.fila[2].ok(resposta("fonte")); await pc;
   assert.equal(h.limpezas, 1);
   h.fila[0].ok(resposta("fonte")); await pd;
@@ -433,20 +408,18 @@ test("L3: desfazer em voo e abrir(c) com o mesmo conteúdo dá certo: a pilha no
   assert.equal(h.ctx.historico.refazer.length, 0, "o desfazer superado não empilha no refazer do c");
 });
 
-// M1: importarGodot() que dá certo, com um importado de duas camadas. listarEfeitos (antes e depois do irPara) recebe [].
 async function importarDuasCamadas(h) {
   const FLASH = { type: "flash", start: 0, color: "#ffffff", intensity: 1, frames: 2 };
   const lista = { ok: true, status: 200, json: async () => [] };
   h.ctx.GodotImport = { importarTscn: () => ({ id: "imp", duration: 45, seed: 1, layers: [FLASH, FLASH] }) };
   h.ctx.Module.FS = { readFile: () => "" };
-  const p = h.ctx.importarGodot("/sprites/demo/Prefabs/imp.tscn"); await esperar(); // fila[0]: listarEfeitos antes do irPara
-  h.fila[0].ok(lista); await esperar();                                            // fila[1]: listarEfeitos depois de importar
+  const p = h.ctx.importarGodot("/sprites/demo/Prefabs/imp.tscn"); await esperar();
+  h.fila[0].ok(lista); await esperar();
   h.fila[1].ok(lista); await p;
   assert.equal(h.ctx.ARQUIVO, "imp.json", "o import deu certo");
   assert.equal(h.ctx.efeito.layers.length, 2, "o efeito é o importado");
 }
 
-// M1 (b): a seleção de antes (1) valeria no importado (duas camadas); mesmo assim vira -1.
 test("M1-b: importarGodot() com a camada 1 selecionada: a seleção vira -1", async () => {
   const h = comA(harness());
   await importarDuasCamadas(h);
@@ -471,7 +444,7 @@ test("T-N2-1: fechamento enfileirado da viva de a não empilha após a troca par
   const h = comA(harness());
   h.ctx.limparHistorico = h.limparReal;
   await h.ctx.editarLeve(() => { h.ctx.efeito.seed = 7; });
-  h.ctx.filaDeEdicoes = esperar(); // libera o fechamento depois de b trocar o documento
+  h.ctx.filaDeEdicoes = esperar();
   h.ctx.fecharNaFila();
   const pb = h.ctx.abrir("b.json");
   h.fila[0].ok(resposta(JSON_B_SHADER)); await h.ctx.filaDeEdicoes;
@@ -489,7 +462,7 @@ test("T-N2-2: sucesso da abertura superada preserva emAbertura da mais nova", as
   const pc = h.ctx.abrir("c.json");
   h.fila[1].ok(resposta(JSON_C)); await esperar();
   const emC = h.ctx.emAbertura; assert.equal(emC.minha, 2);
-  quadros.shift()(); quadros.pop()(); await pb; // dois quadros de b; c segue em voo
+  quadros.shift()(); quadros.pop()(); await pb;
   assert.equal(h.ctx.emAbertura, emC, "b não apaga o snapshot de c");
   quadros.shift()(); quadros.shift()(); await pc;
 });

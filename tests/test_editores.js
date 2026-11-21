@@ -1,5 +1,3 @@
-// Fase 4: lista de paradas, curva e gradiente em JS. Os valores esperados são calculados à mão
-// (os mesmos de tests/test_curve.c); a equivalência com o parser C está em test_web.js.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const Paradas = require("../web/paradas.js");
@@ -29,8 +27,8 @@ test("gradiente: interpola por canal e arredonda como o parser", () => {
   const rampa = [[0, "#ff000000"], [1, "#ff0000ff"]];
   assert.deepEqual(gradienteEm(rampa, 0), [255, 0, 0, 0]);
   assert.deepEqual(gradienteEm(rampa, 1), [255, 0, 0, 255]);
-  assert.deepEqual(gradienteEm(rampa, 1 / 3), [255, 0, 0, 85]); // 255/3, só vale com arredondamento
-  assert.deepEqual(gradienteEm([[0, "#000000"], [1, "#ffffff"]], 0.5), [128, 128, 128, 255]); // 127,5 sobe
+  assert.deepEqual(gradienteEm(rampa, 1 / 3), [255, 0, 0, 85]);
+  assert.deepEqual(gradienteEm([[0, "#000000"], [1, "#ffffff"]], 0.5), [128, 128, 128, 255]);
   assert.deepEqual(gradienteEm([[0.5, "#102030"]], 0.9), [16, 32, 48, 255]);
 });
 

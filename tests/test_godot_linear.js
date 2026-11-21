@@ -1,6 +1,3 @@
-// Fase 6H-H1 (importador e câmera): color_space e material.vertex_srgb do importador, a câmera da cena (godot_camera.js),
-// as fixtures de tests/fixtures/6g regeneradas pela receita (o texto de cada uma é o serializar do importador, sem LF),
-// o texto canônico (round-trip) e a ferramenta tools/godot_ref (Run.gd e Run.tscn). Os arquivos são os reais de sprites/demo.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -20,7 +17,6 @@ const camada = (e, nome) => {
   return c;
 };
 
-// Os 11 .tscn cujos imports estão em tests/fixtures/6g (9) e os dois de cena com câmera (VFX_AoE e VFX_Projectile).
 const ARQUIVOS = [
   "Prefabs/AoE01.tscn", "Prefabs/AoE02.tscn", "Prefabs/vfx_Projectile01_Impact.tscn",
   "Prefabs/vfx_Projectile01_Muzzle.tscn", "Prefabs/vfx_Projectile02_Impact.tscn",
@@ -30,7 +26,6 @@ const ARQUIVOS = [
 const fixturePara = (rel) => "import_" + rel.replace("/", "_").replace(".tscn", ".json");
 const idDe = (rel) => path.basename(rel, ".tscn");
 
-// Cenas sintéticas, como em test_godot_import.js: só o necessário para cada regra.
 const CENA = (...blocos) => "[gd_scene load_steps=2 format=3]\n\n" + blocos.join("");
 const NO = (nome, tipo, pai, linhas) =>
   '[node name="' + nome + '" type="' + tipo + '"' + (pai === undefined ? "" : ' parent="' + pai + '"') +
@@ -62,7 +57,6 @@ test("vertex_srgb: true só com vertex_color_is_srgb em StandardMaterial3D; ause
   }
 });
 
-// Câmera: a escolha (última current, senão a primeira), o eixo (coluna 2 negada), o alvo a 15 m e o fov.
 test("câmera da VFX_AoE e VFX_Projectile (current, fov 50): posição e alvo do contrato", () => {
   for (const rel of ["Scenes/VFX_AoE.tscn", "Scenes/VFX_Projectile.tscn"]) {
     const cam = efeito(rel, idDe(rel)).camera;
@@ -101,7 +95,6 @@ test("câmera sob pai transladado: a posição é a do mundo (composta com o pai
   assert.ok(perto(e.camera.target, [1, 2, -7]), "target " + e.camera.target);
 });
 
-// Campos que o runtime não representa: erro explícito, nunca câmera torta em silêncio.
 test("câmera com projeção, keep_aspect ou rolagem não portados: erro com o nome da câmera", () => {
   const cam = (linhas) => CENA(RAIZ_NO, NO("Cam", "Camera3D", ".", linhas));
   assert.throws(() => importarTscn(cam(["projection = 1", "current = true"]), "d", lerRes), /Camera3D Cam/);
@@ -109,7 +102,6 @@ test("câmera com projeção, keep_aspect ou rolagem não portados: erro com o n
   assert.throws(() => importarTscn(cam(["transform = Transform3D(1, 0, 0, 0.5, 1, 0, 0, 0, 1, 0, 0, 0)", "current = true"]), "d", lerRes), /Camera3D Cam/);
 });
 
-// Fixtures: a receita (importarTscn + serializar, sem LF extra) reproduz cada arquivo de tests/fixtures/6g byte a byte.
 test("fixtures 6g regeneradas: cada uma é o serializar do importador novo", () => {
   for (const rel of ARQUIVOS) {
     const arq = path.join(RAIZ, "tests", "fixtures", "6g", fixturePara(rel));
@@ -119,7 +111,6 @@ test("fixtures 6g regeneradas: cada uma é o serializar do importador novo", () 
   }
 });
 
-// Texto canônico: o arquivo de cada fixture é o que canonico() devolve (ordem de chaves fixa, color_space depois de seed).
 test("round-trip: canonico(texto) === texto nas fixtures 6g regeneradas, e serializar(parse) é estável", () => {
   for (const rel of ARQUIVOS) {
     const texto = fs.readFileSync(path.join(RAIZ, "tests", "fixtures", "6g", fixturePara(rel)), "utf8");
@@ -128,7 +119,6 @@ test("round-trip: canonico(texto) === texto nas fixtures 6g regeneradas, e seria
   }
 });
 
-// T-H1-J5: editar uma camada pelas funções do editor e serializar mantém color_space e camera do efeito original.
 test("editar uma camada do Sparks (fim e seguir) e serializar: color_space e camera iguais aos originais", () => {
   const original = JSON.parse(fs.readFileSync(path.join(RAIZ, "tests", "fixtures", "6g", "import_Scenes_VFX_Sparks.json"), "utf8"));
   const e = JSON.parse(JSON.stringify(original));
@@ -141,7 +131,6 @@ test("editar uma camada do Sparks (fim e seguir) e serializar: color_space e cam
   assert.deepStrictEqual(de.camera, original.camera, "camera preservada");
 });
 
-// Ferramenta de referência: a cópia do demo que roda a cena no Godot. O hash é o do arquivo com a linha "# Uso:".
 test("tools/godot_ref: Run.gd e Run.tscn existem; Run.gd tem a linha de uso e play_particles", () => {
   const gd = path.join(RAIZ, "tools", "godot_ref", "Run.gd");
   const tscn = path.join(RAIZ, "tools", "godot_ref", "Run.tscn");

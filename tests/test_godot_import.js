@@ -1,5 +1,3 @@
-// Fase 6A: importador .tscn do Godot 4.4 -> objeto de efeito, parte 1 (defaults, transform, emissão, material e draw).
-// Os valores esperados foram conferidos à mão: o transform é a ordem do Transform3D (base por linhas).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { importarTscn } = require("../web/godot_import.js");
@@ -47,7 +45,6 @@ test("gravidade padrão é mantida com ParticleProcessMaterial vazio", () => {
   assert.deepEqual(camada(e, "P").gravity, [0, -9.8, 0]);
 });
 
-// lifetime_randomness é propriedade do ParticleProcessMaterial (Godot 4), não do nó GPUParticles3D.
 test("lifetime vira life em frames, delays do nó raiz viram start, lifetime_randomness do material vira life_random", () => {
   const e = importarTscn(CENA(
     SUB("ParticleProcessMaterial", "M", ["lifetime_randomness = 0.25"]),
@@ -64,7 +61,6 @@ test("transform: composto com o pai, e o nó raiz não entra", () => {
     NO("Raiz", "Node3D", undefined, ["transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 5, 5)"]),
     NO("Pai", "Node3D", ".", ["transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 1, 0)"]),
     NO("P", "GPUParticles3D", "Pai", ["transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)"])), "d");
-  // base: 2 * I; origem: 2 * (0,1,0) + (0,1,0) = (0,3,0); a raiz (5,5,5) fica de fora.
   assert.deepEqual(camada(e, "P").transform, [2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 3, 0]);
 });
 

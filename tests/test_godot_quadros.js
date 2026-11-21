@@ -1,6 +1,3 @@
-// Fase 6G, LOW #1: quadros() arredonda cada quantidade (Math.round) e o importador só emite inteiros.
-// Caracterização, não Red->Green: a produção já arredondava; estes testes travam a regra contra regressão.
-// Oráculos escritos à mão (segundos que não são múltiplos de 1/60). Mutantes: floor, ceil, sem arredondar, round da soma.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -29,7 +26,6 @@ const NO = (nome, tipo, pai, linhas) =>
   "]\n" + (linhas || []).join("\n") + "\n\n";
 const EXT = (tipo, id, caminho) => '[ext_resource type="' + tipo + '" path="' + caminho + '" id="' + id + '"]\n\n';
 
-// start, end, life e duration de todo efeito são inteiros: o que o parser C aceita.
 function assertInteiros(e, rotulo) {
   assert.ok(Number.isInteger(e.duration), rotulo + ": duration " + e.duration);
   for (const c of e.layers) {
@@ -39,7 +35,6 @@ function assertInteiros(e, rotulo) {
   }
 }
 
-// 0,0125 s = 0,75 quadro: round dá 1 (floor daria 0).
 test("delay de 0,0125 s (0,75 quadro) vira start 1", () => {
   const e = importarTscn(CENA(
     NO("Raiz", "Node3D", undefined, ['delays = {&"P": 0.0125}']),
@@ -48,7 +43,6 @@ test("delay de 0,0125 s (0,75 quadro) vira start 1", () => {
   assertInteiros(e, "delay 0,75");
 });
 
-// 0,0208333 s = 1,25 quadro: round dá 1 (ceil daria 2).
 test("delay de 0,0208333 s (1,25 quadro) vira start 1", () => {
   const e = importarTscn(CENA(
     NO("Raiz", "Node3D", undefined, ['delays = {&"P": 0.0208333}']),
@@ -57,7 +51,6 @@ test("delay de 0,0208333 s (1,25 quadro) vira start 1", () => {
   assertInteiros(e, "delay 1,25");
 });
 
-// Trilha: start = round(delay do nó) + round(delay_trails_start), soma de arredondados.
 function cenaTrilha(delayNo, delayTrilhas) {
   return CENA(
     EXT("Script", "p", "res://Scripts/ProjectileMove.gd"),
@@ -73,14 +66,12 @@ test("trilha: 0,0125 s no nó e 0,0125 s em delay_trails_start dão 1 + 1 = 2 qu
   assertInteiros(e, "trilha 0,75 + 0,75");
 });
 
-// 0,0083 s = 0,498 quadro: 0 + 0 = 0. Round da soma (0,996 -> 1) daria 1.
 test("trilha: 0,0083 s + 0,0083 s dá 0 (soma de arredondados, não round da soma)", () => {
   const e = importarTscn(cenaTrilha(0.0083, 0.0083), "d", lerRes);
   assert.equal(camada(e, "T").start, 0);
   assertInteiros(e, "trilha 0,498 + 0,498");
 });
 
-// Impacto: start = round(delay no prefab) + 90; o projétil acaba no contato (90). 0,0125 s -> 1 -> 91.
 const IMPACTO = CENA(
   NO("Raiz", "Node3D", undefined, ['delays = {&"Ex": 0.0125}']),
   NO("Ex", "GPUParticles3D", ".", ["lifetime = 0.5"]));
@@ -103,7 +94,6 @@ test("prefabs reais (projéteis 01 e 02, AoE01, VFX_Sparks): todo start, end, li
   }
 });
 
-// O texto salvo não tem start nem end com ponto, e o parser C real aceita a saída (exit 0).
 test("serializar a cena com delays fracionários: sem número com ponto em start/end e o parser C aceita", () => {
   const bin = process.env.VFX_PARSE_CHECK;
   assert.ok(bin, "defina VFX_PARSE_CHECK com o executável parse_check (o ctest faz isso)");

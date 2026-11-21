@@ -25,7 +25,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`decisions/0001-stack-architecture.md`](.ai/decisions/0001-stack-architecture.md) [evidence_count: 4] — **L0:** Runtime em C + raylib compilado para WebAssembly, painéis HTML/JS e servidor local Python.
   - *Relations:* `causes: []` | `fixes: []` | `contradicts: []`
   - *Links:* `cites: [_rules/critical-constraint.md]` | `cited_by: []`
-- [`tasks/issues-desculpas.md`](.ai/tasks/issues-desculpas.md) — **L0:** 18 abertas / 7 resolvidas (`DESC-001`, `002`, `004..008`) de 25 débitos técnicos: improviso, severidade e critério de aceite.
+- [`tasks/issues-desculpas.md`](.ai/tasks/issues-desculpas.md) — **L0:** 20 abertas / 7 resolvidas (`DESC-001`, `002`, `004..008`) de 27 débitos técnicos: improviso, severidade e critério de aceite.
 
 ## Armadilhas (`gotchas/`)
 - [`gotchas/falso-positivo-sem-mutante-morto.md`](.ai/gotchas/falso-positivo-sem-mutante-morto.md) — **L0:** Testes que passam de primeira sem mutante morto isolado são falsos positivos; exigir mutante. (`evidence_count: 9`)

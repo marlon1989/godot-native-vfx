@@ -1,4 +1,3 @@
-// Lote 1: exercita a API pública e a estabilidade do heap no runtime WebAssembly real.
 "use strict";
 
 const test = require("node:test");

@@ -1,5 +1,3 @@
-// W3: o mesmo vfx.c no desktop (parse_check) e no wasm (index.js no Node) aceita, recusa e descreve igual.
-// Roda no passo de teste do preset web; o parse_check vem do preset desktop, que o portão roda antes.
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
@@ -13,11 +11,10 @@ const RAIZ = path.resolve(__dirname, "..");
 const WASM_DIR = process.env.VFX_WASM_DIR;
 const PARSE_CHECK = process.env.VFX_PARSE_CHECK;
 
-// O index.js declara "var Module"; no require ele ficaria preso ao escopo do módulo, então roda no contexto global.
 function carregarWasm() {
   return new Promise((resolve, reject) => {
     const antes = process.cwd();
-    process.chdir(WASM_DIR); // o index.data é lido por caminho relativo
+    process.chdir(WASM_DIR);
     Object.assign(globalThis, { require, __dirname: WASM_DIR, __filename: path.join(WASM_DIR, "index.js") });
     globalThis.Module = {
       noInitialRun: true, print() {}, printErr() {},
@@ -28,15 +25,12 @@ function carregarWasm() {
   });
 }
 
-// Protocolo do parse_check: rc 0 aceito, rc 1 recusado com a mensagem e um fim de linha no stdout.
 function desktop(args) {
   const r = spawnSync(PARSE_CHECK, args, { encoding: "utf8" });
   assert.ok(r.status === 0 || r.status === 1, `parse_check ${args.join(" ")}: status ${r.status} ${r.error || ""}`);
   return { rc: r.status, msg: r.stdout.replace(/\r?\n$/, "") };
 }
 
-// Cada fixture de paridade é recusada por um motivo (o trecho da mensagem que o parser tem de dar) e tem um conserto:
-// a troca de texto {de, para} que remove só essa causa. Fixture nova entra aqui.
 const MOTIVOS = {
   "end_antes_do_start.json": {
     motivo: 'campo "layers[0].end" ausente ou inválido',
@@ -62,7 +56,6 @@ const MOTIVOS = {
     motivo: 'campo "layers[0].life" ausente ou inválido',
     conserto: { de: '"start": 600000', para: '"start": 0' },
   },
-  // flash exige color e frames, por isso o conserto acrescenta esses campos além de trocar o tipo.
   "tipo_desconhecido.json": {
     motivo: 'layers[0].type "laser" ainda não suportado',
     conserto: { de: '"type": "laser"', para: '"type": "flash", "color": "#ffffff", "frames": 12' },
@@ -79,18 +72,15 @@ function corpus() {
   ];
 }
 
-// vfx_load_json do wasm sobre um texto: rc e a mensagem de erro.
 function wasmTexto(M, texto) {
   const rc = M.ccall("vfx_load_json", "number", ["string"], [texto]);
   return { rc, msg: M.ccall("vfx_last_error", "string", [], []) };
 }
 
-// vfx_load_json do wasm sobre o arquivo: rc e a mensagem de erro.
 function noWasm(M, rel) {
   return wasmTexto(M, fs.readFileSync(path.join(RAIZ, rel), "utf8"));
 }
 
-// parse_check do desktop sobre um texto: grava num arquivo temporário em os.tmpdir() e apaga depois.
 function desktopTexto(texto) {
   const tmp = path.join(os.tmpdir(), `vfx_conserto_${process.pid}_${Date.now()}.json`);
   fs.writeFileSync(tmp, texto, "utf8");
@@ -115,7 +105,6 @@ function checarMotivos(M) {
   }
 }
 
-// O conserto tem de mudar o texto e o texto consertado tem de ser aceito pelo wasm e pelo desktop.
 function checarConsertos(M) {
   for (const [f, { conserto }] of Object.entries(MOTIVOS)) {
     const original = fs.readFileSync(path.join(RAIZ, DIR_PARIDADE, f), "utf8");
@@ -156,7 +145,6 @@ test("paridade desktop × wasm", async (t) => {
   });
 });
 
-// build/web não pode guardar .js velho: só a cópia de web/*.js e o index.js do Emscripten.
 test("build/web tem só os web/*.js e o index.js", () => {
   assert.ok(WASM_DIR && fs.existsSync(WASM_DIR), `sem VFX_WASM_DIR: ${WASM_DIR}`);
   const js = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith(".js")).sort();

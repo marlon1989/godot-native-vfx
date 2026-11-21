@@ -12,11 +12,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "server"))
 import serve  # noqa: E402
 
-
 def bump_mtime(path):
     st = path.stat()
     os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
-
 
 class WatcherTest(unittest.TestCase):
     def test_poll_detects_mtime_change(self):
@@ -28,7 +26,6 @@ class WatcherTest(unittest.TestCase):
             bump_mtime(f)
             self.assertEqual(w.poll(), ["teste.json"])
             self.assertEqual(w.poll(), [])
-
 
 class ServerTest(unittest.TestCase):
     def setUp(self):
@@ -64,7 +61,7 @@ class ServerTest(unittest.TestCase):
         conn.request("GET", "/events")
         resp = conn.getresponse()
         self.assertEqual(resp.getheader("Content-Type"), "text/event-stream")
-        resp.fp.readline()  # comentário inicial ": ok"
+        resp.fp.readline()
         resp.fp.readline()
         bump_mtime(self.vfx / "teste.json")
         self.assertEqual(resp.fp.readline(), b"data: teste.json\n")
@@ -118,7 +115,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((self.vfx / "teste.json").read_bytes(), b'{"id": "b"}')
         self.assertEqual(sorted(p.name for p in self.vfx.iterdir()), ["novo.json", "teste.json"])
         self.assertEqual(len(replaced), 2)
-        for src, dst in replaced:  # temporário na mesma pasta, senão o replace não é atômico
+        for src, dst in replaced:
             self.assertEqual(src.parent, dst.parent)
             self.assertNotEqual(src, dst)
 
@@ -147,14 +144,14 @@ class ServerTest(unittest.TestCase):
         status, _ = self.request("PUT", "/vfx/grande.json", ok + b" ")
         self.assertEqual(status, 413)
         self.assertFalse((self.vfx / "grande.json").exists())
-        for _ in range(3):  # corpo bem acima do limite: o 413 tem de chegar sem a conexão ser derrubada
+        for _ in range(3):
             status, _ = self.request("PUT", "/vfx/grande.json", b'"' + b"a" * (6 << 20) + b'"')
             self.assertEqual(status, 413)
-            status, _ = self.request("PUT", "/vfx/Grande.json", b'"' + b"a" * (6 << 20) + b'"')  # nome ruim, corpo grande
+            status, _ = self.request("PUT", "/vfx/Grande.json", b'"' + b"a" * (6 << 20) + b'"')
             self.assertEqual(status, 400)
 
     def test_put_refuses_bad_content_length(self):
-        for value in (bytes([0xB2]), b"abc", b"-1"):  # 0xB2 é "²" em latin-1: isdigit() mente
+        for value in (bytes([0xB2]), b"abc", b"-1"):
             sock = socket.create_connection(("127.0.0.1", self.port), timeout=5)
             sock.sendall(b"PUT /vfx/x.json HTTP/1.1\r\nHost: a\r\nContent-Length: " + value + b"\r\n\r\n{}")
             status = sock.recv(64).split(b" ")[1]
@@ -171,7 +168,6 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(json.loads(data), ["outro.json", "teste.json"])
         status, data = self.request("GET", "/shaders/")
         self.assertEqual(json.loads(data), ["onda.fs"])
-
 
 if __name__ == "__main__":
     unittest.main()
