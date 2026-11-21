@@ -1,4 +1,3 @@
-/* Fase 1: texto JSON -> VfxEffect, com erros que citam linha e campo. Não usa GPU. */
 #include <stdio.h>
 #include <string.h>
 #include "vfx.h"
@@ -45,7 +44,6 @@ static void test_valid(void)
     check(h->intensity == 2.0f && h->frames == 3, "intensity/frames");
 }
 
-/* Camada flipbook com um campo trocado, na linha 2. */
 static void check_layer(const char *fields, const char *want)
 {
     char json[400];
@@ -92,14 +90,13 @@ static void test_particles_valid(void)
     check(p->angle.min == 10 && p->angle.max == 20 && p->gravity.min == -5 && p->gravity.max == 5, "angle/gravity");
     check(p->scale.min == 0.8f && p->scale.max == 1.2f && p->scale.has_curve, "scale com curva");
     check(p->color.has_gradient && p->color.samples[0].r == 0xff && p->color.samples[63].a == 0, "gradiente");
-    p = &e.layers[1].as.particles; /* padrões */
+    p = &e.layers[1].as.particles;
     check(p->x == 0 && p->y == 0 && p->blend == VFX_BLEND_ALPHA, "padrões posição e blend de particles");
     check(p->max_particles == 256 && p->rate == 0 && p->burst == 0, "padrões max_particles/rate/burst");
     check(p->angle.min == 0 && p->angle.max == 360 && p->scale.min == 1 && p->scale.max == 1, "padrões angle/scale");
     check(p->speed.max == 0 && p->gravity.max == 0 && !p->color.has_gradient, "padrões speed/gravity/cor");
 }
 
-/* Camada de partículas na linha 2: `fields` vem depois de uma vida válida (se with_life). */
 static void check_particles(const char *fields, const char *want)
 {
     char json[500];
@@ -162,7 +159,6 @@ static void test_trail_valid(void)
     check(t->texture[0] == '\0' && !t->gradient.has_gradient && e.layers[1].start == 0, "padrões texture/gradient/start");
 }
 
-/* Camada trail na linha 2; `fields` completa ou quebra a camada. */
 static void check_trail(const char *fields, const char *want)
 {
     char json[600];
@@ -206,7 +202,6 @@ static void test_trail_errors(void)
     check_trail("\"width\":4,\"duration\":5,\"gradient\":[[0,\"vermelho\"]]", "linha 2: campo \"layers[0].gradient\" ausente ou inválido");
 }
 
-/* Camada shader na linha 2. */
 static void check_shader(const char *fields, const char *want)
 {
     char json[600];
@@ -242,7 +237,7 @@ static void test_shader_errors(void)
     const char *uniforms = "linha 2: campo \"layers[0].uniforms\" ausente ou inválido";
     check_shader("\"start\":0", name);
     check_shader("\"shader\":\"a/b\"", name);
-    check_shader("\"shader\":\"a\\\\b\"", name); /* JSON "a\\b" = a, barra invertida, b */
+    check_shader("\"shader\":\"a\\\\b\"", name);
     check_shader("\"shader\":\"a..b\"", name);
     check_shader("\"shader\":\"a-b\"", name);
     check_shader("\"shader\":\"1a\"", name);
@@ -262,7 +257,6 @@ static void test_shader_errors(void)
                  "linha 2: campo \"layers[0].uniforms.a-b\" ausente ou inválido");
 }
 
-/* Erro de campo da raiz cita a linha do token-chave no nível 1; campo ausente cita a linha do '{'. Linhas à mão. */
 static void check_root_lines(void)
 {
     check_error("{\n\"id\":\"a\",\n\"duration\":5,\n\"seed\":-1,\n\"layers\":[]\n}",
@@ -280,7 +274,6 @@ static void check_root_lines(void)
                 "linha 4: campo \"seed\" ausente ou inválido");
 }
 
-/* Decoys: a mesma chave em outro nível ou dentro de string não pode enganar a busca. */
 static void check_root_decoys(void)
 {
     check_error("{\n\"layers\":[\n{\"type\":\"trail\",\"width\":4,\"duration\":40}],\n\"id\":\"a\",\n\"duration\":5.5,\n\"seed\":1}",
@@ -289,12 +282,10 @@ static void check_root_decoys(void)
                 "linha 4: campo \"seed\" ausente ou inválido");
     check_error("{\n\"id\":\"x\\\"seed\\\":1\",\n\"duration\":5,\n\"seed\":-1,\n\"layers\":[]}",
                 "linha 4: campo \"seed\" ausente ou inválido");
-    /* uma aspa escapada sozinha troca a paridade das aspas: sem tratar \" a chave some. */
     check_error("{\n\"id\":\"a\\\"b\",\n\"duration\":5,\n\"seed\":-1,\n\"layers\":[]}",
                 "linha 4: campo \"seed\" ausente ou inválido");
 }
 
-/* Mais de VFX_MAX_LAYERS camadas: a linha citada é a do "layers" (linha 5). */
 static void check_too_many_layers(void)
 {
     static char json[4096];
@@ -305,7 +296,6 @@ static void check_too_many_layers(void)
     check_error(json, "linha 5: layers tem mais de 32 camadas");
 }
 
-/* errsz 16 com erro de raiz na linha 4: NUL dentro de 16 bytes, prefixo preservado, nada escrito além de errsz. */
 static void check_root_truncated(void)
 {
     const char *json = "{\n\"id\":\"a\",\n\"duration\":5,\n\"seed\":-1,\n\"layers\":[]}";

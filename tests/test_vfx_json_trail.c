@@ -1,4 +1,3 @@
-/* Parser de trail3d: campos explícitos, padrões, erros e rampa HDR. Não usa GPU. */
 #include <stdio.h>
 #include <string.h>
 #include "vfx.h"
@@ -29,7 +28,6 @@ static int same_floats(const float *a, const float *b, int n)
     return 1;
 }
 
-/* trail3d com todos os campos fora do padrão. length_seconds 0,16 vence length 100: 10 segmentos. */
 static void test_trail_campos(void)
 {
     const char *json =
@@ -51,7 +49,6 @@ static void test_trail_campos(void)
     check(t->use_red_as_alpha == 1 && t->billboard == 1 && t->priority == -2, "trail3d: use_red_as_alpha, billboard e priority -2");
 }
 
-/* trail3d sem os campos novos: 100 segmentos (padrão do GPUTrail), sem textura, rolagem 0, sem rampa nem curva. */
 static void test_trail_padroes(void)
 {
     const char *json = "{\"id\":\"a\",\"duration\":30,\"seed\":1,\"layers\":[{\"type\":\"trail3d\",\"life\":5,\"texture\":null}]}";
@@ -66,7 +63,6 @@ static void test_trail_padroes(void)
     check(!t->use_red_as_alpha && !t->billboard && t->priority == 0, "padrão: flags falsas e priority zero");
 }
 
-/* Campo de trail3d inválido: a linha 2 e o nome do campo. */
 static void check_trail(const char *campos, const char *want)
 {
     char json[400];

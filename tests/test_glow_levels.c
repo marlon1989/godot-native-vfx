@@ -1,4 +1,3 @@
-/* Fase 6H-H2: "glow.levels" (7 níveis do Godot; 2 números = níveis 6 e 7). Parser sem GPU; o esperado é escrito à mão. */
 #include <stdio.h>
 #include <string.h>
 #include "vfx.h"
@@ -9,7 +8,6 @@ static int ck(int cond, const char *what)
     return cond;
 }
 
-/* Efeito sem camadas com "glow" = o objeto dado (texto JSON). */
 static int parse_glow(const char *glow, VfxEffect *e, char *err)
 {
     char json[400];
@@ -17,7 +15,6 @@ static int parse_glow(const char *glow, VfxEffect *e, char *err)
     return vfx_parse(json, e, err, VFX_ERR_LEN);
 }
 
-/* Sem "levels": o padrão do Godot 4.7.2 que o demo grava, nos níveis 6 e 7 (índices 5 e 6). */
 static int test_padrao(void)
 {
     static VfxEffect e;
@@ -28,7 +25,6 @@ static int test_padrao(void)
     return ok & ck(e.glow.levels[5] == 0.13f && e.glow.levels[6] == 0.25f, "padrão: níveis 6 e 7 valem 0,13 e 0,25");
 }
 
-/* Sete números: cada nível no seu índice, sem deslocamento. */
 static int test_sete(void)
 {
     static VfxEffect e;
@@ -40,7 +36,6 @@ static int test_sete(void)
     return ok & ck(e.glow.levels[5] == 0.13f && e.glow.levels[6] == 0.25f, "7 números: níveis 6 e 7 no seu índice");
 }
 
-/* Dois números: são os níveis 6 e 7 (índices 5 e 6), e os outros ficam 0. */
 static int test_dois(void)
 {
     static VfxEffect e;
@@ -50,7 +45,6 @@ static int test_dois(void)
     return ok & ck(e.glow.levels[5] == 0.3f && e.glow.levels[6] == 0.4f, "2 números: [a,b] = níveis 6 e 7");
 }
 
-/* Recusa citando o campo. */
 static int rejeita(const char *glow, const char *campo)
 {
     static VfxEffect e;
@@ -73,7 +67,6 @@ static int test_recusas(void)
     return ok & ck(rejeita("{\"levels\":[1e999,1]}", "glow.levels"), "levels com infinito");
 }
 
-/* VfxEffect com 7 níveis: cresce 44 B por VfxGlow; o teto é o do repositório (test_layers32: 220000). */
 static int test_tamanho(void)
 {
     size_t n = sizeof(VfxEffect);

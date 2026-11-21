@@ -1,4 +1,3 @@
-/* Fase 6B/6C: parser das camadas 3D (particles3d, trail3d), da câmera e do chão da raiz. Não usa GPU. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -14,7 +13,6 @@ static void check(int cond, const char *what)
     ok = 0;
 }
 
-/* Erro esperado: rc != 0 e a mensagem exata. */
 static void check_error(const char *json, const char *want)
 {
     VfxEffect e;
@@ -25,7 +23,6 @@ static void check_error(const char *json, const char *want)
     ok = 0;
 }
 
-/* Camada particles3d com `campos` (já com vírgula final quando houver mais) na linha 2: o erro cita `want`. */
 static void check_layer(const char *campos, const char *want)
 {
     char json[400];
@@ -43,7 +40,6 @@ static int same_floats(const float *a, const float *b, int n)
 
 static int near(float a, float b) { return fabsf(a - b) <= 1e-6f; }
 
-/* particles3d e trail3d sem campos opcionais: identidade, quad branco, blend alfa; trail3d com life 12. */
 static void test_defaults(void)
 {
     const char *json =
@@ -71,7 +67,6 @@ static void test_defaults(void)
     check(e.has_floor == 0, "sem floor na raiz, sem chão");
 }
 
-/* Câmera explícita, textura com barra, blend add, life e draw.size. */
 static void test_explicit(void)
 {
     const char *json =
@@ -90,7 +85,6 @@ static void test_explicit(void)
     check(p->size[0] == 0.8f && p->size[1] == 1.3f, "draw.size");
 }
 
-/* draw.mesh que não é quad, draw null e textura null: tamanho [1,1] e sem textura. */
 static void test_nulls_and_other_mesh(void)
 {
     const char *json =
@@ -106,7 +100,6 @@ static void test_nulls_and_other_mesh(void)
           "draw null e textura null usam o padrão");
 }
 
-/* Caminho da textura: `json_tex` já com as aspas JSON; aceito, ou o erro do campo na linha 2. */
 static void check_texture(const char *json_tex, int want_ok)
 {
     char json[300], err[VFX_ERR_LEN];
@@ -130,7 +123,6 @@ static void test_texture_paths(void)
     check_texture("\"demo/Textures/Beam01.jpg\"", 0);
 }
 
-/* Erros da 6B: transform, life (obrigatório e > 0 para particles3d) e câmera. */
 static void test_errors(void)
 {
     check_error("{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[\n"
@@ -156,7 +148,6 @@ static void test_errors(void)
                 "linha 1: campo \"camera.position\" ausente ou inválido");
 }
 
-/* Efeito da 6C com todos os campos fora do padrão. Usado pelas duas funções de test_6c_campos. */
 static const char *CAMPOS_6C =
     "{\"id\":\"a\",\"duration\":60,\"seed\":1,\"floor\":-0.9,\"layers\":[{\"type\":\"particles3d\",\"start\":3,"
     "\"transform\":[1,0,0,0,1,0,0,0,1,0,-0.8,0],"
@@ -175,7 +166,6 @@ static const char *CAMPOS_6C =
     "\"material\":{\"texture\":\"demo/Textures/Beam01.png\",\"blend\":\"add\",\"billboard\":\"particles\","
     "\"priority\":2}}]}";
 
-/* Fase 6C, parte 1: raiz (floor), emissão, movimento e curvas de radial_accel, damping e angle. */
 static void test_6c_campos(void)
 {
     VfxEffect e;
@@ -197,7 +187,6 @@ static void test_6c_campos(void)
     check(near(p->angle.min, 0) && near(p->angle.max, 90), "angle");
 }
 
-/* Fase 6C, parte 2: escala com curve_xyz, cor, rampa, alfa, turbulência, colisão e material. */
 static void test_6c_campos_resto(void)
 {
     VfxEffect e;
@@ -220,7 +209,6 @@ static void test_6c_campos_resto(void)
     check(p->blend == VFX_BLEND_ADD && near(p->size[0], 0.8f) && near(p->size[1], 1.3f), "material e draw");
 }
 
-/* Padrões de quem não escreve os campos 6C: o que o Godot 4.4 usaria. */
 static void test_6c_defaults(void)
 {
     VfxEffect e;
@@ -261,7 +249,6 @@ static void test_6c_erros_extra(void)
     check_layer("\"alpha_curve\":[[0,2,3]]", "linha 2: campo \"layers[0].alpha_curve\" ausente ou inválido");
 }
 
-/* Erros da 6C: a faixa do campo e a linha 2 (ou a linha 1 do chão, que é da raiz). */
 static void test_6c_erros(void)
 {
     check_layer("\"spread\":181", "linha 2: campo \"layers[0].spread\" ausente ou inválido");
@@ -288,14 +275,12 @@ static void test_6c_erros(void)
     check_layer("\"material\":{\"priority\":300}", "linha 2: campo \"layers[0].material.priority\" ausente ou inválido");
 }
 
-/* Erro do campo da raiz (o chão) da 6C: a linha 1, não a da camada. */
 static void test_6c_erro_raiz(void)
 {
     check_error("{\"id\":\"a\",\"duration\":5,\"seed\":1,\"floor\":\"x\",\"layers\":[]}",
                 "linha 1: campo \"floor\" ausente ou inválido");
 }
 
-/* Fase 6D: material com shader (shader, cull e uniforms de número, lista, textura e gradiente). */
 static void test_6d_shader(void)
 {
     const char *campos =
@@ -324,7 +309,6 @@ static void test_6d_shader(void)
           "gradiente from (1,0), to (1,1), repeat 1");
 }
 
-/* Sem shader: cull padrão back (o do Godot), nada de shader nem samplers, e draw.mesh .obj vai para mesh. */
 static void test_6d_padroes(void)
 {
     VfxEffect e;
@@ -339,7 +323,6 @@ static void test_6d_padroes(void)
     check(p->cull == VFX_CULL_BACK && p->size[0] == 1 && p->size[1] == 1, "cull back e size padrão");
 }
 
-/* curve_xyz: a terceira curva é a profundidade (scale_z); sem ela, scale_z não tem curva. */
 static void test_6d_scale_z(void)
 {
     VfxEffect e;
@@ -354,7 +337,6 @@ static void test_6d_scale_z(void)
     check(p->scale_z.has_curve && near(p->scale_z.curve[0], 3) && near(p->scale_z.curve[63], 0), "curve_xyz z em scale_z");
 }
 
-/* Erros da 6D: linha 2 e o campo. */
 static void test_6d_erros(void)
 {
     check_layer("\"material\":{\"shader\":\"godot_scroll\",\"uniforms\":{\"MainTex\":\"demo/../x.png\"}}",
@@ -379,7 +361,6 @@ static void test_6d_erros(void)
     check_layer("\"draw\":{\"mesh\":\"../Cylinder.obj\"}", "linha 2: campo \"layers[0].draw.mesh\" ausente ou inválido");
 }
 
-/* Fase 6E: "motion" da raiz (velocity [x,y,z]); sem ele, o efeito está parado. */
 static void test_motion_raiz(void)
 {
     VfxEffect e;
@@ -392,7 +373,6 @@ static void test_motion_raiz(void)
     check(e.velocity[0] == 0 && e.velocity[1] == 0 && e.velocity[2] == 0, "sem motion: velocity [0,0,0]");
 }
 
-/* motion com dois números, ou que não é objeto, é erro. */
 static void test_motion_erros(void)
 {
     check_error("{\"id\":\"a\",\"duration\":5,\"seed\":1,\"motion\":{\"velocity\":[1,2]},\"layers\":[]}",

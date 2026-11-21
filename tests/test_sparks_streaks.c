@@ -1,7 +1,3 @@
-/* S3: regressao estrutural dos rastros de VFX_Sparks01/02.
- * As capturas Godot 4.7.2 sao diagnosticas; a variancia entre seeds impede
- * usa-las como oraculo estatistico pequeno. Aqui cada camada e isolada, com
- * a mesma cena, camera, piso e glow da importacao, com seed fixa 100007. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

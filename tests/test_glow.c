@@ -1,22 +1,17 @@
-/* Fase 6F: glow (bloom aditivo). Parser da raiz "glow" (sem GPU) e passe de pós-processamento (GPU, SKIP sem contexto).
- * O esperado é escrito à mão ou vem da mesma cena sem glow; nenhuma fórmula do glow é copiada para cá. */
 #include <math.h>
 #include <string.h>
 #include "harness.h"
 
 #define SEM_GLOW "{\"id\":\"g\",\"duration\":60,\"seed\":1,\"layers\":[]}"
 #define COM_GLOW(g) "{\"id\":\"g\",\"duration\":60,\"seed\":1,\"layers\":[],\"glow\":" g "}"
-/* Parâmetros fortes (contrato 6H-H2, 6.3): o nível de índice 1 (peso 1) com limiar 0,5 e largura 0,5. */
 #define LIGADO "{\"enabled\":true}"
 #define FORTE2 "{\"enabled\":true,\"threshold\":0.5,\"scale\":0.5,\"intensity\":1,\"levels\":[0,1,0,0,0,0,0]}"
-/* Campo uniforme 0,25 com os parâmetros de U (contrato 4): a energia de um bloco 8x8 fica abaixo de 1/255 nos níveis
- * longos, então a medida é o próprio valor do pixel. Pesos 4.7.2 explícitos (o padrão do parser é só o do demo). */
 #define LV47 "[0,0.8,0.4,0.1,0,0.13,0.25]"
 #define U_ESC(i, lv) "{\"enabled\":true,\"threshold\":0.1,\"scale\":0.3,\"intensity\":" i ",\"levels\":" lv "}"
-#define BX 316 /* bloco 8x8 no centro da cena */
+#define BX 316
 #define BY 176
 #define BN 8
-#define SX 312 /* bloco 16x16 do shader de camada (tira) */
+#define SX 312
 #define SY 172
 
 static int ck(int cond, const char *what)
@@ -25,8 +20,6 @@ static int ck(int cond, const char *what)
     return cond;
 }
 
-/* ---- parser (sem GPU) ---- */
-
 static int parse_glow(const char *glow, VfxEffect *e, char *err)
 {
     char json[400];
@@ -34,7 +27,6 @@ static int parse_glow(const char *glow, VfxEffect *e, char *err)
     return vfx_parse(json, e, err, VFX_ERR_LEN);
 }
 
-/* Sem a chave: desligado. Parcial: só o campo presente muda. Completo com valores fora do padrão. */
 static int test_parse_valores(void)
 {
     static VfxEffect e;
@@ -57,7 +49,6 @@ static int test_parse_valores(void)
     return ok & ck(parse_glow("null", &e, err) == 0 && !e.has_glow, "glow null: desligado");
 }
 
-/* Recusa citando o campo (e não por JSON inválido): 1e999 vira infinito no strtod do cJSON. */
 static int rejeita(const char *glow, const char *campo)
 {
     static VfxEffect e;
@@ -81,25 +72,21 @@ static int test_parse_recusas(void)
     return ok & ck(rejeita("[]", "glow"), "glow que não é objeto");
 }
 
-/* ---- passe de glow (GPU) ---- */
-
 typedef struct { int x, y, w, h; } Box;
 
 static const char *HDR_FS = "#version 330\nin vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\n"
                             "uniform vec3 u_c;\nuniform float u_a;\nvoid main() { finalColor = vec4(u_c, u_a); }\n";
-/* G = NaN (0x7fc00000), o resto 0.3: um pixel inválido na cena half float. */
 static const char *NAN_FS = "#version 330\nin vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\n"
                             "void main() { finalColor = vec4(0.3, uintBitsToFloat(0x7fc00000u), 0.3, 1.0); }\n";
 static const char *INVERTE = "in vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\nuniform sampler2D texture0;\n"
                              "void main() { vec4 c = texture(texture0, fragTexCoord); finalColor = vec4(1.0 - c.rgb, c.a); }\n";
-/* Camada shader: quadrado 16x16 no centro com u_v HDR (cinza), resto preto opaco. */
 static const char *BLOCO = "in vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\nuniform sampler2D texture0;\n"
                            "uniform float u_v; // @range 0 10\n"
                            "void main() { vec2 d = abs(fragTexCoord - vec2(0.5)); "
                            "finalColor = (d.x < 0.0125 && d.y < 0.0222) ? vec4(u_v, u_v, u_v, 1.0) : vec4(0.0, 0.0, 0.0, 1.0); }\n";
 
 static Shader hdr, nan_sh, zero_g;
-static float g_c[3] = {1, 1, 1}; /* cor do bloco de scene_block */
+static float g_c[3] = {1, 1, 1};
 static Texture2D sprite;
 
 static void fill_hdr(Box b, const float c[3], float a)
@@ -121,7 +108,6 @@ static void scene_nan(void)
     EndShaderMode();
 }
 
-/* Laranja translúcido, bloco saturado (4.0, alfa 1) e bloco HDR com alfa 0.5, sobre fundo transparente. */
 static void scene_alpha(void)
 {
     const float v[3] = {4, 4, 4};
@@ -137,7 +123,6 @@ static void scene_known(void)
     DrawRectangle(350, 50, 100, 100, (Color){1, 2, 3, 255});
 }
 
-/* Cena half float desenhada por draw, pós-processamento com o efeito json (NULL = mantém o carregado); out em 8 bits. */
 static Image render(const char *json, void (*draw)(void), Color clear)
 {
     RenderTexture2D scene = LoadRenderTextureEx(WIDTH, HEIGHT, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16);
@@ -155,12 +140,10 @@ static Image render(const char *json, void (*draw)(void), Color clear)
     return img;
 }
 
-/* Pixel (x, y) de cima para baixo: a imagem de uma render texture vem de cabeça para baixo. */
 static Color px(Image img, int x, int y) { return ((Color *)img.data)[(HEIGHT - 1 - y) * WIDTH + x]; }
 
 static int mesmo_pixel(Color a, Color b) { return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a; }
 
-/* Soma do RGB (0..1) fora do bloco: a energia que o glow espalhou ao redor. */
 static double halo(Image img)
 {
     double e = 0;
@@ -186,7 +169,6 @@ static double energy(const char *json, float r, float g, float b)
     return e;
 }
 
-/* E(1) = 0 (pico borrado 0,468 abaixo do limiar 0,5); E(2) e E(4) = somas de SUM em tests/fixtures/6h2/glow_ref.txt, ±5%. */
 static int test_monotonia(void)
 {
     double e1 = energy(COM_GLOW(FORTE2), 1, 1, 1), e2 = energy(COM_GLOW(FORTE2), 2, 2, 2), e4 = energy(COM_GLOW(FORTE2), 4, 4, 4);
@@ -198,11 +180,8 @@ static int test_monotonia(void)
     return ok & ck(e2 < e4, "E(2) < E(4) com a cena half float");
 }
 
-/* Cena cheia com g_c (campo uniforme). */
 static void scene_cheio(void) { fill_hdr((Box){0, 0, WIDTH, HEIGHT}, g_c, 1.0f); }
 
-/* Limiar sobre o campo uniforme (o limiar é aplicado ao pixel já borrado): abaixo dele, glow exatamente zero;
- * lum = max(r,g,b): o campo (0,25; 0; 0) recebe o glow do canal R sem a luma, e G e B continuam 0. */
 static int imagem_igual(Image a, Image b);
 
 #define T_PARAMS "{\"enabled\":true,\"threshold\":0.1,\"scale\":0.3,\"intensity\":0.5,\"levels\":[0,1,0,0,0,0,0]}"
@@ -225,7 +204,6 @@ static int test_limiar(void)
     return ok;
 }
 
-/* intensity 0 é a cena; 0,2 e 0,4 dão 0,29191 e 0,33381 (linear) = 74,4 e 85,1 em 8 bits (contas à mão de U). */
 static int test_intensidade(void)
 {
     Image cena, zero, a, b;
@@ -245,8 +223,6 @@ static int test_intensidade(void)
     return ok;
 }
 
-/* C-04: os pesos dos níveis 6 e 7 (dois números) e os sete números com os mesmos pesos dão a mesma imagem; campo 0,25:
- * 0,25 + (0,2·0,9996^5 + 0,3·0,9996^6)·0,12484 = 0,31228 (79,6 em 8 bits); peso zero é a cena; [0.4,0.6] dobra o glow. */
 static int test_levels(void)
 {
     Image zero, dois, sete, dobro, cena;
@@ -286,7 +262,6 @@ static int imagem_igual(Image a, Image b)
     return 1;
 }
 
-/* O glow soma só RGB: o alfa de saída é o da cena (aqui: 64 = 0.25 do bloco com alfa 0.5 em BLEND_ALPHA, 255 no saturado). */
 static int test_alfa(void)
 {
     Image sem = render(SEM_GLOW, scene_alpha, BLANK), com = render(COM_GLOW(LIGADO), scene_alpha, BLANK);
@@ -301,7 +276,6 @@ static int test_alfa(void)
     return ok;
 }
 
-/* Sem glow a saída é a cena: blocos opacos com cores conhecidas voltam byte a byte. */
 static int test_sem_glow(void)
 {
     Image a = render(SEM_GLOW, scene_known, BLANK);
@@ -313,7 +287,6 @@ static int test_sem_glow(void)
     return ok;
 }
 
-/* Todos os pixels iguais entre a e b, exceto (ex, ey). */
 static int imagem_igual_exceto(Image a, Image b, int ex, int ey)
 {
     for (int y = 0; y < HEIGHT; y++)
@@ -322,11 +295,8 @@ static int imagem_igual_exceto(Image a, Image b, int ex, int ey)
     return 1;
 }
 
-/* No pixel do NaN, r, b e alfa devem bater com a cena sem glow; o G não é afirmado: NaN convertido para 8 bits é
- * indefinido na GPU. */
 static int mesmo_pixel_nan(Color a, Color b) { return a.r == b.r && a.b == b.b && a.a == b.a; }
 
-/* NaN em um pixel da cena contribui 0 para toda a imagem: só o próprio pixel do NaN pode diferir da cena sem glow. */
 static int test_nan(void)
 {
     Image com = render(COM_GLOW(LIGADO), scene_nan, BLACK), sem = render(SEM_GLOW, scene_nan, BLACK);
@@ -337,8 +307,6 @@ static int test_nan(void)
     return ok;
 }
 
-/* Cena do halo: o bloco 8x8 (cor 4) e um NaN a 3 px da borda dele. O kernel do glow amostra ±2 px, então o NaN fica
- * dentro do alcance: os pixels que o bloco ilumina (x = 314, 315) são vizinhos do NaN. */
 #define NAN_HALO_X 313
 static void scene_block_e_nan(void)
 {
@@ -348,8 +316,6 @@ static void scene_block_e_nan(void)
     EndShaderMode();
 }
 
-/* Mesmo pixel sem o NaN: R e B iguais (0,3), G = 0. O R e o B são valores legítimos da cena, então a referência os mantém:
- * o experimento isola só o que o NaN faz no canal G (contribui 0). */
 #define ZERO_G_FS "#version 330\nin vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\n" \
                   "void main() { finalColor = vec4(0.3, 0.0, 0.3, 1.0); }\n"
 static void scene_block_e_zero(void)
@@ -360,8 +326,6 @@ static void scene_block_e_zero(void)
     EndShaderMode();
 }
 
-/* Com halo presente, o NaN contribui 0: a cena com o NaN e a referência dão a mesma imagem, salvo o pixel do NaN.
- * Não vácuo: sem o NaN, o halo chega ao pixel (314,180), vizinho direto do NaN. */
 static int test_nan_com_halo(void)
 {
     Image a, b;
@@ -378,7 +342,6 @@ static int test_nan_com_halo(void)
     return ok;
 }
 
-/* Determinismo: o mesmo quadro duas vezes dá os mesmos bytes. */
 static int test_determinismo(void)
 {
     Image a, b;
@@ -395,7 +358,6 @@ static int test_determinismo(void)
 #define COM_GLOW_E_INVERTE \
     "{\"id\":\"g\",\"duration\":60,\"seed\":1,\"layers\":[{\"type\":\"screen\",\"amplitude\":0,\"shader\":\"inverte\"}],\"glow\":" FORTE2 "}"
 
-/* Ordem: cena, glow, shaders de tela. Com a inversão depois do glow, o halo vira 255 - halo. */
 static int test_ordem(void)
 {
     Image solo, inv;
@@ -411,7 +373,6 @@ static int test_ordem(void)
     return ck(g.r > 0 && i.r == 255 - g.r && i.g == 255 - g.g && i.b == 255 - g.b, "o shader de tela inverte o que o glow já somou");
 }
 
-/* Uma carga recusada (infinito em intensity) mantém o efeito anterior: a energia não muda. */
 static int test_carga_recusada(void)
 {
     double antes = energy(COM_GLOW("{\"enabled\":true,\"threshold\":0.5,\"scale\":0.5,\"intensity\":0.3,\"levels\":[0,1,0,0,0,0,0]}"), 4, 4, 4), depois;
@@ -424,8 +385,6 @@ static int test_carga_recusada(void)
     return ck(rc != 0 && depois == antes && antes > 0, "carga recusada mantém o glow anterior");
 }
 
-/* ---- tira (mesmo caminho da página) ---- */
-
 static double strip_halo(float v)
 {
     char json[300];
@@ -436,7 +395,7 @@ static double strip_halo(float v)
              "\"shader\":\"bloco\",\"uniforms\":{\"u_v\":%g}}]}", v);
     vfx_load_json(json);
     BeginTextureMode(rt);
-    vfx_draw(sprite, WIDTH, HEIGHT); /* informa o tamanho do alvo à tira */
+    vfx_draw(sprite, WIDTH, HEIGHT);
     EndTextureMode();
     UnloadRenderTexture(rt);
     n = vfx_capture_strip(60, 0);
@@ -450,7 +409,6 @@ static double strip_halo(float v)
     return n > 0 ? e : -1.0;
 }
 
-/* A tira passa pelo mesmo glow, com a cena half float (rts[0]); e continua aceitando 48 quadros de 640x360. */
 static int test_tira(void)
 {
     static const char *E48 = "{\"id\":\"s\",\"duration\":48,\"seed\":1,\"layers\":[{\"type\":\"particles\",\"burst\":5,"

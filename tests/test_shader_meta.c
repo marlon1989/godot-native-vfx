@@ -1,11 +1,9 @@
-/* Fase 3: anotações `@range` e `@color` dos uniforms -> JSON dos controles. Não usa GPU. */
 #include <stdio.h>
 #include <string.h>
 #include "vfx_shader.h"
 
 static int ok = 1;
 
-/* want = JSON esperado, ou a mensagem de erro quando is_err. */
 static void check(const char *src, int is_err, const char *want)
 {
     char out[VFX_META_LEN];
@@ -24,7 +22,6 @@ static void test_valid(void)
           "[{\"name\":\"u_intensity\",\"type\":\"float\",\"min\":0,\"max\":5},"
           "{\"name\":\"u_radius\",\"type\":\"float\",\"min\":0.25,\"max\":1},"
           "{\"name\":\"u_tint\",\"type\":\"color\"}]");
-    /* sem \n no fim e com \r\n */
     check("uniform float a; // @range -1 1", 0, "[{\"name\":\"a\",\"type\":\"float\",\"min\":-1,\"max\":1}]");
     check("uniform float a; // @range 0 2\r\nuniform vec3 b; // @color\r\n", 0,
           "[{\"name\":\"a\",\"type\":\"float\",\"min\":0,\"max\":2},{\"name\":\"b\",\"type\":\"color\"}]");
@@ -34,8 +31,8 @@ static void test_without_annotation(void)
 {
     check("", 0, "[]");
     check("uniform float u_time;\nuniform float a; // comentário comum\nvoid main() {}\n", 0, "[]");
-    check("// @range 0 1\nfloat x = 1.0; // @range 0 1\n", 0, "[]"); /* não é declaração de uniform */
-    check("uniform vec3 u_dir;\nuniform vec3 u_p; // direção\n", 0, "[]"); /* vec3 sem @color */
+    check("// @range 0 1\nfloat x = 1.0; // @range 0 1\n", 0, "[]");
+    check("uniform vec3 u_dir;\nuniform vec3 u_p; // direção\n", 0, "[]");
 }
 
 static void test_malformed(void)
@@ -49,7 +46,6 @@ static void test_malformed(void)
     check("void main() {}\nuniform float u_x; // @color\n", 1, bad);
 }
 
-/* Saída pequena demais para as anotações: erro, nunca JSON truncado. */
 static void test_overflow(void)
 {
     const char *src = "uniform float a; // @range 0 1\nuniform float b; // @range 0 1\nuniform float c; // @range 0 1\n";
@@ -60,7 +56,6 @@ static void test_overflow(void)
     ok = 0;
 }
 
-/* O erro de anotação é do slot do shader: só ele limpa o seu, e o erro do JSON não é tocado. */
 static void test_error_is_per_shader(void)
 {
     const char *bad = "uniform float a; // @range 0\n", *good = "uniform float a; // @range 0 1\n";

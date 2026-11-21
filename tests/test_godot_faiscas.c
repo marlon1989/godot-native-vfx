@@ -1,13 +1,3 @@
-/* Faíscas do AoE01 (camada AnticipationParticles do prefab importado, tests/fixtures/6g) sozinhas, com a câmera e o
- * glow da VFX_AoE, a 640x360, contra o Godot 4.7.2 real em tests/fixtures/godot_ref/faiscas.json (ver o LEIAME).
- * Métrica reimplementada aqui, independente de tools/godot_ref/medir_faiscas.py: luma 0,299R+0,587G+0,114B;
- * M = luma >= luma(24,24,32) + 60; A = |M|. Limiar 60 (com 40 o halo do glow entra em M) e quadros 25, 33 e 38 (q38
- * é a cauda; em q45 o Godot já não tem faísca). Revisão 5 (2026-11-09), fixada antes de medir: seeds s_k = 100000 k + 7,
- * k = 1..48, dos dois lados ("seed": s no efeito; use_fixed_seed e seed = s no Godot); por quadro, Ā = média das 48
- * áreas; critério |Ā_nossa/Ā_godot - 1| <= 0,15; pré-condição: erro-padrão relativo do Godot (DP amostral / sqrt(48) /
- * Ā_godot) <= 5%. A revisão 4 (24 seeds) não comportava a cauda: SE do Godot de 5,5% em q38. Seeds espaçadas porque
- * no Godot a partícula n com seed s+1 sorteia o mesmo que a n+1 com seed s, e as seeds 1 a 12 da revisão 3 valiam uma
- * amostra só. Na revisão 2 o critério era |A/A_godot - 1| <= 20% com a seed 1 só. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -21,18 +11,18 @@
 #define LIMIAR 60
 #define TOL_REL 0.15
 #define SE_MAX 0.05
-#define N_SEEDS 48  /* seeds 100000 k + 7, k = 1..48 */
-#define N_QUADROS 3 /* quadros 25, 33 e 38 */
-#define SEED(i) (100000 * ((i) + 1) + 7) /* seed do índice i = k - 1 */
+#define N_SEEDS 48
+#define N_QUADROS 3
+#define SEED(i) (100000 * ((i) + 1) + 7)
 
 typedef struct {
     int quadro;
-    int nossa[N_SEEDS], godot[N_SEEDS]; /* área A por seed (índice i = k - 1) */
+    int nossa[N_SEEDS], godot[N_SEEDS];
 } Quadro;
 
 static int ok = 1;
 static RenderTexture2D cena, saida;
-static Texture2D sprite; /* vazio (id 0): a cena do Godot não tem o sprite do palco, só o fundo 24,24,32 */
+static Texture2D sprite;
 
 static void ck(int cond, const char *what, int quadro)
 {
@@ -63,7 +53,6 @@ static void carregar_shaders(void)
     UnloadDirectoryFiles(fs);
 }
 
-/* Remove do prefab toda camada que não seja a das faíscas; devolve quantas ficaram. */
 static int so_faiscas(cJSON *e)
 {
     cJSON *layers = cJSON_GetObjectItem(e, "layers");
@@ -74,7 +63,6 @@ static int so_faiscas(cJSON *e)
     return cJSON_GetArraySize(layers);
 }
 
-/* AoE01 só com as faíscas, seed `seed`, + câmera e glow da cena VFX_AoE, carregado no runtime. 0 = ok. */
 static int carregar_faiscas(const cJSON *aoe, int seed)
 {
     cJSON *e = ler_json(PREFAB);
@@ -88,7 +76,7 @@ static int carregar_faiscas(const cJSON *aoe, int seed)
     if (r) printf("FAIL carga das faíscas seed %d (%d camadas %s): %s\n", seed, n, CAMADA, vfx_last_error());
     cJSON_free(texto);
     cJSON_Delete(e);
-    if (!r) vfx_seek(0); /* vfx_load_json mantém o frame (gotcha load-json-mantem-frame) */
+    if (!r) vfx_seek(0);
     return r;
 }
 
@@ -102,7 +90,6 @@ static int area(Image img)
     return a;
 }
 
-/* Área no quadro q como o main.c desenha: palco + efeito na cena half float, pós (glow, encode sRGB) na saída. */
 static int medir_quadro(int q)
 {
     vfx_seek(q);
@@ -125,7 +112,6 @@ static double media(const int v[])
     return s / N_SEEDS;
 }
 
-/* Erro-padrão relativo da média: DP amostral / sqrt(N) / média. */
 static double se_rel(const int v[])
 {
     double m = media(v), q = 0.0;
@@ -133,7 +119,6 @@ static double se_rel(const int v[])
     return sqrt(q / (N_SEEDS - 1)) / sqrt(N_SEEDS) / m;
 }
 
-/* Quadro e as 48 áreas do Godot de uma medida do faiscas.json. 0 = ok. */
 static int ler_medida(const cJSON *m, Quadro *qd)
 {
     const cJSON *areas = cJSON_GetObjectItem(m, "areas");
@@ -147,7 +132,6 @@ static int ler_medida(const cJSON *m, Quadro *qd)
     return 0;
 }
 
-/* Confere os parâmetros fixados da revisão 5 e lê os quadros; devolve quantos leu. */
 static int ler_ref(const cJSON *ref, Quadro qs[])
 {
     const cJSON *seeds = cJSON_GetObjectItem(ref, "seeds"), *m;
@@ -169,7 +153,6 @@ static int ler_ref(const cJSON *ref, Quadro qs[])
     return n;
 }
 
-/* Nosso lado: para cada uma das 48 seeds, carrega as faíscas e mede todos os quadros. 0 = ok. */
 static int medir_nossas(const cJSON *aoe, Quadro qs[], int nq)
 {
     for (int i = 0; i < N_SEEDS; i++) {

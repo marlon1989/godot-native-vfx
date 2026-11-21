@@ -1,6 +1,6 @@
 # Issues de Desculpas (débito técnico removido dos comentários)
 
-Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **23 desculpas** — **6 resolvidas (`DESC-001`, `DESC-002`, `DESC-004`, `DESC-005`, `DESC-006`, `DESC-007`)**, **17 abertas (`DESC-003`, `DESC-008..DESC-023`)**.
+Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **25 desculpas** — **6 resolvidas (`DESC-001`, `DESC-002`, `DESC-004`, `DESC-005`, `DESC-006`, `DESC-007`)**, **19 abertas (`DESC-003`, `DESC-008..DESC-025`)**.
 
 Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = limite artificial ou divergência do Godot; `baixa` = custo/ergonomia sem resultado errado.
 
@@ -29,6 +29,8 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 | DESC-021 | aberta | Testes 2D/3D (`end` câmera) | `tests/test_layer_end_draw.c` | baixa |
 | DESC-022 | aberta | Testes de Recarga (`M_RESET`) | `tests/test_reload.c` | baixa |
 | DESC-023 | aberta | Testes da Tira (`report_diff`) | `tests/test_strip.c` | baixa |
+| DESC-024 | aberta | Testes de Glow (`NaN` sRGB) | `tests/test_glow.c` | baixa |
+| DESC-025 | aberta | Testes de Glow (`half-float` subnormal) | `tests/test_glow_godot.c` | baixa |
 
 ## Runtime C99 (Núcleo, Pós-processamento, Shaders)
 
@@ -260,3 +262,23 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **improviso:** `report_diff`/`save_pair` (`build/desktop/strip_primeira.png` e `strip_segunda.png`) permanecem no teste como diagnóstico herdado de uma falha intermitente antiga (`seed 1 de novo`, Lote S1) cuja causa raiz não foi isolada à época.
 - **severidade:** baixa (código auxiliar de diagnóstico só roda em falha).
 - **correcao_sugerida / criterio_de_aceite:** confirmar se a falha intermitente foi definitivamente eliminada ou extrair o utilitário de diff PNG fora do teste caso siga necessário.
+
+## Testes Pós / Glow / Linear (auditoria de comentários)
+
+### DESC-024 — Comparação sRGB pula canal G no pixel `NaN` em `test_glow.c`
+- **subsistema:** Testes de Glow (`NaN` sRGB)
+- **arquivo:** `tests/test_glow.c`
+- **linha_original:** `325`
+- **comentario_original:** `/* No pixel do NaN, r, b e alfa devem bater com a cena sem glow; o G não é afirmado: NaN convertido para 8 bits é indefinido na GPU. */`
+- **improviso:** o teste omite a asserção do canal G no pixel `NaN` e deixa indefinido o valor final desse canal na conversão sRGB de 8 bits.
+- **severidade:** baixa (caso degenerado de `NaN` já filtrado no glow, sem cobertura de saída G no pixel-alvo).
+- **correcao_sugerida / criterio_de_aceite:** se o runtime passar a sanitizar `NaN` antes do encode/present, fixar o valor determinístico esperado em R, G, B e A e afirmá-lo no teste.
+
+### DESC-025 — Conversor de referência `half-float` devolve zero em subnormal em `test_glow_godot.c`
+- **subsistema:** Testes de Glow (`half-float`)
+- **arquivo:** `tests/test_glow_godot.c`
+- **linha_original:** `133`
+- **comentario_original:** `/* zero: a cena de teste não usa denormal */`
+- **improviso:** o conversor de referência IEEE-754 `half-float` do teste retorna zero com sinal na faixa subnormal (`< 2^-14`) em vez de arredondar subnormais.
+- **severidade:** baixa (as cenas atuais do teste não exercitam magnitudes subnormais).
+- **correcao_sugerida / criterio_de_aceite:** implementar arredondamento completo de subnormais no conversor de referência de `test_glow_godot.c` e cobrir limites entre zero, subnormal e normal.

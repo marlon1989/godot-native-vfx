@@ -1,7 +1,3 @@
-/* Lote F (M9): a degradação do alvo float aparece em vfx_last_error, não só no log. Sem float completo, a cadeia linear
- * cai para 8 bits e o glow fica desligado. O desktop tem float completo, então os ganchos vfx_*_test_force_incomplete
- * fingem alvo incompleto. Esperados escritos à mão: cena 0,5 linear -> 188 em 8 bits; 0,001 -> 0 em 8 bits e 3 em float.
- * Sem GPU, SKIP. */
 #include <stdlib.h>
 #include <string.h>
 #include "harness.h"
@@ -56,14 +52,12 @@ static int iguais(Image a, Image b)
            memcmp(a.data, b.data, (size_t)a.width * a.height * sizeof(Color)) == 0;
 }
 
-/* Liga ou desliga os ganchos: 1 = o alvo daquela feature é tratado como incompleto. */
 static void incompleto(int tela, int glow)
 {
     vfx_screen_test_force_incomplete(tela);
     vfx_glow_test_force_incomplete(glow);
 }
 
-/* Bloco de cor linear v no retângulo r, com o shader HDR (a cena é float). */
 static void bloco(Rectangle r, float v)
 {
     const float c[3] = {v, v, v}, a = 1.0f;
@@ -76,17 +70,14 @@ static void bloco(Rectangle r, float v)
 
 static void cena_vazia(void) { }
 
-/* Metade esquerda 0,5 linear, direita 0,001 linear. */
 static void cena_dois(void)
 {
     bloco((Rectangle){0, 0, WIDTH / 2, HEIGHT}, 0.5f);
     bloco((Rectangle){WIDTH / 2, 0, WIDTH / 2, HEIGHT}, 0.001f);
 }
 
-/* Um bloco 8x8 de cor 8,0 linear no centro (acima do limiar 0,5), para o glow espalhar. */
 static void cena_bloco(void) { bloco((Rectangle){WIDTH / 2 - 4, HEIGHT / 2 - 4, 8, 8}, 8.0f); }
 
-/* Cena float desenhada por `draw` com o efeito json, pós em w x h; a imagem sai na ordem da tela. Quem chama descarrega. */
 static Image render(const char *json, void (*draw)(void), int w, int h)
 {
     RenderTexture2D scene = LoadRenderTextureEx(w, h, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16);
@@ -111,10 +102,8 @@ static Image render(const char *json, void (*draw)(void), int w, int h)
 
 static void rende(const char *json, void (*draw)(void), int w, int h) { UnloadImage(render(json, draw, w, h)); }
 
-/* Tamanho novo de alvo: a próxima renderização em WIDTH x HEIGHT recria os alvos (só recriam em mudança de tamanho). */
 static void aquece(const char *json) { rende(json, cena_vazia, AQ_W, AQ_H); }
 
-/* C1: cadeia linear com alvo incompleto avisa e desenha em 8 bits; sem o gancho, o mesmo efeito fica float. */
 static void test_c1(void)
 {
     Image a, b;
@@ -133,7 +122,6 @@ static void test_c1(void)
     UnloadImage(b);
 }
 
-/* C2: glow com alvo incompleto avisa e fica desligado (imagem igual à da cena sem glow). */
 static void test_c2(void)
 {
     Image sem, com;
@@ -153,7 +141,6 @@ static void test_c2(void)
     UnloadImage(com);
 }
 
-/* C3: set_param e set_uniform ok não apagam o aviso de degradação. set_param é testado com glow (linear não aceita flash). */
 static void test_c3(void)
 {
     float u = 1.0f, grande = 1e7f;
@@ -177,7 +164,6 @@ static void test_c3(void)
     ck(contem(vfx_last_error(), "cadeia linear"), "C3: set_uniform ok mantém o aviso");
 }
 
-/* C4a: o aviso da cadeia some quando o linear deixa de ser pedido ou o alvo volta a ser completo. */
 static void test_c4_linear(void)
 {
     incompleto(1, 0);
@@ -195,7 +181,6 @@ static void test_c4_linear(void)
     ck(vfx_last_error()[0] == '\0', "C4a: alvo voltou a ser completo, aviso some");
 }
 
-/* C4b: o aviso do glow some quando o glow deixa de ser pedido ou o alvo volta a ser completo. */
 static void test_c4_glow(void)
 {
     incompleto(0, 1);
@@ -213,7 +198,6 @@ static void test_c4_glow(void)
     ck(vfx_last_error()[0] == '\0', "C4b: alvo do glow voltou a ser completo, aviso some");
 }
 
-/* C5: efeitos saudáveis (linear e glow, sem gancho) não têm aviso e a escura segue em float (3). */
 static void test_c5(void)
 {
     Image a;

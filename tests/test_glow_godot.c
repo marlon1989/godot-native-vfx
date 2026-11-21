@@ -1,5 +1,3 @@
-/* Fase 6H-H2: o glow contra o modelo independente do Godot 4.7.2 (tests/fixtures/6h2/glow_ref.txt, gerado por glowref.py).
- * O esperado vem do arquivo; a cena de cada caso é a de cases.py, refeita aqui; o l2s da saída linear é escrito aqui. */
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,14 +8,14 @@
 #define REF "tests/fixtures/6h2/glow_ref.txt"
 #define MAXREF 512
 #define NLV 7
-#define TOL_SRGB 2.5 /* unidades de 255 (srgb) */
-#define TOL_LIN 3.0  /* unidades de 255 (linear, depois do encode) */
+#define TOL_SRGB 2.5
+#define TOL_LIN 3.0
 
 typedef struct { char caso[24]; int soma, x, y; float v[3]; double total; } Linha;
 static Linha ref[MAXREF];
 static int nref;
-static float chao[WIDTH * HEIGHT * 3];          /* cena em float; linha 0 no topo, como o modelo */
-static unsigned short meia[641 * 361 * 4]; /* a mesma cena em half float (RGBA) */
+static float chao[WIDTH * HEIGHT * 3];
+static unsigned short meia[641 * 361 * 4];
 
 enum { CE_UNIF, CE_DISCO, CE_IMP, CE_HALF, CE_CANTO_T, CE_CANTO_B, CE_BLOCO };
 typedef struct {
@@ -33,7 +31,6 @@ static const double OH[NLV][NLV] = {{1, 0, 0, 0, 0, 0, 0}, {0, 1, 0, 0, 0, 0, 0}
                                     {0, 0, 0, 1, 0, 0, 0}, {0, 0, 0, 0, 1, 0, 0}, {0, 0, 0, 0, 0, 1, 0},
                                     {0, 0, 0, 0, 0, 0, 1}};
 
-/* Os casos de tests/fixtures/6h2/cases.py (mesmos parâmetros; o JSON leva todos os campos). */
 static const Caso CASOS[] = {
     {"U", CE_UNIF, 0, {0.25f, 0.25f, 0.25f}, 0.1f, 0.3f, 1.0f, PADRAO},
     {"D", CE_DISCO, 40, {3, 1.5f, 0.75f}, 0.5f, 1.5f, 0.25f, PADRAO},
@@ -70,7 +67,6 @@ static int ck(int cond, const char *what)
     return cond;
 }
 
-/* Lê "caso x y R G B" e "SUM caso total". Arquivo ausente ou linha mal formada: falha (não é zero linhas). */
 static int le_ref(void)
 {
     char buf[256];
@@ -93,7 +89,6 @@ static int le_ref(void)
     return ck(bem && nref > 0, "glow_ref.txt lido sem linha mal formada");
 }
 
-/* Dentro da figura do caso, em coordenadas da imagem (cases.py: disco com centro (320,180), blocos de canto). */
 static int dentro(const Caso *k, int x, int y)
 {
     float dx = x + 0.5f - 320, dy = y + 0.5f - 180;
@@ -118,7 +113,6 @@ static void pinta(const Caso *k)
         }
 }
 
-/* float -> half (arredondado ao mais próximo); NaN vira 0x7e00, Inf vira 0x7c00. */
 static unsigned short meia_de(float f)
 {
     union { float f; unsigned int u; } x;
@@ -130,7 +124,7 @@ static unsigned short meia_de(float f)
     e = (int)((x.u >> 23) & 0xffu) - 127 + 15;
     m = x.u & 0x7fffffu;
     if (e >= 31) return (unsigned short)(s | 0x7c00u);
-    if (e <= 0) return (unsigned short)s; /* zero: a cena de teste não usa denormal */
+    if (e <= 0) return (unsigned short)s;
     m += 0x1000u;
     if (m & 0x800000u) {
         m = 0;
@@ -140,7 +134,6 @@ static unsigned short meia_de(float f)
     return (unsigned short)(s | ((unsigned int)e << 10) | (m >> 13));
 }
 
-/* Monta o JSON do caso: todos os campos explícitos (não depende dos padrões do parser). */
 static void monta(char *buf, size_t n, const Caso *k, int linear)
 {
     const double *l = k->lv;
@@ -150,7 +143,6 @@ static void monta(char *buf, size_t n, const Caso *k, int linear)
              linear ? ",\"color_space\":\"linear\"" : "", k->thr, k->scale, k->inten, l[0], l[1], l[2], l[3], l[4], l[5], l[6]);
 }
 
-/* chao (float) -> meia (half float RGBA, alfa 1). */
 static void sobe_meia(void)
 {
     for (int i = 0; i < WIDTH * HEIGHT; i++) {
@@ -161,7 +153,6 @@ static void sobe_meia(void)
     }
 }
 
-/* Cena de chao (float) -> render texture half float (pelo caminho de uma imagem, sem alterar valores) -> efeito -> saída 8 bits. */
 static Image roda_cena(const char *json)
 {
     Image in = {0};
@@ -193,7 +184,6 @@ static Image roda_cena(const char *json)
     return img;
 }
 
-/* Pixel (x, y) com y de cima para baixo (a imagem da render texture vem de cabeça para baixo). */
 static Color px(Image img, int x, int y) { return ((Color *)img.data)[(HEIGHT - 1 - y) * WIDTH + x]; }
 
 static int mesmo_px(Image a, Image b, int x, int y)
@@ -202,7 +192,6 @@ static int mesmo_px(Image a, Image b, int x, int y)
     return memcmp(&p, &q, sizeof p) == 0;
 }
 
-/* Encode sRGB escrito aqui (o do H1, C-H1-02), para a saída linear. */
 static double l2s(double x)
 {
     if (x <= 0) return 0;
@@ -212,7 +201,6 @@ static double l2s(double x)
 
 static double canal(Color c, int i) { return i == 0 ? c.r : i == 1 ? c.g : c.b; }
 
-/* Pontos de um caso contra o arquivo: srgb (clamp e 8 bits) ou linear (encode depois do clamp). Sem pontos = falha. */
 static int confere(const Caso *k, int linear)
 {
     char json[512];
@@ -251,7 +239,6 @@ static int acha_caso(const char *nome, Caso *out)
     return 0;
 }
 
-/* Soma de (R+G+B)/255 fora do bloco 8x8 (srgb), contra a SUM do arquivo: ±5%; zero tem de dar zero exato. */
 static int test_soma(void)
 {
     int ok = 1, n = 0;
@@ -281,7 +268,6 @@ static int test_soma(void)
     return ok & ck(n == 3, "três SUM (B8c1, B8c2, B8c4) conferidos");
 }
 
-/* T-H2-N1: NaN na cena não muda nenhum pixel (fundo 0,6 com glow em tudo); igual a cena com 0 nesse ponto, bit a bit. */
 static int test_nan(void)
 {
     Caso k = {"N1", CE_UNIF, 0, {0.6f, 0.6f, 0.6f}, 0.5f, 0.5f, 1.0f, OH[1]};
@@ -305,7 +291,6 @@ static int test_nan(void)
     return ok;
 }
 
-/* T-H2-N2: Inf na cena vale 65504 (o máximo do half), imagem inteira igual, bit a bit. */
 static int test_inf(void)
 {
     Caso k = {"N2", CE_BLOCO, 0, {4, 4, 4}, 0.5f, 0.5f, 1.0f, OH[1]};
@@ -329,8 +314,6 @@ static int test_inf(void)
     return ok;
 }
 
-/* T-H2-S1: 32 shaders do usuário (VFX_MAX_LAYERS) na tabela cheia e o glow ainda compila e desenha. Dois internos de teste
- * ocupam o contador de slots internos antes do glow: com 4 slots, o glow (3 passes) não cabe e não desenha. Roda primeiro. */
 #define S1_FONTE "in vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\nvoid main() { finalColor = vec4(1.0); }\n"
 static int test_s1(void)
 {
@@ -360,9 +343,6 @@ static int iguais_imagens(Image a, Image b)
     return 1;
 }
 
-/* T-H2-G3: níveis com peso ≤ 0,01 não são o maior nível (C-H2-07). Com peso só em 0,005 (nível 6), intensity 100 e campo
- * 0,25, a imagem é a sem glow (sem o limiar de 0,01 o nível 6 entraria e mudaria 15 unidades). Com [0; 0,005; 0,8], o nível
- * 2 soma: 0,25 + (0,005·0,9996 + 0,8·0,9996²)·L0·fb, com L0·fb = 0,12484 (contas de U): 89,4 em 8 bits. */
 static int test_g3(void)
 {
     static const double A[NLV] = {0, 0, 0, 0, 0, 0, 0.005};
@@ -394,10 +374,8 @@ static int test_g3(void)
     return ok;
 }
 
-/* Pixel de uma imagem (de cabeça para baixo, como px); a largura e a altura vêm da própria imagem. */
 static Color px_tam(Image img, int x, int y) { return ((Color *)img.data)[(img.height - 1 - y) * img.width + x]; }
 
-/* Render texture w×h com meia (já preenchida), efeito json, saída 8 bits. Cria e libera os alvos a cada chamada. */
 static Image roda_tam(int w, int h, const char *json)
 {
     Image in = {0};
@@ -428,7 +406,6 @@ static Image roda_tam(int w, int h, const char *json)
     return img;
 }
 
-/* Níveis usados num tamanho: nmips = floor(log2(maior lado)), no mínimo 1; um nível acima do topo reusa o topo (C-H2-07). */
 static int topo_do(int w, int h)
 {
     int m = w > h ? w : h, k = 0;
@@ -437,7 +414,6 @@ static int topo_do(int w, int h)
     return k - 1 < NLV - 1 ? k - 1 : NLV - 1;
 }
 
-/* Fórmula à mão do campo uniforme 0,25 (contrato §4), linear, pesos 4.7.2, limiar 0,1, largura 0,3, intensity 1. */
 static double esperado_tam(int w, int h)
 {
     static const double W[NLV] = {0, 0.8, 0.4, 0.1, 0, 0.13, 0.25};
@@ -448,8 +424,6 @@ static double esperado_tam(int w, int h)
     return 0.25 + s * L0 * fb;
 }
 
-/* T-H2-R1: a cadeia em cada tamanho (os alvos são recriados ao mudar) dá a fórmula à mão do campo uniforme, sem crash.
- * Sequência 640×360 → 641×361 → 17×9 → 5×3 → 1×1 → 640×360, linear, todos os pixels. */
 static int test_r1(void)
 {
     static const int T[6][2] = {{640, 360}, {641, 361}, {17, 9}, {5, 3}, {1, 1}, {640, 360}};

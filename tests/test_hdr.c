@@ -1,15 +1,11 @@
-/* Cor HDR da partícula 3D (Fase 6F): a cor chega à cena sem cortar em 1 (cor/8 no vértice, ×8 no shader).
- * Precisa de GPU: sem ela o teste sai com SKIP. Os esperados são os números do enunciado, escritos à mão. */
 #include <stdio.h>
 #include <string.h>
 #include "harness.h"
 
-/* Uma partícula parada na origem, quad 4x4 (cobre o centro da tela na câmera padrão), sem velocidade nem gravidade. */
 #define PARTICULA "{\"type\":\"particles3d\",\"life\":60,\"amount\":1,\"one_shot\":true,\"gravity\":[0,0,0],"          \
                   "\"speed\":{\"min\":0,\"max\":0},\"draw\":{\"mesh\":\"quad\",\"size\":[4,4]},"
 #define CABECALHO "{\"id\":\"h\",\"duration\":60,\"seed\":1,\"layers\":["
 #define GLOW ",\"glow\":{\"enabled\":true,\"threshold\":1,\"scale\":1.5,\"intensity\":1,\"levels\":[0,1,0,0,0,0,0]}"
-/* Textura principal e máscara do godot_scroll como gradientes sólidos (sem arquivo): 0,25 e branco. */
 #define GRADIENTE_CINZA "{\"gradient\":[[0,\"#404040ff\"],[1,\"#404040ff\"]],\"from\":[0,0],\"to\":[1,1],\"repeat\":0}"
 #define GRADIENTE_BRANCO "{\"gradient\":[[0,\"#ffffffff\"],[1,\"#ffffffff\"]],\"from\":[0,0],\"to\":[1,1],\"repeat\":0}"
 
@@ -23,7 +19,6 @@ static int ck(int cond, const char *what)
     return cond;
 }
 
-/* Cena half float com o efeito json (no frame 5), pós-processada para 8 bits: a imagem sai de cabeça para baixo. */
 static Image cena(const char *json)
 {
     RenderTexture2D scene = LoadRenderTextureEx(WIDTH, HEIGHT, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16);
@@ -44,7 +39,6 @@ static Image cena(const char *json)
 
 static Color no_centro(Image img) { return ((Color *)img.data)[(HEIGHT / 2) * WIDTH + WIDTH / 2]; }
 
-/* Soma do RGB de toda a imagem, em 0..1 por canal: a energia que a cena deixa na tela. */
 static double soma(Image img)
 {
     double e = 0;
@@ -55,7 +49,6 @@ static double soma(Image img)
     return e;
 }
 
-/* Quanto o glow acrescenta à tela: mesma cena com e sem o bloco "glow". */
 static double ganho_do_glow(const char *com, const char *sem)
 {
     Image a = cena(com), b = cena(sem);
@@ -65,8 +58,6 @@ static double ganho_do_glow(const char *com, const char *sem)
     return g;
 }
 
-/* Partícula [1.5, 3, 4] com textura cinza 0,25 e alfa: 0,25 × [1.5, 3, 4] = (96, 191, 255). Antes: (64, 64, 64).
- * Tolerância ±3: a textura é 64/255 (0,251), e o vértice é quantizado em 8 bits. */
 static int test_padrao_cinza(void)
 {
     char json[700];
@@ -83,7 +74,6 @@ static int test_padrao_cinza(void)
     return ok;
 }
 
-/* Carrega shaders/<nome>.fs, o fonte real do projeto (não uma cópia). 1 = carregou. */
 static int carrega_fs(const char *nome)
 {
     char caminho[64], fonte[4096];
@@ -98,7 +88,6 @@ static int carrega_fs(const char *nome)
     return vfx_load_shader(nome, fonte) == 0;
 }
 
-/* O godot_scroll dá o mesmo resultado: o alfa 0,25 (main × mask) faz o papel da textura cinza. */
 static int test_godot_scroll(void)
 {
     char json[900];
@@ -117,7 +106,6 @@ static int test_godot_scroll(void)
     return ok;
 }
 
-/* Malha com cor HDR (4,4,4): o glow só enxerga a energia acima de 1 se a malha chegou à cena acima de 1. */
 static int test_malha_hdr(void)
 {
     char json[900];
@@ -131,7 +119,6 @@ static int test_malha_hdr(void)
     return ck(g > 100, "malha com cor HDR chega acima de 1 à cena (glow com threshold 1 acende)");
 }
 
-/* Glow alimentado só por HDR: uma partícula [4.5, 3, 2] com threshold 1 acende halo. Antes o máximo era 1 e o halo era nulo. */
 static int test_glow_hdr(void)
 {
     char com[700], sem[500];
@@ -142,8 +129,6 @@ static int test_glow_hdr(void)
     return ck(g > 100, "partícula HDR sozinha acende o glow (threshold 1)");
 }
 
-/* Controle LDR: partícula com cor [0.9, 0.6, 0.4] (todo canal abaixo do limiar 1) não acende o glow: ganho exatamente 0,
- * e a partícula aparece (não é vácuo). */
 static int test_controle_ldr(void)
 {
     char com[700], sem[500];
@@ -159,9 +144,6 @@ static int test_controle_ldr(void)
     return ck(g == 0.0 && visivel, "controle LDR: cor abaixo do limiar 1 dá ganho exatamente 0 (a partícula aparece)");
 }
 
-/* MEDIUM 1: com a tabela de shaders cheia de shaders do usuário, o slot interno __vfx_hdr ainda tem de existir; sem a
- * reserva, a partícula padrão some em silêncio. Roda depois de test_godot_scroll (que já ocupa um slot de usuário) e antes
- * de qualquer desenho padrão, que é quando o slot interno é criado. */
 static int test_slots_usuario(void)
 {
     static const char *FONTE = "in vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\nuniform sampler2D texture0;\n"
@@ -185,8 +167,6 @@ static int test_slots_usuario(void)
     return ok;
 }
 
-/* Malha com cor LDR (0.5, 0.25, 0.125): o canal mais claro da tela é a cor mesma (128, 64, 32). Sem o /8 no colDiffuse da
- * malha, o shader a levaria a 4.0 e o pixel sairia saturado (255). */
 static int test_malha_cor(void)
 {
     char json[900];
@@ -214,7 +194,7 @@ int main(void)
     if (!gpu_open("test_hdr")) return SKIP_CODE;
     sprite = LoadTexture("sprites/teste.png");
     ok = test_godot_scroll();
-    ok &= test_slots_usuario(); /* depois do godot_scroll (16º slot de usuário) e antes de qualquer desenho padrão */
+    ok &= test_slots_usuario();
     ok &= test_padrao_cinza();
     ok &= test_malha_hdr();
     ok &= test_glow_hdr() & test_controle_ldr();

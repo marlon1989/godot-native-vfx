@@ -1,6 +1,3 @@
-/* Fase 5 (etapa C): camada screen. Shake (xorshift da seed do efeito, da camada e do quadro) com decaimento
- * A·(1−D)^elapsed, pós-processamento em cadeia sobre a cena, parser, set_param e uniforms vivos, e a tira.
- * Usa GPU (SKIP sem contexto). Palco escuro com o sprite laranja 32x32 em (304, 164): canto de cima à esquerda. */
 #include <math.h>
 #include <string.h>
 #include "harness.h"
@@ -15,9 +12,7 @@
 
 static const Color DARK = {24, 24, 32, 255};
 static const Color LARANJA = {255, 140, 0, 255};
-/* Inverte as cores: o escuro (24,24,32) vira (231,231,223) e o laranja vira (0,115,255). */
 static const char *INVERTE = HEAD "void main() { vec4 c = texture(texture0, fragTexCoord); finalColor = vec4(1.0 - c.rgb, c.a); }\n";
-/* Só o vermelho: o escuro vira (24,0,0). Não comuta com INVERTE. */
 static const char *VERMELHO = HEAD "void main() { vec4 c = texture(texture0, fragTexCoord); finalColor = vec4(c.r, 0.0, 0.0, c.a); }\n";
 static const char *TINGE = HEAD "uniform vec3 u_c;\nvoid main() { vec4 c = texture(texture0, fragTexCoord); finalColor = vec4(c.rgb * u_c, c.a); }\n";
 
@@ -29,14 +24,11 @@ static int ck(int cond, const char *what)
     return cond;
 }
 
-/* Estado inicial do xorshift da camada no quadro: seed ^ (camada+1)·0x9E3779B9 ^ quadro·0x85EBCA6B. */
 static unsigned int estado(unsigned int seed, int layer, int elapsed)
 {
     return seed ^ ((unsigned int)(layer + 1) * 0x9E3779B9u) ^ ((unsigned int)elapsed * 0x85EBCA6Bu);
 }
 
-/* Deslocamento esperado a partir do estado, refeito à mão: dois sorteios do xorshift32 em [-1, 1), vezes a
- * amplitude (em float, sem arredondar). */
 static void expected_shake_f(unsigned int st, float amp, float *x, float *y)
 {
     float ux = ((float)(vfx_rng_next(&st) >> 8) / 16777216.0f) * 2.0f - 1.0f;
@@ -45,7 +37,6 @@ static void expected_shake_f(unsigned int st, float amp, float *x, float *y)
     *y = amp * uy;
 }
 
-/* Mesmo deslocamento, arredondado para pixel. */
 static void expected_shake(unsigned int st, float amp, int *dx, int *dy)
 {
     float x, y;
@@ -54,7 +45,6 @@ static void expected_shake(unsigned int st, float amp, int *dx, int *dy)
     *dy = (int)lroundf(y);
 }
 
-/* Compõe como a página: palco e camadas numa cena, pós-processamento para outra render texture; lê (x, y) de cima. */
 static Color out_pixel(Texture2D tex, int x, int y)
 {
     RenderTexture2D scene = LoadRenderTexture(WIDTH, HEIGHT), out = LoadRenderTexture(WIDTH, HEIGHT);
@@ -64,21 +54,19 @@ static Color out_pixel(Texture2D tex, int x, int y)
     EndTextureMode();
     vfx_post_draw(scene, out);
     Image img = LoadImageFromTexture(out.texture);
-    Color c = GetImageColor(img, x, HEIGHT - 1 - y); /* a imagem de uma render texture vem de cabeça para baixo */
+    Color c = GetImageColor(img, x, HEIGHT - 1 - y);
     UnloadImage(img);
     UnloadRenderTexture(scene);
     UnloadRenderTexture(out);
     return c;
 }
 
-/* O canto de cima à esquerda do sprite está em (x, y) e o pixel à sua esquerda é do palco escuro. */
 static int sprite_starts_at(int x, int y)
 {
     return same_rgb(out_pixel(sprite, x, y), LARANJA, "canto do sprite") &&
            same_rgb(out_pixel(sprite, x - 1, y), DARK, "palco à esquerda do sprite");
 }
 
-/* shake: a mesma seed, camada e quadro dão o mesmo deslocamento, com a direção do sorteio da seed. */
 static int test_shake_seed(void)
 {
     VfxScreen s = {0};
@@ -95,7 +83,6 @@ static int test_shake_seed(void)
     return ok;
 }
 
-/* Amplitude 0: nenhum deslocamento, em nenhum quadro. */
 static int test_zero_amplitude(void)
 {
     VfxScreen s = {0};
@@ -104,7 +91,6 @@ static int test_zero_amplitude(void)
     return ck(v.x == 0 && v.y == 0, "amplitude 0: sem deslocamento");
 }
 
-/* A·(1−D)^elapsed com valores à mão: 100·0,5² = 25; 80·0,75² = 45; D = 1 zera depois do primeiro quadro. */
 static int test_decay(void)
 {
     VfxScreen s = {0};
@@ -130,7 +116,6 @@ static int test_decay(void)
 
 static const char *LAYER_JSON = "{\"id\":\"p\",\"duration\":30,\"seed\":1,\"layers\":[%s]}";
 
-/* 1 = o parser aceitou a camada; err recebe a mensagem se recusou. */
 static int parses(const char *layer, VfxEffect *e, char *err)
 {
     static char json[600];
@@ -138,7 +123,6 @@ static int parses(const char *layer, VfxEffect *e, char *err)
     return vfx_parse(json, e, err, VFX_ERR_LEN) == 0;
 }
 
-/* 1 = recusada e a mensagem cita o campo. */
 static int rejected_at(const char *layer, const char *campo)
 {
     static VfxEffect e;
@@ -147,7 +131,6 @@ static int rejected_at(const char *layer, const char *campo)
     return strstr(err, campo) != NULL;
 }
 
-/* Parser: campos, padrões (decay 0,3 e sem shader) e recusas com o nome do campo. */
 static int test_parser(void)
 {
     static VfxEffect e;
@@ -176,8 +159,6 @@ static int test_parser(void)
 static const char *SHAKE_ONLY = "{\"id\":\"v\",\"duration\":30,\"seed\":1,\"layers\":["
                                 "{\"type\":\"screen\",\"amplitude\":10,\"decay\":1}]}";
 
-/* Shake de amplitude 10 com seed 1: o sprite sai do lugar no quadro 0 (pelo sorteio refeito à mão) e volta no
- * quadro 3 com D = 1. set_param ao vivo de amplitude e de decay muda o que se vê, sem recarregar. */
 static int test_shake_draw_and_live(void)
 {
     int ok = ck(vfx_load_json(SHAKE_ONLY) == 0, "carregar shake");
@@ -203,7 +184,6 @@ static int test_shake_draw_and_live(void)
 static const char *POST_ONE = "{\"id\":\"p\",\"duration\":30,\"seed\":1,\"layers\":["
                               "{\"type\":\"screen\",\"amplitude\":0,\"shader\":\"inverte\"}]}";
 
-/* Pós-processamento: a cena inteira passa pelo shader; o escuro e o laranja trocam para os valores à mão. */
 static int test_post_color(void)
 {
     int ok = ck(vfx_load_shader("inverte", INVERTE) == 0, "carregar inverte");
@@ -218,8 +198,6 @@ static const char *CHAIN = "{\"id\":\"c\",\"duration\":30,\"seed\":1,\"layers\":
                            "{\"type\":\"screen\",\"amplitude\":0,\"shader\":\"vermelho\"},"
                            "{\"type\":\"screen\",\"amplitude\":0,\"shader\":\"inverte\"}]}";
 
-/* Duas camadas em ordem: primeiro o vermelho (escuro -> (24,0,0)), depois a inversão ((231,255,255)). Na ordem
- * trocada a inversão viria antes e o resultado seria (231,0,0). */
 static int test_chain_order(void)
 {
     int ok = ck(vfx_load_shader("vermelho", VERMELHO) == 0, "carregar vermelho");
@@ -231,7 +209,6 @@ static int test_chain_order(void)
 static const char *TINGE_JSON = "{\"id\":\"u\",\"duration\":30,\"seed\":1,\"layers\":["
                                 "{\"type\":\"screen\",\"amplitude\":0,\"shader\":\"tinge\",\"uniforms\":{\"u_c\":[1,0,0]}}]}";
 
-/* Uniform de camada screen: vem do JSON, muda ao vivo com vfx_set_uniform e recusa nome inexistente. */
 static int test_uniform(void)
 {
     int ok = ck(vfx_load_shader("tinge", TINGE) == 0, "carregar tinge");
@@ -246,25 +223,21 @@ static int test_uniform(void)
     return ok && same_rgb(out_pixel(sprite, 10, 10), (Color){0, 24, 0, 255}, "recusado não muda o valor");
 }
 
-/* Efeito de uma flipbook (sprite inteiro no quadro 0) com shake pequeno e inversão; e o mesmo sem a camada screen. */
 static const char *STRIP_SCREEN = "{\"id\":\"t\",\"duration\":24,\"seed\":1,\"layers\":["
                                   "{\"type\":\"flipbook\",\"sheet\":\"teste\",\"frames\":1,\"fps\":30},"
                                   "{\"type\":\"screen\",\"amplitude\":4,\"decay\":0.5,\"shader\":\"inverte\"}]}";
 static const char *STRIP_PLAIN = "{\"id\":\"t\",\"duration\":24,\"seed\":1,\"layers\":["
                                  "{\"type\":\"flipbook\",\"sheet\":\"teste\",\"frames\":1,\"fps\":30}]}";
 
-/* Carrega o efeito, captura a tira de 12 em 12 quadros em dst e devolve o tamanho (0 = falhou). */
 static int capture_into(const char *json, unsigned char *dst)
 {
     int ok = vfx_load_json(json) == 0;
-    out_pixel(sprite, 0, 0); /* um vfx_draw: informa o tamanho do alvo */
+    out_pixel(sprite, 0, 0);
     int n = vfx_capture_strip(12, 0);
     if (n > 0 && n <= STRIP_CAP) memcpy(dst, vfx_strip_png(), (size_t)n);
     return ok ? n : 0;
 }
 
-/* A tira com screen é determinística, contém o shake e o pós-processamento (o centro do quadro 0 fica invertido,
- * com alfa cheio: o shake é de 4 px, então o sprite de 32 px ainda cobre o centro). */
 static int test_strip_screen(void)
 {
     static unsigned char a[STRIP_CAP], b[STRIP_CAP], plain[STRIP_CAP];
@@ -281,8 +254,6 @@ static int test_strip_screen(void)
 
 static const char *IDENTIDADE = HEAD "void main() { finalColor = texture(texture0, fragTexCoord); }\n";
 
-/* Partícula semitransparente (#ff8000, alfa 128) no centro, no quadro 0; a versão com screen passa por um shader
- * identidade. A cena já tem o pixel misturado (alfa < 255), e o pós não pode mudá-lo. */
 static const char *HALF_PLAIN = "{\"id\":\"m\",\"duration\":30,\"seed\":1,\"layers\":[{\"type\":\"particles\",\"burst\":1,"
                                 "\"life\":{\"min\":60,\"max\":60},\"speed\":{\"min\":0,\"max\":0},"
                                 "\"color\":{\"gradient\":[[0,\"#ff800080\"],[1,\"#ff800080\"]]}}]}";
@@ -291,12 +262,9 @@ static const char *HALF_IDENT = "{\"id\":\"m\",\"duration\":30,\"seed\":1,\"laye
                                 "\"color\":{\"gradient\":[[0,\"#ff800080\"],[1,\"#ff800080\"]]}},"
                                 "{\"type\":\"screen\",\"amplitude\":0,\"shader\":\"identidade\"}]}";
 
-/* O quadro a testar: o JSON, se o palco escuro entra (senão fundo vazio) e o número do quadro. */
 typedef struct { const char *json; int stage; int frame; } Quadro;
-/* A cena do quadro e a saída de vfx_post_draw, ambas como imagens de cima para baixo. */
 typedef struct { Image cena, saida; } Imagens;
 
-/* Cena do quadro (palco escuro, ou fundo vazio com stage = 0, mais as camadas) e a saída de vfx_post_draw. */
 static void frame_images(const Quadro *q, Imagens *im)
 {
     RenderTexture2D scene = LoadRenderTexture(WIDTH, HEIGHT), out = LoadRenderTexture(WIDTH, HEIGHT);
@@ -323,7 +291,6 @@ static int same_rgba(Color got, Color want, const char *where)
     return 0;
 }
 
-/* O pós não muda o pixel (x, y) da cena: cópia exata, com cor e alfa. */
 static int copy_keeps(const Quadro *q, int x, int y, const char *what)
 {
     Imagens im;
@@ -334,7 +301,6 @@ static int copy_keeps(const Quadro *q, int x, int y, const char *what)
     return ck(a.a < 255, "o pixel da cena tem que ser semitransparente") && same_rgba(b, a, what);
 }
 
-/* Cópia sem mistura: alfa semitransparente vira o mesmo alfa, em palco opaco e em fundo vazio. */
 static int test_copy_alpha(void)
 {
     int ok = ck(vfx_load_shader("identidade", IDENTIDADE) == 0, "carregar identidade");
@@ -345,7 +311,6 @@ static int test_copy_alpha(void)
     return ok;
 }
 
-/* A tira com fundo vazio: o centro do quadro 0 é o da cena, com o mesmo alfa. */
 static int test_strip_alpha(void)
 {
     static unsigned char buf[STRIP_CAP];
@@ -363,7 +328,6 @@ static int test_strip_alpha(void)
     return ok;
 }
 
-/* Partícula subindo 60 px (quadro 60, centro em y 120): o pós mantém cada pixel no lugar, sem espelhar y. */
 static const char *FALL = "{\"id\":\"q\",\"duration\":90,\"seed\":1,\"layers\":["
                           "{\"type\":\"particles\",\"burst\":1,\"life\":{\"min\":120,\"max\":120},\"speed\":{\"min\":60,\"max\":60},"
                           "\"angle\":{\"min\":270,\"max\":270},\"color\":{\"gradient\":[[0,\"#ff8000\"],[1,\"#ff8000\"]]}},"
@@ -383,7 +347,6 @@ static int test_post_keeps_orientation(void)
     return ok;
 }
 
-/* A camada screen começa no quadro 5: o shake é o do quadro 0 da camada, não o do quadro absoluto. */
 static const char *LATE = "{\"id\":\"l\",\"duration\":30,\"seed\":1,\"layers\":["
                           "{\"type\":\"screen\",\"start\":5,\"amplitude\":10,\"decay\":1}]}";
 
@@ -397,7 +360,6 @@ static int test_shake_from_start(void)
     return ok && sprite_starts_at(SPRITE_X + dx, SPRITE_Y + dy);
 }
 
-/* Duas camadas screen somam os deslocamentos: a soma em float arredondada, não o de uma camada só. */
 static const char *DUAS = "{\"id\":\"d\",\"duration\":30,\"seed\":1,\"layers\":["
                           "{\"type\":\"screen\",\"amplitude\":10,\"decay\":1},"
                           "{\"type\":\"screen\",\"amplitude\":10,\"decay\":1}]}";
@@ -415,7 +377,6 @@ static int test_two_shakes_sum(void)
     return ok && sprite_starts_at(SPRITE_X + dx, SPRITE_Y + dy);
 }
 
-/* Antes do start a camada não existe: o shader não pode passar a cena, nem com u_time negativo. */
 static const char *ANTES = "{\"id\":\"a\",\"duration\":30,\"seed\":1,\"layers\":["
                            "{\"type\":\"screen\",\"start\":10,\"amplitude\":0,\"shader\":\"inverte\"}]}";
 
@@ -427,7 +388,6 @@ static int test_no_post_before_start(void)
     return ok;
 }
 
-/* vfx_present (o blit da tela) copia o pixel semitransparente sem mudá-lo: cor e alfa iguais à fonte. */
 static int test_present_copy(void)
 {
     RenderTexture2D src = LoadRenderTexture(WIDTH, HEIGHT), dst = LoadRenderTexture(WIDTH, HEIGHT);

@@ -1,5 +1,3 @@
-/* Fase 3: shaders na GPU. Compilação, erro que mantém o anterior, uniforms do JSON e de
- * vfx_set_uniform, uniform inexistente, u_time e u_frame vindos do frame do runtime. */
 #include <string.h>
 #include "harness.h"
 #include "vfx_shader.h"
@@ -7,7 +5,6 @@
 #define HEAD "in vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\n"
 
 static const char *SOLID = HEAD "uniform vec3 u_c;\nvoid main() { finalColor = vec4(u_c, 1.0); }\n";
-/* falta o ';' da linha 5 do arquivo */
 static const char *BROKEN = HEAD "uniform vec3 u_c;\nvoid main() { finalColor = vec4(u_c, 1.0) }\n";
 static const char *CLOCK = HEAD "uniform float u_time;\nuniform float u_frame;\n"
                            "void main() { finalColor = vec4(u_time, u_frame / 255.0, 0.0, 1.0); }\n";
@@ -20,7 +17,6 @@ static int ck(int cond, const char *what)
     return cond;
 }
 
-/* Efeito de 48 frames com uma camada shader; `uniforms` é o objeto JSON dos uniforms. */
 static int load_effect(const char *shader, const char *uniforms)
 {
     char json[400];
@@ -75,8 +71,7 @@ static int test_broken_keeps_previous(void)
     center_pixel(sprite);
     ok = ok && ck(vfx_load_shader("solido", BROKEN) == 0, "fonte quebrado ainda é guardado");
     ok = ok && same_rgb(center_pixel(sprite), (Color){51, 102, 153, 255}, "shader anterior continua");
-    /* O cabeçalho ocupa 1 linha no desktop: o driver cita a linha 6 do GLSL montado. */
-    const char *e = vfx_last_error(); /* "0:6:" (Mesa/ANGLE) ou "0(6)" (NVIDIA) */
+    const char *e = vfx_last_error();
     ok = ok && ck(strstr(e, "solido.fs") && (strstr(e, "0:6:") || strstr(e, "0(6)")), "erro cita arquivo e linha");
     if (!ok) printf("  erro: \"%s\"\n", vfx_last_error());
     ok = ok && ck(vfx_load_shader("solido", SOLID) == 0, "consertar");
@@ -90,7 +85,7 @@ static int test_missing_uniform(void)
 {
     int ok = ck(vfx_load_shader("solido", SOLID) == 0, "carregar solido");
     ok = ok && load_effect("solido", "{\"u_nope\":1}");
-    Color c = pixel_at(sprite, 10, 10); /* canto: o sprite não cobre */
+    Color c = pixel_at(sprite, 10, 10);
     ok = ok && ck(strstr(vfx_last_error(), "u_nope") != NULL, "erro cita o uniform inexistente");
     ok = ok && same_rgb(c, (Color){24, 24, 32, 255}, "sem shader desenhado, só o palco");
     return ok && ck(strstr(vfx_last_error(), "solido") != NULL, "erro cita o shader");
@@ -106,7 +101,6 @@ static int test_clock(void)
     return ok;
 }
 
-/* u_time e u_frame contam desde o start da camada. */
 static int test_start(void)
 {
     const char *json = "{\"id\":\"s\",\"duration\":48,\"seed\":1,\"layers\":["
@@ -120,7 +114,6 @@ static int test_start(void)
     return ok && same_rgb(center_pixel(sprite), (Color){51, 12, 0, 255}, "12 frames depois do start");
 }
 
-/* Shader quebrado que o efeito atual não usa não pode prender o erro. */
 static int test_unused_error(void)
 {
     int ok = ck(vfx_load_shader("roto", BROKEN) == 0, "carregar roto") && load_effect("roto", "{}");
@@ -131,7 +124,6 @@ static int test_unused_error(void)
     return ok && ck(vfx_last_error()[0] == '\0', "erro de shader não usado continua na tela");
 }
 
-/* A falha tem de ser vista mesmo se o host silenciar o log do raylib. */
 static int test_silent_log(void)
 {
     int ok = ck(vfx_load_shader("mudo", SOLID) == 0, "carregar mudo");
@@ -145,9 +137,6 @@ static int test_silent_log(void)
     return ok && same_rgb(c, (Color){51, 102, 153, 255}, "shader anterior continua sem log");
 }
 
-/* Pós de shaders/aberracao.fs no quadro 0 (força cheia, u_intensity 0,15) sobre fundo vazio com um retângulo branco
- * opaco em x >= 480. Em (470, 180) o deslocamento é ~+22,6 px: o R vem do branco (x ~493), o G e o B do vazio; o pixel
- * tem de ser vermelho opaco, não sumir com o alfa do vazio. Em (100, 180) nenhuma amostra pega o branco: continua vazio. */
 static int test_aberration_alpha(void)
 {
     char *text = LoadFileText("shaders/aberracao.fs");
@@ -155,7 +144,7 @@ static int test_aberration_alpha(void)
     UnloadFileText(text);
     ok = ok && ck(vfx_load_json("{\"id\":\"a\",\"duration\":30,\"seed\":1,\"layers\":[{\"type\":\"screen\",\"amplitude\":0,"
                                 "\"shader\":\"aberracao\",\"uniforms\":{\"u_intensity\":0.15}}]}") == 0, "efeito");
-    vfx_seek(0); /* o quadro do teste anterior sobrevive ao load */
+    vfx_seek(0);
     RenderTexture2D scene = LoadRenderTexture(WIDTH, HEIGHT), out = LoadRenderTexture(WIDTH, HEIGHT);
     BeginTextureMode(scene);
     ClearBackground(BLANK);
@@ -170,7 +159,6 @@ static int test_aberration_alpha(void)
     return ok && ck(empty.a == 0, "longe do branco continua transparente");
 }
 
-/* Desenha só o shader `name` (compila se preciso) num alvo de 8x8. */
 static void draw_named(const char *name)
 {
     VfxShader s = {0};
@@ -182,8 +170,6 @@ static void draw_named(const char *name)
     UnloadRenderTexture(rt);
 }
 
-/* Slots internos ("__...", ex. __vfx_glow) reportam erro de compilação em vfx_last_error. Precedência: erro de camada
- * > interno > uniform. Shader de usuário quebrado sem camada que o use não entra. */
 static int test_internal_precedence(void);
 
 static int test_internal_errors(void)
@@ -199,13 +185,12 @@ static int test_internal_errors(void)
     return ok && test_internal_precedence();
 }
 
-/* Precedência (camada antes do interno), nome interno de 63 caracteres e shader de usuário sem camada. */
 static int test_internal_precedence(void)
 {
     char err[VFX_ERR_LEN], longo[VFX_NAME_LEN];
     memset(longo, 'n', sizeof longo - 1);
     longo[sizeof longo - 1] = '\0';
-    longo[0] = longo[1] = '_'; /* 63 caracteres, nome interno */
+    longo[0] = longo[1] = '_';
     int ok = ck(vfx_shader_store("__bad", BROKEN, err, sizeof err) == 0, "__bad quebrado de novo");
     ok = ok && ck(vfx_load_shader("broken", BROKEN) == 0, "carregar broken") && load_effect("broken", "{}");
     vfx_seek(0);

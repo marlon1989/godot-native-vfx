@@ -1,6 +1,3 @@
-/* Fase 6H-H1, parser (sem GPU): color_space na raiz, material.vertex_srgb, camadas 2D recusadas em linear, as fixtures
- * de tests/fixtures/6g (regeneradas) e as cópias do srgb em tests/fixtures/6h, e o tamanho de VfxEffect. Os erros são
- * "linha N: ..." com N contado à mão: a camada fica sempre na linha 6 de cada texto montado por monta(). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,7 +7,7 @@ _Static_assert(VFX_HDR_SCALE == 8, "H1: VFX_HDR_SCALE é 8 (o teto do tint linea
 _Static_assert(VFX_MAX_LAYERS == 32, "H1: VFX_MAX_LAYERS é 32 (test_layers32 e o tamanho de VfxEffect)");
 
 static int ok = 1;
-static VfxEffect efeito; /* estático: VfxEffect tem ~217 KB */
+static VfxEffect efeito;
 static char err[VFX_ERR_LEN];
 
 static void ck(int cond, const char *what)
@@ -21,13 +18,11 @@ static void ck(int cond, const char *what)
     }
 }
 
-/* Texto de um efeito com `cs` (o valor de color_space, já com aspas quando é string) e uma camada na linha 6. */
 static void monta(char *buf, size_t n, const char *cs, const char *camada)
 {
     snprintf(buf, n, "{\n\"id\":\"t\",\n\"duration\":10,\n\"seed\":1,\n\"color_space\":%s,\n\"layers\":[%s]\n}", cs, camada);
 }
 
-/* Espera erro "linha <linha>: " que cita `trecho`. 1 = assim foi. */
 static int espera_erro(const char *json, int linha, const char *trecho, const char *what)
 {
     char prefixo[32];
@@ -40,7 +35,6 @@ static int espera_erro(const char *json, int linha, const char *trecho, const ch
     return passou;
 }
 
-/* Espera o texto carregar sem erro. */
 static int espera_ok(const char *json, const char *what)
 {
     int rc = vfx_parse(json, &efeito, err, sizeof err);
@@ -49,7 +43,6 @@ static int espera_ok(const char *json, const char *what)
     return rc == 0;
 }
 
-/* color_space: "linear" liga o modo, "srgb" e ausente são o padrão, e qualquer outro valor é erro na linha da chave. */
 static void testa_color_space(void)
 {
     char json[512];
@@ -71,7 +64,6 @@ static void testa_color_space(void)
     espera_erro(json, 5, "color_space", "color_space 1 é recusado");
 }
 
-/* A chave pode estar no fim do arquivo: o erro cita a linha dela, e o linear vale para as camadas mesmo assim. */
 static void testa_color_space_no_fim(void)
 {
     espera_erro("{\n\"id\":\"t\",\n\"duration\":10,\n\"seed\":1,\n\"layers\":[],\n\"color_space\":\"banana\"\n}", 6,
@@ -81,7 +73,6 @@ static void testa_color_space_no_fim(void)
                 "não é aceito com color_space", "linear no fim do arquivo recusa flash na camada");
 }
 
-/* material.vertex_srgb: bool opcional (padrão false). Não-bool é erro na linha da camada; com srgb não tem efeito. */
 static void testa_vertex_srgb(void)
 {
     char json[512];
@@ -97,7 +88,6 @@ static void testa_vertex_srgb(void)
     espera_erro(json, 6, "vertex_srgb", "vertex_srgb \"yes\" é recusado");
 }
 
-/* Camadas 2D escrevem cor sRGB direto na cena: em linear são recusadas com a linha da camada; sem color_space, carregam. */
 static void testa_camadas_2d(void)
 {
     static const char *const CAMADAS[] = {
@@ -119,7 +109,6 @@ static void testa_camadas_2d(void)
     }
 }
 
-/* Em linear, screen, particles3d e trail3d são aceitas (não escrevem cor 2D própria). */
 static void testa_camadas_aceitas(void)
 {
     static const char *const CAMADAS[] = {
@@ -134,7 +123,6 @@ static void testa_camadas_aceitas(void)
     }
 }
 
-/* Fixtures: lê o texto de um arquivo; NULL se não abriu. */
 static char *ler(const char *path)
 {
     FILE *f = fopen(path, "rb");
@@ -153,7 +141,6 @@ static char *ler(const char *path)
     return s;
 }
 
-/* Os 9 imports de tests/fixtures/6g carregam no parser real com color_space linear (a regeneração da 6H-H1). */
 static void testa_fixtures_6g(void)
 {
     static const char *const ARQ[] = {
@@ -177,7 +164,6 @@ static void testa_fixtures_6g(void)
     }
 }
 
-/* As cópias do srgb (tests/fixtures/6h/srgb) carregam como srgb: nenhuma tem color_space. */
 static void testa_fixtures_6h_srgb(void)
 {
     static const char *const ARQ[] = {"aura", "impacto", "projetil", "teste"};
@@ -196,7 +182,6 @@ static void testa_fixtures_6h_srgb(void)
     }
 }
 
-/* VfxEffect não pode crescer além de 217100 B: test_layers32 aceita a faixa 200000..220000 (H1 soma ~132 B). */
 static void testa_tamanho(void)
 {
     printf("sizeof(VfxEffect) = %lu\n", (unsigned long)sizeof(VfxEffect));

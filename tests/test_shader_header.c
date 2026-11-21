@@ -1,4 +1,3 @@
-/* Fase 3: cabeçalho GLSL por plataforma, texto esperado escrito à mão. Não usa GPU. */
 #include <stdio.h>
 #include <string.h>
 #include "vfx_shader.h"

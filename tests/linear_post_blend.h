@@ -1,7 +1,3 @@
-/* C-H1-03: o ROP AMD medido preserva a frente opaca sobre +Inf. Não há sanitização em src/: limitar o fragmento não
- * limita a soma do ROP; corrigir um destino já inválido exigiria ler/copiar o FBO do chamador entre desenhos. O teste
- * exige a frente intacta e mede também a saturação da soma real (65504 neste driver, não necessariamente +Inf).
- * Rodar só os testes novos: build/desktop/test_linear_post.exe --blend-inf. */
 #include "rlgl.h"
 
 static float blend_alpha;
@@ -16,7 +12,6 @@ static void blend_driver(void)
                            get_string(0x1f00), get_string(0x1f01), get_string(0x1f02));
 }
 
-/* G half float literal: 7c00 = +Inf, 7bff = 65504. Faz flush antes de ler; nunca converte para RGBA8 na CPU. */
 static unsigned short blend_raw(void)
 {
     unsigned short *data, g;
@@ -42,7 +37,6 @@ static void cena_blend_inf(void)
     blend_after = blend_raw();
 }
 
-/* Oráculo independente do encode de produção: mistura finita em R/B, destino infinito em G, alpha não separado. */
 static void test_blend_inf(void)
 {
     const float alphas[] = {1.0f, 0.5f, 0.0f};
@@ -93,7 +87,6 @@ static double blend_s2l(double x)
     return x <= 0.0 ? 0.0 : (x < 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4));
 }
 
-/* Controle com uma partícula finita > 32768; duas coincidentes excedem 65504, seguidas da camada alpha por priority. */
 static void test_blend_layers(void)
 {
     const float alphas[] = {-2.0f, -1.0f, 1.0f, 0.5f, 0.0f};

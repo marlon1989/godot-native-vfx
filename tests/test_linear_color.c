@@ -1,21 +1,16 @@
-/* Fase 6H-H3, dupla conversão sRGB->linear da cor da partícula (GPU, C-H3-01..09). Os esperados vêm de
- * tests/fixtures/6h3/h3_tabela.txt (gen_h3.py, independente do código). Dois oráculos: o arquivo contra um powf deste teste
- * (±1, antes da GPU) e a GPU contra o arquivo (±2). S1: R1..R6 no padrão e no godot_scroll, R7 no padrão; S3: godot_dissolve = godot_scroll;
- * S2: duas camadas com modos diferentes no mesmo efeito; U: shader do usuário sem u_hdr vê só a rampa; N: a borda com o teto
- * não vira NaN. Sem GPU, SKIP (depois do oráculo, que roda sem GPU). */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "harness.h"
 
-#define CENA 1024 /* alvo quadrado: com fov 50 e a câmera do contrato, uma unidade de altura cobre 1024 px */
+#define CENA 1024
 #define CENTRO 512
-#define TOL 2 /* GPU contra o arquivo (bilinear, half float, byte): não aumentar */
-#define TOL_ORACULO 1.0f /* powf deste teste contra o arquivo */
+#define TOL 2
+#define TOL_ORACULO 1.0f
 #define LINHAS 7
 #define MODOS 4
-#define ENTRADAS 26 /* R1..R6 em 4 modos, R7 só nos padrão (o godot_scroll não tem R7: gen_h3.py) */
+#define ENTRADAS 26
 #define IDX_R1 0
 #define IDX_R2 1
 #define PADRAO_TRUE 0
@@ -23,12 +18,11 @@
 #define SCROLL_TRUE 2
 #define SCROLL_FALSE 3
 #define TABELA_ARQ "tests/fixtures/6h3/h3_tabela.txt"
-#define TEX_R7 ",\"texture\":\"testes/hdr_quase_preto.png\"" /* sprites/testes/hdr_quase_preto.png: RGB 2/255 */
+#define TEX_R7 ",\"texture\":\"testes/hdr_quase_preto.png\""
 #define GRAD_BRANCO "{\"gradient\":[[0,\"#ffffffff\"],[1,\"#ffffffff\"]],\"from\":[0,0],\"to\":[1,1],\"repeat\":0}"
 #define FONTE_USUARIO "in vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\nuniform vec4 colDiffuse;\n" \
                       "void main() { finalColor = fragColor * colDiffuse; }\n"
 
-/* Uma linha de gen_h3.py: cor da camada, rampa (bytes RGB), alfa (byte) e albedo (byte; 255 = quad branco). */
 typedef struct { const char *nome; double cor[3]; int rampa[3]; int alfa; int tex; } Linha;
 static const Linha LINHAS_IN[LINHAS] = {
     {"R1", {0.9, 0.7, 0.5}, {204, 153, 102}, 153, 255},
@@ -37,11 +31,10 @@ static const Linha LINHAS_IN[LINHAS] = {
     {"R4", {1.7, 2.3, 3.4}, {255, 255, 255}, 255, 255},
     {"R5", {8, 8, 8}, {1, 1, 1}, 255, 255},
     {"R6", {16, 16, 16}, {1, 1, 1}, 255, 255},
-    {"R7", {8, 8, 8}, {255, 255, 255}, 3, 2}, /* tint 107 061 > 65504; 65504 x s2l(2/255) x 3/255 < 1: o teto aparece */
+    {"R7", {8, 8, 8}, {255, 255, 255}, 3, 2},
 };
 static const char *const MODO_NOME[MODOS] = {"padrao_vtx_true", "padrao_vtx_false", "portado_vtx_true", "portado_vtx_false"};
 
-/* Uma linha do arquivo: índice da linha e do modo, e o RGB esperado (bytes). */
 typedef struct { int linha, modo, rgb[3]; } Esperado;
 static Esperado esperados[ENTRADAS];
 static int n_esperados;
@@ -56,7 +49,6 @@ static void ck(int cond, const char *what)
     }
 }
 
-/* Oráculo 2 (powf, sem o código de produção): s2l sem teto superior, l2s com clamp em [0, 1] (C-H3-01). */
 static float s2l_c(float x)
 {
     x = x > 0 ? x : 0;
@@ -69,15 +61,13 @@ static float l2s_c(float x)
     return x < 0.0031308f ? 12.92f * x : 1.055f * powf(x, 1 / 2.4f) - 0.055f;
 }
 
-/* Cor da camada limitada a [0, 8] no canal sRGB de entrada (C-H3-02): NaN e negativo caem em 0. */
 static float clamp8(float x) { return x > 0 ? (x > 8 ? 8 : x) : 0; }
 
-/* Canal de uma linha no modo, em 0..255 sem arredondar (C-H3-02..07, a mesma conta do gen_h3.py, em C). */
 static float pixel_ref(const Linha *l, int c, int modo)
 {
     float tint = s2l_c(clamp8((float)l->cor[c])) * (l->rampa[c] / 255.0f);
     float alb = s2l_c(l->tex / 255.0f), a = l->alfa / 255.0f;
-    if (modo == PADRAO_TRUE) tint = fminf(s2l_c(tint), 65504.0f); /* C-H3-07: máximo do half float */
+    if (modo == PADRAO_TRUE) tint = fminf(s2l_c(tint), 65504.0f);
     return 255.0f * l2s_c(alb * tint * a);
 }
 
@@ -95,7 +85,6 @@ static int indice_modo(const char *nome)
     return -1;
 }
 
-/* Lê h3_tabela.txt ("nome modo r g b" por linha; '#' é comentário). 1 = as 28 entradas no formato. */
 static int le_tabela(void)
 {
     FILE *f = fopen(TABELA_ARQ, "r");
@@ -124,7 +113,6 @@ static const Esperado *esperado(int linha, int modo)
     return NULL;
 }
 
-/* O arquivo contra o powf deste teste, nas 28 entradas (±1). 1 = todas batem. */
 static int confere_oraculo(void)
 {
     int todas = 1;
@@ -143,8 +131,6 @@ static int confere_oraculo(void)
     return todas;
 }
 
-/* Camada 3D de um quad de 1x1: cor HDR (alfa 1), rampa de dois stops iguais e `rest` (chaves extras, terminadas em vírgula:
- * transform e material). */
 static void camada(char *buf, size_t n, const Linha *l, const char *rest)
 {
     snprintf(buf, n, "{\"type\":\"particles3d\",\"life\":60,\"amount\":1,\"one_shot\":true,\"gravity\":[0,0,0],"
@@ -155,21 +141,18 @@ static void camada(char *buf, size_t n, const Linha *l, const char *rest)
              l->rampa[2], l->alfa, rest);
 }
 
-/* Efeito com as camadas dadas: câmera de N1 (1024 px), espaço linear, frame 0. */
 static void efeito(char *json, size_t n, const char *camadas)
 {
     snprintf(json, n, "{\"id\":\"c\",\"duration\":60,\"seed\":1,\"color_space\":\"linear\","
              "\"camera\":{\"position\":[0,0,1.0722535],\"target\":[0,0,0],\"fov\":50},\"layers\":[%s]}", camadas);
 }
 
-/* Material padrão (sem shader): aditivo, sem cull, quad plano. `tex` = "" ou TEX_R7 ou outra textura, com a vírgula. */
 static void mat_padrao(char *b, size_t n, int vtx, const char *tex)
 {
     snprintf(b, n, "\"material\":{\"blend\":\"add\",\"cull\":\"disabled\",\"billboard\":\"none\",\"vertex_srgb\":%s%s},",
              vtx ? "true" : "false", tex);
 }
 
-/* Material godot_scroll (MainTex e Mask brancos): a cor do vértice entra como a do padrão. */
 static void mat_scroll(char *b, size_t n, int vtx)
 {
     snprintf(b, n, "\"material\":{\"shader\":\"godot_scroll\",\"cull\":\"disabled\",\"blend\":\"add\",\"billboard\":\"none\","
@@ -177,7 +160,6 @@ static void mat_scroll(char *b, size_t n, int vtx)
              vtx ? "true" : "false");
 }
 
-/* Material godot_dissolve com DissolveAmount 0 (MainTex e DissolveTex brancos). */
 static void mat_dissolve(char *b, size_t n)
 {
     snprintf(b, n, "\"material\":{\"shader\":\"godot_dissolve\",\"cull\":\"disabled\",\"blend\":\"add\",\"billboard\":\"none\","
@@ -185,7 +167,6 @@ static void mat_dissolve(char *b, size_t n)
              ",\"DissolveAmount\":0,\"DissolveTiling\":[1,1],\"DissolveSpeed\":[0,0]}},");
 }
 
-/* Cena do efeito json no frame 0 sobre preto, pós para 8 bits, na ordem da tela (a imagem sai de cabeça para baixo). */
 static Image render(const char *json)
 {
     RenderTexture2D scene = LoadRenderTextureEx(CENA, CENA, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16);
@@ -212,7 +193,6 @@ static Color px(Image img, int x, int y) { return ((Color *)img.data)[y * img.wi
 
 static int perto(int obtido, int esperado) { return abs(obtido - esperado) <= TOL; }
 
-/* O pixel contra a linha esperada (±TOL); sem linha (NULL), falha. Imprime o obtido e o esperado quando falha. */
 static int casa(Color p, const Esperado *e, const char *nome)
 {
     int r = e && perto(p.r, e->rgb[0]) && perto(p.g, e->rgb[1]) && perto(p.b, e->rgb[2]);
@@ -221,7 +201,6 @@ static int casa(Color p, const Esperado *e, const char *nome)
     return r;
 }
 
-/* S1: uma linha da tabela no modo, centro do quad contra o arquivo. */
 static int roda_linha(const Esperado *e)
 {
     const Linha *l = &LINHAS_IN[e->linha];
@@ -247,7 +226,6 @@ static int test_tabela(void)
     return todas;
 }
 
-/* S3: godot_dissolve com DissolveAmount 0 dá o pixel do godot_scroll (R2, portado vtx false: (207,134,71)). */
 static int test_dissolve(void)
 {
     char mat[512], cam[1024], json[1400];
@@ -262,8 +240,6 @@ static int test_dissolve(void)
     return r;
 }
 
-/* S2: duas camadas no mesmo efeito, mesmo shader padrão: a da esquerda é R1 com vtx true e a da direita, R2 com vtx false.
- * Cada metade é a sua linha. O transform leva a base em x (0,5) e a origem em ±0,25. */
 static int test_duas_camadas(void)
 {
     char m1[512], m2[512], t1[600], t2[600], c1[1024], c2[1024], cam[2112], json[2400];
@@ -284,8 +260,6 @@ static int test_duas_camadas(void)
     return r1 && r2;
 }
 
-/* Shader do usuário sem u_hdr (fonte inline): vê o vértice só com a rampa (C-H3-06 e seção 2). Duas cores diferentes, a mesma
- * rampa cinza 128: o pixel é o mesmo, (188,188,188). */
 static int test_usuario(void)
 {
     static const char *const MAT = "\"material\":{\"shader\":\"u_sem_hdr\",\"cull\":\"disabled\",\"blend\":\"add\","
@@ -308,8 +282,6 @@ static int test_usuario(void)
     return r;
 }
 
-/* N: camada 1 branca (255) e camada 2 [8,8,8] com a Beam01 e vertex_srgb. A linha de centro, da borda ao centro (r = 0..511),
- * fica em 255: sem NaN nem Inf (um deles sairia 0 ou outra cor). Regressão do teto (o caso sem teto é R7 em S1). */
 static int test_borda(void)
 {
     const Linha b1 = {"N1", {1, 1, 1}, {255, 255, 255}, 255, 255}, b2 = {"N2", {8, 8, 8}, {255, 255, 255}, 255, 255};
@@ -335,7 +307,6 @@ static int test_borda(void)
     return ruins == 0 && r;
 }
 
-/* Carrega shaders/<nome>.fs, o fonte real do projeto. */
 static int carrega_shader(const char *nome)
 {
     char caminho[64], fonte[4096];

@@ -1,7 +1,3 @@
-/* T4: AoE01 e AoE02 (prefabs importados, tests/fixtures/6g) com a câmera e o glow da VFX_AoE, a 640x360, contra as
- * medidas do Godot 4.7.2 real em tests/fixtures/godot_ref/aoe.json (ver o LEIAME). A métrica é reimplementada aqui,
- * independente de tools/godot_ref/medir.py: luma 0,299R+0,587G+0,114B; S = luma >= máx-2; centroide de S (y de cima);
- * pico = média 7x7 no centroide arredondado. Tolerâncias fixadas antes de medir: ±6 por canal, ±2 px. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,7 +9,7 @@
 #define CENA "tests/fixtures/6g/import_Scenes_VFX_AoE.json"
 #define TOL_COR 6
 #define TOL_POS 2.0
-#define MIN_MEDIDAS 4 /* AoE01 e AoE02, quadros 70 e 90 */
+#define MIN_MEDIDAS 4
 
 typedef struct { int r, g, b; double cx, cy; } Medida;
 
@@ -48,7 +44,6 @@ static void carregar_shaders(void)
     UnloadDirectoryFiles(fs);
 }
 
-/* Prefab importado + camera e glow da cena VFX_AoE, carregado no runtime. 0 = ok. */
 static int carregar_efeito(const char *efeito, const cJSON *aoe)
 {
     char path[128];
@@ -67,7 +62,6 @@ static int carregar_efeito(const char *efeito, const cJSON *aoe)
 
 static double luma(Color c) { return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b; }
 
-/* Pixel (x, y) com y de cima para baixo; a imagem da render texture vem invertida. */
 static Color px(Image img, int x, int y) { return ((Color *)img.data)[(img.height - 1 - y) * img.width + x]; }
 
 static void centroide(Image img, Medida *m)
@@ -105,7 +99,6 @@ static void pico(Image img, Medida *m)
     m->b = (int)lround(s[2] / n);
 }
 
-/* Quadro q como o main.c desenha: palco + efeito na cena half float, pós (glow, encode sRGB) na saída. */
 static Medida medir_quadro(int q)
 {
     Medida m;
