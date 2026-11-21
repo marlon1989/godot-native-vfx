@@ -185,3 +185,17 @@ test("duração: mínimo de 60 frames; seed 1; id recebido", () => {
   assert.equal(e.duration, 60);
   assert.equal(e.floor, undefined);
 });
+
+test("DESC-020: turbulence_initial_displacement não nulo falha quando turbulence está ativa", () => {
+  const cena = (extra) => CENA(SUB("ParticleProcessMaterial", "T", extra),
+    RAIZ, NO("P", "GPUParticles3D", ".", ['process_material = SubResource("T")']));
+  assert.throws(() => importarTscn(cena(["turbulence_enabled = true",
+    "turbulence_initial_displacement_min = 0.5"]), "d"), /turbulence_initial_displacement/);
+  assert.throws(() => importarTscn(cena(["turbulence_enabled = true",
+    "turbulence_initial_displacement_max = -0.2"]), "d"), /turbulence_initial_displacement/);
+  const zero = importarTscn(cena(["turbulence_enabled = true",
+    "turbulence_initial_displacement_min = 0", "turbulence_initial_displacement_max = 0"]), "d");
+  assert.equal(camada(zero, "P").turbulence.strength, 1);
+  const off = importarTscn(cena(["turbulence_initial_displacement_min = 2.0"]), "d");
+  assert.equal(camada(off, "P").turbulence, null);
+});

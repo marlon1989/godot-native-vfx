@@ -51,12 +51,17 @@ var GodotPrefab = (function () {
     }
   }
 
-  function camadasDe(prop, res, r, importar) {
+  function importarSub(prop, res, r, importar) {
     checarPilha(res, r.pilha);
+    var texto = textoDe(res, prop, r.ler);
     var id = res.split("/").pop().replace(/\.tscn$/, "");
-    var sub = importar(textoDe(res, prop, r.ler), id, r.ler, r.pilha.concat([res]));
+    var sub = importar(texto, id, r.ler, r.pilha.concat([res]));
     if (!sub.layers.length) throw new Error(prop + " " + res + ": sem camadas");
-    return sub.layers;
+    return { layers: sub.layers, texto: texto };
+  }
+
+  function camadasDe(prop, res, r, importar) {
+    return importarSub(prop, res, r, importar).layers;
   }
 
   function comoMuzzle(c) {
@@ -102,7 +107,7 @@ var GodotPrefab = (function () {
     e.duration = duracao(e.layers);
   }
 
-  return { componer: componer, camadasDe: camadasDe, transformar: transformar, limpo: limpo, VOO: VOO };
+  return { componer: componer, importarSub: importarSub, camadasDe: camadasDe, transformar: transformar, limpo: limpo, VOO: VOO };
 })();
 
 if (typeof module !== "undefined") module.exports = GodotPrefab;

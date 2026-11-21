@@ -216,3 +216,22 @@ test("T-13 editor: end e follow sobrevivem ao round-trip canônico", () => {
   assert.equal(canonico(texto), texto, "round-trip idempotente");
   assert.equal(JSON.parse(canonico(texto)).layers[0].end, 90);
 });
+
+test("DESC-015: instância herda transform da raiz do prefab quando omite o seu e sobrescreve se definir", () => {
+  const preRaiz = CENA(
+    NO("Raiz", "Node3D", undefined, ["transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 3, 0)"]),
+    NO("Brilho", "GPUParticles3D", ".", ["transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0)"]));
+  const base = mapa({ "res://pre.tscn": preRaiz });
+  let leituras = 0;
+  const lerContado = (res) => { leituras++; return base(res); };
+  const cena = CENA_INST(
+    INST("A"),
+    NO("Grupo", "Node3D", ".", ["transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 0)"]),
+    '[node name="B" parent="Grupo" instance=ExtResource("p")]\n\n',
+    INST("C", ["transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 0)"]));
+  const e = importarTscn(cena, "c", lerContado);
+  assert.deepEqual(camada(e, "A/Brilho").transform, [0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 3, -1]);
+  assert.deepEqual(camada(e, "B/Brilho").transform, [0, 0, 1, 0, 1, 0, -1, 0, 0, 10, 3, -1]);
+  assert.deepEqual(camada(e, "C/Brilho").transform, [1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 0]);
+  assert.equal(leituras, 3);
+});

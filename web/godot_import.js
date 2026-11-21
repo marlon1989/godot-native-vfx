@@ -184,6 +184,9 @@ var GodotImport = (function () {
 
   function turbulencia(pm) {
     if (pm.turbulence_enabled !== true) return null;
+    if (opt(pm.turbulence_initial_displacement_min, 0) !== 0 || opt(pm.turbulence_initial_displacement_max, 0) !== 0) {
+      throw new Error("turbulence_initial_displacement não suportado");
+    }
     return {
       strength: opt(pm.turbulence_noise_strength, 1),
       scale: opt(pm.turbulence_noise_scale, 9),
@@ -329,9 +332,17 @@ var GodotImport = (function () {
     return lista.indexOf(nome) >= 0 ? quadros(opt(raiz.props.delay_trails_start, 0.1)) : 0;
   }
 
+  function transformDaInstancia(no, r, texto) {
+    if (no.props.transform) return transformacao(no, r);
+    var raiz = tscn.indexar(texto).nos.find(function (n) { return n.pai === undefined; });
+    if (!raiz || !raiz.props.transform) return transformacao(no, r);
+    return transformacao({ pai: no.pai, props: { transform: raiz.props.transform } }, r);
+  }
+
   function camadasDaInstancia(no, r) {
-    var P = transformacao(no, r);
-    return prefab.camadasDe(no.nome, r.exts[no.instancia.id].path, r, importarTscn).map(function (c) {
+    var sub = prefab.importarSub(no.nome, r.exts[no.instancia.id].path, r, importarTscn);
+    var P = transformDaInstancia(no, r, sub.texto);
+    return sub.layers.map(function (c) {
       return Object.assign({}, c, { name: no.nome + "/" + c.name, transform: prefab.transformar(P, c.transform) });
     });
   }

@@ -1,6 +1,6 @@
 # Issues de Desculpas (débito técnico removido dos comentários)
 
-Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **27 desculpas** — **7 resolvidas (`DESC-001`, `DESC-002`, `DESC-004`, `DESC-005`, `DESC-006`, `DESC-007`, `DESC-008`)**, **20 abertas (`DESC-003`, `DESC-009..DESC-027`)**.
+Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **27 desculpas** — **9 resolvidas (`DESC-001`, `DESC-002`, `DESC-004`, `DESC-005`, `DESC-006`, `DESC-007`, `DESC-008`, `DESC-015`, `DESC-020`)**, **18 abertas (`DESC-003`, `DESC-009..DESC-014`, `DESC-016..DESC-019`, `DESC-021..DESC-027`)**.
 
 Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = limite artificial ou divergência do Godot; `baixa` = custo/ergonomia sem resultado errado.
 
@@ -20,12 +20,12 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 | DESC-012 | aberta | Editor Web | `web/painel_uniforms.js` | baixa |
 | DESC-013 | aberta | Editor Web | `web/curva.js` | média |
 | DESC-014 | aberta | Importador Godot | `web/godot_import.js` (`caminho`) | média |
-| DESC-015 | aberta | Importador Godot | `web/godot_import.js` (`camadasDaInstancia`) | média |
+| DESC-015 | resolvida | Importador Godot | `web/godot_import.js` (`camadasDaInstancia`) | média |
 | DESC-016 | aberta | Importador Godot | `web/godot_prefab.js` | média |
 | DESC-017 | aberta | Simulação 3D (`one_shot`) | `src/vfx_particles3d.c` (via `tests/test_nascimento3d.c`) | baixa |
 | DESC-018 | aberta | Simulação 3D (`speed_random`) | `src/vfx_particles3d.c` | média |
 | DESC-019 | aberta | Simulação 3D (`turbulence` tempo) | `src/vfx_particles3d.c` | baixa |
-| DESC-020 | aberta | Importador Godot (`turbulence`) | `web/godot_import.js` | média |
+| DESC-020 | resolvida | Importador Godot (`turbulence`) | `web/godot_import.js` | média |
 | DESC-021 | aberta | Testes 2D/3D (`end` câmera) | `tests/test_layer_end_draw.c` | baixa |
 | DESC-022 | aberta | Testes de Recarga (`M_RESET`) | `tests/test_reload.c` | baixa |
 | DESC-023 | aberta | Testes da Tira (`report_diff`) | `tests/test_strip.c` | baixa |
@@ -182,7 +182,8 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **severidade:** média (textura errada ou ausente em outro projeto).
 - **correcao_sugerida / criterio_de_aceite:** ler o `.import` correspondente ou receber um mapa `res://` real do projeto. Aceite: textura em subpasta resolve ao caminho original.
 
-### DESC-015 — Instância de prefab ignora o transform da raiz
+### DESC-015 — Instância de prefab ignora o transform da raiz *(Resolvida)*
+- **status:** `resolvida` (2026-11-21) — `web/godot_prefab.js` (`importarSub`), `web/godot_import.js` (`transformDaInstancia`, `camadasDaInstancia`), `tests/test_godot_prefab.js`.
 - **subsistema:** Importador Godot
 - **arquivo:** `web/godot_import.js`
 - **linha_original:** `361`
@@ -190,6 +191,7 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **improviso:** `camadasDaInstancia` aplica só `P = transformacao(no, r)` e ignora o `transform` do nó raiz do `.tscn` instanciado (`mundo()` devolve `IDENTIDADE` quando `no.pai === undefined`).
 - **severidade:** média (posição/rotação erradas se um prefab tiver transform na raiz).
 - **correcao_sugerida / criterio_de_aceite:** compor `matriz(raiz.props.transform)` antes de `c.transform` ao importar instâncias de `.tscn`. Aceite: prefab de teste com raiz transladada importa na posição correta.
+- **resolucao:** `prefab.importarSub` retorna `{ layers, texto }` sem reler o arquivo (`ler` chamado 1 vez por instância) e `transformDaInstancia` usa `raiz.props.transform` (composto com `mundo(pai)`) quando o nó da instância omite `transform`, enquanto um `transform` explícito na instância continua sobrescrevendo o da raiz como no Godot; coberto por `tests/test_godot_prefab.js` com 2 mutantes (`M3` e `M4`) mortos isoladamente.
 
 ### DESC-016 — Tempo de voo do projétil fixo
 - **subsistema:** Importador Godot (prefabs)
@@ -229,7 +231,8 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **severidade:** baixa (só afeta camadas com `turbulence.speed != [0,0,0]` ou quando combinado com `DESC-018` em emissões contínuas).
 - **correcao_sugerida / criterio_de_aceite:** propagar o tempo global do quadro (`frame * DT`) até `turbulence()` em vez de `q->age * DT`. Aceite: partículas nascidas em quadros distintos na mesma posição amostram o mesmo campo de turbulência no mesmo quadro global.
 
-### DESC-020 — Importador Godot descarta `turbulence_initial_displacement_min/max` em silêncio
+### DESC-020 — Importador Godot descarta `turbulence_initial_displacement_min/max` em silêncio *(Resolvida)*
+- **status:** `resolvida` (2026-11-21) — `web/godot_import.js` (`turbulencia`), `tests/test_godot_import.js`.
 - **subsistema:** Importador Godot (`turbulence`)
 - **arquivo:** `web/godot_import.js` (`turbulencia`)
 - **linha_original:** `185-194`
@@ -237,6 +240,7 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **improviso:** `turbulencia(pm)` em `web/godot_import.js` ignora `turbulence_initial_displacement_min` e `turbulence_initial_displacement_max` sem importar nem falhar alto quando diferentes de zero.
 - **severidade:** média (descarte silencioso de propriedade do `ParticleProcessMaterial`).
 - **correcao_sugerida / criterio_de_aceite:** falhar alto no importador quando `turbulence_initial_displacement_min` ou `turbulence_initial_displacement_max` for diferente de `0` (ou suportar o deslocamento inicial `noise_direction * mix(min, max, rand)` no runtime e no schema JSON).
+- **resolucao:** `turbulencia(pm)` agora falha alto com `Error("turbulence_initial_displacement não suportado")` quando `turbulence_enabled === true` e `turbulence_initial_displacement_min` ou `_max` difere de `0` (mantendo retorno `null` sem erro quando `turbulence_enabled` está desligada); coberto por `tests/test_godot_import.js` com 2 mutantes (`M1` e `M2`) mortos isoladamente.
 
 ## Testes 2D / Playback (auditoria de comentários)
 
