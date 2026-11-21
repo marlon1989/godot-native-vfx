@@ -18,7 +18,23 @@ var GodotImport = (function () {
   function subDe(ref, r) { return ref && ref.ref === "sub" ? r.subs[ref.id] : null; }
   function propsDe(ref, r) { var s = subDe(ref, r); return s ? s.props : {}; }
 
-  function caminho(res) {
+  function indexarImports(textos) {
+    var mapa = {};
+    (textos || []).forEach(function (t) {
+      var s = /source_file="([^"]+)"/.exec(t);
+      if (!s) return;
+      var re = /"(res:\/\/\.godot\/imported\/[^"]+)"/g, m;
+      while ((m = re.exec(t))) mapa[m[1]] = s[1];
+    });
+    return mapa;
+  }
+
+  function caminho(res, r) {
+    var mapa = r && r.ler ? r.ler.importados : null;
+    if (mapa) {
+      if (mapa[res]) return "demo/" + mapa[res].replace("res://", "");
+      if (/^res:\/\/\.godot\/imported\//.test(res)) throw new Error("recurso importado sem .import correspondente: " + res);
+    }
     var m = /imported\/(.+?)-[0-9a-f]{32}\./.exec(res);
     return m ? "demo/Textures/" + m[1] : "demo/" + res.replace("res://", "");
   }
@@ -116,10 +132,10 @@ var GodotImport = (function () {
   }
 
   function recurso(ref, r) {
-    if (ref.ref === "ext") return caminho(r.exts[ref.id].path);
+    if (ref.ref === "ext") return caminho(r.exts[ref.id].path, r);
     var s = r.subs[ref.id];
     switch (s.tipo) {
-      case "CompressedTexture2D": return caminho(s.props.load_path);
+      case "CompressedTexture2D": return caminho(s.props.load_path, r);
       case "GradientTexture2D": return gradiente2D(s.props, r);
       case "GradientTexture1D": return gradienteDaTextura(ref, r);
       case "CurveTexture": return curvaDaTextura(ref, r);
@@ -152,7 +168,7 @@ var GodotImport = (function () {
 
   function desenho(ref, r) {
     if (!ref) return null;
-    if (ref.ref === "ext") return { mesh: caminho(r.exts[ref.id].path) };
+    if (ref.ref === "ext") return { mesh: caminho(r.exts[ref.id].path, r) };
     var s = subDe(ref, r);
     return s && s.tipo === "QuadMesh" ? { mesh: "quad", size: opt(s.props.size, [1, 1]) } : null;
   }
@@ -382,7 +398,7 @@ var GodotImport = (function () {
     return e;
   }
 
-  return { importarTscn: importarTscn, classificarShader: shaderMod.classificarShader };
+  return { importarTscn: importarTscn, indexarImports: indexarImports, classificarShader: shaderMod.classificarShader };
 })();
 
 if (typeof module !== "undefined") module.exports = GodotImport;

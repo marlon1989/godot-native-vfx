@@ -248,3 +248,35 @@ test("gradiente: contextmenu longe de qualquer parada no meio do arrasto não mu
   cv.onpointerup(evento(210, 4));
   assert.equal(JSON.stringify(chamadas), '[[[0,"#000000"],[0.875,"#ffffff"]]]', "pointerup chama aoMudar com a posição final");
 });
+
+test("curva: arrastar acima ou abaixo expande o eixo vertical e pointercancel o restaura", () => {
+  const chamadas = [], cv = editoresDeCanvas().montarCurva([[0, 0.5], [1, 0.5]], (p) => chamadas.push(p));
+  const ult = () => Array.from(chamadas.at(-1), (p) => Array.from(p));
+  cv.onpointerdown(evento(240, 67.5));
+  cv.onpointermove(evento(240, -45));
+  cv.onpointerup(evento(240, -45));
+  assert.deepEqual(ult(), [[0, 0.5], [1, 3]]);
+  cv.onpointerdown(evento(0, 75));
+  cv.onpointermove(evento(0, 135));
+  cv.onpointercancel(evento(0, 135));
+  assert.deepEqual(centrosCurva(cv, 2), [[0, 75], [240, 0]]);
+  assert.equal(chamadas.length, 1);
+  cv.onpointerdown(evento(0, 75));
+  cv.onpointermove(evento(0, 135));
+  cv.onpointerup(evento(0, 135));
+  assert.deepEqual(ult(), [[0, -1.5], [1, 3]]);
+});
+
+test("curva: roda do mouse ajusta faixa vertical sem cortar pontos existentes", () => {
+  const chamadas = [], cv = editoresDeCanvas().montarCurva([[0, 0.5], [1, 0.5]], (p) => chamadas.push(p));
+  let evitado = 0;
+  const roda = (d) => ({ deltaY: d, preventDefault() { evitado++; } });
+  cv.onwheel(roda(100));
+  cv.onwheel(roda(100));
+  assert.equal(evitado, 2);
+  cv.onpointerdown(evento(120, 0));
+  cv.onpointerup(evento(120, 0));
+  assert.ok(chamadas.at(-1)[1][1] > 2.5);
+  for (let i = 0; i < 10; i++) cv.onwheel(roda(-100));
+  centrosCurva(cv, 3).forEach((pt) => assert.ok(pt[1] >= -1e-6 && pt[1] <= 90 + 1e-6));
+});

@@ -197,6 +197,24 @@ function lerRecurso(res) {
   return Module.FS.readFile("/sprites/demo/" + res.replace("res://", ""), { encoding: "utf8" });
 }
 
+function coletarImports(fs, pasta, out) {
+  out = out || [];
+  fs.readdir(pasta).forEach(function (nome) {
+    if (nome === "." || nome === "..") return;
+    var full = pasta + "/" + nome;
+    if (fs.isDir(fs.stat(full).mode)) coletarImports(fs, full, out);
+    else if (nome.endsWith(".import")) out.push(fs.readFile(full, { encoding: "utf8" }));
+  });
+  return out;
+}
+
+function leitorDeRecursos() {
+  if (!lerRecurso.importados && Module.FS && Module.FS.stat && GodotImport.indexarImports) {
+    lerRecurso.importados = GodotImport.indexarImports(coletarImports(Module.FS, "/sprites/demo"));
+  }
+  return lerRecurso;
+}
+
 function nomeDaImportacao(id, nomes) {
   if (nomes.indexOf(id + ".json") < 0) return id;
   var nome = prompt("Já existe vfx/" + id + ".json. Nome para reimportar (minúsculas, números e _):");
@@ -210,7 +228,7 @@ async function importarGodot(caminho) {
   if (naoSalvo() && !confirm("Descartar as alterações não salvas?")) return;
   var id = caminho.split("/").pop().replace(/\.tscn$/, "").toLowerCase(), objeto;
   try {
-    objeto = GodotImport.importarTscn(Module.FS.readFile(caminho, { encoding: "utf8" }), id, lerRecurso);
+    objeto = GodotImport.importarTscn(Module.FS.readFile(caminho, { encoding: "utf8" }), id, leitorDeRecursos());
   } catch (e) {
     return mostrar(caminho + ": " + e.message);
   }

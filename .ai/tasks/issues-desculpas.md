@@ -1,6 +1,6 @@
 # Issues de Desculpas (débito técnico removido dos comentários)
 
-Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **27 desculpas** — **9 resolvidas (`DESC-001`, `DESC-002`, `DESC-004`, `DESC-005`, `DESC-006`, `DESC-007`, `DESC-008`, `DESC-015`, `DESC-020`)**, **18 abertas (`DESC-003`, `DESC-009..DESC-014`, `DESC-016..DESC-019`, `DESC-021..DESC-027`)**.
+Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **27 desculpas** — **11 resolvidas (`DESC-001`, `DESC-002`, `DESC-004`, `DESC-005`, `DESC-006`, `DESC-007`, `DESC-008`, `DESC-013`, `DESC-014`, `DESC-015`, `DESC-020`)**, **16 abertas (`DESC-003`, `DESC-009..DESC-012`, `DESC-016..DESC-019`, `DESC-021..DESC-027`)**.
 
 Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = limite artificial ou divergência do Godot; `baixa` = custo/ergonomia sem resultado errado.
 
@@ -18,8 +18,8 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 | DESC-010 | aberta | Editor Web | `web/app.js` | média |
 | DESC-011 | aberta | Editor Web | `web/painel.js` | baixa |
 | DESC-012 | aberta | Editor Web | `web/painel_uniforms.js` | baixa |
-| DESC-013 | aberta | Editor Web | `web/curva.js` | média |
-| DESC-014 | aberta | Importador Godot | `web/godot_import.js` (`caminho`) | média |
+| DESC-013 | resolvida | Editor Web | `web/curva.js` | média |
+| DESC-014 | resolvida | Importador Godot | `web/godot_import.js` (`caminho`) | média |
 | DESC-015 | resolvida | Importador Godot | `web/godot_import.js` (`camadasDaInstancia`) | média |
 | DESC-016 | aberta | Importador Godot | `web/godot_prefab.js` | média |
 | DESC-017 | aberta | Simulação 3D (`one_shot`) | `src/vfx_particles3d.c` (via `tests/test_nascimento3d.c`) | baixa |
@@ -162,7 +162,8 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **severidade:** baixa.
 - **correcao_sugerida / criterio_de_aceite:** filtrar ou marcar como inativos no runtime C com `GetShaderLocation(shader, name) >= 0` ao montar `vfx_shader_uniforms_json`. Aceite: uniform não usado não ganha controle, ou aparece desabilitado.
 
-### DESC-013 — Eixo vertical da curva fixo na criação
+### DESC-013 — Eixo vertical da curva fixo na criação *(Resolvida)*
+- **status:** `resolvida` (2026-11-21) — `web/curva.js` (`lerPonteiro`, `arrastarCurva`, `zoomCurva`, `montarCurva`), `tests/test_gestos.js`.
 - **subsistema:** Editor de Curva
 - **arquivo:** `web/curva.js`
 - **linha_original:** `2-3`
@@ -170,10 +171,12 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **improviso:** `faixaDaCurva(pontos)` fixa `ed.f` uma única vez em `montarCurva`; pontos fora de `[min(0, pontos), max(2, pontos)]` não são editáveis pela UI e exigem edição manual do JSON.
 - **severidade:** média.
 - **correcao_sugerida / criterio_de_aceite:** zoom/pan vertical ou expansão dinâmica do intervalo ao mover/digitar pontos fora da faixa inicial. Aceite: ponto com valor fora da faixa inicial é editável pela UI.
+- **resolucao:** `arrastarCurva` passa `solto = true` em `lerPonteiro` (faixa livre até `±CURVA_LIMITE = 1e6`) expandindo dinamicamente `ed.f`, `comecarArrastoCurva`/`onpointercancel` salvam e restauram `ed.fAntes`, e `zoomCurva` (`cv.onwheel`) amplia/reduz a faixa vertical mantendo sempre todos os pontos existentes dentro da área visível (`minY..maxY`); coberto por `tests/test_gestos.js` com 3 mutantes (`M1`–`M3`) mortos isoladamente.
 
 ## Importador Godot
 
-### DESC-014 — Texturas assumidas em `Textures/`
+### DESC-014 — Texturas assumidas em `Textures/` *(Resolvida)*
+- **status:** `resolvida` (2026-11-21) — `web/godot_import.js` (`indexarImports`, `caminho`), `web/app.js` (`coletarImports`, `leitorDeRecursos`), `tests/godot_import_util.js`, `tests/test_godot_import.js`.
 - **subsistema:** Importador Godot
 - **arquivo:** `web/godot_import.js`
 - **linha_original:** `26`
@@ -181,6 +184,7 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **improviso:** `caminho(res)` assume que toda textura `.godot/imported/<nome>-<hash>.ctex` vem de `demo/Textures/<nome>`; perde subpastas reais se existirem.
 - **severidade:** média (textura errada ou ausente em outro projeto).
 - **correcao_sugerida / criterio_de_aceite:** ler o `.import` correspondente ou receber um mapa `res://` real do projeto. Aceite: textura em subpasta resolve ao caminho original.
+- **resolucao:** `GodotImport.indexarImports` indexa pares `res://.godot/imported/... -> source_file` a partir de arquivos `.import`; `web/app.js` (`coletarImports`/`leitorDeRecursos` sobre `/sprites/demo`) e `tests/godot_import_util.js` populam `ler.importados`, e `caminho(res, r)` resolve subpastas reais via mapa e falha alto se um recurso `.godot/imported/` não existir no mapa fornecido (preservando fallback apenas sem mapa); coberto por `tests/test_godot_import.js` e prefabs reais com 2 mutantes (`M4`–`M5`) mortos isoladamente.
 
 ### DESC-015 — Instância de prefab ignora o transform da raiz *(Resolvida)*
 - **status:** `resolvida` (2026-11-21) — `web/godot_prefab.js` (`importarSub`), `web/godot_import.js` (`transformDaInstancia`, `camadasDaInstancia`), `tests/test_godot_prefab.js`.

@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { importarTscn } = require("../web/godot_import.js");
+const { importarTscn, indexarImports } = require("../web/godot_import.js");
 const { CENA, NO, SUB, EXT, RAIZ, camada } = require("./godot_import_util.js");
 
 test("defaults do Godot 4.4 quando a chave falta", () => {
@@ -198,4 +198,20 @@ test("DESC-020: turbulence_initial_displacement não nulo falha quando turbulenc
   assert.equal(camada(zero, "P").turbulence.strength, 1);
   const off = importarTscn(cena(["turbulence_initial_displacement_min = 2.0"]), "d");
   assert.equal(camada(off, "P").turbulence, null);
+});
+
+test("DESC-014: indexarImports resolve subpastas e falha sem entrada quando mapa é passado", () => {
+  const imp = '[remap]\ntype="CompressedTexture2D"\n[deps]\nsource_file="res://FX/Sub/Raio.png"\n' +
+    'dest_files=["res://.godot/imported/Raio.png-0123456789abcdef0123456789abcdef.s3tc.ctex"]\n';
+  const load = (path) => CENA(
+    SUB("CompressedTexture2D", "X", ['load_path = "' + path + '"']),
+    SUB("StandardMaterial3D", "M", ['albedo_texture = SubResource("X")']),
+    RAIZ, NO("P", "GPUParticles3D", ".", ['material_override = SubResource("M")']));
+  const ler = () => "";
+  ler.importados = indexarImports([imp]);
+  const raio = "res://.godot/imported/Raio.png-0123456789abcdef0123456789abcdef.s3tc.ctex";
+  const falta = "res://.godot/imported/Fantasma.png-0123456789abcdef0123456789abcdef.s3tc.ctex";
+  assert.equal(camada(importarTscn(load(raio), "d", ler), "P").material.texture, "demo/FX/Sub/Raio.png");
+  assert.throws(() => importarTscn(load(falta), "d", ler), /sem \.import/);
+  assert.equal(camada(importarTscn(load(raio), "d"), "P").material.texture, "demo/Textures/Raio.png");
 });
