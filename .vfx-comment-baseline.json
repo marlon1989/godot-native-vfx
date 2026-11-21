@@ -3,7 +3,6 @@
   "tests/harness_fila.js": 6,
   "tests/linear_post_blend.h": 4,
   "tests/test_abertura.js": 81,
-  "tests/test_comparar_aoe.py": 12,
   "tests/test_degradacao.c": 13,
   "tests/test_edicao_viva.js": 10,
   "tests/test_editor.js": 3,

@@ -7,8 +7,10 @@ import io
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
+from functools import lru_cache
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -18,36 +20,72 @@ import comparar_aoe as ca  # noqa: E402
 
 OK, FALHA, NM = "aprovado", "FALHA", "não mensurável"
 FUNDO = (24, 24, 32)
-CLARO = (10, 140, 0)        # luma 85170: na área; com pesos BGR 83320 e com média simples 50000, fora
-ESCURO = (75, 88, 95)       # luma 84911: fora da área por 1 milésimo
-BORDA_AREA = (84, 84, 92)   # luma 84912 exata: na área (limite inclusivo)
-QUASE_COR = (35, 48, 55)    # luma 44911: fora da máscara da cor por 1 milésimo
-BORDA_COR = (44, 44, 52)    # luma 44912 exata: na máscara da cor (limite inclusivo)
+CLARO = (10, 140, 0)
+ESCURO = (75, 88, 95)
+BORDA_AREA = (84, 84, 92)
+QUASE_COR = (35, 48, 55)
+BORDA_COR = (44, 44, 52)
 CINZA = (100, 100, 100)
-SO_PESOS_COR = (5, 75, 1)   # luma 45634: na máscara; com pesos BGR 44894 e com média simples 27000, fora
+SO_PESOS_COR = (5, 75, 1)
 SEEDS = [100000 * k + 7 for k in range(1, 25)]
 QUADROS = {"Cylinder": [27, 28, 29], "ImpactFlare": [35, 40, 45], "ImpactParticles": [35, 40, 45],
            "ShockwaveGround": [35, 40, 45]}
-COR = "f00000045.png"     # subitem d: <raiz>/ALL_<seed>/f00000045.png, nas 24 seeds
-# Áreas do Godot = 100 ± x (pares, média 100). Soma dos quadrados dos desvios 13800: variância amostral 600,
-# SE = sqrt(600 / 24) / 100 = 5% exato. Com 14000: SE amostral 5,04% e populacional 4,93%.
+COR = "f00000045.png"
 DESVIOS_SE_5 = [30] * 7 + [1, 1, 6, 11, 21]
 DESVIOS_SE_504 = [30] * 7 + [1, 1, 1, 11, 24]
+_REAL_OPEN = Image.open
+_VFS = None
 
 
 def pares(desvios):
     return [100 + x for x in desvios] + [100 - x for x in desvios]
 
 
-def png(arquivo, blocos):
-    """Imagem 32x32 no fundo 24,24,32 com, em sequência, n pixels de cada cor (r, g, b)."""
-    px = np.tile(np.array(FUNDO, np.uint8), (1024, 1))
+@lru_cache(maxsize=None)
+def _png_bytes(blocos, modo="RGB"):
+    """Bytes PNG 32x32 reais em memória no fundo (24, 24, 32) com os blocos informados."""
+    fundo = FUNDO if modo == "RGB" else (*FUNDO, 255)
+    canais = len(fundo)
+    px = np.tile(np.array(fundo, np.uint8), (1024, 1))
     i = 0
     for n, cor in blocos:
-        px[i:i + n] = cor
+        px[i:i + n] = cor if len(cor) == canais else (*cor, 255)
         i += n
-    arquivo.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(px.reshape(32, 32, 3), "RGB").save(arquivo)
+    buf = io.BytesIO()
+    Image.fromarray(px.reshape(32, 32, canais), modo).save(buf, format="PNG", compress_level=0)
+    return buf.getvalue()
+
+
+@contextmanager
+def vfs_ativo():
+    """Substitui disco por mapa Path -> bytes PNG reais, mantendo PIL.Image.open e ca.ler ativos."""
+    global _VFS
+    anterior = _VFS
+    arquivos = {}
+    _VFS = arquivos
+
+    def abrir(arquivo, *args, **kwargs):
+        raw = arquivos.get(Path(arquivo))
+        if raw is None:
+            raise FileNotFoundError(arquivo)
+        return _REAL_OPEN(io.BytesIO(raw), *args, **kwargs)
+
+    try:
+        with mock.patch.object(ca.Image, "open", side_effect=abrir):
+            yield Path("__vfs")
+    finally:
+        _VFS = anterior
+
+
+def png(arquivo, blocos, modo="RGB"):
+    """Grava imagem 32x32 em memória (quando vfs_ativo está aberto) ou em disco real."""
+    raw = _png_bytes(tuple(blocos), modo)
+    destino = Path(arquivo)
+    if _VFS is not None:
+        _VFS[destino] = raw
+        return
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_bytes(raw)
 
 
 def lado(raiz, camada, q, claros):
@@ -58,7 +96,7 @@ def lado(raiz, camada, q, claros):
 
 def vereditos(casos):
     """casos = [(áreas do Godot, áreas nossas)]; devolve o veredito de cada um (um quadro por caso)."""
-    with tempfile.TemporaryDirectory() as t:
+    with vfs_ativo() as t:
         g, n = Path(t, "g"), Path(t, "n")
         for q, (godot, nossa) in enumerate(casos):
             lado(g, "X", q, godot)
@@ -80,7 +118,7 @@ class AreaTest(unittest.TestCase):
         self.assertEqual(vereditos(casos), [OK, OK, NM, NM])
 
     def test_limite_da_area_inclusivo(self):
-        with tempfile.TemporaryDirectory() as t:
+        with vfs_ativo() as t:
             for raiz in ("g", "n"):
                 for s in SEEDS:
                     png(Path(t, raiz, f"X_{s}", "f00000001.png"), [(100, BORDA_AREA)])
@@ -95,7 +133,7 @@ def lado_cor(raiz, por_seed):
 
 def cor_seeds(nossas, godots):
     """(veredito, texto) de medir_cor com os blocos de cada seed; o Godot começa em outra posição da imagem."""
-    with tempfile.TemporaryDirectory() as t:
+    with vfs_ativo() as t:
         lado_cor(Path(t, "n"), nossas)
         lado_cor(Path(t, "g"), [[(500, FUNDO)] + b for b in godots])
         return ca.medir_cor(Path(t, "g"), Path(t, "n"))
@@ -140,7 +178,7 @@ class CorTest(unittest.TestCase):
 
 class SaidaTest(unittest.TestCase):
     def test_codigo_0_aprovado_2_nao_mensuravel_1_falha(self):
-        with tempfile.TemporaryDirectory() as t:
+        with vfs_ativo() as t:
             g, n = Path(t, "g"), Path(t, "n")
             for camada, quadros in QUADROS.items():
                 for q in quadros:
@@ -190,7 +228,7 @@ class ExtraTest(unittest.TestCase):
         self.assertEqual(cor([(1, (103, 100, 100))], [(1, CINZA)])[0], OK)
 
     def test_subitem_d_decide_o_codigo(self):
-        with tempfile.TemporaryDirectory() as t:
+        with vfs_ativo() as t:
             g, n = Path(t, "g"), Path(t, "n")
             for camada, quadros in QUADROS.items():
                 for q in quadros:
@@ -207,7 +245,7 @@ class ExtraTest(unittest.TestCase):
         self.assertEqual((r1, r2), (1, 2))
 
     def test_falha_nao_interrompe_as_demais_medidas(self):
-        with tempfile.TemporaryDirectory() as t:
+        with vfs_ativo() as t:
             g, n = Path(t, "g"), Path(t, "n")
             for camada, quadros in QUADROS.items():
                 for q in quadros:
@@ -221,7 +259,7 @@ class ExtraTest(unittest.TestCase):
         self.assertEqual((r, buf.getvalue().count("FALHA")), (1, 12))
 
     def test_falha_so_no_ultimo_de_area(self):
-        with tempfile.TemporaryDirectory() as t:
+        with vfs_ativo() as t:
             g, n = Path(t, "g"), Path(t, "n")
             for camada, quadros in QUADROS.items():
                 for q in quadros:
@@ -234,13 +272,12 @@ class ExtraTest(unittest.TestCase):
                 r = ca.main([str(g), str(n)])
         self.assertEqual(r, 1)
 
+
 class CorSeedsTest(unittest.TestCase):
     """Subitem d pela média de 24 seeds: média (não ponderada por pixel) das 24 cores médias de cada lado."""
 
     def test_media_das_24_seeds_do_nosso_lado(self):
-        # 23 seeds em 100 e a última em 244: média 106 exata (mediana 100; ponderada por pixel 217,07).
         self.assertEqual(cor_seeds([tom(100, 1)] * 23 + [tom(244)], [tom(100)] * 24)[0], OK)
-        # A última com 1 pixel em 255: média 106 + 11/24 (mediana 100; ponderada por pixel 100,07).
         self.assertEqual(cor_seeds([tom(100)] * 23 + [tom(255, 1)], [tom(100)] * 24)[0], FALHA)
 
     def test_media_das_24_seeds_do_godot(self):
@@ -251,7 +288,6 @@ class CorSeedsTest(unittest.TestCase):
         self.assertEqual(cor_seeds([tom(113)] * 24, godot)[0], FALHA)
 
     def test_borda_exata_6_aprova_acima_falha_7_falha(self):
-        # 100 + 144/24 = 106 exato; 100 + 145/24 = 106,0417 (arredondado daria 6); 12 seeds em 114: 107.
         godot = [tom(100)] * 24
         self.assertEqual(cor_seeds([tom(244)] + [tom(100)] * 23, godot)[0], OK)
         self.assertEqual(cor_seeds([tom(245)] + [tom(100)] * 23, godot)[0], FALHA)
@@ -265,7 +301,7 @@ class CorSeedsTest(unittest.TestCase):
             self.assertEqual(cor_seeds([outro] * 24, vazia)[0], NM, outro)
 
     def test_seed_1_sozinha_nao_decide(self):
-        with tempfile.TemporaryDirectory() as t:
+        with vfs_ativo() as t:
             g, n = Path(t, "g"), Path(t, "n")
             lado_cor(g, [tom(100)] * 24)
             lado_cor(n, [tom(107)] * 24)
@@ -284,6 +320,26 @@ class CorSeedsTest(unittest.TestCase):
         self.assertIn("cor nossa (100.50, 100.00, 100.00) | cor Godot (101.00, 100.00, 100.00) | "
                       "diferença (0.50, 0.00, 0.00) (aceita <= 6)", texto)
         self.assertIn("24 seeds: " + ", ".join(str(s) for s in SEEDS), texto)
+
+
+class DiscoRealTest(unittest.TestCase):
+    """Integração em disco real (sem VFS) para área, cor e conversão RGBA -> RGB."""
+
+    def test_leitura_real_em_disco_area_e_cor(self):
+        with tempfile.TemporaryDirectory() as t:
+            g, n = Path(t, "g"), Path(t, "n")
+            for s in SEEDS:
+                png(g / f"X_{s}" / "f00000001.png", [(100, CLARO)], modo="RGBA")
+                png(n / f"X_{s}" / "f00000001.png", [(100, CLARO)], modo="RGBA")
+                png(g / f"ALL_{s}" / COR, [(100, CINZA)], modo="RGBA")
+                png(n / f"ALL_{s}" / COR, [(100, (106, 100, 100))], modo="RGBA")
+            self.assertEqual(ca.medir_area(str(g), str(n), "X", 1)[0], OK)
+            veredito, texto = ca.medir_cor(str(g), str(n))
+            self.assertEqual(veredito, OK)
+            self.assertIn("cor nossa (106.00, 100.00, 100.00) | cor Godot (100.00, 100.00, 100.00) | "
+                          "diferença (6.00, 0.00, 0.00)", texto)
+            png(n / f"ALL_{SEEDS[0]}" / COR, [(100, (255, 100, 100))], modo="RGBA")
+            self.assertEqual(ca.medir_cor(str(g), str(n))[0], FALHA)
 
 
 if __name__ == "__main__":
