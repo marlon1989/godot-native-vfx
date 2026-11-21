@@ -37,9 +37,9 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - **Catálogo completo (`13` armadilhas — oráculo, seed, tooling):** [Catálogo de armadilhas](.ai/gotchas/README.md).
 
 ## Sessões (`sessions/`)
+- [`sessions/2026-11-21-03-compact-desc013-014.md`](sessions/2026-11-21-03-compact-desc013-014.md) — **L0:** `DESC-013` eixo dinâmico/zoom em `web/curva.js` + `DESC-014` resolução `.import` em `web/godot_import.js` (`65fcc8f`, `17/17` + `16/16` JS).
 - [`sessions/2026-11-21-02-compact-catraca-zerada-desc004-008-015-020.md`](sessions/2026-11-21-02-compact-catraca-zerada-desc004-008-015-020.md) — **L0:** `-O2` + VFS AoE (`40a3ec5`), `DESC-004` (`ad6aaef`), `DESC-008` (`1d06934`), catraca `{}` (`3738692`), `DESC-015/020` (`facce23`, `104/104+2/2`).
 - [`sessions/2026-11-21-01-compact-desc006-007-002-tests-2d.md`](sessions/2026-11-21-01-compact-desc006-007-002-tests-2d.md) — **L0:** Curl noise 4D + `strength` (`20f682f`), tira `O(N)` (`99f0730`, `baseline6g` `16,48s`) e 22 testes 2D (`02bc5c5`, `-186L`, `102/102` + `2/2`).
-- [`sessions/2026-11-20-01-compact-comment-audit-ratchet.md`](sessions/2026-11-20-01-compact-comment-audit-ratchet.md) — **L0:** Auditoria comentários (`-747L`), ADRs `0004..0006`, catraca `no-comments`, 1º lote `tests/` (`-267L`) e `DESC-001`/`DESC-005` (`d1f12e1`, `102/102` + `2/2`).
 - **Histórico completo (`2026-11-17`..`2026-11-21`):** [Arquivo de sessões](sessions/README.md) e [decisões](concepts/historico-e-decisoes.md).
 
 ## Procedimentos (`procedures/`)

@@ -6,9 +6,11 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, curl noise 4D, tira `O(N)`, LRU shaders, trail3d `scroll`/`dewiggle`, importador Godot endurecido, catraca `{}` e preset `-O2` (`104/104` + `2/2`).
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2 (`RelWithDebInfo`); web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e Python stdlib.
-- **Repositório:** HEAD `facce23` em `master` [measured, git].
+- **Repositório:** HEAD `65fcc8f` em `master` [measured, git].
 
 ## 2. Marcos e decisões consolidadas
+
+- [x] Editor Curva & Importador `.import` (`DESC-013`/`014`, `65fcc8f`) — eixo vertical dinâmico com zoom (`web/curva.js`) e resolução `res://.godot/imported/*` via `.import` (`web/godot_import.js`, `web/app.js`) — `.ai/sessions/2026-11-21-03-compact-desc013-014.md`.
 
 - [x] Catraca `{}`, `-O2` & `DESC-004`/`008`/`015`/`020` (`1bfdea1`..`facce23`) — `-O2` + VFS AoE; LRU/pinning em `vfx_shader.c`; lotes 3/4 zeram comentários (`342+526`, baseline `{}`); trail3d `scroll` `double` + `dewiggle` UV/RGBA; importador raiz+displacement — `.ai/sessions/2026-11-21-02-compact-catraca-zerada-desc004-008-015-020.md`.
 - [x] Curl Noise (`DESC-006`/`007`), Tira `O(N)` (`DESC-002`) & 2º lote `tests/` (`20f682f`..`02bc5c5`) — curl 4D + `strength` `[0.01, 20]`, captura `O(N)` e `22` testes 2D limpos — `.ai/sessions/2026-11-21-01-compact-desc006-007-002-tests-2d.md`.

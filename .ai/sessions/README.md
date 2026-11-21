@@ -6,6 +6,8 @@
 
 ## Sessões recentes
 
+- Consolidação de `65fcc8f` (`DESC-013` eixo dinâmico + zoom em `web/curva.js`, `DESC-014` resolução `.import` em `web/godot_import.js`/`web/app.js`; `check_rules: 0`, `test_git_check: 2/2`, `test_gestos: 17/17`, `test_godot_import: 16/16`) em 2026-11-21. [Compact DESC-013 e DESC-014](2026-11-21-03-compact-desc013-014.md)
+
 - Preset `-O2` + VFS `comparar_aoe` (`1bfdea1`, `40a3ec5`), LRU shaders `DESC-004` (`ad6aaef`), 3º e 4º lotes `/delete-comment` zerando `.vfx-comment-baseline.json` em `{}` (`c913171`, `3738692`), rastro 3D `scroll`/`dewiggle` `DESC-008` (`1d06934`) e importador Godot `DESC-015`/`020` (`facce23`, `104/104` desktop `80,38s` + `2/2` web `2,80s`) em 2026-11-21. [Compact Catraca Zerada e DESC-004/008/015/020](2026-11-21-02-compact-catraca-zerada-desc004-008-015-020.md)
 
 - Port curl noise 4D + `strength` (`DESC-006`/`007` em `20f682f`), captura de tira `O(N)` com `VfxTarget` explícito (`DESC-002` em `99f0730`) e 2º lote `/delete-comment` em `22` arquivos 2D/playback (`02bc5c5`, `-186L`, `102/102` desktop `213,99s` + `2/2` web `3,33s`) em 2026-11-21. [Compact Curl Noise, Tira O(N) e Testes 2D](2026-11-21-01-compact-desc006-007-002-tests-2d.md)
