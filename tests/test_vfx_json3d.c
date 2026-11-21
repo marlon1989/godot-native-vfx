@@ -241,6 +241,16 @@ static void test_6c_defaults(void)
 
 static void test_6c_erros_extra(void)
 {
+    VfxEffect e;
+    char err[VFX_ERR_LEN];
+    const char *smin = "{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[{\"type\":\"particles3d\",\"life\":10,"
+                       "\"turbulence\":{\"strength\":0.01}}]}";
+    const char *smax = "{\"id\":\"a\",\"duration\":5,\"seed\":1,\"layers\":[{\"type\":\"particles3d\",\"life\":10,"
+                       "\"turbulence\":{\"strength\":20}}]}";
+    check(vfx_parse(smin, &e, err, sizeof err) == 0 && near(e.layers[0].as.particles3d.turbulence.strength, 0.01f),
+          "turbulence.strength 0.01 aceito");
+    check(vfx_parse(smax, &e, err, sizeof err) == 0 && near(e.layers[0].as.particles3d.turbulence.strength, 20.0f),
+          "turbulence.strength 20 aceito");
     check_layer("\"scale\":{\"min\":1,\"max\":1,\"curve_xyz\":[[[0,1],[1,1]],[[0,2],[1,2]]]}",
                 "linha 2: campo \"layers[0].scale.curve_xyz\" ausente ou inválido");
     check_layer("\"color\":[1,2,3]", "linha 2: campo \"layers[0].color\" ausente ou inválido");
@@ -272,6 +282,8 @@ static void test_6c_erros(void)
     check_layer("\"turbulence\":{\"influence\":{\"min\":-1,\"max\":1}}",
                 "linha 2: campo \"layers[0].turbulence.influence.min\" ausente ou inválido");
     check_layer("\"turbulence\":{\"speed\":[1,2]}", "linha 2: campo \"layers[0].turbulence.speed\" ausente ou inválido");
+    check_layer("\"turbulence\":{\"strength\":0}", "linha 2: campo \"layers[0].turbulence.strength\" ausente ou inválido");
+    check_layer("\"turbulence\":{\"strength\":21}", "linha 2: campo \"layers[0].turbulence.strength\" ausente ou inválido");
     check_layer("\"material\":{\"billboard\":\"x\"}", "linha 2: campo \"layers[0].material.billboard\" ausente ou inválido");
     check_layer("\"material\":{\"priority\":300}", "linha 2: campo \"layers[0].material.priority\" ausente ou inválido");
 }

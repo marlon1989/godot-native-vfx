@@ -1,5 +1,6 @@
 #include <math.h>
 #include <stdint.h>
+#include "vfx_noise3d.h"
 #include "vfx_particles.h"
 #include "vfx_particles3d.h"
 
@@ -208,21 +209,14 @@ static void damp(VfxP3d *q, const VfxParticles3d *c, float x)
     for (int i = 0; i < 3; i++) q->vel[i] *= keep;
 }
 
-static void noise3(const float *p, float *out)
-{
-    out[0] = sinf(p[1] + 1.3f * cosf(p[2]));
-    out[1] = sinf(p[2] + 1.1f * cosf(p[0]));
-    out[2] = sinf(p[0] + 1.7f * cosf(p[1]));
-}
-
 static float noise_freq(float scale) { return powf(scale, 0.25f) * 4.0f / powf(10.0f, 0.25f) - 4.0f; }
 
 static void turbulence(VfxP3d *q, const VfxTurbulence *t)
 {
-    float p[3], n[3], f = noise_freq(t->scale) * TAU, tsec = q->age * DT, i = q->influence > 1 ? 1 : q->influence;
+    float p[4] = {0, 0, 0, 0}, n[3], f = noise_freq(t->scale), tsec = q->age * DT, i = q->influence > 1 ? 1 : q->influence;
     float mag = sqrtf(dot3(q->vel, q->vel)) * (1.0f + (1.0f - i) * 0.2f);
     for (int k = 0; k < 3; k++) p[k] = q->pos[k] * f + tsec * t->speed[k] * q->speed_mul;
-    noise3(p, n);
+    vfx_noise_direction(p, t->strength, n);
     unit3(n);
     for (int k = 0; k < 3; k++) q->vel[k] = mix(q->vel[k], n[k] * mag, i);
 }

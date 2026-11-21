@@ -50,7 +50,7 @@ static void compara_linha(const char *linha, Texture2D sprite, int *lidas)
 {
     char path[256];
     int bytes;
-    unsigned long long esperado;
+    unsigned long long esperado, h = 0;
     if (sscanf(linha, "%255s %d %llx", path, &bytes, &esperado) != 3) {
         ok = 0;
         printf("FAIL linha mal formada: %s", linha);
@@ -60,9 +60,11 @@ static void compara_linha(const char *linha, Texture2D sprite, int *lidas)
     int n = tira(path, sprite);
     check(n == bytes, "T-07 tamanho da tira igual ao da linha de base");
     if (n > 0) {
-        check(fnv1a(vfx_strip_png(), n) == esperado, "T-07 bytes da tira iguais ao da linha de base");
+        h = fnv1a(vfx_strip_png(), n);
+        check(h == esperado, "T-07 bytes da tira iguais ao da linha de base");
     }
-    if (n != bytes || n <= 0) printf("  (%s: %d bytes, base %d)\n", path, n, bytes);
+    if (n != bytes || n <= 0 || h != esperado)
+        printf("  (%s: %d %016llx, base %d %016llx)\n", path, n, h, bytes, esperado);
 }
 
 int main(void)

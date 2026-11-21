@@ -4,7 +4,7 @@
 
 static const float IDENTIDADE[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
 
-static const Faixa R01 = {0, 1, 0}, POSITIVO = {0, VFX_LIMIT, 0}, QUALQUER = {-VFX_LIMIT, VFX_LIMIT, 0};
+static const Faixa R01 = {0, 1, 0}, POSITIVO = {0, VFX_LIMIT, 0}, FORCA = {0.01, 20, 0};
 static const Faixa SPREAD = {0, 180, 0};
 
 int read_nums(const cJSON *arr, int n, float *out)
@@ -281,7 +281,7 @@ static int parse_turbulence(const Where *w, VfxParticles3d *p)
     tb->scale = 9;
     tb->speed_random = 0.2f;
     tb->influence_min = tb->influence_max = 0.1f;
-    if (num_in(&kt, "strength", QUALQUER, &tb->strength) || num_in(&kt, "scale", POSITIVO, &tb->scale) ||
+    if (num_in(&kt, "strength", FORCA, &tb->strength) || num_in(&kt, "scale", POSITIVO, &tb->scale) ||
         vec_in(&kt, "speed", 3, tb->speed) || num_in(&kt, "speed_random", R01, &tb->speed_random))
         return 1;
     if (obj_in(&kt, "influence", &inf)) return 1;

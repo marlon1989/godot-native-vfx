@@ -1,6 +1,6 @@
 # Issues de Desculpas (débito técnico removido dos comentários)
 
-Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **17 desculpas** — **2 resolvidas (`DESC-001`, `DESC-005`)**, **15 abertas (`DESC-002..DESC-004`, `DESC-006..DESC-017`)**.
+Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **20 desculpas** — **4 resolvidas (`DESC-001`, `DESC-005`, `DESC-006`, `DESC-007`)**, **16 abertas (`DESC-002..DESC-004`, `DESC-008..DESC-020`)**.
 
 Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = limite artificial ou divergência do Godot; `baixa` = custo/ergonomia sem resultado errado.
 
@@ -11,8 +11,8 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 | DESC-003 | aberta | Pós-processamento | `src/vfx_screen.c` | baixa |
 | DESC-004 | aberta | Gerenciador de Shaders | `src/vfx_shader.c` | média |
 | DESC-005 | resolvida | Renderização 3D | `src/vfx_3d.c` | média |
-| DESC-006 | aberta | Simulação 3D | `src/vfx_particles3d.c` (`noise3`) | média |
-| DESC-007 | aberta | Simulação 3D | `src/vfx_particles3d.c` (`turbulence`) | alta |
+| DESC-006 | resolvida | Simulação 3D | `src/vfx_particles3d.c` (`noise3`) | média |
+| DESC-007 | resolvida | Simulação 3D | `src/vfx_particles3d.c` (`turbulence`) | alta |
 | DESC-008 | aberta | Rastro 3D | `src/vfx_trail3d.c` | média |
 | DESC-009 | aberta | Parser JSON | `src/vfx_json.c` | baixa |
 | DESC-010 | aberta | Editor Web | `web/app.js` | média |
@@ -23,6 +23,9 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 | DESC-015 | aberta | Importador Godot | `web/godot_import.js` (`camadasDaInstancia`) | média |
 | DESC-016 | aberta | Importador Godot | `web/godot_prefab.js` | média |
 | DESC-017 | aberta | Simulação 3D (`one_shot`) | `src/vfx_particles3d.c` (via `tests/test_nascimento3d.c`) | baixa |
+| DESC-018 | aberta | Simulação 3D (`speed_random`) | `src/vfx_particles3d.c` | média |
+| DESC-019 | aberta | Simulação 3D (`turbulence` tempo) | `src/vfx_particles3d.c` | baixa |
+| DESC-020 | aberta | Importador Godot (`turbulence`) | `web/godot_import.js` | média |
 
 ## Runtime C99 (Núcleo, Pós-processamento, Shaders)
 
@@ -77,7 +80,8 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **correcao_sugerida / criterio_de_aceite:** em `draw_facing` e `mesh_matrix`, quando `c->billboard == VFX_BB_FIXED_Y`, fixar `up` em `(0, 1, 0)` do mundo em vez do Y da matriz de visão. Aceite: oráculo/teste com câmera inclinada mostra a quad vertical.
 - **resolucao:** `draw_facing` trava `up` em `(0, 1, 0)` para `VFX_BB_FIXED_Y` e `camera_axes` zera `f.y` (com fallback `f.z = -1` se `fx^2 + fz^2 < 1e-12`) quando `fixed_y` está ativo em `mesh_matrix`; coberto por `tests/test_billboard_fixed_y.c` (quad e malha `.obj`) com mutantes mortos.
 
-### DESC-006 — `noise3` não é curl noise
+### DESC-006 — `noise3` não é curl noise *(Resolvida)*
+- **status:** `resolvida` (2026-11-20) — `src/vfx_noise3d.h`, `src/vfx_noise3d.c`, `src/vfx_particles3d.c`, `tests/test_turbulencia3d.c`.
 - **subsistema:** Simulação 3D
 - **arquivo:** `src/vfx_particles3d.c`
 - **linha_original:** `232`
@@ -85,8 +89,10 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **improviso:** `noise3` usa combinação trigonométrica simples (`sinf`/`cosf`) no lugar do campo de curl noise 3D do Godot.
 - **severidade:** média (turbulência com perfil diferente do Godot).
 - **correcao_sugerida / criterio_de_aceite:** implementação determinística de curl noise 3D (rotacional de campo potencial gradient/simplex) alinhada ao `ParticleProcessMaterial`. Aceite: oráculo medido com tolerância e teto de SE fixados antes da implementação.
+- **resolucao:** portado o pipeline `grad`/`noise` 4D + `noise_3x` + `curl_3d` + `get_noise_direction` do `ParticleProcessMaterial` do Godot 4.7.2-stable em `src/vfx_noise3d.{h,c}` (sem fator `TAU` extra em `noise_freq`), preservando paridade `Sparks` 6/6, `Projectile` 12/12 e `Impactos Tardios` 6/6.
 
-### DESC-007 — `turbulence` ignora `strength`
+### DESC-007 — `turbulence` ignora `strength` *(Resolvida)*
+- **status:** `resolvida` (2026-11-20) — `src/vfx_noise3d.c`, `src/vfx_particles3d.c`, `src/vfx_json3d.c`, `tests/test_turbulencia3d.c`, `tests/test_vfx_json3d.c`.
 - **subsistema:** Simulação 3D
 - **arquivo:** `src/vfx_particles3d.c`
 - **linha_original:** `243-245`
@@ -94,6 +100,7 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **improviso:** `turbulence` usa a direção unitária de `noise3` em vez de curl noise e ignora `t->strength`, que `vfx_json3d.c` parseia mas a simulação nunca aplica.
 - **severidade:** alta (parâmetro aceito no JSON sem efeito: falha silenciosa).
 - **correcao_sugerida / criterio_de_aceite:** usar curl noise real e aplicar `t->strength` ao módulo/taxa da turbulência como o `ParticleProcessMaterial`. Aceite: teste com `strength` 0 e 2 produz deslocamentos distintos.
+- **resolucao:** `vfx_noise_direction` aplica `adj_contrast = max(strength - 1, 0) * 70` no `epsilon = 0.001 + adj_contrast` do `curl_3d` e `mix(0.9 * dir, dir, strength - 9)` exatamente como o `ParticleProcessMaterial` do Godot 4.7.2-stable, e `src/vfx_json3d.c` restringe `turbulence.strength` à faixa `[0.01, 20]` (evitando vetor nulo em `strength = 0`); coberto por `tests/test_turbulencia3d.c` e `tests/test_vfx_json3d.c` com 4 mutantes mortos.
 
 ### DESC-008 — Rastro 3D omite 7 comportamentos do `GPUTrail3D.gd`
 - **subsistema:** Rastro 3D
@@ -190,3 +197,30 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **improviso:** a exclusão de `t_i == life - 1` no `one_shot` foi adotada como convenção empírica a partir de 24 seeds sem confirmar no shader/C++ do `GPUParticles3D` do Godot 4.7.2.
 - **severidade:** baixa (regra empírica já calibrada contra 24 seeds, mas sem prova no fonte do Godot).
 - **correcao_sugerida / criterio_de_aceite:** inspecionar o código-fonte real do `GPUParticles3D` / shader padrão do Godot 4.7.2 para confirmar se o caso exato `t_i == life - 1` emite ou não, registrando a confirmação no ADR `0005` ou ajustando `birth_age` com teste se divergir.
+
+### DESC-018 — `turbulence.speed_random` atua como multiplicador por partícula com consumo de RNG em vez do eixo `w` do ruído 4D
+- **subsistema:** Simulação 3D (`turbulence`)
+- **arquivo:** `src/vfx_particles3d.c` (`spawn_look`, `turbulence`)
+- **linha_original:** `157, 224`
+- **comentario_original:** *(identificado na inspeção do `ParticleProcessMaterial` do Godot 4.7.2-stable durante o lote `DESC-006`/`DESC-007`)*
+- **improviso:** `spawn_look` sorteia `q->speed_mul = 1.0f - c->turbulence.speed_random * uni(s)` consumindo 1 chamada de RNG por partícula e multiplica `t->speed[0..2]`, enquanto no Godot `turbulence_noise_speed_random` é a 4ª componente (`w`) do vetor `noise_time = TIME * vec4(turbulence_noise_speed, turbulence_noise_speed_random)` sem sorteio no nascimento.
+- **severidade:** média (divergência do Godot e consumo extra de RNG no nascimento).
+- **correcao_sugerida / criterio_de_aceite:** remover `q->speed_mul` e o sorteio em `spawn_look`, passando `tsec * t->speed_random` em `p[3]` de `vfx_noise_direction`, e revalidar os testes de paridade e snapshots dependentes da sequência de RNG.
+
+### DESC-019 — Tempo do ruído da turbulência usa a idade da partícula (`q->age * DT`) em vez do `TIME` global
+- **subsistema:** Simulação 3D (`turbulence`)
+- **arquivo:** `src/vfx_particles3d.c` (`turbulence`)
+- **linha_original:** `222`
+- **comentario_original:** *(identificado na inspeção do `ParticleProcessMaterial` do Godot 4.7.2-stable durante o lote `DESC-006`/`DESC-007`)*
+- **improviso:** `turbulence()` calcula `tsec = q->age * DT` por partícula, enquanto o shader do Godot usa o uniform global `TIME` do efeito em `noise_time`.
+- **severidade:** baixa (só afeta camadas com `turbulence.speed != [0,0,0]` ou quando combinado com `DESC-018` em emissões contínuas).
+- **correcao_sugerida / criterio_de_aceite:** propagar o tempo global do quadro (`frame * DT`) até `turbulence()` em vez de `q->age * DT`. Aceite: partículas nascidas em quadros distintos na mesma posição amostram o mesmo campo de turbulência no mesmo quadro global.
+
+### DESC-020 — Importador Godot descarta `turbulence_initial_displacement_min/max` em silêncio
+- **subsistema:** Importador Godot (`turbulence`)
+- **arquivo:** `web/godot_import.js` (`turbulencia`)
+- **linha_original:** `185-194`
+- **comentario_original:** *(identificado na inspeção do `ParticleProcessMaterial` do Godot 4.7.2-stable durante o lote `DESC-006`/`DESC-007`)*
+- **improviso:** `turbulencia(pm)` em `web/godot_import.js` ignora `turbulence_initial_displacement_min` e `turbulence_initial_displacement_max` sem importar nem falhar alto quando diferentes de zero.
+- **severidade:** média (descarte silencioso de propriedade do `ParticleProcessMaterial`).
+- **correcao_sugerida / criterio_de_aceite:** falhar alto no importador quando `turbulence_initial_displacement_min` ou `turbulence_initial_displacement_max` for diferente de `0` (ou suportar o deslocamento inicial `noise_direction * mix(min, max, rand)` no runtime e no schema JSON).

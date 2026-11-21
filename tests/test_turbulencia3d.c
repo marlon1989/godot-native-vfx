@@ -76,10 +76,53 @@ static void test_frequencia_zero_em_scale_10(void)
     check(dist3(sim0()->p[0].vel, sim0()->p[1].vel) <= TOL, "scale 10: mesma direção de ruído nos dois pontos");
 }
 
+#define TURBS(STRENGTH) \
+    "\"turbulence\":{\"strength\":" STRENGTH ",\"scale\":4,\"influence\":{\"min\":1,\"max\":1}}"
+#define ESFERA "\"emission\":{\"shape\":\"sphere\",\"radius\":2},"
+
+static int vel_com_strength(const char *camada, float out[2][3])
+{
+    if (!load(camada)) return 0;
+    vfx_seek(1);
+    if (sim0()->count != 2) return 0;
+    for (int p = 0; p < 2; p++)
+        for (int i = 0; i < 3; i++) out[p][i] = sim0()->p[p].vel[i];
+    return 1;
+}
+
+static void test_strength_muda_direcao(void)
+{
+    float um[2][3], tres[2][3];
+    if (!vel_com_strength("{\"type\":\"particles3d\",\"amount\":2," RETA ESFERA TURBS("1") "}", um)) return;
+    if (!vel_com_strength("{\"type\":\"particles3d\",\"amount\":2," RETA ESFERA TURBS("3") "}", tres)) return;
+    check(dist3(um[0], tres[0]) > 0.1f || dist3(um[1], tres[1]) > 0.1f, "strength 3 muda a direção do curl");
+}
+
+static void test_strength_ate_1_equivale_a_1(void)
+{
+    float um[2][3], meio[2][3];
+    if (!vel_com_strength("{\"type\":\"particles3d\",\"amount\":2," RETA ESFERA TURBS("1") "}", um)) return;
+    if (!vel_com_strength("{\"type\":\"particles3d\",\"amount\":2," RETA ESFERA TURBS("0.5") "}", meio)) return;
+    check(dist3(um[0], meio[0]) <= TOL && dist3(um[1], meio[1]) <= TOL, "strength 0,5 equivale a strength 1");
+}
+
+static void test_direcao_unitaria_no_curl(void)
+{
+    float v[2][3];
+    if (!vel_com_strength("{\"type\":\"particles3d\",\"amount\":2," RETA ESFERA TURBS("3") "}", v)) return;
+    for (int p = 0; p < 2; p++) {
+        float n = sqrtf(v[p][0] * v[p][0] + v[p][1] * v[p][1] + v[p][2] * v[p][2]);
+        check(n == n && near(n, 6.0f), "influência 1: |v1| = |v0| sem NaN");
+    }
+}
+
 int main(void)
 {
     test_raio_da_esfera();
     test_mistura_na_velocidade();
     test_frequencia_zero_em_scale_10();
+    test_strength_muda_direcao();
+    test_strength_ate_1_equivale_a_1();
+    test_direcao_unitaria_no_curl();
     return ok ? 0 : 1;
 }
