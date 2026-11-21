@@ -1,4 +1,3 @@
-/* Fase 2: a tira de PNG é determinística (mesma seed = mesmos bytes) e tem um quadro por captura. */
 #include <string.h>
 #include "harness.h"
 #include "vfx_layer.h"
@@ -23,7 +22,6 @@ static const char *LONG_EFFECT =
     "\"speed\":{\"min\":40,\"max\":120},\"scale\":{\"min\":1,\"max\":2},"
     "\"color\":{\"gradient\":[[0,\"#ffffff\"],[1,\"#ff6a00\"]]}}]}";
 
-/* Estado da camada 0 logo após uma captura: evidência para a falha intermitente "seed 1 de novo" (Lote S1). */
 typedef struct { int frame, count; unsigned int hash; } SimSnap;
 
 static SimSnap last_snap;
@@ -53,7 +51,6 @@ static int load_seed(int seed)
     return vfx_load_json(json) == 0;
 }
 
-/* Captura e guarda uma cópia dos bytes e o estado da simulação; devolve o tamanho. */
 static int capture(void)
 {
     int n = vfx_capture_strip(EVERY, 0);
@@ -62,7 +59,6 @@ static int capture(void)
     return n;
 }
 
-/* Inteiro big-endian de 4 bytes no cabeçalho IHDR: largura em 16, altura em 20. */
 static int be32(const unsigned char *p, int at)
 {
     return (p[at] << 24) | (p[at + 1] << 16) | (p[at + 2] << 8) | p[at + 3];
@@ -83,7 +79,6 @@ static int has_opaque_pixel(const unsigned char *png, int n)
     return found;
 }
 
-/* Partículas descendo (angle 90, y para baixo): no quadro 24 ficam 40 px abaixo do centro da tela. */
 static const char *DOWN =
     "{\"id\":\"d\",\"duration\":48,\"seed\":1,\"layers\":["
     "{\"type\":\"particles\",\"burst\":5,\"life\":{\"min\":100,\"max\":100},"
@@ -101,7 +96,6 @@ static int strip_not_flipped(void)
     return below && !above;
 }
 
-/* Duração absurda: o tamanho da tira estouraria int; a captura deve recusar (0). */
 static const char *HUGE_EFFECT =
     "{\"id\":\"h\",\"duration\":1000000000,\"seed\":1,\"layers\":["
     "{\"type\":\"particles\",\"burst\":1,\"life\":{\"min\":5,\"max\":5}}]}";
@@ -156,19 +150,17 @@ static void save_pair(const unsigned char *a, int na, const unsigned char *b, in
            sb ? "ok" : "falhou");
 }
 
-/* Relatório da segunda captura (em copy, tamanho m) contra a primeira; a causa da falha não foi reproduzida. */
 static void report_diff(const unsigned char *ref, int n, SimSnap ref_snap, int m)
 {
     printf("  tamanho: primeira %d bytes, segunda %d bytes\n", n, m);
     printf("  sim(0): primeira frame=%d count=%d hash=%08x; segunda frame=%d count=%d hash=%08x\n", ref_snap.frame,
            ref_snap.count, ref_snap.hash, last_snap.frame, last_snap.count, last_snap.hash);
-    if (m < 24 || m > (int)sizeof copy) return; /* copy não tem a segunda captura */
+    if (m < 24 || m > (int)sizeof copy) return;
     printf("  IHDR: primeira %dx%d, segunda %dx%d\n", be32(ref, 16), be32(ref, 20), be32(copy, 16), be32(copy, 20));
     report_pixels(ref, n, copy, m);
     save_pair(ref, n, copy, m);
 }
 
-/* Igual a same_as, mas com relatório quando os bytes diferem. */
 static int check_same(const unsigned char *ref, int n, SimSnap ref_snap, const char *what)
 {
     int m = capture();
@@ -178,14 +170,13 @@ static int check_same(const unsigned char *ref, int n, SimSnap ref_snap, const c
     return 0;
 }
 
-/* Mesma seed = mesmos bytes (também depois de outra seed); seed diferente = bytes diferentes. */
 static int test_determinism(Texture2D sprite)
 {
     static unsigned char first[1 << 20];
     int ok = load_seed(1);
     vfx_play(1);
     ticks(5);
-    center_pixel(sprite); /* um vfx_draw: informa o tamanho do alvo */
+    center_pixel(sprite);
     int a = capture();
     SimSnap first_snap = last_snap;
     if (!ck(a > 0 && a <= (int)sizeof first, "captura falhou")) return 0;
@@ -214,7 +205,6 @@ static int test_limits(void)
     return ok;
 }
 
-/* Pixel (x, y) da tira capturada de 24 em 24 frames, sobre o palco ou não. */
 static Color strip_pixel(int on_stage, int x, int y)
 {
     int n = vfx_capture_strip(24, on_stage);
@@ -225,7 +215,6 @@ static Color strip_pixel(int on_stage, int x, int y)
     return c;
 }
 
-/* Sobre o palco (escuro, com o sprite laranja no centro) a tira é o que o editor mostra; sem ele, o canto é vazio. */
 static int test_on_stage(void)
 {
     int ok = ck(vfx_load_json(DOWN) == 0, "carregar efeito");

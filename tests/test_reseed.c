@@ -1,11 +1,3 @@
-/* R2: vfx_reseed(seed) troca a seed sem recarregar e não herda estado da seed anterior.
- * Para cada caso, duas histórias têm de dar o mesmo quadro RGBA, byte a byte (memcmp == 0):
- *   reseed: carrega com SEED_1, desenha vários quadros, vfx_reseed(SEED_2), vfx_seek(q) e desenha;
- *   limpo:  vfx_load_json com SEED_2, vfx_seek(q) e desenha.
- * O quadro 0 é comparado sem seek depois do reseed (o reseed tem de voltar ao frame 0 e refazer a simulação), e cada
- * quadro q tem de diferir do de SEED_1 (senão o caso não distingue seeds). Montagem dos efeitos 3D igual à dos
- * medidores de tools/godot_ref. O oráculo é o determinismo por seed: nenhuma fixture gravada.
- * Usa GPU (SKIP só com VFX_ALLOW_GL_SKIP). */
 #include <string.h>
 #include "harness.h"
 #include "cJSON.h"
@@ -20,7 +12,6 @@
 
 typedef char *(*Montar)(const char *name, unsigned int seed);
 typedef struct { const char *name; Montar montar; int n, q[MAX_Q]; } Caso;
-/* Índice 0 = quadro 0 sem seek; 1..n = os quadros do caso. */
 typedef struct { Image seed1[MAX_Q + 1], reseed[MAX_Q + 1], limpo[MAX_Q + 1]; } Quadros;
 
 static RenderTexture2D scene, shown, final_rt;
@@ -42,7 +33,6 @@ static cJSON *read_json(const char *path)
     return json;
 }
 
-/* Texto do efeito (o chamador libera com cJSON_free); NULL se a montagem falhou. */
 static char *print_and_free(cJSON *effect, int montou)
 {
     char *text = montou ? cJSON_PrintUnformatted(effect) : NULL;
@@ -50,7 +40,6 @@ static char *print_and_free(cJSON *effect, int montou)
     return text;
 }
 
-/* Como medir_projectile_runtime.c: camera e glow da cena, e a mesma "seed" no efeito e em cada camada do prefab. */
 static char *montar_projectile(const char *name, unsigned int seed)
 {
     char path[256];
@@ -66,7 +55,6 @@ static char *montar_projectile(const char *name, unsigned int seed)
     return print_and_free(effect, montou);
 }
 
-/* Como medir_sparks_runtime.c com índice 0: a camada 1 sai do JSON e a camada 0 recebe a "seed". */
 static char *montar_sparks(const char *name, unsigned int seed)
 {
     (void)name;
@@ -79,7 +67,6 @@ static char *montar_sparks(const char *name, unsigned int seed)
     return print_and_free(effect, montou);
 }
 
-/* Efeito 2D do arquivo `name`, só com a seed da raiz trocada. */
 static char *montar_2d(const char *name, unsigned int seed)
 {
     cJSON *effect = read_json(name);
@@ -87,7 +74,6 @@ static char *montar_2d(const char *name, unsigned int seed)
     return print_and_free(effect, montou);
 }
 
-/* Mesmo quadro do main.c: palco e camadas na cena HDR, pós-processamento, apresentação. */
 static Image capture(void)
 {
     Texture2D empty = {0};
@@ -103,7 +89,6 @@ static Image capture(void)
     return LoadImageFromTexture(final_rt.texture);
 }
 
-/* Quadro 0 sem seek (o frame que o load + seek(0) ou o reseed deixou) e depois cada quadro do caso por seek. */
 static void capture_all(const Caso *c, Image *imgs)
 {
     imgs[0] = capture();
@@ -118,7 +103,6 @@ static void unload_all(Image *imgs)
     for (int i = 0; i <= MAX_Q; i++) UnloadImage(imgs[i]);
 }
 
-/* 0 só com os mesmos bytes RGBA; senão, quantos pixels diferem (imagem que não leu conta inteira). */
 static int diff_pixels(Image a, Image b)
 {
     const unsigned char *pa = a.data, *pb = b.data;
@@ -148,7 +132,6 @@ static void compare_all(const Caso *c, const Quadros *q)
     }
 }
 
-/* Com SEED_1 carregada: desenha, deixa um erro de set_param pendente, troca a seed e compara com a carga limpa de t2. */
 static void reseed_contra_limpo(const Caso *c, const char *t2)
 {
     static Quadros q;
@@ -181,7 +164,6 @@ static void check_caso(const Caso *c)
     cJSON_free(t2);
 }
 
-/* Sem efeito carregado, vfx_reseed não faz nada: não trava, não cria erro e não apaga o erro de uma carga que falhou. */
 static void check_sem_efeito(void)
 {
     char antes[VFX_ERR_LEN];

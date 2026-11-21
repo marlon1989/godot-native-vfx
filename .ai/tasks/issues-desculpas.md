@@ -1,6 +1,6 @@
 # Issues de Desculpas (débito técnico removido dos comentários)
 
-Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **20 desculpas** — **5 resolvidas (`DESC-001`, `DESC-002`, `DESC-005`, `DESC-006`, `DESC-007`)**, **15 abertas (`DESC-003..DESC-004`, `DESC-008..DESC-020`)**.
+Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **23 desculpas** — **5 resolvidas (`DESC-001`, `DESC-002`, `DESC-005`, `DESC-006`, `DESC-007`)**, **18 abertas (`DESC-003..DESC-004`, `DESC-008..DESC-023`)**.
 
 Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = limite artificial ou divergência do Godot; `baixa` = custo/ergonomia sem resultado errado.
 
@@ -26,6 +26,9 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 | DESC-018 | aberta | Simulação 3D (`speed_random`) | `src/vfx_particles3d.c` | média |
 | DESC-019 | aberta | Simulação 3D (`turbulence` tempo) | `src/vfx_particles3d.c` | baixa |
 | DESC-020 | aberta | Importador Godot (`turbulence`) | `web/godot_import.js` | média |
+| DESC-021 | aberta | Testes 2D/3D (`end` câmera) | `tests/test_layer_end_draw.c` | baixa |
+| DESC-022 | aberta | Testes de Recarga (`M_RESET`) | `tests/test_reload.c` | baixa |
+| DESC-023 | aberta | Testes da Tira (`report_diff`) | `tests/test_strip.c` | baixa |
 
 ## Runtime C99 (Núcleo, Pós-processamento, Shaders)
 
@@ -226,3 +229,32 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **improviso:** `turbulencia(pm)` em `web/godot_import.js` ignora `turbulence_initial_displacement_min` e `turbulence_initial_displacement_max` sem importar nem falhar alto quando diferentes de zero.
 - **severidade:** média (descarte silencioso de propriedade do `ParticleProcessMaterial`).
 - **correcao_sugerida / criterio_de_aceite:** falhar alto no importador quando `turbulence_initial_displacement_min` ou `turbulence_initial_displacement_max` for diferente de `0` (ou suportar o deslocamento inicial `noise_direction * mix(min, max, rand)` no runtime e no schema JSON).
+
+## Testes 2D / Playback (auditoria de comentários)
+
+### DESC-021 — Câmera padrão replicada à mão em `test_layer_end_draw.c`
+- **subsistema:** Testes de Renderização (`end`)
+- **arquivo:** `tests/test_layer_end_draw.c`
+- **linha_original:** `180`
+- **comentario_original:** `/* Câmera padrão do efeito, escrita à mão (como em test_draw_trail3d): position (0,2,6), target (0,-0.5,0), fov 50. */`
+- **improviso:** o teste replica manualmente os literais da câmera padrão (`position (0,2,6)`, `target (0,-0.5,0)`, `fov 50`) para projetar o ponto de referência (assim como `test_draw_trail3d`), podendo dessincronizar se os padrões de câmera mudarem no runtime.
+- **severidade:** baixa (cópia em teste sem erro atual).
+- **correcao_sugerida / criterio_de_aceite:** derivar o ponto de projeção a partir de uma constante/helper compartilhado da câmera padrão em `src/` ou em `tests/harness.h`.
+
+### DESC-022 — Casos `M_RESET` em `test_reload.c` omitem comparação pixel a pixel
+- **subsistema:** Testes de Recarga
+- **arquivo:** `tests/test_reload.c`
+- **linha_original:** `14`
+- **comentario_original:** `/* Quadros de A antes da recarga, dois casos: ... Quando esse frame é >= a duração de B, o vfx_load_json volta ao frame 0 e esse B é pulado: o número do frame do reset já é conferido em check_frame_zerado, e refazer H1 e a referência custava tempo (o teste reload caiu de ~57 s para ~27 s no CTest). Quando A dá a volta, B começa do frame 0 e é comparado normalmente. */`
+- **improviso:** nos casos `m = 30` em que `frame_A >= B.duration`, `test_reload` pula a comparação RGBA e confia apenas em `check_frame_zerado` (`vfx_frame() == 0`) para economizar tempo no CTest.
+- **severidade:** baixa (cobertura reduzida só no subcaso `M_RESET` por custo de execução).
+- **correcao_sugerida / criterio_de_aceite:** comparar o quadro 0 após reset contra uma carga limpa de B sem estourar o orçamento de tempo do CTest.
+
+### DESC-023 — Andaime diagnóstico para falha intermitente não reproduzida em `test_strip.c`
+- **subsistema:** Testes da Tira
+- **arquivo:** `tests/test_strip.c`
+- **linha_original:** `159`
+- **comentario_original:** `/* Relatório da segunda captura (em copy, tamanho m) contra a primeira; a causa da falha não foi reproduzida. */`
+- **improviso:** `report_diff`/`save_pair` (`build/desktop/strip_primeira.png` e `strip_segunda.png`) permanecem no teste como diagnóstico herdado de uma falha intermitente antiga (`seed 1 de novo`, Lote S1) cuja causa raiz não foi isolada à época.
+- **severidade:** baixa (código auxiliar de diagnóstico só roda em falha).
+- **correcao_sugerida / criterio_de_aceite:** confirmar se a falha intermitente foi definitivamente eliminada ou extrair o utilitário de diff PNG fora do teste caso siga necessário.

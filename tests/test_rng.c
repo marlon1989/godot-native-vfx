@@ -1,4 +1,3 @@
-/* Fase 2: xorshift32 (13, 17, 5) e semente por camada. Não usa GPU. */
 #include <stdio.h>
 #include "vfx_particles.h"
 
@@ -13,7 +12,6 @@ static void check(int cond, const char *what)
 
 int main(void)
 {
-    /* Referência externa (xorshift32 de Marsaglia com seed 1), não calculada por vfx_rng_next. */
     unsigned int s = 1;
     check(vfx_rng_next(&s) == 270369u, "1a saída da seed 1");
     check(vfx_rng_next(&s) == 67634689u, "2a saída da seed 1");

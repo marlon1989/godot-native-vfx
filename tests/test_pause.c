@@ -1,5 +1,3 @@
-/* Fase 4: vfx_pause congela o frame; vfx_play depois de pause continua dele; sem pause, play recomeça do 0.
- * Não usa GPU. */
 #include <stdio.h>
 #include "vfx.h"
 

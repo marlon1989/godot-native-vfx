@@ -1,4 +1,3 @@
-/* Fase 2: curva e gradiente viram 64 amostras ao carregar. Valores calculados à mão. Não usa GPU. */
 #include <math.h>
 #include <stdio.h>
 #include "vfx_particles.h"
@@ -19,7 +18,6 @@ static void is(int got, int want, const char *what)
     ok = 0;
 }
 
-/* Efeito com uma camada de partículas e os trechos extras (curva, cor) em `extra`. */
 static int load(const char *extra, VfxEffect *e)
 {
     char json[600], err[VFX_ERR_LEN];
@@ -40,7 +38,6 @@ static int test_curves(void)
     near(s->curve[63], 0.0f, "[[0,1],[1,0]] amostra 63");
     near(s->curve[21], 2.0f / 3.0f, "[[0,1],[1,0]] amostra 21 (t = 1/3)");
 
-    /* Valores fixos fora dos pontos: t < 0,25 -> 1; t > 0,75 -> 0,5; amostra 32 (t = 32/63) = 0,742063. */
     if (load("\"scale\":{\"min\":1,\"max\":1,\"curve\":[[0.25,1],[0.75,0.5]]}", &e)) return 1;
     s = &e.layers[0].as.particles.scale;
     near(s->curve[0], 1.0f, "pontas: antes do 1o ponto");

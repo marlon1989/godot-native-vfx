@@ -1,4 +1,3 @@
-/* Desenho do sprite do palco e posição do flipbook. */
 #include "harness.h"
 
 int main(void)
@@ -16,7 +15,6 @@ int main(void)
     EndTextureMode();
     Image frame = LoadImageFromTexture(target.texture);
 
-    /* Valores literais: laranja do teste.png e fundo #181820. */
     int ok = sprite.id != 0;
     if (!ok) printf("FAIL: sprites/teste.png não carregou\n");
     ok &= same_rgb(GetImageColor(frame, WIDTH / 2, HEIGHT / 2), (Color){255, 140, 0, 255}, "centro");

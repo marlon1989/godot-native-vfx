@@ -1,5 +1,4 @@
-/* Fase 6G: "end" e "follow" da camada (C-07, C-10) e o efeito de end no runtime (C-15): depois do fim a camada não
- * simula, não desenha, não emite e não conta partículas vivas; o estado é função do quadro (seek, loop e load). */
+
 #include <stdio.h>
 #include <string.h>
 #include "harness.h"
@@ -17,7 +16,6 @@ static void check(int cond, const char *what)
 static VfxEffect fx;
 static char err[VFX_ERR_LEN];
 
-/* Uma camada 2D (particles) ou 3D (particles3d) com os campos `campos`; o resto é mínimo e válido. */
 static int parse2d(const char *campos)
 {
     char json[512];
@@ -36,7 +34,6 @@ static int parse3d(const char *campos)
     return vfx_parse(json, &fx, err, sizeof err);
 }
 
-/* Recusa com mensagem que cita a camada e o campo. */
 static void recusa2d(const char *campos, const char *campo, const char *what)
 {
     int rc = parse2d(campos);
@@ -49,7 +46,6 @@ static void recusa3d(const char *campos, const char *campo, const char *what)
     check(rc != 0 && strstr(err, "layers[0]") && strstr(err, campo), what);
 }
 
-/* T-05: end com tipo errado, não inteiro, <= start, > 1e6 ou não finito é recusado com a camada e o campo. */
 static void test_end_rejects(void)
 {
     recusa2d("\"start\":0,\"end\":0", "end", "T-05 end = 0 (não é > start 0)");
@@ -63,7 +59,6 @@ static void test_end_rejects(void)
     recusa3d("\"start\":0,\"end\":true", "end", "T-05 end booleano na 3D");
 }
 
-/* T-05: end = 1e6 passa; ausente = nunca (0). */
 static void test_end_accepts(void)
 {
     check(parse2d("\"start\":0,\"end\":1000000") == 0, "T-05 end = 1e6 passa");
@@ -71,8 +66,6 @@ static void test_end_accepts(void)
     check(parse2d("\"start\":0") == 0 && fx.layers[0].end == 0, "T-05 end ausente = nunca (0)");
 }
 
-/* C-A05: start é inteiro em [0, 1e6] (cada limite é individual); end é inteiro em (start, 1e6]. Os dois limites são
- * testados nos valores exatos da fronteira: 1e6 passa, 1e6+1 e -1 são recusados. */
 static void test_start_fronteira(void)
 {
     check(parse2d("\"start\":999999,\"end\":1000000") == 0, "C-A05 start 999999 e end 1e6 passam");
@@ -84,8 +77,6 @@ static void test_start_fronteira(void)
     recusa2d("\"start\":-1", "start", "C-A05 start negativo recusado");
 }
 
-/* C-A06 (caracterização, sem mutante de produção): start 1e6 com life 1e6 na 3D parseia e a soma 2e6 cabe em int. O
- * parser não checa start + vida; se isso virar requisito, é mudança de produção fora do Lote A. */
 static void test_start_com_vida(void)
 {
     static const char *J = "{\"id\":\"e\",\"duration\":60,\"seed\":1,\"layers\":[{\"type\":\"particles3d\","
@@ -95,7 +86,6 @@ static void test_start_com_vida(void)
           "C-A06 start 1e6 + life 1e6 recusado pelo parser");
 }
 
-/* T-05: follow não booleano é recusado; em camada 2D também; padrão true na 3D. */
 static void test_follow(void)
 {
     recusa3d("\"follow\":1", "follow", "T-05 follow = 1 (não é booleano)");
@@ -107,7 +97,6 @@ static void test_follow(void)
     check(parse3d("\"start\":0") == 0 && fx.layers[0].follow == 1, "T-05 follow ausente = true");
 }
 
-/* T-09 (parser): mais de 32 camadas é recusado, sem truncar. */
 static void test_layer_cap(void)
 {
     char json[8192];
@@ -119,7 +108,6 @@ static void test_layer_cap(void)
     check(vfx_parse(json, &fx, err, sizeof err) != 0 && strstr(err, "32"), "T-09 33 camadas recusadas com o limite");
 }
 
-/* Contagem de partículas vivas e estado 2D completo de uma camada, para comparar. */
 static int same2d(const VfxSim *a, const VfxSim *b)
 {
     return a->count == b->count && memcmp(a->p, b->p, (size_t)a->count * sizeof a->p[0]) == 0;
@@ -135,7 +123,6 @@ static int load(const char *json)
     return vfx_load_json(json) == 0;
 }
 
-/* T-11: um quadro antes do end tem partículas e pixel; no end, nenhuma, e o pixel é o do efeito vazio. */
 static void test_end_pixels(Texture2D sprite)
 {
     Color vazio, quadro19, quadro20;
@@ -153,8 +140,6 @@ static void test_end_pixels(Texture2D sprite)
     check(same_rgb(quadro20, vazio, "T-11 quadro 20 igual ao efeito vazio"), "T-11 end não desenha");
 }
 
-/* T-11: seek ida e volta, depois do end e antes; loop; load; seek direto = avanço sequencial. */
-/* T-11: recarregar o mesmo efeito e pedir o quadro 19 dá o estado de antes; seek direto igual a avanço quadro a quadro. */
 static void test_load_and_direct_seek(const VfxSim *at19)
 {
     VfxSim seek10, seq10;
@@ -174,7 +159,7 @@ static void test_end_state(void)
     VfxSim at0, at19, again19;
     check(load(CENA), "T-11 carga");
     vfx_seek(0);
-    at0 = *vfx_layer_sim(0); /* no quadro 0 o burst já nasce: não é zero */
+    at0 = *vfx_layer_sim(0);
     vfx_seek(19);
     at19 = *vfx_layer_sim(0);
     vfx_seek(45);
@@ -202,7 +187,7 @@ int main(void)
     test_layer_cap();
     test_start_fronteira();
     test_start_com_vida();
-    if (!gpu_open("layer_end")) return ok ? SKIP_CODE : 1; /* falha de parser não vira SKIP */
+    if (!gpu_open("layer_end")) return ok ? SKIP_CODE : 1;
     Texture2D sprite = LoadTexture("sprites/teste.png");
     test_end_pixels(sprite);
     test_end_state();

@@ -1,4 +1,3 @@
-/* Fase 5: fundo do palco e alvo central. Modos 0 escuro, 1 claro, 2 xadrez; alvos 0 nenhum, 1 manequim, 2 caixa. Não usa GPU. */
 #include <stdio.h>
 #include "stage.h"
 

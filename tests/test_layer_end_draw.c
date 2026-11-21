@@ -1,6 +1,4 @@
-/* Fase 6G: "end" nas camadas que desenham (flipbook, flash, screen com shake e pós, rastro 3D). Depois do end a camada não
- * desenha, então o quadro é o do efeito vazio. Os esperados são escritos à mão (a fórmula fica no comentário de cada
- * teste); o controle sem end prova que a diferença vem do end. Precisa de GPU: sem ela o teste sai com SKIP. */
+
 #include <string.h>
 #include "harness.h"
 
@@ -18,7 +16,6 @@ static int ck(int cond, const char *what)
     return cond;
 }
 
-/* Carrega o efeito e leva ao quadro 0 (carga seguida de seek). Erro de carga derruba ok. */
 static void carrega(const char *json)
 {
     if (vfx_load_json(json) != 0) {
@@ -28,7 +25,6 @@ static void carrega(const char *json)
     vfx_seek(0);
 }
 
-/* Cor do pixel (x, y), de cima para baixo. Imagem sem dados derruba ok e devolve magenta, que nenhum esperado usa. */
 static Color pixel_de(Image img, int x, int y)
 {
     if (!img.data) {
@@ -38,7 +34,6 @@ static Color pixel_de(Image img, int x, int y)
     return ((Color *)img.data)[(HEIGHT - 1 - y) * WIDTH + x];
 }
 
-/* Imagem inteira do quadro atual pelo caminho da página: palco e efeito numa cena, pós-processada para 8 bits. */
 static Image quadro_pos(void)
 {
     RenderTexture2D scene = LoadRenderTexture(WIDTH, HEIGHT), out = LoadRenderTexture(WIDTH, HEIGHT);
@@ -54,7 +49,6 @@ static Image quadro_pos(void)
     return img;
 }
 
-/* Imagem inteira do quadro atual sobre fundo preto, só com vfx_draw (o mesmo caminho do teste de rastro 3D). */
 static Image quadro_preto(void)
 {
     RenderTexture2D rt = LoadRenderTexture(WIDTH, HEIGHT);
@@ -68,7 +62,6 @@ static Image quadro_preto(void)
     return img;
 }
 
-/* Cor de um pixel do quadro pós-processado, sem deixar imagem para trás. */
 static Color pos_em(int x, int y)
 {
     Image img = quadro_pos();
@@ -77,7 +70,6 @@ static Color pos_em(int x, int y)
     return c;
 }
 
-/* Igualdade byte a byte de duas imagens inteiras; imagem sem dados ou de outro tamanho é diferente. */
 static int mesma_imagem(Image a, Image b)
 {
     if (!a.data || !b.data || a.width != WIDTH || b.width != WIDTH || a.height != HEIGHT || b.height != HEIGHT) return 0;
@@ -91,8 +83,6 @@ static const char *FLIP_SEM =
     "{\"id\":\"f\",\"duration\":24,\"seed\":1,\"layers\":[{\"type\":\"flipbook\",\"start\":0,"
     "\"sheet\":\"fx_teste\",\"frames\":8,\"fps\":30}]}";
 
-/* C-A01: flipbook, quadro = elapsed·fps/60. No quadro 2: 2·30/60 = 1, verde. No quadro 3 (= end): só o palco laranja.
- * Controle sem end: no quadro 3, 3·30/60 = 1,5 -> 1, verde. */
 static void test_flipbook_end(void)
 {
     carrega(FLIP_END);
@@ -114,8 +104,6 @@ static const char *FLASH_SEM =
     "{\"id\":\"f\",\"duration\":24,\"seed\":1,\"layers\":[{\"type\":\"flash\",\"start\":0,"
     "\"color\":\"#ffffff\",\"intensity\":1,\"frames\":4}]}";
 
-/* C-A02: flash com intensidade 1 no quadro 0: (255,255,0), como em test_flash. No quadro 1 (= end): palco laranja.
- * Controle sem end: no quadro 1 a intensidade é 0,75 (alfa 191), G = 140 + 140·191/255 = 244,9. */
 static void test_flash_end(void)
 {
     Color c;
@@ -133,8 +121,6 @@ static const char *POST_END =
     "{\"id\":\"p\",\"duration\":30,\"seed\":1,\"layers\":[{\"type\":\"screen\",\"amplitude\":0,\"shader\":\"inverte\","
     "\"end\":10}]}";
 
-/* C-A03(i): pós-processamento com end 10. No quadro 9 o escuro (24,24,32) vira (231,231,223); no quadro 10 o pós sai
- * da cadeia e o pixel volta ao escuro. */
 static void test_screen_post_end(void)
 {
     carrega(POST_END);
@@ -147,8 +133,6 @@ static void test_screen_post_end(void)
 static const char *SHAKE_END =
     "{\"id\":\"s\",\"duration\":30,\"seed\":1,\"layers\":[{\"type\":\"screen\",\"amplitude\":10,\"decay\":0,\"end\":4}]}";
 
-/* C-A03(ii): shake de amplitude 10 com seed 1 e end 4. No quadro 3 a imagem difere do efeito vazio (o shake desloca);
- * no quadro 4 (= end) é igual ao efeito vazio, byte a byte. */
 static void test_screen_shake_end(void)
 {
     Image vazio3, vazio4, shake3, shake4;
@@ -177,11 +161,8 @@ static const char *TRAIL_SEM =
     "{\"id\":\"t\",\"duration\":60,\"seed\":1,\"motion\":{\"velocity\":[6,0,0]},\"layers\":[{\"type\":\"trail3d\","
     "\"length_seconds\":0.5}]}";
 
-/* Câmera padrão do efeito, escrita à mão (como em test_draw_trail3d): position (0,2,6), target (0,-0.5,0), fov 50. */
 static Camera3D camera_padrao(void) { return (Camera3D){{0, 2, 6}, {0, -0.5f, 0}, {0, 1, 0}, 50, CAMERA_PERSPECTIVE}; }
 
-/* C-A04: a fita cobre (1,0,0) no quadro 19 e, com end 20, some no quadro 20: a imagem é a do efeito vazio. O controle
- * sem end cobre o ponto no quadro 20, então o teste distingue. */
 static void test_trail_end(void)
 {
     Vector2 p = GetWorldToScreenEx((Vector3){1, 0, 0}, camera_padrao(), WIDTH, HEIGHT);

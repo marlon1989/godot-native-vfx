@@ -1,4 +1,3 @@
-/* Fase 1: o efeito repete após `duration` frames; sem loop, para no fim. Não usa GPU. */
 #include <stdio.h>
 #include <string.h>
 #include "vfx.h"
@@ -30,7 +29,6 @@ int main(void)
     for (int i = 0; i < 30; i++) vfx_tick();
     ok &= expect(vfx_frame(), 10, "sem loop para em duration");
 
-    /* JSON inválido: erro com linha e efeito antigo (duration 10) continua valendo. */
     ok &= expect(vfx_load_json("{\n\"id\":") != 0, 1, "load inválido falha");
     ok &= expect(strstr(vfx_last_error(), "linha") != NULL, 1, "erro cita a linha");
     vfx_play(1);

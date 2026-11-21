@@ -1,5 +1,3 @@
-/* Fase 2: vfx_set_param muda o efeito sem zerar o frame e sem corromper em caso de erro;
- * vfx_schema_json é JSON válido e coerente com os caminhos aceitos. A posição é comparada no desenho. */
 #include <stdio.h>
 #include <string.h>
 #include "cJSON.h"
@@ -23,7 +21,6 @@ static int same_state(const VfxSim *a, const VfxSim *b)
     return a->count == b->count && memcmp(a->p, b->p, a->count * sizeof a->p[0]) == 0;
 }
 
-/* speed.max configurável; o resto fixo. */
 static void load_with_speed_max(int speed_max)
 {
     char json[600];
@@ -66,17 +63,16 @@ static void test_rejects(void)
     after = *vfx_layer_sim(0);
     reject(0, "bogus.min", 1);
     reject(0, "speed", 1);
-    reject(0, "life.min", 0);        /* life >= 1 */
-    reject(0, "speed.min", 300);     /* min > max */
-    reject(0, "speed.max", 50);      /* max < min */
+    reject(0, "life.min", 0);
+    reject(0, "speed.min", 300);
+    reject(0, "speed.max", 50);
     reject(0, "max_particles", 5000);
     reject(0, "rate", -1);
-    reject(0, "fps", 10);            /* campo de outro tipo de camada */
-    reject(3, "rate", 1);            /* camada inexistente */
-    reject(0, "rate", 0.0f / 0.0f);  /* NaN */
+    reject(0, "fps", 10);
+    reject(3, "rate", 1);
+    reject(0, "rate", 0.0f / 0.0f);
 }
 
-/* Para cada campo do esquema: aplica o min (se não for .max) e o max (se não for .min). */
 static void check_schema_type(const cJSON *fields)
 {
     const cJSON *f;
@@ -106,7 +102,6 @@ static void check_position_schema(const cJSON *fields, const char *type)
     check(x == 1 && y == 1, type);
 }
 
-/* Rastro: largura, velocidade e gravidade são vivas; duração e textura não (ficam fora do set_param). */
 static void test_trail_params(void)
 {
     const char *json = "{\"id\":\"r\",\"duration\":40,\"seed\":5,\"layers\":["
@@ -148,7 +143,6 @@ static void reject_live(int layer, const char *path, float value)
     check(vfx_last_error()[0] != '\0', path);
 }
 
-/* particles3d: set_param = recarregar o JSON com o valor; min > max e fora de faixa recusados. */
 static void test_particles3d_params(void)
 {
     load_p3d(8);
@@ -172,7 +166,6 @@ static void test_particles3d_params(void)
     reject_live(0, "life", 0);
 }
 
-/* trail3d: length e life vivos; length acima de VFX_TRAIL3D_MAX recusado. */
 static void test_trail3d_params(void)
 {
     const char *json = "{\"id\":\"t\",\"duration\":40,\"seed\":5,\"layers\":[{\"type\":\"trail3d\",\"length\":10}]}";

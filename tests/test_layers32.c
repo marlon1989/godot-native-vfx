@@ -1,5 +1,4 @@
-/* Fase 6G: até 32 camadas (C-13: as 32 simulam e desenham) e camadas anexadas ao fim não mudam as anteriores (C-12,
- * T-08: a seed de cada camada depende só da seed do efeito e do índice; a tira fica igual byte a byte). */
+
 #include <stdio.h>
 #include <string.h>
 #include "harness.h"
@@ -19,7 +18,6 @@ static void check(int cond, const char *what)
 
 static char json[1 << 16];
 
-/* Efeito com N camadas de partículas paradas no centro; a última pinta de vermelho (para ver que ela desenha). */
 static void monta_32(void)
 {
     int len = snprintf(json, sizeof json, "{\"id\":\"n\",\"duration\":60,\"seed\":3,\"layers\":[");
@@ -32,7 +30,6 @@ static void monta_32(void)
     snprintf(json + len, sizeof json - (size_t)len, "]}");
 }
 
-/* T-09: 32 camadas carregam, todas com estado no quadro 1, e a última desenha (vermelho sobre o branco). */
 static void test_32_layers(Texture2D sprite)
 {
     Color c;
@@ -49,7 +46,6 @@ static void test_32_layers(Texture2D sprite)
 
 static unsigned char tira_a[1 << 20], tira_b[1 << 20];
 
-/* Captura a tira do efeito de `texto` e copia os bytes para `dest`; devolve o tamanho. */
 static int captura(const char *texto, unsigned char *dest, Texture2D sprite)
 {
     RenderTexture2D rt = LoadRenderTexture(WIDTH, HEIGHT);
@@ -65,7 +61,6 @@ static int captura(const char *texto, unsigned char *dest, Texture2D sprite)
     return n;
 }
 
-/* T-08: A tem 2 camadas; B é A com uma terceira anexada ao fim, que só começa no fim da duração (nunca desenha). */
 static void test_append_keeps_prefix(Texture2D sprite)
 {
     static const char *A =
@@ -85,8 +80,6 @@ static void test_append_keeps_prefix(Texture2D sprite)
     check(vfx_layer_sim(0)->count == 3 && vfx_layer_sim(1)->count == 2, "T-08 prefixo com o mesmo estado");
 }
 
-/* Fase 6G, T-10 (C-13, C-14): o limite de 32 é o do VFX_MAX_LAYERS; o VfxEffect com 32 camadas mede 216856 B. A faixa
- * [200000, 220000] pega um dobro ou uma perda de camadas por engano. */
 _Static_assert(VFX_MAX_LAYERS == 32, "Fase 6G: VFX_MAX_LAYERS é 32 (C-13)");
 
 static void test_effect_size(void)

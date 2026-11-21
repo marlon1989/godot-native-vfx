@@ -1,5 +1,4 @@
-/* Fase 6D: gradiente de um GradientTexture2D na CPU (Image 64x64). Não usa GPU. Os valores esperados são calculados à
- * mão nos comentários: o gradiente é preto -> branco, então o valor de cada pixel é a posição da amostra em 0..255. */
+
 #include <stdio.h>
 #include <string.h>
 #include "raylib.h"
@@ -15,7 +14,6 @@ static void check(int cond, const char *what)
     ok = 0;
 }
 
-/* Uniform Mask com o gradiente `uniform` (JSON de um GradientTexture2D); devolve o sampler pelo parser real. */
 static int load_sampler(const char *uniform, VfxSampler *out)
 {
     char json[600], err[VFX_ERR_LEN];
@@ -32,10 +30,8 @@ static int load_sampler(const char *uniform, VfxSampler *out)
     return 1;
 }
 
-/* Preto -> branco, como o padrão do Godot. */
 #define PRETO_BRANCO "\"gradient\":[[0,\"#000000ff\"],[1,\"#ffffffff\"]]"
 
-/* Topo preto e base branca (from (1,0), to (1,1), repeat 1): t = v, então a cor depende só da linha. */
 static void test_topo_base(void)
 {
     VfxSampler s;
@@ -49,7 +45,6 @@ static void test_topo_base(void)
     UnloadImage(img);
 }
 
-/* Eixo invertido (from (1,1), to padrão (1,0)): t = 1 - v; o topo é branco e a base preta. */
 static void test_eixo_invertido(void)
 {
     VfxSampler s;
@@ -61,9 +56,6 @@ static void test_eixo_invertido(void)
     UnloadImage(img);
 }
 
-/* Espelho (from (0,0), to (0.5,0), repeat 2): t = 2u. Em x = 40, u = 40.5/64 = 0.6328, t = 1.2656 e o espelho dá
- * 2 - t = 0.7344; a amostra é round(0.7344 * 63) = 46, com valor 255 * 46 / 63 = 186,2 -> 186. Em x = 63, t = 1.9844,
- * espelho 0.0156, amostra 1, valor 4. Com repeat (1) seriam 250 e com clamp (0) seriam 255. */
 static void test_espelho(void)
 {
     VfxSampler s;

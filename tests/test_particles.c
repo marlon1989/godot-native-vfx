@@ -1,5 +1,3 @@
-/* Fase 2: simulação de partículas (burst, vida, velocidade, gravidade, rate, seed) e
- * re-simulação determinística por tick, seek e volta do loop. Desenho offscreen da posição e do blend. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -16,7 +14,6 @@ static void check(int cond, const char *what)
     ok = 0;
 }
 
-/* Camada de partículas (seed do efeito = seed) com os campos extras de `extra`. */
 static void layer(const char *extra, unsigned int seed, VfxEffect *e)
 {
     char json[700], err[VFX_ERR_LEN];
@@ -25,7 +22,6 @@ static void layer(const char *extra, unsigned int seed, VfxEffect *e)
     if (vfx_parse(json, e, err, sizeof err)) printf("FAIL parse: %s\n", err);
 }
 
-/* Roda a simulação da camada 0 de elapsed 0 até `last`. */
 static void run(VfxSim *s, const VfxEffect *e, int last)
 {
     vfx_sim_reset(s, e->seed, 0);
@@ -55,12 +51,10 @@ static void test_burst_and_life(void)
 static void test_motion(void)
 {
     VfxEffect e;
-    /* speed 60 px/s, angle 0: 29 passos depois de nascer, x = 60 * 29/60 = 29. */
     layer("\"burst\":5,\"life\":{\"min\":100,\"max\":100},\"speed\":{\"min\":60,\"max\":60},"
           "\"angle\":{\"min\":0,\"max\":0},\"x\":7,\"y\":-3", 1, &e);
     run(&sim, &e, 29);
     check(sim.count == 5 && fabsf(sim.p[0].x - 29.0f) < 1e-3f && fabsf(sim.p[0].y) < 1e-3f, "velocidade");
-    /* gravity 100 px/s² parada: y = 100/3600 * n(n+1)/2, n = 29 -> 12,0833. */
     layer("\"burst\":5,\"life\":{\"min\":100,\"max\":100},\"gravity\":{\"min\":100,\"max\":100}", 1, &e);
     run(&sim, &e, 29);
     check(sim.count == 5 && fabsf(sim.p[0].y - 12.0833f) < 1e-3f, "gravidade positiva aumenta y");
@@ -70,13 +64,10 @@ static void test_motion(void)
 static void test_curves(void)
 {
     VfxEffect e;
-    /* speed 60 com curva [[0,1],[1,0]], life 100: x = soma de (1 - i/63), i = (int)(k/100*63 + 0,5),
-     * k = 1..29 -> 24,6508 (sem curva seria 29). */
     layer("\"burst\":1,\"life\":{\"min\":100,\"max\":100},\"angle\":{\"min\":0,\"max\":0},"
           "\"speed\":{\"min\":60,\"max\":60,\"curve\":[[0,1],[1,0]]}", 1, &e);
     run(&sim, &e, 29);
     check(sim.count == 1 && fabsf(sim.p[0].x - 24.6508f) < 1e-3f, "curva de speed multiplica a velocidade");
-    /* curva de gravity zerada: a gravidade não age (sem curva, y seria 12,0833). */
     layer("\"burst\":1,\"life\":{\"min\":100,\"max\":100},"
           "\"gravity\":{\"min\":100,\"max\":100,\"curve\":[[0,0]]}", 1, &e);
     run(&sim, &e, 29);
@@ -135,7 +126,6 @@ static void test_replay(void)
     check(same_state(&at5, vfx_layer_sim(0)), "seek para trás re-simula");
 }
 
-/* Duas partículas opacas sobrepostas por camada. Com add, fundo + 2 * cor; com alpha, só a cor. */
 static int test_blend(void)
 {
     const char *particles = "\"type\":\"particles\",\"burst\":2,\"life\":{\"min\":8,\"max\":8},"

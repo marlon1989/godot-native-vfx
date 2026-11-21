@@ -1,5 +1,3 @@
-/* Fase 5 (etapa B): posição do rastro por quadro, x = vx·t e y = vy·t + ½·g·t², com t = quadro/60.
- * Valores esperados calculados à mão e deslocamento da fita medido offscreen. */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -16,7 +14,6 @@ static void check(int cond, const char *what)
     ok = 0;
 }
 
-/* Efeito de uma camada de rastro com `extra` nos campos; a camada fica em e->layers[0]. */
 static void trail(const char *extra, VfxEffect *e)
 {
     char json[600], err[VFX_ERR_LEN];
@@ -32,19 +29,15 @@ static int near(Vector2 p, float x, float y)
 static void test_position(void)
 {
     VfxEffect e;
-    /* vx 60 px/s, vy -30 px/s, g 120 px/s². Quadro 30 (0,5 s): x = 30; y = -15 + ½·120·0,25 = 0.
-     * Quadro 60 (1 s): x = 60; y = -30 + 60 = 30. */
     trail("\"width\":4,\"duration\":10,\"velocity\":{\"x\":60,\"y\":-30},\"gravity\":120,\"x\":7,\"y\":-3", &e);
     const VfxTrail *t = &e.layers[0].as.trail;
     check(near(vfx_trail_point(t, 30), 30, 0), "quadro 30: x = vx·t, y = vy·t + g·t²/2");
     check(near(vfx_trail_point(t, 60), 60, 30), "quadro 60: gravidade acumula em t²");
     check(near(vfx_trail_point(t, 0), 0, 0), "quadro 0 no centro do palco");
-    /* sem velocidade nem gravidade: o ponto fica parado no centro. */
     trail("\"width\":4,\"duration\":10", &e);
     check(near(vfx_trail_point(&e.layers[0].as.trail, 45), 0, 0), "sem velocidade e gravidade: parado");
 }
 
-/* Normal da fita: unitária no caso normal; (0, 0) e finita quando o segmento tem comprimento zero ou quase. */
 static void test_normal(void)
 {
     Vector2 zero = vfx_trail_normal((Vector2){0, 0}, (Vector2){0, 0});

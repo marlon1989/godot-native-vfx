@@ -1,4 +1,3 @@
-/* Util dos testes de desenho: janela oculta, render do palco + efeito, leitura do pixel central. */
 #ifndef HARNESS_H
 #define HARNESS_H
 
@@ -8,11 +7,10 @@
 #include "vfx.h"
 
 #define SKIP_CODE 77
-#define TEST_LOG_LEVEL LOG_WARNING /* nível de log dos testes de GPU */
+#define TEST_LOG_LEVEL LOG_WARNING
 #define WIDTH 640
 #define HEIGHT 360
 
-/* 1 = janela pronta; 0 = sem GPU (o teste deve retornar SKIP_CODE). */
 static int gpu_open(const char *title)
 {
     SetTraceLogLevel(TEST_LOG_LEVEL);
@@ -31,7 +29,7 @@ static inline Color pixel_at(Texture2D sprite, int x, int y)
     vfx_draw(sprite, WIDTH, HEIGHT);
     EndTextureMode();
     Image img = LoadImageFromTexture(target.texture);
-    Color c = GetImageColor(img, x, HEIGHT - 1 - y); /* a imagem de uma render texture vem de cabeça para baixo */
+    Color c = GetImageColor(img, x, HEIGHT - 1 - y);
     UnloadImage(img);
     UnloadRenderTexture(target);
     return c;
@@ -55,7 +53,6 @@ static inline void ticks(int n)
     for (int i = 0; i < n; i++) vfx_tick();
 }
 
-/* Camadas visíveis no quadro 5, longe das bordas do alvo. */
 #define FLIPBOOK_2D "\"type\":\"flipbook\",\"sheet\":\"teste\",\"frames\":1,\"fps\":1"
 #define PARTICLES_2D "\"type\":\"particles\",\"burst\":2,\"life\":{\"min\":20,\"max\":20}," \
                      "\"speed\":{\"min\":30,\"max\":60},\"color\":{\"gradient\":[[0,\"#204060\"]]}"
@@ -83,7 +80,6 @@ static inline Image frame_2d(RenderTexture2D rt, Color background)
     return img;
 }
 
-/* Leitura em coordenadas do palco. Fora do quadro de origem há apenas o fundo transparente. */
 static inline int translated_2d(Image base, Image moved, int dx, int dy)
 {
     int visible = 0;
