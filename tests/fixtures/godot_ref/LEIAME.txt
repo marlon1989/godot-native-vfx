@@ -189,3 +189,4 @@ Na arvore S4 sem mudanca de src/, ele sai com codigo 1: 8/12 medidas fora do int
 Impact01 2,290/1,839/10,742; Muzzle01 0,841/0,746/1,052; Impact02 4,928/5,407/25,053;
 Muzzle02 0,909/0,945/0,929. A correcao de paridade e lote posterior; o comparador e diagnostico fora do CTest.
 Os testes de validacao do comparador (amostra completa, duplicata, SE, razao e NaN) entram no CTest.
+Em `tests/test_godot_ref.c`, apos a remocao do sorteio extra de RNG em `DESC-018` (13 -> 12 sorteios), a comparacao de `AoE` passou a usar a media arredondada de 4 seeds espacadas (`100000*s + 7`, `s = 0..3`) mantendo as mesmas tolerancias (`TOL_COR = 6`, `TOL_POS = 2.0`).

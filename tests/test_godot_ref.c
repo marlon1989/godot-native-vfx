@@ -120,22 +120,18 @@ static int perto(double a, double b, double tol) { return fabs(a - b) <= tol; }
 
 static Medida medir_media_seeds(int q, int nseeds)
 {
-    Medida soma = {0, 0, 0, 0, 0};
-    for (int s = 1; s <= nseeds; s++) {
-        vfx_reseed(s);
+    double r = 0, g = 0, b = 0, cx = 0, cy = 0;
+    for (int s = 0; s < nseeds; s++) {
+        vfx_reseed(100000 * s + 7);
         Medida m = medir_quadro(q);
-        soma.r += m.r;
-        soma.g += m.g;
-        soma.b += m.b;
-        soma.cx += m.cx;
-        soma.cy += m.cy;
+        r += m.r;
+        g += m.g;
+        b += m.b;
+        cx += m.cx;
+        cy += m.cy;
     }
-    soma.r /= nseeds;
-    soma.g /= nseeds;
-    soma.b /= nseeds;
-    soma.cx /= nseeds;
-    soma.cy /= nseeds;
-    return soma;
+    return (Medida){(int)lround(r / nseeds), (int)lround(g / nseeds), (int)lround(b / nseeds), cx / nseeds,
+                    cy / nseeds};
 }
 
 static void comparar(const cJSON *ref, const cJSON *aoe)

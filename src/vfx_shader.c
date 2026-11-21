@@ -408,7 +408,7 @@ int vfx_shader_meta_for(const char *name, char *out, int outsz)
     if (!s || !s->src) return 1;
     s->used_seq = ++use_clock;
     if (s->dirty && IsWindowReady()) compile(s);
-    const Shader *sh = s->loaded && s->sh.id > 0 ? &s->sh : NULL;
+    const Shader *sh = s->loaded && !s->cerr[0] && s->sh.id > 0 ? &s->sh : NULL;
     return meta_json(s->src, sh, out, outsz);
 }
 

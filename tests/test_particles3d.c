@@ -242,31 +242,31 @@ static void test_formas_espalham(void)
 
 static void test_cone_spread(void)
 {
-    const char *FMT = "{\"type\":\"particles3d\",\"amount\":200,\"life\":40,\"explosiveness\":1,\"gravity\":[0,0,0],"
+    const char *FMT = "{\"type\":\"particles3d\",\"amount\":800,\"life\":40,\"explosiveness\":1,\"gravity\":[0,0,0],"
                       "\"direction\":%s,\"spread\":%d,\"speed\":{\"min\":10,\"max\":10}}";
     char c[256];
     float maior = 0, xz = 0, yz = 0, xy = 0, r = 180.0f / 3.14159265f;
     int fora_xz = 0;
     snprintf(c, sizeof c, FMT, "[1,0,0]", 30);
-    if (!load(2, "", c)) return;
+    if (!load(4, "", c)) return;
     vfx_seek(0);
     for (int i = 0; i < sim0()->count; i++) {
         maior = fmaxf(maior, acosf(sim0()->p[i].vel[0] / len3(sim0()->p[i].vel)) * r);
         xz = fmaxf(xz, atan2f(fabsf(sim0()->p[i].vel[2]), sim0()->p[i].vel[0]) * r);
     }
     snprintf(c, sizeof c, FMT, "[0,1,0]", 30);
-    if (!load(2, "", c)) return;
+    if (!load(4, "", c)) return;
     vfx_seek(0);
     for (int i = 0; i < sim0()->count; i++) {
         yz = fmaxf(yz, atan2f(fabsf(sim0()->p[i].vel[2]), sim0()->p[i].vel[1]) * r);
         xy = fmaxf(xy, atan2f(fabsf(sim0()->p[i].vel[0]), sim0()->p[i].vel[1]) * r);
     }
     snprintf(c, sizeof c, FMT, "[1,0,0]", 180);
-    if (!load(2, "", c)) return;
+    if (!load(4, "", c)) return;
     vfx_seek(0);
     for (int i = 0; i < sim0()->count; i++) fora_xz += fabsf(sim0()->p[i].vel[1]) > 0.5f;
     check(xz <= 30.001f && maior > 31.0f && maior <= 40.3f, "cone x: xz <= 30° e diagonal em (31°, 40.3°]");
-    check(yz <= 30.001f && xy > 30.2f && fora_xz > 180, "cone y e spread 180: fallback b=(0,0,1) e fabsf(c2)");
+    check(yz <= 30.001f && xy > 30.2f && fora_xz > 720, "cone y e spread 180: fallback b=(0,0,1) e fabsf(c2)");
 }
 
 static void test_life_random(void)
