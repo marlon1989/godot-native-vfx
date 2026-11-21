@@ -189,7 +189,13 @@ static void on_log(int level, const char *text, va_list args)
     if (!strstr(line, "error: ")) return;
     for (char *c = line; *c; c++)
         if (*c == '\n') *c = ' ';
-    snprintf(captured + n, sizeof captured - n, "%s%s", n ? " " : "", line);
+    if (n + 1 >= sizeof captured) return;
+    size_t room = sizeof captured - n - 1;
+    if (n) { captured[n++] = ' '; room--; }
+    size_t len = strlen(line);
+    if (len > room) len = room;
+    memcpy(captured + n, line, len);
+    captured[n + len] = '\0';
 }
 
 static void compile(Slot *s)

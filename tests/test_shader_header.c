@@ -33,7 +33,7 @@ static void check_sem_duplicatas(const char *path)
                 printf("FAIL protótipo duplicado em %s: %s\n", path, name);
                 ok = 0;
             }
-        if (n < 32) strncpy(names[n++], name, sizeof names[0] - 1);
+        if (n < 32) memcpy(names[n++], name, strlen(name) + 1);
     }
     fclose(f);
 }
