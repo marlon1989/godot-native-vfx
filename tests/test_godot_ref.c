@@ -118,6 +118,26 @@ static Medida medir_quadro(int q)
 
 static int perto(double a, double b, double tol) { return fabs(a - b) <= tol; }
 
+static Medida medir_media_seeds(int q, int nseeds)
+{
+    Medida soma = {0, 0, 0, 0, 0};
+    for (int s = 1; s <= nseeds; s++) {
+        vfx_reseed(s);
+        Medida m = medir_quadro(q);
+        soma.r += m.r;
+        soma.g += m.g;
+        soma.b += m.b;
+        soma.cx += m.cx;
+        soma.cy += m.cy;
+    }
+    soma.r /= nseeds;
+    soma.g /= nseeds;
+    soma.b /= nseeds;
+    soma.cx /= nseeds;
+    soma.cy /= nseeds;
+    return soma;
+}
+
 static void comparar(const cJSON *ref, const cJSON *aoe)
 {
     const char *efeito = cJSON_GetObjectItem(ref, "efeito")->valuestring;
@@ -127,7 +147,7 @@ static void comparar(const cJSON *ref, const cJSON *aoe)
         ok = 0;
         return;
     }
-    Medida m = medir_quadro(q);
+    Medida m = medir_media_seeds(q, 4);
     printf("%s q%d: nosso (%d,%d,%d) (%.2f,%.2f) | Godot (%d,%d,%d) (%.2f,%.2f)\n", efeito, q, m.r, m.g, m.b, m.cx, m.cy,
            cJSON_GetArrayItem(p, 0)->valueint, cJSON_GetArrayItem(p, 1)->valueint, cJSON_GetArrayItem(p, 2)->valueint,
            cJSON_GetArrayItem(c, 0)->valuedouble, cJSON_GetArrayItem(c, 1)->valuedouble);

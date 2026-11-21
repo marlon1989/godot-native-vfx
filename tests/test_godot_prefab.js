@@ -235,3 +235,43 @@ test("DESC-015: instância herda transform da raiz do prefab quando omite o seu 
   assert.deepEqual(camada(e, "C/Brilho").transform, [1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 0]);
   assert.equal(leituras, 3);
 });
+
+const SUB = (tipo, id, linhas) => '[sub_resource type="' + tipo + '" id="' + id + '"]\n' + (linhas || []).join("\n") + "\n\n";
+const PAREDE = (nome, z, tam) => [
+  NO(nome, "StaticBody3D", ".", ["transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, " + z + ")"]),
+  NO("Col", "CollisionShape3D", nome, ['shape = SubResource("' + tam + '")']),
+];
+
+function cenaComAlvo(opcoes) {
+  const linhas = ['script = ExtResource("s")', 'impact_prefab = ExtResource("i")'];
+  if (opcoes.speed !== undefined) linhas.push("speed = " + opcoes.speed);
+  const blocos = [
+    EXT("Script", "s", "res://Scripts/ProjectileMove.gd"),
+    EXT("PackedScene", "i", "res://imp.tscn"),
+    SUB("BoxShape3D", "b1", ["size = Vector3(4, 4, 1)"]),
+    SUB("BoxShape3D", "b2", ["size = Vector3(4, 4, 2)"]),
+    NO("P", "RigidBody3D", undefined, linhas),
+    NO("Faisca", "GPUParticles3D", ".", ["lifetime = 0.5"]),
+  ];
+  return CENA(...blocos, ...(opcoes.extras || []));
+}
+
+test("DESC-016: quadro de impacto calculado pela velocidade e distância ao colisor StaticBody3D/BoxShape3D", () => {
+  const ler = mapa({ "res://imp.tscn": SIMPLES });
+  const rapido = importarTscn(cenaComAlvo({ speed: "20.0", extras: PAREDE("Alvo", -10.5, "b1") }), "p", ler);
+  assert.equal(camada(rapido, "Faisca").end, 30);
+  assert.equal(camada(rapido, "Impact/Brilho").start, 30);
+  assert.equal(camada(rapido, "Impact/Brilho").transform[11], -10);
+
+  const padrao = importarTscn(cenaComAlvo({ extras: PAREDE("Alvo", -10.5, "b1") }), "p", ler);
+  assert.equal(camada(padrao, "Faisca").end, 60);
+  assert.equal(camada(padrao, "Impact/Brilho").start, 60);
+  assert.equal(camada(padrao, "Impact/Brilho").transform[11], -10);
+
+  const perto = importarTscn(cenaComAlvo({ speed: "20.0", extras: [...PAREDE("Longe", -10.5, "b1"), ...PAREDE("Perto", -6, "b2")] }), "p", ler);
+  assert.equal(camada(perto, "Impact/Brilho").start, 15);
+  assert.equal(camada(perto, "Impact/Brilho").transform[11], -5);
+
+  const atras = importarTscn(cenaComAlvo({ speed: "20.0", extras: PAREDE("Atras", 5, "b1") }), "p", ler);
+  assert.equal(camada(atras, "Impact/Brilho").start, 90);
+});

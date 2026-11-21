@@ -47,6 +47,8 @@ static void test_one_shot_ultimo_quadro(void)
     if (!load("{\"type\":\"particles3d\",\"amount\":10,\"life\":10,\"one_shot\":true}")) return;
     vfx_seek(9);
     check(sim0()->count == 9, "F1b: one_shot não emite t = 9 (life − 1)");
+    vfx_seek(10);
+    check(sim0()->count == 8, "F1b: one_shot tampouco emite t = 9 na virada do ciclo");
     if (!load("{\"type\":\"particles3d\",\"amount\":10,\"life\":10}")) return;
     vfx_seek(9);
     check(sim0()->count == 10, "F1b: sem one_shot, t = 9 nasce");

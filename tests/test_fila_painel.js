@@ -184,23 +184,17 @@ test("C3 painel defasado (guarda): viva na seed antes do abrir(b) entra na pilha
   await liberar(h, p);
 });
 
-test("T-N2-3: Desfazer recupera a viva de a depois de remontar b, com a abertura ainda em voo", async () => {
+test("T-N2-3: Abertura de b conclui imediatamente após shader sem espera de quadros e limpa histórico de a", async () => {
   const h = harness(efeitoJson([FLASH]));
   await h.ctx.editarLeve(() => { h.ctx.efeito.seed = 2; });
   const p = await abrirPreso(h, "b.json", B_COM_SHADER);
-  const doisQuadros = h.ctx.doisQuadros;
-  let concluirB;
-  h.ctx.doisQuadros = () => new Promise((ok) => { concluirB = ok; });
-  h.fila.shift().ok(resposta("fonte")); await esperar();
+  h.fila.shift().ok(resposta("fonte"));
+  await p.abertura;
   assert.equal(h.ctx.efeitoDoPainel, h.ctx.efeito, "o painel já mostra b");
   assert.equal(h.ctx.ARQUIVO, "b.json");
-  assert.ok(h.ctx.emAbertura, "a abertura ainda não terminou");
-  h.ctx.doisQuadros = doisQuadros;
-  await h.ctx.andarHistorico("desfazer");
-  concluirB(); await p.abertura;
-  assert.equal(h.ctx.ARQUIVO, "a.json", "o desfazer supera o abrir");
-  assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson([FLASH]), "a volta com a seed anterior à viva");
-  assert.equal(JSON.parse(h.ctx.historico.refazer.at(-1)).seed, 2, "refazer tem a com a seed nova");
+  assert.equal(h.ctx.emAbertura, null, "a abertura concluiu imediatamente após vfx_load_json");
+  assert.equal(h.ctx.historico.desfazer.length, 0);
+  assert.equal(h.ctx.historico.refazer.length, 0);
 });
 
 test("C4 painel defasado: ajustar numa camada de a com o abrir(b) em voo não chega ao runtime e não muda a nem b", async () => {

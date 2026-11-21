@@ -4,6 +4,7 @@
 #include "vfx.h"
 
 int vfx_glow_apply(const VfxGlow *g, RenderTexture2D scene, RenderTexture2D dst);
+void vfx_glow_shutdown(void);
 const char *vfx_glow_warning(void);
 void vfx_glow_test_force_incomplete(int on);
 

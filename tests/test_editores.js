@@ -1,5 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
 const Paradas = require("../web/paradas.js");
 const { curvaEm } = require("../web/curva.js");
 const { gradienteEm, paraRgba, deRgba } = require("../web/gradiente.js");
@@ -69,4 +72,41 @@ test("paradas: remover nunca deixa a lista vazia", () => {
   assert.deepEqual(Paradas.remover(p, 1), [[0, 1], [1, 0]]);
   assert.deepEqual(Paradas.remover([[0.3, 4]], 0), [[0.3, 4]]);
   assert.equal(p.length, 3);
+});
+
+function noUniforme(tag) {
+  const filhos = [];
+  return {
+    tagName: tag.toUpperCase(), dataset: {}, filhos, value: "",
+    append(...itens) { itens.forEach((it) => { if (it && typeof it === "object") filhos.push(it); }); },
+    appendChild(it) { filhos.push(it); return it; },
+  };
+}
+
+function painelUniforms(camada, anotacoes) {
+  const ctx = vm.createContext({
+    document: { createElement: noUniforme, getElementById: () => ({}), querySelectorAll: () => [] },
+    elemento: (tag, classe, texto) => Object.assign(noUniforme(tag), { className: classe, textContent: texto }),
+    efeito: { layers: [camada] }, efeitoDoPainel: null,
+    Module: { ccall: (nome) => (nome === "vfx_shader_uniforms_json" ? JSON.stringify(anotacoes) : "") },
+    erroDoRuntime: () => "", mostrar() {}, antesDaEdicaoViva() {}, guardarViva() {}, atualizarMarcador() {},
+  });
+  for (const f of ["painel.js", "painel_uniforms.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "web", f), "utf8"), ctx, { filename: f });
+  }
+  return ctx;
+}
+
+test("DESC-012: controlesShader omite uniforms eliminados pelo driver (active === false)", () => {
+  const camada = { type: "shader", start: 0, shader: "parcial", uniforms: { u_used: 2, u_dead: 0.5 } };
+  const anotacoes = [
+    { name: "u_used", type: "float", min: 0, max: 5 },
+    { name: "u_dead", type: "float", min: 0, max: 1, active: false },
+    { name: "u_tint", type: "color", active: true },
+    { name: "u_dead_col", type: "color", active: false },
+  ];
+  const ctx = painelUniforms(camada, anotacoes);
+  const campos = noUniforme("div");
+  ctx.controlesShader(0, camada, campos);
+  assert.deepEqual(campos.filhos.map((el) => el.dataset.campo), ["u_used", "u_tint"]);
 });

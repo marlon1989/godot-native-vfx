@@ -338,13 +338,13 @@ test("Lote 2: runtime recusando reimportação preserva documento, tira e destin
 
 async function adiarImportacao(h) {
   let liberar;
-  const quadros = h.ctx.doisQuadros;
-  h.ctx.doisQuadros = () => new Promise((ok) => { liberar = ok; });
+  const original = h.ctx.aplicarTroca;
+  h.ctx.aplicarTroca = () => original().then((ok) => new Promise((r) => { liberar = () => r(ok); }));
   const importacao = importar(h);
   await esperar();
   assert.equal(typeof liberar, "function");
   assert.equal(h.ctx.ARQUIVO, "atual.json");
-  h.ctx.doisQuadros = quadros;
+  h.ctx.aplicarTroca = original;
   return { importacao, liberar };
 }
 

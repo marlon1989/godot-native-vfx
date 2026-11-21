@@ -286,6 +286,19 @@ static void check_root_decoys(void)
                 "linha 4: campo \"seed\" ausente ou inválido");
 }
 
+static void check_layer_lines(void)
+{
+    check_error("{\"id\":\"a\",\"duration\":5,\"seed\":1,\n"
+                "\"meta\":{\"layers\":[{\"type\":\"trail\"}]},\n"
+                "\"layers\" : [\n  {\n    \"type\":\"trail\"}]}",
+                "linha 4: campo \"layers[0].width\" ausente ou inválido");
+    check_error("{\"id\":\"a\",\"duration\":5,\"seed\":1,\n"
+                "\"la\\u0079ers\":[\n"
+                "{\"type\":\"screen\",\"amplitude\":0,\"meta\":[{\"text\":\"\\\"},]{\"}]},\n"
+                "{\n\"start\":0},\n{\"type\":\"screen\",\"amplitude\":0}]}",
+                "linha 4: campo \"layers[1].type\" ausente ou inválido");
+}
+
 static void check_too_many_layers(void)
 {
     static char json[4096];
@@ -330,6 +343,7 @@ int main(void)
     check_range_errors();
     check_root_lines();
     check_root_decoys();
+    check_layer_lines();
     check_too_many_layers();
     check_root_truncated();
     return ok ? 0 : 1;

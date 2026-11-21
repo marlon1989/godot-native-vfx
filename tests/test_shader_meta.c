@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include "harness.h"
 #include "vfx_shader.h"
 
 static int ok = 1;
@@ -70,6 +71,32 @@ static void test_error_is_per_shader(void)
     ok = 0;
 }
 
+static int test_driver_eliminated_uniform(void)
+{
+    const char *src =
+        "in vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\n"
+        "uniform float u_used; // @range 0 5\n"
+        "uniform float u_dead; // @range 0 1\n"
+        "uniform vec3 u_dead_col; // @color\n"
+        "void main() { finalColor = vec4(u_used, 0.0, 0.0, 1.0); }\n";
+    const char *eff = "{\"id\":\"m\",\"duration\":10,\"seed\":1,\"layers\":[{\"type\":\"shader\",\"shader\":\"parcial\"}]}";
+    const char *want =
+        "[{\"name\":\"u_used\",\"type\":\"float\",\"min\":0,\"max\":5},"
+        "{\"name\":\"u_dead\",\"type\":\"float\",\"min\":0,\"max\":1,\"active\":false},"
+        "{\"name\":\"u_dead_col\",\"type\":\"color\",\"active\":false}]";
+    vfx_shutdown();
+    if (!gpu_open("test_shader_meta")) return SKIP_CODE;
+    int fine = vfx_load_shader("parcial", src) == 0 && vfx_load_json(eff) == 0;
+    const char *got = vfx_shader_uniforms_json(0);
+    if (!fine || strcmp(got, want) != 0) {
+        printf("FAIL uniform eliminado: esperado \"%s\", obtido \"%s\"\n", want, got);
+        ok = 0;
+    }
+    vfx_shutdown();
+    CloseWindow();
+    return ok ? 0 : 1;
+}
+
 int main(void)
 {
     test_valid();
@@ -77,5 +104,6 @@ int main(void)
     test_malformed();
     test_overflow();
     test_error_is_per_shader();
-    return ok ? 0 : 1;
+    if (!ok) return 1;
+    return test_driver_eliminated_uniform();
 }

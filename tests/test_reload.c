@@ -16,7 +16,7 @@ static char *efeitos[MAX_EFEITOS];
 static int n_efeitos;
 static int com_camadas[MAX_EFEITOS];
 static int ok = 1;
-static int pulos;
+static int resets;
 
 static void check(int cond, const char *what, const char *efeito)
 {
@@ -130,7 +130,7 @@ static int diff_pixels(Image a, Image b, const char *efeito)
     return n;
 }
 
-typedef struct { int antes, frame; } Recarga;
+typedef struct { int antes, frame; Image q0; } Recarga;
 
 static Image historia_recarga(const char *a, const char *b, int m, Recarga *r)
 {
@@ -140,15 +140,17 @@ static Image historia_recarga(const char *a, const char *b, int m, Recarga *r)
     r->antes = vfx_frame();
     load(b);
     r->frame = vfx_frame();
+    r->q0 = (r->antes > 0 && r->frame == 0 && m == M_RESET) ? capture() : (Image){0};
     run_frames(T);
     return capture();
 }
 
-static Image historia_limpa(const char *b, int frame)
+static Image historia_limpa(const char *b, int frame, Image *q0)
 {
     load(b);
     vfx_play(1);
     vfx_seek(frame);
+    if (q0) *q0 = capture();
     run_frames(T);
     return capture();
 }
@@ -188,19 +190,20 @@ static void check_visivel(Image img, Image sem_camadas, const char *efeito)
 static void check_efeito(int i, int m)
 {
     const char *b = efeitos[i], *a = efeitos[(i + 1) % n_efeitos];
-    Recarga r;
-    Image h2 = historia_recarga(a, b, m, &r);
-    if (r.antes > 0 && r.frame == 0 && m == M_RESET) {
-        pulos++;
-        printf("pulado: %s (o reset veio do vfx_load_json: frame de A era %d, >= duração de B; "
-               "o número do frame é conferido em check_frame_zerado)\n", b, r.antes);
-        UnloadImage(h2);
-        return;
-    }
-    Image h1 = historia_limpa(b, r.frame);
+    Recarga r = {0};
+    Image h2 = historia_recarga(a, b, m, &r), h1_q0 = {0};
+    int reset = r.antes > 0 && r.frame == 0 && m == M_RESET;
+    Image h1 = historia_limpa(b, r.frame, reset ? &h1_q0 : NULL);
     Image sem_camadas = historia_sem_camadas(b, r.frame);
     int n = diff_pixels(h2, h1, b);
     check(n == 0, "recarga sobre outro efeito muda o quadro", b);
+    if (reset) {
+        resets++;
+        int n0 = diff_pixels(r.q0, h1_q0, b);
+        check(n0 == 0, "recarga com reset muda o quadro 0", b);
+        UnloadImage(r.q0);
+        UnloadImage(h1_q0);
+    }
     check_visivel(h1, sem_camadas, b);
     printf("%s %s (A = %s, A tocou %d, frame %d): %d pixels diferentes\n", n ? "FAIL" : "ok", b, a, m, r.frame, n);
     UnloadImage(h2);
@@ -282,8 +285,8 @@ int main(void)
         }
     }
     char msg[128];
-    snprintf(msg, sizeof msg, "%d B pulado(s) com M_RESET, esperado 2 (projetil e curto)", pulos);
-    check(pulos == 2, msg, "corpus");
+    snprintf(msg, sizeof msg, "%d B com reset em M_RESET, esperado 2 (projetil e curto)", resets);
+    check(resets == 2, msg, "corpus");
     check_frame_zerado(M_RESET);
     check_frame_mantido();
     print_so_a();

@@ -201,6 +201,7 @@ int  vfx_parse(const char *json, VfxEffect *out, char *err, int errsz);
 const char *vfx_param_apply(VfxLayer *l, const char *path, float v);
 
 int  vfx_load_json(const char *json);
+void vfx_shutdown(void);
 const char *vfx_last_error(void);
 void vfx_set_param(int layer, const char *path, float value);
 void vfx_set_uniform(int layer, const char *name, const float *v, int n);

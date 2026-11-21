@@ -4,6 +4,7 @@
 #include "raylib.h"
 
 void stage_draw(Texture2D sprite, int width, int height);
+void stage_shutdown(void);
 
 void stage_set_background(int modo);
 int stage_get_background(void);

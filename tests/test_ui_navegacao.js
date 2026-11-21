@@ -93,7 +93,7 @@ function editor(opcoes = {}) {
   }
   Object.assign(ctx, {
     efeito: { ...ctx.novoEfeito("anterior"), layers: [{ type: "screen" }] },
-    ARQUIVO: "anterior.json", historico: ctx.novoHistorico(), doisQuadros: async () => {},
+    ARQUIVO: "anterior.json", historico: ctx.novoHistorico(),
     listarEfeitos: async () => [], limparHistorico() {},
     GodotImport: { importarTscn: () => ({ ...ctx.novoEfeito("importado"), seed: 7 }) },
   });

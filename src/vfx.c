@@ -110,16 +110,39 @@ const VfxTrailSim3d *vfx_layer_trail3d(int layer)
     return effect.layers[layer].type == VFX_LAYER_TRAIL3D ? &trails3d[layer] : NULL;
 }
 
+static void free_effect_resources(void)
+{
+    free_sheets();
+    vfx_3d_free_textures();
+    vfx_mat3d_free();
+}
+
+void vfx_shutdown(void)
+{
+    free_effect_resources();
+    vfx_screen_shutdown();
+    vfx_glow_shutdown();
+    vfx_shader_shutdown();
+    stage_shutdown();
+    MemFree(strip_png);
+    strip_png = NULL;
+    last_target = (Texture2D){0};
+    last_w = last_h = 0;
+    has_effect = frame = playing = looping = paused = 0;
+    memset(&effect, 0, sizeof effect);
+    sim_steps = 0;
+    last_error[0] = '\0';
+}
+
 int vfx_load_json(const char *json)
 {
     if (vfx_parse(json, &pending, last_error, sizeof last_error)) return 1;
     last_error[0] = '\0';
     vfx_shader_clear_errors();
-    free_sheets();
-    vfx_3d_free_textures();
-    vfx_mat3d_free();
+    free_effect_resources();
     effect = pending;
     vfx_shader_set_active(&effect);
+    vfx_shader_prepare(&effect);
     stage_set_linear(effect.linear);
     has_effect = 1;
     if (frame >= effect.duration) frame = 0;
@@ -141,7 +164,10 @@ int vfx_load_shader(const char *name, const char *source)
         snprintf(last_error, sizeof last_error, "shader \"%.60s\": o prefixo __ é reservado aos shaders internos", name);
         return 1;
     }
-    return vfx_shader_store(name, source, last_error, sizeof last_error);
+    if (vfx_shader_store(name, source, last_error, sizeof last_error)) return 1;
+    vfx_shader_compile(name);
+    if (has_effect) vfx_shader_prepare(&effect);
+    return 0;
 }
 
 int vfx_shader_missing(const char *name) { return vfx_shader_source(name) == NULL; }
@@ -162,8 +188,7 @@ const char *vfx_shader_uniforms_json(int layer)
 {
     static char json[VFX_META_LEN];
     const VfxShader *s = layer_shader(layer);
-    const char *src = s ? vfx_shader_source(s->shader) : NULL;
-    if (!src || vfx_shader_meta_json(src, json, sizeof json)) return "[]";
+    if (!s || vfx_shader_meta_for(s->shader, json, sizeof json)) return "[]";
     return json;
 }
 

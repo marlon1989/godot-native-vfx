@@ -14,19 +14,21 @@ test("A1: fecharEdicaoViva que lança na fila não pula a edição seguinte", as
   h.ctx.ajustar(0, h.ctx.efeito.layers[0], "frames", 5);
   clearTimeout(h.ctx.fechamento);
   h.ctx.fecharNaFila();
-  h.ctx.filaDeEdicoes.catch(() => {});
-  const pe = h.ctx.editar(() => { h.ctx.efeito.duration = 77; }).catch((e) => e);
-  await drenar(h);
+  const fechamento = h.ctx.filaDeEdicoes;
+  const edicao = h.ctx.editar(() => { h.ctx.efeito.duration = 77; });
+  const [resultadoFechamento, resultadoEdicao] = await Promise.allSettled([fechamento, edicao]);
+  assert.equal(lancou, true, "a falha no fechamento foi injetada");
+  assert.deepEqual(resultadoFechamento, { status: "fulfilled", value: undefined }, "a fila absorve a falha no fechamento");
+  assert.deepEqual(resultadoEdicao, { status: "fulfilled", value: undefined }, "a edição seguinte não rejeita");
   assert.equal(h.ctx.efeito.duration, 77, "a edição seguinte roda");
   assert.equal(ultimoCarregado(h).duration, 77, "o runtime recebe a duração nova");
-  assert.equal(await pe, undefined, "a edição seguinte não rejeita");
 });
 
 test("A2: mudança que lança depois de alterar o efeito volta ao de antes, mostra o motivo, e a edição seguinte roda", async () => {
   const h = harness(efeitoJson([FLASH]));
   const pe = h.ctx.editar(() => { h.ctx.efeito.layers.push(SHADER); throw new Error("falha na mudança"); }).catch((e) => e);
   await drenar(h);
-  assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson([FLASH]), "o efeito volta ao de antes, sem a camada da mudança");
+  assert.deepEqual(structuredClone(h.ctx.efeito), JSON.parse(efeitoJson([FLASH])), "o efeito volta ao de antes, sem a camada da mudança");
   assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "falha na mudança", "a barra mostra o motivo");
   assert.equal(h.ctx.historico.desfazer.length, 0, "a edição que falhou não entra na pilha");
   const pe2 = h.ctx.editar(() => { h.ctx.efeito.duration = 77; });
@@ -41,7 +43,7 @@ test("A2 viva: editarLeve que lança depois de alterar a seed volta à seed de a
   const pe = h.ctx.editarLeve(() => { h.ctx.efeito.seed = 9; throw new Error("falha na viva"); }).catch((e) => e);
   await new Promise((r) => setTimeout(r, PAUSA_VIVA + 50));
   await h.ctx.filaDeEdicoes;
-  assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson([FLASH]), "a seed volta à de antes");
+  assert.deepEqual(structuredClone(h.ctx.efeito), JSON.parse(efeitoJson([FLASH])), "a seed volta à de antes");
   assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "falha na viva", "a barra mostra o motivo");
   assert.equal(h.ctx.historico.desfazer.length, 0, "a viva sem mudança líquida não entra na pilha");
   assert.equal(await pe, undefined, "a viva que falhou não rejeita");
@@ -264,7 +266,7 @@ test("T-P1-1: slider de camada removida não chega ao runtime nem ao restauro", 
   assert.equal(pendente, null);
   assert.equal(camada.frames, 2, "o objeto removido ficou intacto");
   assert.deepEqual(ultimoCarregado(h).layers, camadas, "a carga de restauro não reaplica o slider");
-  assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson(camadas));
+  assert.deepEqual(structuredClone(h.ctx.efeito), JSON.parse(efeitoJson(camadas)));
   assert.equal(h.ctx.historico.desfazer.length, 0);
 });
 
@@ -284,7 +286,7 @@ test("T-P1-2: seletor de cor de uniform não grava no índice antigo após reord
   assert.equal(chamadasDe(h, "vfx_set_uniform").length, 0, "o seletor defasado não escreve no runtime");
   assert.equal(pendente, null);
   assert.deepEqual(ultimoCarregado(h).layers, [camadas[1], camadas[0]], "só a ordem muda no JSON carregado");
-  assert.equal(JSON.stringify(h.ctx.efeito), efeitoJson([camadas[1], camadas[0]]));
+  assert.deepEqual(structuredClone(h.ctx.efeito), JSON.parse(efeitoJson([camadas[1], camadas[0]])));
   assert.equal(h.ctx.historico.desfazer.length, 1, "só a reordenação entra no histórico");
 });
 

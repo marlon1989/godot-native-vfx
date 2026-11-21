@@ -161,11 +161,9 @@ static const char *TRAIL_SEM =
     "{\"id\":\"t\",\"duration\":60,\"seed\":1,\"motion\":{\"velocity\":[6,0,0]},\"layers\":[{\"type\":\"trail3d\","
     "\"length_seconds\":0.5}]}";
 
-static Camera3D camera_padrao(void) { return (Camera3D){{0, 2, 6}, {0, -0.5f, 0}, {0, 1, 0}, 50, CAMERA_PERSPECTIVE}; }
-
 static void test_trail_end(void)
 {
-    Vector2 p = GetWorldToScreenEx((Vector3){1, 0, 0}, camera_padrao(), WIDTH, HEIGHT);
+    Vector2 p = GetWorldToScreenEx((Vector3){1, 0, 0}, default_camera_3d(), WIDTH, HEIGHT);
     int x = (int)p.x, y = (int)p.y;
     Image img19, img20, vazio, sem20;
     carrega(TRAIL_END);

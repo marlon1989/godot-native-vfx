@@ -4,11 +4,13 @@
 
 ## 1. Estado atual (v0.2.0-dev)
 
-- **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, curl noise 4D, tira `O(N)`, LRU shaders, trail3d `scroll`/`dewiggle`, importador Godot endurecido, catraca `{}` e preset `-O2` (`104/104` + `2/2`).
+- **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, curl noise 4D, tira `O(N)`, LRU shaders, trail3d `scroll`/`dewiggle`, importador Godot endurecido, catraca `{}`, preset `-O2` e **27/27 dívidas `DESC-*` quitadas** (`105/105` + `2/2`).
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2 (`RelWithDebInfo`); web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e Python stdlib.
-- **Repositório:** HEAD `65fcc8f` em `master` [measured, git].
+- **Repositório:** working tree pós-`6071745` em `master` (pronto para commit de quitação `DESC-001..027`) [measured, git].
 
 ## 2. Marcos e decisões consolidadas
+
+- [x] **Quitação total `DESC-001..DESC-027` (`27/27` resolvidas):** `vfx_shutdown` (`DESC-003`), `layer_line` JSON (`DESC-009`), compilação síncrona sem `doisQuadros()` (`DESC-010`), faixa dinâmica slider (`DESC-011`), filtro de uniforms eliminados (`DESC-012`), voo físico via colisor no prefab (`DESC-016`), `one_shot` + `speed_random` 4D + `TIME` global (`DESC-017..019`), câmera/reload/strip/glow (`DESC-021..025`) e harness VM + stubs estritos JS (`DESC-026..027`) — `.ai/sessions/2026-11-21-04-compact-todas-dividas-quitadas.md`.
 
 - [x] Editor Curva & Importador `.import` (`DESC-013`/`014`, `65fcc8f`) — eixo vertical dinâmico com zoom (`web/curva.js`) e resolução `res://.godot/imported/*` via `.import` (`web/godot_import.js`, `web/app.js`) — `.ai/sessions/2026-11-21-03-compact-desc013-014.md`.
 

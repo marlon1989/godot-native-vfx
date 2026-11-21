@@ -113,6 +113,18 @@ static void pinta(const Caso *k)
         }
 }
 
+static unsigned short meia_subnormal(unsigned int s, unsigned int m, int e)
+{
+    if (e < -10) return (unsigned short)s;
+    unsigned int sig = m | 0x800000u;
+    unsigned int shift = (unsigned int)(14 - e);
+    unsigned int q = sig >> shift;
+    unsigned int rem = sig & ((1u << shift) - 1u);
+    unsigned int half = 1u << (shift - 1u);
+    if (rem > half || (rem == half && (q & 1u))) q++;
+    return (unsigned short)(s | q);
+}
+
 static unsigned short meia_de(float f)
 {
     union { float f; unsigned int u; } x;
@@ -124,14 +136,37 @@ static unsigned short meia_de(float f)
     e = (int)((x.u >> 23) & 0xffu) - 127 + 15;
     m = x.u & 0x7fffffu;
     if (e >= 31) return (unsigned short)(s | 0x7c00u);
-    if (e <= 0) return (unsigned short)s;
-    m += 0x1000u;
+    if (e <= 0) return meia_subnormal(s, m, e);
+    m += 0x0fffu + ((m >> 13) & 1u);
     if (m & 0x800000u) {
         m = 0;
         e++;
     }
     if (e >= 31) return (unsigned short)(s | 0x7c00u);
     return (unsigned short)(s | ((unsigned int)e << 10) | (m >> 13));
+}
+
+static int test_meia_subnormal(void)
+{
+    static const struct { unsigned int u; unsigned short want; } casos[] = {
+        {0x00000000u, 0x0000u}, {0x80000000u, 0x8000u}, {0x32ffffffu, 0x0000u}, {0x33000000u, 0x0000u},
+        {0x33000001u, 0x0001u}, {0xb3000000u, 0x8000u}, {0xb3000001u, 0x8001u}, {0x33800000u, 0x0001u},
+        {0x33c00000u, 0x0002u}, {0x34200000u, 0x0002u}, {0x34200001u, 0x0003u}, {0x38000000u, 0x0200u},
+        {0xb8000000u, 0x8200u}, {0x387fc000u, 0x03ffu}, {0x387fdfffu, 0x03ffu}, {0x387fe000u, 0x0400u},
+        {0xb87fe000u, 0x8400u}, {0x38800000u, 0x0400u}, {0x3f801000u, 0x3c00u}, {0x3f803000u, 0x3c02u},
+        {0x477fefffu, 0x7bffu}, {0x477ff000u, 0x7c00u}, {0x7f800000u, 0x7c00u}, {0xff800000u, 0xfc00u},
+        {0x7fc00000u, 0x7e00u}
+    };
+    int ok = 1;
+    for (size_t i = 0; i < sizeof casos / sizeof casos[0]; i++) {
+        union { unsigned int u; float f; } x = {casos[i].u};
+        unsigned short got = meia_de(x.f);
+        if (got != casos[i].want) {
+            printf("  meia_de(0x%08x): esperado 0x%04x, obtido 0x%04x\n", casos[i].u, casos[i].want, got);
+            ok = 0;
+        }
+    }
+    return ck(ok, "meia_de: limites zero, subnormal, normal e arredondamento IEEE-754");
 }
 
 static void monta(char *buf, size_t n, const Caso *k, int linear)
@@ -153,35 +188,12 @@ static void sobe_meia(void)
     }
 }
 
+static Image roda_tam(int w, int h, const char *json);
+
 static Image roda_cena(const char *json)
 {
-    Image in = {0};
-    Texture2D t;
-    RenderTexture2D scene = LoadRenderTextureEx(WIDTH, HEIGHT, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16);
-    RenderTexture2D out = LoadRenderTexture(WIDTH, HEIGHT);
-    Image img;
     sobe_meia();
-    in.data = meia;
-    in.width = WIDTH;
-    in.height = HEIGHT;
-    in.mipmaps = 1;
-    in.format = PIXELFORMAT_UNCOMPRESSED_R16G16B16A16;
-    t = LoadTextureFromImage(in);
-    BeginTextureMode(scene);
-    ClearBackground(BLANK);
-    rlSetBlendFactors(RL_ONE, RL_ZERO, RL_FUNC_ADD);
-    BeginBlendMode(BLEND_CUSTOM);
-    DrawTexture(t, 0, 0, WHITE);
-    EndBlendMode();
-    EndTextureMode();
-    if (vfx_load_json(json)) printf("FAIL carga do efeito: %s\n", vfx_last_error());
-    vfx_seek(0);
-    vfx_post_draw(scene, out);
-    img = LoadImageFromTexture(out.texture);
-    UnloadTexture(t);
-    UnloadRenderTexture(scene);
-    UnloadRenderTexture(out);
-    return img;
+    return roda_tam(WIDTH, HEIGHT, json);
 }
 
 static Color px(Image img, int x, int y) { return ((Color *)img.data)[(HEIGHT - 1 - y) * WIDTH + x]; }
@@ -454,7 +466,7 @@ static int test_r1(void)
 
 int main(void)
 {
-    int ok = le_ref();
+    int ok = test_meia_subnormal() & le_ref();
     if (!ok) return 1;
     if (!gpu_open("test_glow_godot")) return SKIP_CODE;
     ok &= test_s1();

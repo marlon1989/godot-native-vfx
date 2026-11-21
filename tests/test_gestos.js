@@ -1,10 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-
-const RAIZ = path.join(__dirname, "..");
+const { carregarScripts } = require("./vm_harness.js");
 
 const evento = (x, y) => ({ clientX: x, clientY: y, button: 0, pointerId: 1 });
 const menu = (x, y) => ({ ...evento(x, y), preventDefault() {} });
@@ -25,11 +21,7 @@ function elementoDeMentira(tag) {
 
 function editoresDeCanvas() {
   const ctx = { document: { createElement: elementoDeMentira } };
-  vm.createContext(ctx);
-  for (const f of ["paradas.js", "curva.js", "gradiente.js"]) {
-    vm.runInContext(fs.readFileSync(path.join(RAIZ, "web", f), "utf8"), ctx, { filename: f });
-  }
-  return ctx;
+  return carregarScripts(ctx, ["paradas.js", "curva.js", "gradiente.js"]);
 }
 
 test("curva: pointercancel no arrasto de um ponto novo zera o arrasto, tira o ponto criado e não chama aoMudar", () => {
@@ -76,7 +68,7 @@ test("gradiente: pointercancel no arrasto de uma parada nova zera o arrasto, tir
   assert.deepEqual(chamadas, [], "pointercancel não chama aoMudar");
   raiz.filhos[1].value = "#ff0000";
   raiz.filhos[1].oninput();
-  assert.equal(JSON.stringify(chamadas), '[[[0,"#ff0000"],[1,"#ffffff"]]]', "a troca de cor atinge a parada selecionada de antes");
+  assert.deepEqual(structuredClone(chamadas), [[[0, "#ff0000"], [1, "#ffffff"]]], "a troca de cor atinge a parada selecionada de antes");
 });
 
 test("gradiente: pointercancel sem arrasto ativo não muda marcadores, não redesenha e não chama aoMudar", () => {
@@ -108,7 +100,7 @@ test("curva: contextmenu no meio do arrasto do último ponto confirma o arrasto 
   cv.onpointermove(evento(228, 45));
   cv.oncontextmenu(menu(0, 67.5));
   assert.deepEqual(centrosCurva(cv, 1), [[228, 45]], "o ponto arrastado fica na posição arrastada");
-  assert.equal(JSON.stringify(chamadas), '[[[0.95,1]]]', "aoMudar uma vez, com o arrasto e a remoção");
+  assert.deepEqual(structuredClone(chamadas), [[[0.95, 1]]], "aoMudar uma vez, com o arrasto e a remoção");
   assert.doesNotThrow(() => cv.onpointermove(evento(60, 10)), "mover depois da confirmação não lança");
   assert.deepEqual(centrosCurva(cv, 1), [[228, 45]], "mover depois da confirmação não mexe no ponto");
   cv.onpointercancel(evento(60, 10));
@@ -126,7 +118,7 @@ test("gradiente: contextmenu no meio do arrasto da última parada confirma o arr
   cv.oncontextmenu(menu(0, 4));
   assert.deepEqual(marcadores(cv, 1), [179.25], "a parada arrastada fica na posição arrastada");
   assert.equal(raiz.filhos[1].value, "#ffffff", "sel válido: os controles mostram a parada que sobrou");
-  assert.equal(JSON.stringify(chamadas), '[[[0.75,"#ffffff"]]]', "aoMudar uma vez, com o arrasto e a remoção");
+  assert.deepEqual(structuredClone(chamadas), [[[0.75, "#ffffff"]]], "aoMudar uma vez, com o arrasto e a remoção");
   assert.doesNotThrow(() => cv.onpointermove(evento(60, 4)), "mover depois da confirmação não lança");
   assert.deepEqual(marcadores(cv, 1), [179.25], "mover depois da confirmação não mexe na parada");
   cv.onpointercancel(evento(60, 4));
@@ -149,7 +141,7 @@ test("gradiente: a troca de cor no meio do arrasto confirma o arrasto com a cor 
   cv.onpointermove(evento(60, 4));
   raiz.filhos[1].value = "#ff0000";
   raiz.filhos[1].oninput();
-  assert.equal(JSON.stringify(chamadas), '[[[0.25,"#ff0000"],[1,"#ffffff"]]]', "aoMudar com a cor nova na posição arrastada");
+  assert.deepEqual(structuredClone(chamadas), [[[0.25, "#ff0000"], [1, "#ffffff"]]], "aoMudar com a cor nova na posição arrastada");
   assert.deepEqual(marcadores(cv, 2), [59.75, 239], "o marcador segue na posição arrastada");
   cv.onpointercancel(evento(60, 4));
   assert.equal(raiz.filhos[1].value, "#ff0000", "cancel não desfaz a cor");
@@ -231,7 +223,7 @@ test("curva: contextmenu longe de qualquer ponto no meio do arrasto não muda na
   cv.onpointermove(evento(204, 22.5));
   assert.deepEqual(centrosCurva(cv, 2), [[0, 67.5], [204, 22.5]], "o próximo pointermove segue arrastando");
   cv.onpointerup(evento(204, 22.5));
-  assert.equal(JSON.stringify(chamadas), '[[[0,0.5],[0.85,1.5]]]', "pointerup chama aoMudar com a posição final");
+  assert.deepEqual(structuredClone(chamadas), [[[0, 0.5], [0.85, 1.5]]], "pointerup chama aoMudar com a posição final");
 });
 
 test("gradiente: contextmenu longe de qualquer parada no meio do arrasto não muda nada e o arrasto continua", () => {
@@ -246,12 +238,12 @@ test("gradiente: contextmenu longe de qualquer parada no meio do arrasto não mu
   cv.onpointermove(evento(210, 4));
   assert.deepEqual(marcadores(cv, 2), [0, 209.125], "o próximo pointermove segue arrastando");
   cv.onpointerup(evento(210, 4));
-  assert.equal(JSON.stringify(chamadas), '[[[0,"#000000"],[0.875,"#ffffff"]]]', "pointerup chama aoMudar com a posição final");
+  assert.deepEqual(structuredClone(chamadas), [[[0, "#000000"], [0.875, "#ffffff"]]], "pointerup chama aoMudar com a posição final");
 });
 
 test("curva: arrastar acima ou abaixo expande o eixo vertical e pointercancel o restaura", () => {
   const chamadas = [], cv = editoresDeCanvas().montarCurva([[0, 0.5], [1, 0.5]], (p) => chamadas.push(p));
-  const ult = () => Array.from(chamadas.at(-1), (p) => Array.from(p));
+  const ult = () => structuredClone(chamadas.at(-1));
   cv.onpointerdown(evento(240, 67.5));
   cv.onpointermove(evento(240, -45));
   cv.onpointerup(evento(240, -45));

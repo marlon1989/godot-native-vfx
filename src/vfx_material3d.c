@@ -46,7 +46,6 @@ static Texture2D grad_tex[VFX_MAX_LAYERS][VFX_MAX_UNIFORMS];
 static struct { char path[VFX_NAME_LEN]; Model model; } models[MODEL_MAX];
 static int model_count;
 static Material base;
-static int base_ready;
 
 static float wrap_t(float t, int mode)
 {
@@ -127,16 +126,10 @@ static void set_cull(VfxCull m)
 
 static const Shader *hdr_shader(int linear)
 {
-    static VfxShader slot[2];
-    static int ready[2];
-    char err[VFX_ERR_LEN];
-    int k = linear ? 1 : 0;
-    if (!ready[k]) {
-        if (vfx_shader_store(k ? HDR_LIN_SLOT : HDR_SLOT, k ? HDR_LIN_SRC : HDR_SRC, err, sizeof err)) return NULL;
-        strcpy(slot[k].shader, k ? HDR_LIN_SLOT : HDR_SLOT);
-        ready[k] = 1;
-    }
-    return vfx_shader_use(&slot[k], 0);
+    static const VfxShader hdr = {.shader = HDR_SLOT}, hdr_linear = {.shader = HDR_LIN_SLOT};
+    const VfxShader *slot = linear ? &hdr_linear : &hdr;
+    if (!vfx_shader_ensure(slot->shader, linear ? HDR_LIN_SRC : HDR_SRC)) return NULL;
+    return vfx_shader_use(slot, 0);
 }
 
 static void set_vtx(const Shader *sh, int vtx)
@@ -166,10 +159,7 @@ int vfx_mat3d_begin(const VfxParticles3d *c, const VfxMat3dCtx *ctx, Material *m
     const Shader *sh;
     int com_shader = c->shader.shader[0] != 0;
     rlDrawRenderBatchActive();
-    if (!base_ready) {
-        base = LoadMaterialDefault();
-        base_ready = 1;
-    }
+    if (!base.maps) base = LoadMaterialDefault();
     *mat = base;
     sh = com_shader ? vfx_shader_use(&c->shader, ctx->frame) : hdr_shader(ctx->linear);
     if (!sh) return 0;
@@ -214,4 +204,6 @@ void vfx_mat3d_free(void)
     }
     for (int i = 0; i < model_count; i++) UnloadModel(models[i].model);
     model_count = 0;
+    MemFree(base.maps);
+    base = (Material){0};
 }

@@ -1,5 +1,5 @@
 #include <math.h>
-#include <string.h>
+#include <stddef.h>
 #include "vfx_glow.h"
 #include "vfx_layer.h"
 #include "vfx_particles.h"
@@ -49,16 +49,29 @@ static int pp_complete(void)
     return !force_incomplete && rlFramebufferComplete(pp[0].id) && rlFramebufferComplete(pp[1].id);
 }
 
+static void free_pingpong(void)
+{
+    for (int i = 0; i < 2; i++) {
+        if (pp[i].id) UnloadRenderTexture(pp[i]);
+        pp[i] = (RenderTexture2D){0};
+    }
+}
+
+void vfx_screen_shutdown(void)
+{
+    free_pingpong();
+    pp_w = pp_h = pp_linear = pp_degraded = force_incomplete = 0;
+}
+
 static void ensure_pingpong(int w, int h, int linear)
 {
     if (pp_w == w && pp_h == h && pp_linear == linear) return;
-    for (int i = 0; i < 2; i++)
-        if (pp[i].id) UnloadRenderTexture(pp[i]);
+    free_pingpong();
     load_pingpong(w, h, linear);
     pp_degraded = linear && !pp_complete();
     if (pp_degraded) {
         TraceLog(LOG_ERROR, "vfx: alvo float da cadeia linear incompleto; cai para 8 bits");
-        for (int i = 0; i < 2; i++) UnloadRenderTexture(pp[i]);
+        free_pingpong();
         load_pingpong(w, h, 0);
     }
     pp_w = w;
@@ -138,17 +151,8 @@ static const char *ENCODE_SRC =
 
 static const Shader *encode_shader(void)
 {
-    static VfxShader slot;
-    static int ready;
-    char err[VFX_ERR_LEN];
-    if (!ready) {
-        if (vfx_shader_store(ENCODE_SLOT, ENCODE_SRC, err, sizeof err)) {
-            TraceLog(LOG_WARNING, "%s", err);
-            return NULL;
-        }
-        strcpy(slot.shader, ENCODE_SLOT);
-        ready = 1;
-    }
+    static const VfxShader slot = {.shader = ENCODE_SLOT};
+    if (!vfx_shader_ensure(slot.shader, ENCODE_SRC)) return NULL;
     return vfx_shader_use(&slot, 0);
 }
 

@@ -37,7 +37,7 @@ static RenderTexture2D alvo(int w, int h)
 static void free_one(RenderTexture2D *r)
 {
     if (r->id) UnloadRenderTexture(*r);
-    r->id = 0;
+    *r = (RenderTexture2D){0};
 }
 
 static void free_targets(void)
@@ -76,21 +76,17 @@ static int ensure_targets(int w, int h)
     return ok_targets;
 }
 
-static int guarda(const char *nome, const char *fonte)
+void vfx_glow_shutdown(void)
 {
-    char err[VFX_ERR_LEN];
-    if (!vfx_shader_store(nome, fonte, err, sizeof err)) return 1;
-    TraceLog(LOG_WARNING, "%s", err);
-    return 0;
+    free_targets();
+    tw = th = ok_targets = glow_degraded = force_incomplete = 0;
 }
 
 static int store_shaders(void)
 {
-    static int done, ok;
-    if (done) return ok;
-    done = 1;
-    ok = guarda(BLUR_SLOT, VFX_GLOW_BLUR_SRC) & guarda(UP_SLOT, VFX_GLOW_UP_SRC) & guarda(ADD_SLOT, VFX_GLOW_ADD_SRC);
-    return ok;
+    return vfx_shader_ensure(BLUR_SLOT, VFX_GLOW_BLUR_SRC) &&
+           vfx_shader_ensure(UP_SLOT, VFX_GLOW_UP_SRC) &&
+           vfx_shader_ensure(ADD_SLOT, VFX_GLOW_ADD_SRC);
 }
 
 static const Shader *usa(const char *nome)

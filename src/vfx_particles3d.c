@@ -10,6 +10,7 @@
 
 typedef struct {
     float org[3];
+    float time;
     float birth_age[VFX_MAX_PARTICLES];
 } EmissionFrame;
 
@@ -155,7 +156,6 @@ static void spawn_look(VfxSim3d *s, const VfxParticles3d *c, VfxP3d *q)
     q->radial = rnd(s, c->radial.min, c->radial.max);
     q->damp = rnd(s, c->damping.min, c->damping.max);
     q->influence = rnd(s, c->turbulence.influence_min, c->turbulence.influence_max);
-    q->speed_mul = 1.0f - c->turbulence.speed_random * uni(s);
 }
 
 static void align_axes(VfxP3d *q, const float *m)
@@ -211,11 +211,12 @@ static void damp(VfxP3d *q, const VfxParticles3d *c, float x)
 
 static float noise_freq(float scale) { return powf(scale, 0.25f) * 4.0f / powf(10.0f, 0.25f) - 4.0f; }
 
-static void turbulence(VfxP3d *q, const VfxTurbulence *t)
+static void turbulence(VfxP3d *q, const VfxTurbulence *t, float tsec)
 {
-    float p[4] = {0, 0, 0, 0}, n[3], f = noise_freq(t->scale), tsec = q->age * DT, i = q->influence > 1 ? 1 : q->influence;
+    float p[4], n[3], f = noise_freq(t->scale), i = q->influence > 1 ? 1 : q->influence;
     float mag = sqrtf(dot3(q->vel, q->vel)) * (1.0f + (1.0f - i) * 0.2f);
-    for (int k = 0; k < 3; k++) p[k] = q->pos[k] * f + tsec * t->speed[k] * q->speed_mul;
+    for (int k = 0; k < 3; k++) p[k] = q->pos[k] * f + tsec * t->speed[k];
+    p[3] = tsec * t->speed_random;
     vfx_noise_direction(p, t->strength, n);
     unit3(n);
     for (int k = 0; k < 3; k++) q->vel[k] = mix(q->vel[k], n[k] * mag, i);
@@ -246,14 +247,14 @@ static void carry(VfxP3d *q, const VfxEffect *e)
     for (int i = 0; i < 3; i++) q->pos[i] += e->velocity[i] * DT;
 }
 
-static void step_one(VfxP3d *q, const VfxEffect *e, const VfxLayer *l, const float *org)
+static void step_one(VfxP3d *q, const VfxEffect *e, const VfxLayer *l, const EmissionFrame *frame)
 {
     const VfxParticles3d *c = &l->as.particles3d;
     float x = (q->age / q->life) * (float)(VFX_CURVE_SAMPLES - 1);
     x = x < 0 ? 0 : (x > VFX_CURVE_SAMPLES - 1 ? VFX_CURVE_SAMPLES - 1 : x);
-    accelerate(q, c, x, org);
+    accelerate(q, c, x, frame->org);
     damp(q, c, x);
-    if (c->turbulence.on) turbulence(q, &c->turbulence);
+    if (c->turbulence.on) turbulence(q, &c->turbulence, frame->time);
     move(q);
     if (c->local_coords && l->follow) carry(q, e);
     collide(q, e, c);
@@ -268,7 +269,7 @@ static void advance(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, const Em
         VfxP3d q = s->p[i];
         q.age += 1.0f;
         if (q.age >= q.life || frame->birth_age[q.slot] >= 0.0f) continue;
-        step_one(&q, e, l, frame->org);
+        step_one(&q, e, l, frame);
         s->p[n++] = q;
     }
     s->count = n;
@@ -305,6 +306,7 @@ void vfx_p3d_step(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame)
     const VfxParticles3d *c = &l->as.particles3d;
     int elapsed = frame - l->start;
     EmissionFrame emission_frame;
+    emission_frame.time = (float)frame * DT;
     vfx_p3d_origin(c->transform, vfx_layer_velocity(e, l), frame, emission_frame.org);
     for (int i = 0; i < c->amount; i++) emission_frame.birth_age[i] = birth_age(c, i, elapsed);
     if (elapsed > 0) advance(s, e, l, &emission_frame);

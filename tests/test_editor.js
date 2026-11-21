@@ -1,5 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
 const {
   serializar, canonico, novoEfeito, naoSalvoEm, novoHistorico, empilharEstado, proximoEstado, andarEstado,
   campoDoErro, acaoDoTeclado, agruparFaixas, nomeDigitado,
@@ -154,4 +157,60 @@ test("min e max do mesmo parâmetro viram uma faixa; o resto fica sozinho", () =
   const esquema = [{ path: "life.min" }, { path: "life.max" }, { path: "rate" }, { path: "speed.min" }, { path: "scale.max" }];
   assert.deepEqual(agruparFaixas(esquema), [[esquema[0], esquema[1]], esquema[2], esquema[3], esquema[4]]);
   assert.deepEqual(agruparFaixas([{ path: "rate" }]), [{ path: "rate" }]);
+});
+
+function noDeTeste(tag) {
+  const filhos = [];
+  let valor = "";
+  return {
+    tagName: tag.toUpperCase(), dataset: {}, filhos,
+    append(...itens) { itens.forEach((it) => { if (it && typeof it === "object") filhos.push(it); }); },
+    get value() { return valor; },
+    set value(v) {
+      if (this.type !== "range") { valor = String(v); return; }
+      const lo = Number(this.min ?? 0), hi = Number(this.max ?? 100);
+      const n = Math.min(Math.max(Number(v), lo), hi), st = Number(this.step);
+      valor = String(this.step !== "any" && st > 0 ? lo + Math.round((n - lo) / st) * st : n);
+    },
+  };
+}
+
+function painelDeTeste(camada) {
+  const ctx = vm.createContext({
+    document: { createElement: noDeTeste },
+    elemento: (tag, classe, texto) => Object.assign(noDeTeste(tag), { className: classe, textContent: texto }),
+    efeito: { layers: [camada] }, efeitoDoPainel: null,
+    Module: { ccall() {} }, erroDoRuntime: () => "", mostrar() {},
+    antesDaEdicaoViva() {}, guardarViva() {}, atualizarMarcador() {},
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "web", "painel.js"), "utf8"), ctx, { filename: "painel.js" });
+  return ctx;
+}
+
+test("DESC-011: slider expande min/max para valor fora do esquema sem reescrever o JSON", () => {
+  const spec = { path: "rate", min: 0, max: 100, step: 1, def: 10 };
+  const abaixo = { type: "particles", start: 0, rate: -25 };
+  const rotuloA = painelDeTeste(abaixo).parametro(0, abaixo, spec);
+  const [sA, nA] = rotuloA.filhos[1].filhos;
+  assert.equal(Number(sA.min), -25);
+  assert.equal(Number(sA.max), 100);
+  assert.equal(Number(sA.value), -25);
+  assert.equal(Number(nA.value), -25);
+  assert.equal(abaixo.rate, -25);
+
+  const acima = { type: "particles", start: 0, rate: 250.5 };
+  const rotuloB = painelDeTeste(acima).parametro(0, acima, spec);
+  const [sB, nB] = rotuloB.filhos[1].filhos;
+  assert.equal(Number(sB.min), 0);
+  assert.equal(Number(sB.max), 250.5);
+  assert.equal(sB.step, "any");
+  assert.equal(Number(sB.value), 250.5);
+  assert.equal(Number(nB.value), 250.5);
+  assert.equal(acima.rate, 250.5);
+
+  nB.value = "400";
+  nB.onchange();
+  assert.equal(Number(sB.max), 400);
+  assert.equal(Number(sB.value), 400);
+  assert.equal(acima.rate, 400);
 });

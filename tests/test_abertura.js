@@ -455,14 +455,15 @@ test("T-N2-1: fechamento enfileirado da viva de a não empilha após a troca par
 });
 
 test("T-N2-2: sucesso da abertura superada preserva emAbertura da mais nova", async () => {
-  const h = comA(harness()), quadros = [];
-  h.ctx.requestAnimationFrame = (cb) => quadros.push(cb);
+  const h = comA(harness()), trocas = [];
+  const original = h.ctx.aplicarTroca;
+  h.ctx.aplicarTroca = () => original().then((ok) => new Promise((r) => trocas.push(() => r(ok))));
   const pb = h.ctx.abrir("b.json");
   h.fila[0].ok(resposta(JSON_B)); await esperar();
   const pc = h.ctx.abrir("c.json");
   h.fila[1].ok(resposta(JSON_C)); await esperar();
   const emC = h.ctx.emAbertura; assert.equal(emC.minha, 2);
-  quadros.shift()(); quadros.pop()(); await pb;
+  trocas.shift()(); await pb;
   assert.equal(h.ctx.emAbertura, emC, "b não apaga o snapshot de c");
-  quadros.shift()(); quadros.shift()(); await pc;
+  trocas.shift()(); await pc;
 });

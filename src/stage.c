@@ -23,20 +23,18 @@ static const char *STAGE_LINEAR_SRC =
 "}\n";
 
 static int linear = 0;
+static Shader stage_shader;
 
 void stage_set_linear(int on) { linear = on != 0; }
 
 static Shader linear_shader(void)
 {
-    static Shader sh;
-    static int loaded;
     char code[1536];
-    if (!loaded) {
+    if (!stage_shader.id) {
         snprintf(code, sizeof code, "%s%s", STAGE_HEAD, STAGE_LINEAR_SRC);
-        sh = LoadShaderFromMemory(NULL, code);
-        loaded = 1;
+        stage_shader = LoadShaderFromMemory(NULL, code);
     }
-    return sh;
+    return stage_shader;
 }
 
 #define STAGE_DARK (Color){24, 24, 32, 255}
@@ -62,6 +60,17 @@ static Texture2D tex_manequim = {0};
 static Texture2D tex_teste = {0};
 static int manequim_loaded = 0;
 static int teste_loaded = 0;
+
+void stage_shutdown(void)
+{
+    if (stage_shader.id) UnloadShader(stage_shader);
+    if (tex_manequim.id) UnloadTexture(tex_manequim);
+    if (tex_teste.id) UnloadTexture(tex_teste);
+    stage_shader = (Shader){0};
+    tex_manequim = tex_teste = (Texture2D){0};
+    manequim_loaded = teste_loaded = 0;
+    linear = background = target_mode = 0;
+}
 
 void stage_set_target(int modo)
 {

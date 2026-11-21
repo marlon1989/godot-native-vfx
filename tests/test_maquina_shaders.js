@@ -212,3 +212,29 @@ test("DESC-004: aplicar(true) reinstala shader pendente após vfx_load_json libe
   await pErr;
   assert.equal(hErr.ctx.document.getElementById("erroTexto").textContent, "ruim.fs: falha persistente");
 });
+
+test("DESC-010: erro de shader aparece em aplicar() e aoMudarEmDisco() sem requestAnimationFrame (aba oculta)", async () => {
+  const h = harness([{ type: "shader", start: 0, shader: "quebrado" }]);
+  assert.equal(typeof h.ctx.doisQuadros, "undefined", "doisQuadros foi removido");
+  h.ctx.montarPainel = () => {};
+  h.ctx.montarTimeline = () => {};
+  h.ctx.marcarCampo = () => {};
+  h.ctx.requestAnimationFrame = () => { throw new Error("aba oculta: rAF não dispara"); };
+  h.erro = "quebrado.fs (+2 linhas de cabeçalho): error: syntax error";
+  const p = h.ctx.aplicar(true);
+  await servir(h, "f:");
+  assert.equal(await p, true);
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, h.erro);
+
+  h.erro = "quebrado.fs (+2 linhas de cabeçalho): error: segundo erro";
+  const r1 = h.ctx.aoMudarEmDisco("shaders/quebrado.fs");
+  await servir(h, "f2:");
+  await r1;
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, h.erro);
+
+  h.erro = "";
+  const r2 = h.ctx.aoMudarEmDisco("shaders/quebrado.fs");
+  await servir(h, "f3:");
+  await r2;
+  assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "");
+});

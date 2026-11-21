@@ -116,6 +116,7 @@ int main(void)
     SetTargetFPS(60);
     while (!WindowShouldClose()) frame();
 #endif
+    vfx_shutdown();
     UnloadRenderTexture(scene);
     UnloadRenderTexture(shown);
     CloseWindow();

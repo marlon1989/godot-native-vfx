@@ -7,8 +7,13 @@
 
 int vfx_shader_build(int web, const char *src, char *out, int outsz);
 int vfx_shader_meta_json(const char *src, char *out, int outsz);
+int vfx_shader_meta_for(const char *name, char *out, int outsz);
 int vfx_is_ident(const char *s);
 int vfx_shader_store(const char *name, const char *source, char *err, int errsz);
+int vfx_shader_ensure(const char *name, const char *source);
+void vfx_shader_compile(const char *name);
+void vfx_shader_prepare(const VfxEffect *e);
+void vfx_shader_shutdown(void);
 int vfx_shader_set_vs(const char *name, const char *vsrc);
 const char *vfx_shader_source(const char *name);
 const char *vfx_shader_error(const VfxEffect *e);

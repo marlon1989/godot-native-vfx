@@ -3,9 +3,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const vm = require("node:vm");
 const { spawnSync } = require("node:child_process");
 const { serializar, canonico, camadaPadrao, fimDigitado, definirSeguir, temSeguir, campoDoErro } = require("../web/efeito.js");
+const { esperar, resposta, harness } = require("./vm_harness.js");
 
 const RAIZ = path.join(__dirname, "..");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vfx-low-c-"));
@@ -87,43 +87,13 @@ test("vfx/*.json: mexer no vazio do painel não muda o objeto (nenhuma chave nov
   }
 });
 
-const esperar = () => new Promise((r) => setImmediate(r));
-const resposta = (texto, ok = true) => ({ ok, status: ok ? 200 : 404, text: async () => texto, json: async () => JSON.parse(await texto) });
 const efeitoJson = (duration, layers = []) => JSON.stringify({ id: "a", duration, seed: 1, layers });
 const BASE = efeitoJson(60), VELHO = efeitoJson(30), NOVO = efeitoJson(90);
 const COM_SHADER = efeitoJson(30, [{ type: "shader", start: 0, shader: "onda" }]);
+const ONDA = "/shaders/onda.fs";
 
-function harness(textoInicial) {
-  const h = { fila: [], shaders: [], carregados: [], eventSources: 0, recusar: () => false, erro: "" };
-  const elementos = {};
-  const el = () => ({ style: {}, options: [], hidden: false, value: "", textContent: "", append(o) { this.options.push(o); } });
-  h.ctx = {
-    setTimeout, clearTimeout, requestAnimationFrame: (cb) => cb(),
-    fetch: (url) => new Promise((ok) => h.fila.push({ url, ok })),
-    document: { getElementById: (id) => (elementos[id] ||= el()), querySelectorAll: () => [], addEventListener() {} },
-    window: {}, EventSource: class { constructor() { h.eventSources++; } },
-    Option: class { constructor(texto, valor) { this.textContent = texto; this.value = valor; } },
-    montarPainel() {}, marcarCampo() {}, abrirSecoes() {}, rolarAte() {}, limparTira() {},
-    Module: { ccall(nome, _tipo, _args, v) {
-      if (nome === "vfx_load_json") { h.carregados.push(v[0]); if (h.recusar(v[0])) return 1; }
-      if (nome === "vfx_load_shader") h.shaders.push([v[0], v[1]]);
-      return nome === "vfx_last_error" ? h.erro : 0;
-    } },
-  };
-  vm.createContext(h.ctx);
-  for (const f of ["efeito.js", "timeline.js", "carga_shaders.js", "edicao_viva.js", "historico.js", "fila.js", "abertura.js", "app.js", "app_entrada.js"]) {
-    vm.runInContext(fs.readFileSync(path.join(RAIZ, "web", f), "utf8"), h.ctx, { filename: f });
-  }
-  h.ctx.montarTimeline = () => {};
-  h.ctx.efeito = JSON.parse(textoInicial);
-  h.ctx.salvo = canonico(textoInicial);
-  h.ctx.ARQUIVO = "a.json";
-  h.elementos = elementos;
-  return h;
-}
-
-test("#12: duas recargas do mesmo arquivo; a última requisição vence mesmo se a velha chega por último", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12: duas recargas do mesmo arquivo; a última requisição vence mesmo se a velha chega por último", async (t) => {
+  const h = harness(t, BASE), f = h.fila;
   const p1 = h.ctx.aoMudarEmDisco("a.json"); await esperar();
   const p2 = h.ctx.aoMudarEmDisco("a.json"); await esperar();
   f[0].ok(resposta(VELHO)); await esperar();
@@ -136,8 +106,8 @@ test("#12: duas recargas do mesmo arquivo; a última requisição vence mesmo se
   assert.equal(h.ctx.salvo, canonico(NOVO));
 });
 
-test("#12: a recarga velha que falha (shader 404) depois de uma nova aplicada não restaura o estado de antes", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12: a recarga velha que falha (shader 404) depois de uma nova aplicada não restaura o estado de antes", async (t) => {
+  const h = harness(t, BASE, { shaders: [ONDA] }), f = h.fila;
   const p1 = h.ctx.aoMudarEmDisco("a.json"); await esperar();
   f[0].ok(resposta(COM_SHADER)); await esperar();
   f[1].ok(resposta(COM_SHADER)); await esperar();
@@ -149,8 +119,8 @@ test("#12: a recarga velha que falha (shader 404) depois de uma nova aplicada n�
   assert.equal(h.ctx.efeito.duration, 90, "a recarga nova continua no lugar");
 });
 
-test("#12: a leitura da recarga velha falha depois de a nova aplicada; o rollback não restaura o estado de antes", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12: a leitura da recarga velha falha depois de a nova aplicada; o rollback não restaura o estado de antes", async (t) => {
+  const h = harness(t, BASE), f = h.fila;
   const p1 = h.ctx.aoMudarEmDisco("a.json"); await esperar();
   let falhar;
   f[0].ok(resposta(VELHO)); await esperar();
@@ -164,8 +134,8 @@ test("#12: a leitura da recarga velha falha depois de a nova aplicada; o rollbac
   assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "", "a recarga superada não mostra o erro dela");
 });
 
-test("#12: shaders: o corpo velho chega depois da chamada nova e não é carregado", async () => {
-  const h = harness(COM_SHADER), f = h.fila;
+test("#12: shaders: o corpo velho chega depois da chamada nova e não é carregado", async (t) => {
+  const h = harness(t, COM_SHADER, { shaders: [ONDA, ONDA] }), f = h.fila;
   let chegar;
   const corpoVelho = new Promise((ok) => { chegar = ok; });
   const p1 = h.ctx.carregarShaders(); await esperar();
@@ -178,8 +148,8 @@ test("#12: shaders: o corpo velho chega depois da chamada nova e não é carrega
   assert.deepEqual(h.shaders, [["onda", "nova"]], "o corpo velho, chegado depois, não entra no runtime");
 });
 
-test("#12: a recarga velha que termina depois da nova não limpa o histórico", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12: a recarga velha que termina depois da nova não limpa o histórico", async (t) => {
+  const h = harness(t, BASE, { shaders: [ONDA] }), f = h.fila;
   const p1 = h.ctx.aoMudarEmDisco("a.json"); await esperar();
   f[0].ok(resposta(COM_SHADER)); await esperar();
   f[1].ok(resposta(COM_SHADER)); await esperar();
@@ -194,8 +164,8 @@ test("#12: a recarga velha que termina depois da nova não limpa o histórico", 
   assert.equal(h.ctx.efeito.duration, 90);
 });
 
-test("#12: shaders: a resposta velha de uma chamada superada não vence a nova", async () => {
-  const h = harness(COM_SHADER), f = h.fila;
+test("#12: shaders: a resposta velha de uma chamada superada não vence a nova", async (t) => {
+  const h = harness(t, COM_SHADER, { shaders: [ONDA, ONDA] }), f = h.fila;
   const p1 = h.ctx.carregarShaders(); await esperar();
   const p2 = h.ctx.carregarShaders(); await esperar();
   f[1].ok(resposta("nova")); await esperar();
@@ -204,8 +174,8 @@ test("#12: shaders: a resposta velha de uma chamada superada não vence a nova",
   assert.deepEqual(h.shaders, [["onda", "nova"]], "só a fonte da chamada mais nova chega ao runtime");
 });
 
-test("#12: novo() com um abrir() em voo: o abrir atrasado não sobrescreve o efeito novo", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12: novo() com um abrir() em voo: o abrir atrasado não sobrescreve o efeito novo", async (t) => {
+  const h = harness(t, BASE), f = h.fila;
   h.ctx.confirm = () => true;
   h.ctx.prompt = () => "novo";
   const pa = h.ctx.abrir("a.json"); await esperar();
@@ -218,8 +188,8 @@ test("#12: novo() com um abrir() em voo: o abrir atrasado não sobrescreve o efe
   assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "", "o abrir superado não mostra erro");
 });
 
-test("#12: importarGodot() com um abrir() em voo: o abrir atrasado não sobrescreve o importado", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12: importarGodot() com um abrir() em voo: o abrir atrasado não sobrescreve o importado", async (t) => {
+  const h = harness(t, BASE), f = h.fila;
   h.ctx.GodotImport = { importarTscn: () => ({ id: "imp", duration: 45, seed: 1, layers: [] }) };
   h.ctx.Module.FS = { readFile: () => "" };
   const pa = h.ctx.abrir("a.json"); await esperar();
@@ -232,9 +202,9 @@ test("#12: importarGodot() com um abrir() em voo: o abrir atrasado não sobrescr
   assert.equal(h.ctx.document.getElementById("erroTexto").textContent, "", "o abrir superado não mostra erro");
 });
 
-test("#12: desfazer e refazer (andarHistorico -> irPara): o abrir() atrasado não sobrescreve o efeito do histórico", async () => {
+test("#12: desfazer e refazer (andarHistorico -> irPara): o abrir() atrasado não sobrescreve o efeito do histórico", async (t) => {
   for (const lado of ["desfazer", "refazer"]) {
-    const h = harness(BASE), f = h.fila;
+    const h = harness(t, BASE), f = h.fila;
     if (lado === "desfazer") h.ctx.empilharEstado(h.ctx.historico, VELHO);
     else h.ctx.historico.refazer.push(VELHO);
     const pa = h.ctx.abrir("a.json"); await esperar();
@@ -248,8 +218,8 @@ test("#12: desfazer e refazer (andarHistorico -> irPara): o abrir() atrasado nã
 const B_SHADER = efeitoJson(90, [{ type: "shader", start: 0, shader: "onda" }]);
 const seletor = (h) => h.ctx.document.getElementById("efeitos");
 
-test("#12 D1: desfazer com um abrir(b) pendente no fetch: efeito, ARQUIVO e seletor ficam os do arquivo a", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12 D1: desfazer com um abrir(b) pendente no fetch: efeito, ARQUIVO e seletor ficam os do arquivo a", async (t) => {
+  const h = harness(t, BASE), f = h.fila;
   h.ctx.empilharEstado(h.ctx.historico, VELHO);
   const pa = h.ctx.abrir("b.json"); await esperar();
   seletor(h).value = "b.json";
@@ -260,12 +230,11 @@ test("#12 D1: desfazer com um abrir(b) pendente no fetch: efeito, ARQUIVO e sele
   assert.equal(seletor(h).value, "a.json", "o seletor mostra o arquivo que vale");
 });
 
-test("#12 D1: importarGodot recusado pelo runtime com um abrir(b) pendente: ARQUIVO e seletor continuam a.json", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12 D1: importarGodot recusado pelo runtime com um abrir(b) pendente: ARQUIVO e seletor continuam a.json", async (t) => {
+  const h = harness(t, BASE), f = h.fila;
   h.ctx.GodotImport = { importarTscn: () => ({ id: "imp", duration: 45, seed: 1, layers: [] }) };
   h.ctx.Module.FS = { readFile: () => "" };
-  h.recusar = (texto) => JSON.parse(texto).id === "imp";
-  h.erro = "recusado";
+  h.erroDaCarga = (texto) => JSON.parse(texto).id === "imp" ? "recusado" : "";
   const pa = h.ctx.abrir("b.json"); await esperar();
   seletor(h).value = "b.json";
   const pi = h.ctx.importarGodot("/sprites/demo/Prefabs/imp.tscn"); await esperar();
@@ -276,8 +245,8 @@ test("#12 D1: importarGodot recusado pelo runtime com um abrir(b) pendente: ARQU
   assert.equal(seletor(h).value, "a.json");
 });
 
-test("#12 D2: desfazer com o abrir(b) já dentro do aplicar (esperando shader): efeito, ARQUIVO, salvo e seletor são do histórico", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12 D2: desfazer com o abrir(b) já dentro do aplicar (esperando shader): efeito, ARQUIVO, salvo e seletor são do histórico", async (t) => {
+  const h = harness(t, BASE, { shaders: [ONDA] }), f = h.fila;
   h.ctx.empilharEstado(h.ctx.historico, VELHO);
   const pa = h.ctx.abrir("b.json"); await esperar();
   seletor(h).value = "b.json";
@@ -292,8 +261,8 @@ test("#12 D2: desfazer com o abrir(b) já dentro do aplicar (esperando shader): 
   assert.equal(h.carregados.at(-1), serializar(h.ctx.efeito), "o runtime tem o efeito do histórico");
 });
 
-test("#12 (guarda): um abrir() que termina sem recarga superada continua valendo", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12 (guarda): um abrir() que termina sem recarga superada continua valendo", async (t) => {
+  const h = harness(t, BASE), f = h.fila;
   const pa = h.ctx.abrir("a.json"); await esperar();
   f[0].ok(resposta(VELHO)); await pa;
   assert.equal(h.ctx.efeito.duration, 30);
@@ -301,8 +270,8 @@ test("#12 (guarda): um abrir() que termina sem recarga superada continua valendo
   assert.equal(h.ctx.salvo, canonico(VELHO));
 });
 
-test("#12 (guarda): um abrir(b) não superado grava ARQUIVO e salvo e limpa o histórico", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12 (guarda): um abrir(b) não superado grava ARQUIVO e salvo e limpa o histórico", async (t) => {
+  const h = harness(t, BASE), f = h.fila;
   h.ctx.empilharEstado(h.ctx.historico, VELHO);
   const pa = h.ctx.abrir("b.json"); await esperar();
   f[0].ok(resposta(NOVO)); await pa;
@@ -312,8 +281,8 @@ test("#12 (guarda): um abrir(b) não superado grava ARQUIVO e salvo e limpa o hi
   assert.equal(h.carregados.at(-1), serializar(h.ctx.efeito));
 });
 
-test("#12 D2 (guarda): um abrir(b) terminado não é desfeito por um desfazer posterior", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12 D2 (guarda): um abrir(b) terminado não é desfeito por um desfazer posterior", async (t) => {
+  const h = harness(t, BASE), f = h.fila;
   const pa = h.ctx.abrir("b.json"); await esperar();
   f[0].ok(resposta(NOVO)); await pa;
   await h.ctx.mudar(() => { h.ctx.efeito.duration = 99; }, true, true);
@@ -323,8 +292,8 @@ test("#12 D2 (guarda): um abrir(b) terminado não é desfeito por um desfazer po
   assert.equal(h.ctx.salvo, canonico(NOVO));
 });
 
-test("#12 D2: novo() completo depois do abrir(b) preso: nenhum desfazer devolve o ARQUIVO de a", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12 D2: novo() completo depois do abrir(b) preso: nenhum desfazer devolve o ARQUIVO de a", async (t) => {
+  const h = harness(t, BASE, { shaders: [ONDA, ONDA] }), f = h.fila;
   h.ctx.confirm = () => true;
   h.ctx.prompt = () => "novo";
   h.ctx.empilharEstado(h.ctx.historico, COM_SHADER);
@@ -344,8 +313,8 @@ test("#12 D2: novo() completo depois do abrir(b) preso: nenhum desfazer devolve 
   assert.equal(h.ctx.salvo, "");
 });
 
-test("#12 D2: o seletor povoado uma vez marca o '*' só no documento que vale depois do desfazer", async () => {
-  const h = harness(BASE), f = h.fila;
+test("#12 D2: o seletor povoado uma vez marca o '*' só no documento que vale depois do desfazer", async (t) => {
+  const h = harness(t, BASE, { shaders: [ONDA] }), f = h.fila;
   const pl = h.ctx.listarEfeitos(); await esperar();
   f[0].ok(resposta('["a.json","b.json"]')); await pl;
   h.ctx.empilharEstado(h.ctx.historico, VELHO);
@@ -357,8 +326,8 @@ test("#12 D2: o seletor povoado uma vez marca o '*' só no documento que vale de
   assert.deepEqual(seletor(h).options.map((o) => o.textContent), ["a.json *", "b.json"], "o '*' só em a.json (VELHO difere do salvo)");
 });
 
-async function desfazerSuperaAbrirQueTerminaPrimeiro() {
-  const h = harness(BASE), f = h.fila;
+async function desfazerSuperaAbrirQueTerminaPrimeiro(t) {
+  const h = harness(t, BASE, { shaders: [ONDA, ONDA] }), f = h.fila;
   const pl = h.ctx.listarEfeitos(); await esperar();
   f[0].ok(resposta('["a.json","b.json"]')); await pl;
   h.ctx.empilharEstado(h.ctx.historico, COM_SHADER);
@@ -370,15 +339,15 @@ async function desfazerSuperaAbrirQueTerminaPrimeiro() {
   return h;
 }
 
-test("#12 Lote B C1: o shader do abrir chega antes do do desfazer: nenhum '*' em b.json, o '*' segue em a.json", async () => {
-  const h = await desfazerSuperaAbrirQueTerminaPrimeiro();
+test("#12 Lote B C1: o shader do abrir chega antes do do desfazer: nenhum '*' em b.json, o '*' segue em a.json", async (t) => {
+  const h = await desfazerSuperaAbrirQueTerminaPrimeiro(t);
   assert.equal(h.ctx.ARQUIVO, "a.json");
   assert.deepEqual(seletor(h).options.map((o) => o.textContent), ["a.json *", "b.json"]);
   assert.equal(h.ctx.naoSalvo(), true);
 });
 
-test("#12 Lote B C2: desfazer sobre o abrir em voo (shader do abrir antes) e refazer volta ao efeito de a, nunca ao de b", async () => {
-  const h = await desfazerSuperaAbrirQueTerminaPrimeiro(), f = h.fila, ate = f.length;
+test("#12 Lote B C2: desfazer sobre o abrir em voo (shader do abrir antes) e refazer volta ao efeito de a, nunca ao de b", async (t) => {
+  const h = await desfazerSuperaAbrirQueTerminaPrimeiro(t), f = h.fila, ate = f.length;
   const pr = h.ctx.andarHistorico("refazer"); await esperar();
   f.slice(ate).forEach((p) => p.ok(resposta("fonte")));
   await pr;
@@ -386,8 +355,8 @@ test("#12 Lote B C2: desfazer sobre o abrir em voo (shader do abrir antes) e ref
   assert.equal(h.ctx.ARQUIVO, "a.json");
 });
 
-test("M2: a falha de um mudar() depois de outro que deu certo não apaga a mudança desse", async () => {
-  const h = harness(BASE), f = h.fila;
+test("M2: a falha de um mudar() depois de outro que deu certo não apaga a mudança desse", async (t) => {
+  const h = harness(t, BASE, { shaders: [ONDA] }), f = h.fila;
   const pa = h.ctx.editar(() => { h.ctx.efeito.layers.push({ type: "shader", start: 0, shader: "onda" }); });
   await esperar();
   const pb = h.ctx.editarLeve(() => { h.ctx.efeito.duration = 90; }); await esperar();
@@ -397,8 +366,8 @@ test("M2: a falha de um mudar() depois de outro que deu certo não apaga a mudan
   assert.equal(h.ctx.efeito.layers.length, 0, "a camada de A, que falhou, saiu");
 });
 
-test("M2b: desfazer com um mudar(…, pilha=true) em voo desfaz essa edição, e ela fica no refazer", async () => {
-  const h = harness(BASE), f = h.fila;
+test("M2b: desfazer com um mudar(…, pilha=true) em voo desfaz essa edição, e ela fica no refazer", async (t) => {
+  const h = harness(t, BASE, { shaders: [ONDA] }), f = h.fila;
   h.ctx.empilharEstado(h.ctx.historico, BASE);
   h.ctx.efeito = JSON.parse(VELHO);
   const pa = h.ctx.editar(() => { h.ctx.efeito.duration = 90; h.ctx.efeito.layers.push({ type: "shader", start: 0, shader: "onda" }); });
@@ -411,8 +380,8 @@ test("M2b: desfazer com um mudar(…, pilha=true) em voo desfaz essa edição, e
   assert.equal(JSON.parse(h.ctx.historico.refazer[0]).duration, 90);
 });
 
-test("M2: dois mudar() que dão certo ficam os dois no efeito e na pilha, na ordem em que começaram", async () => {
-  const h = harness(BASE), f = h.fila;
+test("M2: dois mudar() que dão certo ficam os dois no efeito e na pilha, na ordem em que começaram", async (t) => {
+  const h = harness(t, BASE, { shaders: [ONDA] }), f = h.fila;
   const pa = h.ctx.editar(() => { h.ctx.efeito.layers.push({ type: "shader", start: 0, shader: "onda" }); });
   await esperar();
   const pb = h.ctx.editar(() => { h.ctx.efeito.duration = 90; }); await esperar();
@@ -424,11 +393,11 @@ test("M2: dois mudar() que dão certo ficam os dois no efeito e na pilha, na ord
   await Promise.all([pa, pb]);
   assert.equal(h.ctx.efeito.duration, 90, "o efeito tem a mudança de B");
   assert.equal(h.ctx.efeito.layers.length, 1, "e a de A");
-  assert.equal(JSON.stringify(h.ctx.historico.desfazer.map((t) => JSON.parse(t).layers.length)), "[0,1]", "a pilha tem o antes de A, depois o antes de B");
+  assert.deepEqual(Array.from(h.ctx.historico.desfazer, (t) => JSON.parse(t).layers.length), [0, 1], "a pilha tem o antes de A, depois o antes de B");
 });
 
-test("M2 (editarLeve): o snapshot da edição viva é tirado na vez dela: não guarda a camada de A, que falhou", async () => {
-  const h = harness(BASE), f = h.fila;
+test("M2 (editarLeve): o snapshot da edição viva é tirado na vez dela: não guarda a camada de A, que falhou", async (t) => {
+  const h = harness(t, BASE, { shaders: [ONDA] }), f = h.fila;
   const pa = h.ctx.editar(() => { h.ctx.efeito.layers.push({ type: "shader", start: 0, shader: "onda" }); });
   await esperar();
   const pb = h.ctx.editarLeve(() => { h.ctx.efeito.duration = 90; }); await esperar();
@@ -439,8 +408,8 @@ test("M2 (editarLeve): o snapshot da edição viva é tirado na vez dela: não g
   assert.equal(entrada.duration, 60, "a entrada é o estado de antes da edição viva");
 });
 
-test("M2 (editarLeve + editar): a viva que espera uma edição em voo entra na pilha antes da estrutural que vem depois", async () => {
-  const h = harness(BASE), f = h.fila;
+test("M2 (editarLeve + editar): a viva que espera uma edição em voo entra na pilha antes da estrutural que vem depois", async (t) => {
+  const h = harness(t, BASE, { shaders: [ONDA] }), f = h.fila;
   const pa = h.ctx.editar(() => { h.ctx.efeito.layers.push({ type: "shader", start: 0, shader: "onda" }); });
   await esperar();
   const pb = h.ctx.editarLeve(() => { h.ctx.efeito.duration = 90; });
@@ -454,8 +423,8 @@ test("M2 (editarLeve + editar): a viva que espera uma edição em voo entra na p
   assert.deepEqual(pilha.map((e) => [e.layers.length, e.duration]), [[0, 60], [1, 60], [1, 90]], "antes de A, depois de A, depois de B");
 });
 
-test("M2b (desfazer): edição viva iniciada durante o desfazer espera ele; se o desfazer falha, a edição vale sobre o efeito de antes", async () => {
-  const h = harness(BASE), f = h.fila;
+test("M2b (desfazer): edição viva iniciada durante o desfazer espera ele; se o desfazer falha, a edição vale sobre o efeito de antes", async (t) => {
+  const h = harness(t, BASE, { shaders: [ONDA] }), f = h.fila;
   h.ctx.empilharEstado(h.ctx.historico, COM_SHADER);
   const pu = h.ctx.andarHistorico("desfazer"); await esperar();
   const pe = h.ctx.editarLeve(() => { h.ctx.efeito.duration = 99; }); await esperar();
@@ -464,14 +433,14 @@ test("M2b (desfazer): edição viva iniciada durante o desfazer espera ele; se o
   assert.equal(h.carregados.at(-1), serializar(h.ctx.efeito), "o runtime tem o efeito que vale");
 });
 
-test("C-C13: ligarControles cria um único EventSource", () => {
-  const h = harness(BASE);
+test("C-C13: ligarControles cria um único EventSource", (t) => {
+  const h = harness(t, BASE);
   h.ctx.ligarControles();
   assert.equal(h.eventSources, 1);
 });
 
-test("G2: SSE de shader com 404 remonta o painel e mostra o erro; o shader que falhou não vai ao runtime", async () => {
-  const h = harness(COM_SHADER);
+test("G2: SSE de shader com 404 remonta o painel e mostra o erro; o shader que falhou não vai ao runtime", async (t) => {
+  const h = harness(t, COM_SHADER, { shaders: [ONDA] });
   let montou = 0;
   h.ctx.montarPainel = () => { montou++; };
   const p = h.ctx.aoMudarEmDisco("shaders/onda.fs"); await esperar();

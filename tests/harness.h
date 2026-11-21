@@ -10,6 +10,21 @@
 #define TEST_LOG_LEVEL LOG_WARNING
 #define WIDTH 640
 #define HEIGHT 360
+#define VFX_TEST_CAM_POS {0, 2, 6}
+#define VFX_TEST_CAM_TARGET {0, -0.5f, 0}
+#define VFX_TEST_CAM_FOV 50.0f
+
+static inline Camera3D default_camera_3d(void)
+{
+    static VfxEffect e;
+    char err[VFX_ERR_LEN];
+    if (vfx_parse("{\"id\":\"cam\",\"duration\":1,\"seed\":1,\"layers\":[]}", &e, err, sizeof err) == 0) {
+        Vector3 pos = {e.camera.position[0], e.camera.position[1], e.camera.position[2]};
+        Vector3 tgt = {e.camera.target[0], e.camera.target[1], e.camera.target[2]};
+        return (Camera3D){pos, tgt, {0, 1, 0}, e.camera.fov, CAMERA_PERSPECTIVE};
+    }
+    return (Camera3D){VFX_TEST_CAM_POS, VFX_TEST_CAM_TARGET, {0, 1, 0}, VFX_TEST_CAM_FOV, CAMERA_PERSPECTIVE};
+}
 
 static int gpu_open(const char *title)
 {

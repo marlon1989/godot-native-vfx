@@ -99,7 +99,7 @@ async function editor(tipo, inicial = {}) {
     if (SCRIPTS.has(nome)) vm.runInContext(fs.readFileSync(path.join(WEB, nome), "utf8"), ctx, { filename: nome });
   }
   Object.assign(ctx, {
-    carregarShaders: async () => {}, doisQuadros: async () => {}, buscarJson: async () => [],
+    carregarShaders: async () => {}, buscarJson: async () => [],
     listarEfeitos: async () => [], montarImportar() {}, acompanharQuadro() {},
   });
   await ctx.iniciar();

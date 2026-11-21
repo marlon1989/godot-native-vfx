@@ -116,12 +116,24 @@ function nomeDoCampo(nome, dica) {
   return n;
 }
 
+function expandirFaixa(e, valor) {
+  var v = Number(valor);
+  if (e.type !== "range" || !Number.isFinite(v)) return;
+  if (v < +e.min) e.min = v;
+  if (v > +e.max) e.max = v;
+  var passo = +e.step;
+  if (passo > 0 && Math.abs((v - +e.min) / passo - Math.round((v - +e.min) / passo)) > 1e-6) {
+    e.step = "any";
+  }
+}
+
 function entrada(tipo, spec, valor) {
   var e = document.createElement("input");
   e.type = tipo;
   e.min = spec.min;
   e.max = spec.max;
   e.step = spec.step;
+  expandirFaixa(e, valor);
   e.value = valor;
   return e;
 }
@@ -129,7 +141,9 @@ function entrada(tipo, spec, valor) {
 function ligarPar(s, n, aoMudar, lerAtual) {
   function aceitar(v) {
     aoMudar(v);
-    s.value = n.value = lerAtual();
+    var atual = lerAtual();
+    expandirFaixa(s, atual);
+    s.value = n.value = atual;
     n.defaultValue = n.value;
   }
   s.oninput = function () { aceitar(+s.value); };

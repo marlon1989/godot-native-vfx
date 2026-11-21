@@ -64,11 +64,13 @@ test("N1c: aplicar rejeitado no irPara devolve o contador a zero; salvo não mud
   const p = h.ctx.irPara(JSON_B);
   await esperar();
   assert.equal(h.ctx.salvo, SALVO_A, "salvo não muda no voo");
+  const acabarTroca = h.acabar;
   h.rejeitar(new Error("falha do runtime"));
   await esperar();
-  await esperar();
-  h.ctx.salvar();
-  await esperar();
+  assert.notEqual(h.acabar, acabarTroca, "a reaplicação do efeito anterior começou");
+  h.acabar();
+  assert.equal(await p, false, "irPara termina após restaurar o efeito anterior");
+  await h.ctx.salvar();
   assert.deepEqual(h.puts, ["/vfx/a.json"], "o contador voltou a zero: salvar grava o efeito de antes em a.json");
 });
 

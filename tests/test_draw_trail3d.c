@@ -65,8 +65,6 @@ static void apagar_texturas(void)
     remove(PNG_R11);
 }
 
-static Camera3D camera_padrao(void) { return (Camera3D){{0, 2, 6}, {0, -0.5f, 0}, {0, 1, 0}, 50, CAMERA_PERSPECTIVE}; }
-
 static Vector2 projetar(Camera3D cam, Vector3 p) { return GetWorldToScreenEx(p, cam, WIDTH, HEIGHT); }
 
 static Image render_quadro(Color fundo)
@@ -106,7 +104,7 @@ static int load_cena(const char *extra, const char *camadas)
 
 static Color pixel_de(Vector3 p)
 {
-    Vector2 px = projetar(camera_padrao(), p);
+    Vector2 px = projetar(default_camera_3d(), p);
     return quadro_em((int)px.x, (int)px.y);
 }
 
@@ -170,7 +168,7 @@ static int test_rolagem(void)
 
 static Color pixel_sobre(Color fundo, Vector3 p)
 {
-    Vector2 px = projetar(camera_padrao(), p);
+    Vector2 px = projetar(default_camera_3d(), p);
     return quadro_sobre(fundo, (int)px.x, (int)px.y);
 }
 
@@ -268,7 +266,7 @@ static int test_hdr_ramp(void)
     const char *verde = TRAIL ",\"color_ramp\":[[0,[0.25,0.5,0.25,1]],[0.6,[0.25,0.5,0.25,1]],[1,[1,1,1,1]]]";
     const char *forte = TRAIL ",\"color_ramp\":[[0,[6,0,0,1]],[1,[6,0,0,1]]]";
     const char *glow = LINEAR "\"glow\":{\"enabled\":true,\"threshold\":2,\"levels\":[0,1,0,0,0,0,0]},";
-    Vector2 borda = projetar(camera_padrao(), (Vector3){0, 0, 0});
+    Vector2 borda = projetar(default_camera_3d(), (Vector3){0, 0, 0});
     if (!ck(load_cena(LINEAR, verde), "carregar rampa HDR linear")) return 0;
     vfx_seek(20);
     Color c = pixel_de((Vector3){1, 0, 0});
@@ -351,7 +349,7 @@ static int testar_duas_camadas(const char *extra, const char *camadas, Color cim
     if (!ck(load_cena(extra, camadas), "carregar duas camadas trail3d")) return 0;
     vfx_seek(20);
     Image img = render_quadro(BLACK);
-    Camera3D cam = camera_padrao();
+    Camera3D cam = default_camera_3d();
     Vector2 a = projetar(cam, (Vector3){1, 1.25f, 0});
     Vector2 b = projetar(cam, (Vector3){1, -1.25f, 0});
     int ok = same_rgb(cor_quadro(img, (int)a.x, (int)a.y), cima, "trail3d camada 1 apos compose");

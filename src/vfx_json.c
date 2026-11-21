@@ -25,17 +25,6 @@ int fail(Ctx *c, int line, const char *fmt, ...)
     return 1;
 }
 
-static int layer_line(const Ctx *c, int i)
-{
-    const char *p = c->text;
-    for (int n = 0; n <= i; n++) {
-        p = strstr(p, "\"type\"");
-        if (!p) return 1;
-        p += 6;
-    }
-    return line_at(c->text, p);
-}
-
 static const char *path(const Where *w, const char *key, char *buf)
 {
     if (w->layer < 0) return key;
@@ -47,33 +36,47 @@ static const char *skip_str(const char *p)
 {
     for (p++; *p && *p != '"'; p++)
         if (*p == '\\' && p[1]) p++;
-    return *p ? p + 1 : NULL;
+    return *p ? p + 1 : p;
 }
 
-static int is_key(const char *q, const char *end, const char *seg, size_t n)
+static const char *skip_space(const char *p)
 {
-    const char *a = end + strspn(end, " \t\r\n");
-    return (size_t)(end - q - 2) == n && strncmp(q + 1, seg, n) == 0 && *a == ':';
+    while (*p && (unsigned char)*p <= ' ') p++;
+    return p;
 }
 
-int root_line(const Ctx *c, const char *key)
+static const char *next_sibling(const char *p)
 {
-    size_t n = strcspn(key, ".");
-    const char *p = c->text;
     int depth = 0;
     while (*p) {
         if (*p == '"') {
-            const char *end = skip_str(p);
-            if (!end) break;
-            if (depth == 1 && is_key(p, end, key, n)) return line_at(c->text, p);
-            p = end;
+            p = skip_str(p);
             continue;
         }
+        if (depth == 0 && strchr(",]}", *p)) break;
         if (*p == '{' || *p == '[') depth++;
         if (*p == '}' || *p == ']') depth--;
         p++;
     }
-    return line_at(c->text, c->text + strspn(c->text, " \t\r\n"));
+    return *p == ',' ? skip_space(p + 1) : p;
+}
+
+static const char *root_key(const Ctx *c, const char *key)
+{
+    size_t n = strcspn(key, ".");
+    if (!cJSON_IsObject(c->root)) return NULL;
+    const char *p = skip_space(strchr(c->text, '{') + 1);
+    for (const cJSON *field = c->root->child; field; field = field->next) {
+        if (strlen(field->string) == n && strncmp(field->string, key, n) == 0) return p;
+        p = next_sibling(p);
+    }
+    return NULL;
+}
+
+int root_line(const Ctx *c, const char *key)
+{
+    const char *p = root_key(c, key);
+    return line_at(c->text, p ? p : skip_space(c->text));
 }
 
 int bad_field(const Where *w, const char *key)
@@ -317,18 +320,33 @@ static int parse_by_type(const Where *w, const char *type, VfxLayer *l)
     return fail(w->c, w->line, "layers[%d].type \"%s\" ainda não suportado", w->layer, type);
 }
 
-static int parse_layer(Ctx *c, const cJSON *o, int idx, VfxLayer *l)
+static int parse_layer(const Where *w, VfxLayer *l)
 {
-    Where w = {c, o, layer_line(c, idx), idx};
     char type[VFX_NAME_LEN];
     double start = 0;
-    if (get_str(&w, "type", 1, type) || get_num(&w, "start", 0, &start)) return 1;
-    if (start < 0 || start > 1e6 || start != floor(start)) return bad_field(&w, "start");
+    if (get_str(w, "type", 1, type) || get_num(w, "start", 0, &start)) return 1;
+    if (start < 0 || start > 1e6 || start != floor(start)) return bad_field(w, "start");
     l->start = (int)start;
-    if (linear_rejects_layer(&w, type)) return 1;
-    if (parse_end_follow(&w, type, start, l)) return 1;
-    if (parse_by_type(&w, type, l)) return 1;
-    return check_layer_timing(&w, l);
+    if (linear_rejects_layer(w, type)) return 1;
+    if (parse_end_follow(w, type, start, l)) return 1;
+    if (parse_by_type(w, type, l)) return 1;
+    return check_layer_timing(w, l);
+}
+
+static int parse_layers(Ctx *c, const cJSON *layers, VfxEffect *e)
+{
+    const char *key = root_key(c, "layers");
+    const char *p = skip_space(strchr(skip_str(key), '[') + 1);
+    int line = line_at(c->text, p);
+    for (const cJSON *obj = layers->child; obj; obj = obj->next) {
+        Where w = {c, obj, line, e->layer_count};
+        if (parse_layer(&w, &e->layers[w.layer])) return 1;
+        e->layer_count++;
+        const char *next = next_sibling(p);
+        line += line_at(p, next) - 1;
+        p = next;
+    }
+    return 0;
 }
 
 static int parse_root(Ctx *c, const cJSON *root, VfxEffect *e)
@@ -345,22 +363,19 @@ static int parse_root(Ctx *c, const cJSON *root, VfxEffect *e)
     if (!cJSON_IsArray(layers)) return bad_field(&w, "layers");
     if (cJSON_GetArraySize(layers) > VFX_MAX_LAYERS)
         return fail(c, root_line(c, "layers"), "layers tem mais de %d camadas", VFX_MAX_LAYERS);
-    for (int i = 0; i < cJSON_GetArraySize(layers); i++) {
-        if (parse_layer(c, cJSON_GetArrayItem(layers, i), i, &e->layers[i])) return 1;
-        e->layer_count++;
-    }
-    return 0;
+    return parse_layers(c, layers, e);
 }
 
 int vfx_parse(const char *json, VfxEffect *out, char *err, int errsz)
 {
-    Ctx c = {json, err, errsz, 0};
+    Ctx c = {.text = json, .err = err, .errsz = errsz};
     memset(out, 0, sizeof *out);
     cJSON *root = cJSON_Parse(json);
     if (!root) {
         const char *p = cJSON_GetErrorPtr();
         return fail(&c, p ? line_at(json, p) : 1, "JSON inválido");
     }
+    c.root = root;
     int rc = parse_root(&c, root, out);
     cJSON_Delete(root);
     return rc;

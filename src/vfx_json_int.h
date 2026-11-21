@@ -4,7 +4,7 @@
 #include "cJSON.h"
 #include "vfx.h"
 
-typedef struct { const char *text; char *err; int errsz; int linear; } Ctx;
+typedef struct { const char *text; char *err; int errsz; int linear; const cJSON *root; } Ctx;
 typedef struct { Ctx *c; const cJSON *obj; int line; int layer; } Where;
 
 int fail(Ctx *c, int line, const char *fmt, ...);

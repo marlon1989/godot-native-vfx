@@ -84,7 +84,7 @@ function navegacao() {
   h.aceitar = () => true;
   Object.assign(ctx, {
     montarPainel() {}, montarTimeline() {}, selecaoValida: (i) => i, limparHistorico() {},
-    carregarShaders: async () => {}, doisQuadros: async () => {}, listarEfeitos: async () => [],
+    carregarShaders: async () => {}, listarEfeitos: async () => [],
     prompt: () => "novo", fetch: async (url) => ({
       ok: true, text: async () => JSON.stringify(ctx.novoEfeito(path.basename(url, ".json"))),
     }),
@@ -134,23 +134,24 @@ for (const [nome, trocar] of [["abrir", (ctx) => ctx.abrir("novo.json")], ["novo
   });
 }
 
-test("abrir superado após o aceite do runtime respeita a tira e o banner da vencedora", async () => {
+test("abrir superado no carregarShaders respeita a tira e o banner da vencedora", async () => {
   const h = navegacao();
   const { ctx } = h;
-  let entrouNosQuadros, liberarQuadros;
-  const entrou = new Promise((resolve) => { entrouNosQuadros = resolve; });
-  const quadros = new Promise((resolve) => { liberarQuadros = resolve; });
-  ctx.doisQuadros = () => {
-    if (ctx.ARQUIVO !== "superado.json") return Promise.resolve();
-    entrouNosQuadros();
-    return quadros;
+  let entrouNosShaders, liberarShaders, bloqueou = false;
+  const entrou = new Promise((resolve) => { entrouNosShaders = resolve; });
+  const shaders = new Promise((resolve) => { liberarShaders = resolve; });
+  ctx.carregarShaders = () => {
+    if (bloqueou) return Promise.resolve();
+    bloqueou = true;
+    entrouNosShaders();
+    return shaders;
   };
   const superado = ctx.abrir("superado.json");
   await entrou;
   await ctx.abrir("vencedor.json");
   h.elements.tira.src = "blob:vencedora";
   ctx.mostrar("aviso da vencedora");
-  liberarQuadros();
+  liberarShaders();
   await superado;
   assert.equal(ctx.ARQUIVO, "vencedor.json");
   assert.equal(h.elements.tira.src, "blob:vencedora");
@@ -158,10 +159,11 @@ test("abrir superado após o aceite do runtime respeita a tira e o banner da ven
   assert.deepEqual(h.revoked, ["blob:anterior"]);
 });
 
-test("importarGodot aceito limpa tira e preserva aviso de shader após dois quadros", async () => {
+test("importarGodot aceito limpa tira e mostra erro de shader imediatamente sem aguardar quadros", async () => {
   const h = navegacao();
   h.ctx.mostrar("erro anterior");
-  h.ctx.doisQuadros = async () => { h.erro = "shader: compilação falhou"; };
+  h.ctx.requestAnimationFrame = () => { throw new Error("aba oculta: rAF não dispara"); };
+  h.aceitar = () => { h.erro = "shader: compilação falhou"; return true; };
   await h.ctx.importarGodot("/importado.tscn");
   assert.equal(h.ctx.ARQUIVO, "importado.json");
   conferirTiraLimpa(h);

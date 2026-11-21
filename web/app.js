@@ -27,10 +27,6 @@ function atualizarMarcador() {
 
 function erroDoRuntime() { return Module.ccall("vfx_last_error", "string", [], []); }
 
-function doisQuadros() {
-  return new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); });
-}
-
 function remontarPainel(opcoes) {
   if (cliqueAtivo || tabAtivo) { remontagemPendente = { opcoes: opcoes }; return; }
   remontagemPendente = null;
@@ -45,14 +41,14 @@ async function aplicar(completo, opcoes) {
   if (completo) await carregarShaders();
   if (minha !== geracao) return false;
   var rc = Module.ccall("vfx_load_json", "number", ["string"], [serializar(efeito)]);
-  if (!rc && completo && typeof reinstalarPendentes === "function" && reinstalarPendentes()) mostrar(erroDoRuntime());
-  else mostrar(rc ? erroDoRuntime() : "");
-  if (rc) return false;
+  if (!rc && completo && typeof reinstalarPendentes === "function") reinstalarPendentes();
+  if (rc) {
+    mostrar(erroDoRuntime());
+    return false;
+  }
   atualizarMarcador();
-  if (!completo) return true;
-  remontarPainel(opcoes);
-  await doisQuadros();
-  if (minha === geracao) mostrar(erroDoRuntime());
+  if (completo) remontarPainel(opcoes);
+  mostrar(completo ? erroDoRuntime() : "");
   return true;
 }
 
@@ -257,7 +253,6 @@ async function aoMudarEmDisco(nome) {
     var falhou = null;
     await carregarShaders().catch(function (e) { falhou = e.message; });
     montarPainel();
-    await doisQuadros();
     return mostrar(falhou || erroDoRuntime());
   }
   if (nome !== ARQUIVO) return;

@@ -295,13 +295,24 @@ static int imagem_igual_exceto(Image a, Image b, int ex, int ey)
     return 1;
 }
 
-static int mesmo_pixel_nan(Color a, Color b) { return a.r == b.r && a.b == b.b && a.a == b.a; }
+#define SEM_GLOW_LIN "{\"id\":\"g\",\"duration\":60,\"seed\":1,\"color_space\":\"linear\",\"layers\":[]}"
+#define COM_GLOW_LIN(g) "{\"id\":\"g\",\"duration\":60,\"seed\":1,\"color_space\":\"linear\",\"layers\":[],\"glow\":" g "}"
 
 static int test_nan(void)
 {
     Image com = render(COM_GLOW(LIGADO), scene_nan, BLACK), sem = render(SEM_GLOW, scene_nan, BLACK);
+    Color pc = px(com, 320, 180), ps = px(sem, 320, 180);
     int ok = ck(imagem_igual_exceto(com, sem, 320, 180), "NaN na cena não muda nenhum outro pixel do glow");
-    ok &= ck(mesmo_pixel_nan(px(com, 320, 180), px(sem, 320, 180)), "pixel do NaN: r, b e alfa iguais à cena sem glow");
+    ok &= ck(mesmo_pixel(pc, ps) && pc.r >= 76 && pc.r <= 77 && pc.b >= 76 && pc.b <= 77 && pc.a == 255,
+             "pixel do NaN sRGB: R, G, B e A batem a cena sem glow");
+    UnloadImage(com);
+    UnloadImage(sem);
+    com = render(COM_GLOW_LIN(LIGADO), scene_nan, BLACK);
+    sem = render(SEM_GLOW_LIN, scene_nan, BLACK);
+    pc = px(com, 320, 180);
+    ok &= ck(imagem_igual(com, sem), "NaN linear: imagem inteira bate a cena sem glow");
+    ok &= ck(pc.r >= 148 && pc.r <= 150 && pc.g == 0 && pc.b >= 148 && pc.b <= 150 && pc.a == 255,
+             "pixel do NaN linear: R≈149, G=0 sanitizado, B≈149, A=255");
     UnloadImage(com);
     UnloadImage(sem);
     return ok;

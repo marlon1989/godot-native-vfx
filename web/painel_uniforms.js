@@ -1,6 +1,9 @@
 function controlesShader(i, camada, campos) {
   var anotacoes = JSON.parse(Module.ccall("vfx_shader_uniforms_json", "string", ["number"], [i]));
-  anotacoes.forEach(function (a) { campos.appendChild(controleUniform(i, camada, a)); });
+  anotacoes.forEach(function (a) {
+    if (a.active === false) return;
+    campos.appendChild(controleUniform(i, camada, a));
+  });
 }
 
 function controleUniform(i, camada, a) {

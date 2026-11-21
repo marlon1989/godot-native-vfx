@@ -225,6 +225,22 @@ static int test_internal_error_does_not_leak(void)
     return ok;
 }
 
+static int test_sync_compile_errors(void)
+{
+    int ok = ck(vfx_load_shader("sinc", BROKEN) == 0, "carregar sinc quebrado");
+    ok = ok && load_effect("sinc", "{}");
+    ok = ok && ck(strstr(vfx_last_error(), "sinc.fs") != NULL, "erro de compilacao aparece sem desenhar");
+    ok = ok && ck(vfx_load_shader("sinc", SOLID) == 0, "consertar sinc");
+    ok = ok && ck(vfx_last_error()[0] == '\0', "consertar limpa erro sem desenhar");
+    ok = ok && ck(vfx_load_shader("sinc", BROKEN) == 0, "quebrar sinc ja ativo");
+    ok = ok && ck(strstr(vfx_last_error(), "sinc.fs") != NULL, "hot-reload quebrado reporta sem desenhar");
+    ok = ok && ck(vfx_load_shader("sinc", SOLID) == 0, "restaurar sinc");
+    ok = ok && load_effect("sinc", "{\"u_nope\":1}");
+    ok = ok && ck(strstr(vfx_last_error(), "u_nope") != NULL, "uniform inexistente aparece na carga sem desenhar");
+    ok = ok && load_effect("sinc", "{\"u_c\":[0.2,0.4,0.6]}");
+    return ok && ck(vfx_last_error()[0] == '\0', "carga valida limpa uerr sem desenhar");
+}
+
 int main(void)
 {
     if (!gpu_open("test_shader")) return SKIP_CODE;
@@ -232,6 +248,7 @@ int main(void)
     int ok = sprite.id != 0 && test_repo_shaders() && test_uniforms() && test_broken_keeps_previous();
     ok = ok && test_missing_uniform() && test_clock() && test_start() && test_unused_error() && test_silent_log();
     ok = ok && test_aberration_alpha() && test_internal_errors() && test_internal_error_does_not_leak();
+    ok = ok && test_sync_compile_errors();
     UnloadTexture(sprite);
     CloseWindow();
     return ok ? 0 : 1;

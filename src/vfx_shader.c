@@ -13,7 +13,7 @@ static const int on_web = 1;
 static const int on_web = 0;
 #endif
 
-typedef struct { char name[VFX_NAME_LEN]; int is_color; float min, max; } Annot;
+typedef struct { char name[VFX_NAME_LEN]; int is_color, inactive; float min, max; } Annot;
 
 int vfx_shader_build(int web, const char *src, char *out, int outsz)
 {
@@ -50,15 +50,16 @@ static int annot_line(const char *line, size_t len, Annot *a)
 static int meta_append(char *out, int outsz, int pos, const Annot *a)
 {
     const char *sep = pos > 1 ? "," : "";
+    const char *act = a->inactive ? ",\"active\":false" : "";
     int room = outsz - pos;
     if (room <= 0) return outsz;
     if (a->is_color)
-        return pos + snprintf(out + pos, (size_t)room, "%s{\"name\":\"%s\",\"type\":\"color\"}", sep, a->name);
-    return pos + snprintf(out + pos, (size_t)room, "%s{\"name\":\"%s\",\"type\":\"float\",\"min\":%g,\"max\":%g}",
-                          sep, a->name, a->min, a->max);
+        return pos + snprintf(out + pos, (size_t)room, "%s{\"name\":\"%s\",\"type\":\"color\"%s}", sep, a->name, act);
+    return pos + snprintf(out + pos, (size_t)room, "%s{\"name\":\"%s\",\"type\":\"float\",\"min\":%g,\"max\":%g%s}",
+                          sep, a->name, a->min, a->max, act);
 }
 
-int vfx_shader_meta_json(const char *src, char *out, int outsz)
+static int meta_json(const char *src, const Shader *sh, char *out, int outsz)
 {
     int pos = 1, line = 1;
     Annot a;
@@ -71,7 +72,10 @@ int vfx_shader_meta_json(const char *src, char *out, int outsz)
             snprintf(out, (size_t)outsz, "linha %d: anotação @range/@color inválida", line);
             return 1;
         }
-        if (r > 0) pos = meta_append(out, outsz, pos, &a);
+        if (r > 0) {
+            a.inactive = sh != NULL && sh->id > 0 && GetShaderLocation(*sh, a.name) < 0;
+            pos = meta_append(out, outsz, pos, &a);
+        }
         p += nl ? len + 1 : len;
     }
     if (pos + 2 > outsz) {
@@ -80,6 +84,11 @@ int vfx_shader_meta_json(const char *src, char *out, int outsz)
     }
     strcpy(out + pos, "]");
     return 0;
+}
+
+int vfx_shader_meta_json(const char *src, char *out, int outsz)
+{
+    return meta_json(src, NULL, out, outsz);
 }
 
 #define VFX_INTERNAL_SLOTS 7
@@ -109,12 +118,18 @@ static Slot *find_slot(const char *name)
 
 static int internal_name(const char *name) { return name[0] == '_' && name[1] == '_'; }
 
+static const VfxShader *layer_shader_cfg(const VfxLayer *l)
+{
+    if (l->type == VFX_LAYER_SHADER) return &l->as.shader;
+    if (l->type == VFX_LAYER_SCREEN) return &l->as.screen.post;
+    if (l->type == VFX_LAYER_PARTICLES3D) return &l->as.particles3d.shader;
+    return NULL;
+}
+
 static const char *shader_name(const VfxLayer *l)
 {
-    if (l->type == VFX_LAYER_SHADER) return l->as.shader.shader;
-    if (l->type == VFX_LAYER_SCREEN) return l->as.screen.post.shader;
-    if (l->type == VFX_LAYER_PARTICLES3D) return l->as.particles3d.shader.shader;
-    return "";
+    const VfxShader *s = layer_shader_cfg(l);
+    return s ? s->shader : "";
 }
 
 static int is_active_shader(const char *name)
@@ -143,6 +158,15 @@ static void reset_slot(Slot *s, const char *name)
     free(s->vsrc);
     memset(s, 0, sizeof *s);
     strcpy(s->name, saved);
+}
+
+void vfx_shader_shutdown(void)
+{
+    for (int i = 0; i < slot_count; i++) reset_slot(&slots[i], "");
+    slot_count = user_slots = internal_slots = 0;
+    active_effect = NULL;
+    use_clock = 0;
+    uerr[0] = '\0';
 }
 
 static Slot *slot_for(const char *name)
@@ -247,6 +271,15 @@ const char *vfx_shader_source(const char *name)
     return s->src;
 }
 
+int vfx_shader_ensure(const char *name, const char *source)
+{
+    char err[VFX_ERR_LEN];
+    if (vfx_shader_source(name)) return 1;
+    if (!vfx_shader_store(name, source, err, sizeof err)) return 1;
+    TraceLog(LOG_WARNING, "%s", err);
+    return 0;
+}
+
 void vfx_shader_set_active(const VfxEffect *e) { active_effect = e; }
 
 int vfx_shader_active_missing(const char *name)
@@ -270,6 +303,7 @@ void vfx_shader_frame_begin(void) { uerr[0] = '\0'; }
 
 void vfx_shader_clear_errors(void)
 {
+    uerr[0] = '\0';
     for (int i = 0; i < slot_count; i++)
         if (internal_name(slots[i].name))
             slots[i].cerr[0] = '\0';
@@ -336,6 +370,46 @@ static void compile(Slot *s)
     s->sh = sh;
     s->loaded = 1;
     s->cerr[0] = '\0';
+}
+
+static int check_layer_uniforms(const Slot *s, const VfxShader *l)
+{
+    for (int i = 0; i < l->uniform_count; i++) {
+        const VfxUniform *u = &l->uniforms[i];
+        if (GetShaderLocation(s->sh, u->name) >= 0) continue;
+        snprintf(uerr, sizeof uerr, "%s.fs: uniform \"%s\" não existe no shader (ou não é usado)", s->name, u->name);
+        return 0;
+    }
+    return 1;
+}
+
+void vfx_shader_compile(const char *name)
+{
+    Slot *s = name && IsWindowReady() ? find_slot(name) : NULL;
+    if (s && s->dirty) compile(s);
+}
+
+void vfx_shader_prepare(const VfxEffect *e)
+{
+    uerr[0] = '\0';
+    if (!e || !IsWindowReady()) return;
+    for (int i = 0; i < e->layer_count; i++) {
+        const VfxShader *l = layer_shader_cfg(&e->layers[i]);
+        Slot *s = l && l->shader[0] ? find_slot(l->shader) : NULL;
+        if (!s) continue;
+        if (s->dirty) compile(s);
+        if (s->loaded && !uerr[0]) check_layer_uniforms(s, l);
+    }
+}
+
+int vfx_shader_meta_for(const char *name, char *out, int outsz)
+{
+    Slot *s = name ? find_slot(name) : NULL;
+    if (!s || !s->src) return 1;
+    s->used_seq = ++use_clock;
+    if (s->dirty && IsWindowReady()) compile(s);
+    const Shader *sh = s->loaded && s->sh.id > 0 ? &s->sh : NULL;
+    return meta_json(s->src, sh, out, outsz);
 }
 
 static void set_float(const Slot *s, const char *name, float v)

@@ -12,7 +12,7 @@ typedef struct {
     float rgba[4];
     float angle;
     float radial, damp;
-    float influence, speed_mul;
+    float influence;
     float ex[3], ey[3];
 } VfxP3d;
 
