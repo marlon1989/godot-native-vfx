@@ -6,6 +6,8 @@
 
 ## Sessões recentes
 
+- Port curl noise 4D + `strength` (`DESC-006`/`007` em `20f682f`), captura de tira `O(N)` com `VfxTarget` explícito (`DESC-002` em `99f0730`) e 2º lote `/delete-comment` em `22` arquivos 2D/playback (`02bc5c5`, `-186L`, `102/102` desktop `213,99s` + `2/2` web `3,33s`) em 2026-11-21. [Compact Curl Noise, Tira O(N) e Testes 2D](2026-11-21-01-compact-desc006-007-002-tests-2d.md)
+
 - Auditoria de comentários de produção (`-747L`), ADRs `0004..0006`, catraca `no-comments`, skill `/delete-comment`, 1º lote `tests/` (`-267L`) e quitação `DESC-001`/`DESC-005` (`d1f12e1`, `102/102` desktop + `2/2` web) em 2026-11-20. [Compact Auditoria Comentários](2026-11-20-01-compact-comment-audit-ratchet.md)
 
 - Higiene do TokenSave / remoção de `graphify-out` (`0374187`) e Lote 1 de desacoplamento DAG 3D (`d83edae`, `vfx_tex3d.{h,c}`, fim de `linear_mode` global, `100/100` desktop + `2/2` web) em 2026-11-19. [Compact TokenSave e DAG 3D](2026-11-19-01-compact-tokensave-dag3d.md)
