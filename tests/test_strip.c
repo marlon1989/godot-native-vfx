@@ -1,6 +1,7 @@
 /* Fase 2: a tira de PNG é determinística (mesma seed = mesmos bytes) e tem um quadro por captura. */
 #include <string.h>
 #include "harness.h"
+#include "vfx_layer.h"
 #include "vfx_particles.h"
 
 #define EVERY 12
@@ -13,6 +14,14 @@ static const char *EFFECT_A =
     "\"color\":{\"gradient\":[[0,\"#ffffff\"],[1,\"#ff6a00\"]]}}]}";
 
 static unsigned char copy[1 << 20];
+static unsigned char explicit_ref[1 << 20];
+static int explicit_n;
+
+static const char *LONG_EFFECT =
+    "{\"id\":\"s\",\"duration\":480,\"seed\":1,\"layers\":["
+    "{\"type\":\"particles\",\"burst\":40,\"life\":{\"min\":20,\"max\":40},"
+    "\"speed\":{\"min\":40,\"max\":120},\"scale\":{\"min\":1,\"max\":2},"
+    "\"color\":{\"gradient\":[[0,\"#ffffff\"],[1,\"#ff6a00\"]]}}]}";
 
 /* Estado da camada 0 logo após uma captura: evidência para a falha intermitente "seed 1 de novo" (Lote S1). */
 typedef struct { int frame, count; unsigned int hash; } SimSnap;
@@ -181,6 +190,7 @@ static int test_determinism(Texture2D sprite)
     SimSnap first_snap = last_snap;
     if (!ck(a > 0 && a <= (int)sizeof first, "captura falhou")) return 0;
     memcpy(first, copy, (size_t)a);
+    ok &= ck(a == explicit_n && memcmp(first, explicit_ref, (size_t)a) == 0, "alvo explicito difere do legado");
     ok &= check_same(first, a, first_snap, "duas capturas diferem");
     ok &= ck(png_width(first) == 4 * WIDTH, "largura = 4 quadros");
     ok &= ck(has_opaque_pixel(first, a), "tira vazia");
@@ -199,6 +209,8 @@ static int test_limits(void)
     int ok = ck(strip_not_flipped(), "tira de cabeça para baixo ou vazia");
     ok &= ck(vfx_load_json(HUGE_EFFECT) == 0, "carregar efeito enorme");
     ok &= ck(vfx_capture_strip(1, 0) == 0, "tira gigante deve ser recusada");
+    ok &= ck(vfx_capture_strip_with((VfxTarget){(Texture2D){0}, 1 << 30, 1 << 30}, 1, 0) == 0,
+             "dimensoes enormes sem overflow devem ser recusadas");
     return ok;
 }
 
@@ -223,11 +235,57 @@ static int test_on_stage(void)
     return ok && ck(strip_pixel(0, 5, 5).a == 0, "sem palco o canto continua vazio");
 }
 
+static int test_explicit_target_before_draw(Texture2D sprite)
+{
+    int ok = load_seed(1);
+    vfx_play(1);
+    ticks(5);
+    ok &= ck(vfx_capture_strip(EVERY, 0) == 0, "sem vfx_draw previo deve retornar 0");
+    ok &= ck(vfx_capture_strip_with((VfxTarget){sprite, 0, HEIGHT}, EVERY, 0) == 0, "largura 0 deve falhar");
+    ok &= ck(vfx_capture_strip_with((VfxTarget){sprite, WIDTH, 0}, EVERY, 0) == 0, "altura 0 deve falhar");
+    int n = vfx_capture_strip_with((VfxTarget){sprite, WIDTH, HEIGHT}, EVERY, 0);
+    ok &= ck(n > 0 && n <= (int)sizeof explicit_ref, "captura com alvo explicito falhou");
+    if (n > 0 && n <= (int)sizeof explicit_ref) {
+        memcpy(explicit_ref, vfx_strip_png(), (size_t)n);
+        explicit_n = n;
+        ok &= ck(png_width(explicit_ref) == 4 * WIDTH && has_opaque_pixel(explicit_ref, n), "tira explicita invalida");
+    }
+    ok &= ck(vfx_load_json(DOWN) == 0, "carregar efeito DOWN");
+    int m = vfx_capture_strip_with((VfxTarget){sprite, WIDTH, HEIGHT}, 24, 1);
+    ok &= ck(m > 0, "captura com palco explicito falhou");
+    if (m > 0) {
+        Image img = LoadImageFromMemory(".png", vfx_strip_png(), m);
+        ok &= same_rgb(GetImageColor(img, WIDTH + WIDTH / 2, HEIGHT / 2), (Color){255, 140, 0, 255},
+                       "alvo explicito desenhou sprite no palco antes de vfx_draw");
+        UnloadImage(img);
+    }
+    return ok;
+}
+
+static int test_linear_steps(Texture2D sprite)
+{
+    int ok = ck(vfx_load_json(LONG_EFFECT) == 0, "carregar efeito longo");
+    vfx_seek(5);
+    SimSnap before = sim_snap();
+    long long s0 = vfx_sim_steps();
+    int n = vfx_capture_strip_with((VfxTarget){sprite, 64, 36}, 12, 0);
+    long long steps = vfx_sim_steps() - s0;
+    SimSnap after = sim_snap();
+    ok &= ck(n > 0 && png_width(vfx_strip_png()) == 40 * 64, "tira longa invalida");
+    if (steps != 475) printf("FAIL custo nao linear: %lld passos (esperado 475)\n", steps);
+    ok &= steps == 475;
+    ok &= ck(vfx_frame() == 5 && after.count == before.count && after.hash == before.hash,
+             "estado nao restaurado apos tira longa");
+    return ok;
+}
+
 int main(void)
 {
     if (!gpu_open("test_strip")) return SKIP_CODE;
     Texture2D sprite = LoadTexture("sprites/teste.png");
-    int ok = sprite.id != 0 && test_determinism(sprite) && test_limits() && test_on_stage();
+    int ok = sprite.id != 0 && test_explicit_target_before_draw(sprite) &&
+             test_determinism(sprite) && test_limits() && test_on_stage() &&
+             test_linear_steps(sprite);
     UnloadTexture(sprite);
     CloseWindow();
     return ok ? 0 : 1;

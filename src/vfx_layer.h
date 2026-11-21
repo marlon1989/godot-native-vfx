@@ -9,5 +9,6 @@ static inline int vfx_layer_live(const VfxLayer *l, int frame)
 }
 
 Texture2D vfx_sheet_texture(const char *name);
+long long vfx_sim_steps(void);
 
 #endif

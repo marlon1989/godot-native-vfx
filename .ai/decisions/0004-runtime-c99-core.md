@@ -48,7 +48,7 @@ Aceito. Registro retroativo das decisões que viviam em comentários de `src/` (
 
 ### 3. Desenho 2D e captura
 - `draw_flash` replica a divisão inteira `((int)(center.x * 2.0f) - target.width) / 2` de `stage_draw` (evita desvio de 1 px em largura ímpar).
-- `paste` copia pixels com `memcpy`, não `ImageDrawImage` (sem mistura de alfa na tira). `on_stage` desenha fundo opaco antes do pós (shaders de pós amostram fundo opaco). `ImageFlipVertical` corrige a imagem de `RenderTexture`. `count * last_w * last_h * 4` usa `long long` contra `STRIP_MAX_BYTES` (sem overflow de `int`/OOM).
+- `paste` copia pixels com `memcpy`, não `ImageDrawImage` (sem mistura de alfa na tira). `on_stage` desenha fundo opaco antes do pós (shaders de pós amostram fundo opaco). `ImageFlipVertical` corrige a imagem de `RenderTexture`. `count * view.width * view.height * 4` usa `long long` contra `STRIP_MAX_BYTES` (sem overflow de `int`/OOM). `vfx_capture_strip_with(VfxTarget, ...)` recebe alvo/dimensões explícitos e avança a simulação incrementalmente em `O(N)` (`advance_to`), restaurando `frame` e `resim()` ao final; `vfx_capture_strip()` preserva o wrapper legado sobre `(last_target, last_w, last_h)` para WASM/JS.
 - Modo linear (`C-H1-07`): o palco usa shader `s2l1` próprio, carregado uma vez, mantendo `stage` desacoplado de `vfxcore`, e troca `ClearBackground` por `DrawRectangle` sob `BeginShaderMode`, porque `ClearBackground` não passa por shader na raylib. Assim fundo, xadrez e sprite convertem sRGB→linear de modo uniforme.
 
 ### 4. Contrato de dados em `vfx.h`
@@ -78,4 +78,4 @@ Aceito. Registro retroativo das decisões que viviam em comentários de `src/` (
 - Mipmaps de textura 3D em linear são gerados na CPU: média 2x2 simples de bytes em gama (`mip_down`, descarta coluna/linha ímpar, sem ponderar pelo alfa, como o Godot), sem `glGenerateMipmap`, convertidos nível a nível para `RGBA16F` por `half_of`. `half_of` supõe só normais IEEE-754, pois o menor positivo é `s2l(1/255) = 3e-4`. `RGBA16F` filtra no core do WebGL2; `RGBA32F` exigiria `OES_texture_float_linear`.
 
 ## Consequências aceitas
-- Os recursos de GPU não têm liberação explícita (sem `vfx_shutdown`), a tabela de shaders não evita esgotamento, e o cache de folhas não checa limite: ver `DESC-001`, `DESC-003` e `DESC-004`. A captura da tira é O(N²) e depende do último alvo de `vfx_draw` (`DESC-002`).
+- Os recursos de GPU não têm liberação explícita (sem `vfx_shutdown`) e a tabela de shaders não evita esgotamento: ver `DESC-003` e `DESC-004` (`DESC-001` e `DESC-002` quitados).

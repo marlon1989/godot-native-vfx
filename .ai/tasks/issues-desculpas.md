@@ -1,13 +1,13 @@
 # Issues de Desculpas (débito técnico removido dos comentários)
 
-Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **20 desculpas** — **4 resolvidas (`DESC-001`, `DESC-005`, `DESC-006`, `DESC-007`)**, **16 abertas (`DESC-002..DESC-004`, `DESC-008..DESC-020`)**.
+Origem: auditoria de comentários `/delete-comment` (swarm `comment-audit-and-ratchet`, relatórios #7, #8, #9 e #11 + lotes em `tests/`). Cada item era um comentário `shortcut:` ou convenção não verificada no fonte apagada do código; o improviso continua valendo até ser quitado, só deixou de estar escrito ao lado dele. Linhas são as originais, anteriores à remoção. Total: **20 desculpas** — **5 resolvidas (`DESC-001`, `DESC-002`, `DESC-005`, `DESC-006`, `DESC-007`)**, **15 abertas (`DESC-003..DESC-004`, `DESC-008..DESC-020`)**.
 
 Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = limite artificial ou divergência do Godot; `baixa` = custo/ergonomia sem resultado errado.
 
 | ID | Status | Subsistema | Arquivo | Severidade |
 |---|---|---|---|---|
 | DESC-001 | resolvida | Núcleo Runtime | `src/vfx.c` (cache de folhas) | alta |
-| DESC-002 | aberta | Núcleo Runtime | `src/vfx.c` (captura da tira) | média |
+| DESC-002 | resolvida | Núcleo Runtime | `src/vfx.c` (captura da tira) | média |
 | DESC-003 | aberta | Pós-processamento | `src/vfx_screen.c` | baixa |
 | DESC-004 | aberta | Gerenciador de Shaders | `src/vfx_shader.c` | média |
 | DESC-005 | resolvida | Renderização 3D | `src/vfx_3d.c` | média |
@@ -40,7 +40,8 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **correcao_sugerida / criterio_de_aceite:** checar `sheet_count < VFX_MAX_LAYERS` e o tamanho de `name`, sinalizando erro em `last_error`; não cachear falha de `LoadTexture` (ou permitir nova tentativa). Teste vermelho: efeito com mais de `VFX_MAX_LAYERS` folhas distintas devolve erro em `vfx_last_error()` sem corromper memória.
 - **resolucao:** `vfx_sheet_texture` agora valida `len >= VFX_NAME_LEN`, rejeita `sheet_count >= VFX_MAX_LAYERS` com erro explícito `"sheet: ..."` em `last_error` e retorna `tex` sem cachear quando `tex.id == 0`; coberto por `tests/test_sheet_cache.c` com mutantes mortos.
 
-### DESC-002 — Captura da tira depende de estado global e re-simula do zero
+### DESC-002 — Captura da tira depende de estado global e re-simula do zero *(Resolvida)*
+- **status:** `resolvida` (2026-11-21) — `src/vfx.h` (`VfxTarget`, `vfx_capture_strip_with`), `src/vfx_layer.h` (`vfx_sim_steps`), `src/vfx.c`, `tests/test_strip.c`.
 - **subsistema:** Núcleo Runtime
 - **arquivo:** `src/vfx.c`
 - **linha_original:** `382-383`
@@ -48,6 +49,7 @@ Severidade: `alta` = comportamento incorreto ou falha silenciosa; `média` = lim
 - **improviso:** `vfx_capture_strip()` depende do estado global implícito (`last_target`, `last_w`, `last_h`) da última chamada de `vfx_draw`, e `draw_strip_frame()` executa `resim()` desde o frame 0 para cada quadro da tira (custo O(N²)).
 - **severidade:** média (retorna 0 sem alvo; lento em efeitos de centenas de frames).
 - **correcao_sugerida / criterio_de_aceite:** receber alvo e dimensões explicitamente (ou separar a inicialização da captura) e simular incrementalmente de `0` até `duration` em O(N), restaurando o estado ao final. Aceite: tira de efeito longo com tempo linear em frames e saída byte a byte igual à atual.
+- **resolucao:** `vfx_capture_strip_with(VfxTarget view, int every_n_frames, int on_stage)` recebe alvo e dimensões explícitos (com `vfx_capture_strip` mantido como wrapper para WASM/JS), reseta as camadas uma vez e avança incrementalmente via `advance_to()` em `O(N)` restaurando `frame` e `resim()` ao final (`baseline6g` caiu de `43,88s` para `16,24s` com 13 de 13 tiras com tamanho e hash idênticos à referência); coberto por `tests/test_strip.c` (`test_explicit_target_before_draw`, `test_linear_steps`) com mutantes mortos.
 
 ### DESC-003 — Alvos da cadeia de pós nunca liberados
 - **subsistema:** Pós-processamento e Cadeia Linear

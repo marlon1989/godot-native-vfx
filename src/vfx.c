@@ -25,6 +25,7 @@ static VfxTrailSim3d trails3d[VFX_MAX_LAYERS];
 static Texture2D last_target;
 static int last_w, last_h;
 static unsigned char *strip_png;
+static long long sim_steps;
 
 static struct { char name[VFX_NAME_LEN]; Texture2D tex; } sheets[VFX_MAX_LAYERS];
 static int sheet_count;
@@ -70,6 +71,7 @@ static void reset_layer(int i)
 
 static void sim_step_all(int f)
 {
+    sim_steps++;
     for (int i = 0; i < effect.layer_count; i++) {
         const VfxLayer *l = &effect.layers[i];
         if (f < l->start) continue;
@@ -350,33 +352,45 @@ static void paste(Image *strip, const Image *img, int x0)
         memcpy(dst + y * strip->width + x0, src + y * img->width, (size_t)img->width * sizeof(Color));
 }
 
-typedef struct { RenderTexture2D rts[2]; int on_stage; } Captura;
+typedef struct { RenderTexture2D rts[2]; VfxTarget view; int on_stage; } Captura;
 
-static void draw_strip_frame(Image *strip, const Captura *c, int f, int i)
+static void advance_to(int *cur, int target)
 {
-    frame = f;
-    resim();
+    for (int f = *cur + 1; f <= target; f++) sim_step_all(f);
+    *cur = target;
+}
+
+static void draw_strip_frame(Image *strip, const Captura *c, int i)
+{
     BeginTextureMode(c->rts[0]);
     ClearBackground(BLANK);
-    if (c->on_stage) stage_draw(last_target, last_w, last_h);
-    draw_scene(last_target, last_w, last_h);
+    if (c->on_stage) stage_draw(c->view.target, c->view.width, c->view.height);
+    draw_scene(c->view.target, c->view.width, c->view.height);
     EndTextureMode();
     vfx_post_draw(c->rts[0], c->rts[1]);
     Image img = LoadImageFromTexture(c->rts[1].texture);
     ImageFlipVertical(&img);
-    paste(strip, &img, i * last_w);
+    paste(strip, &img, i * c->view.width);
     UnloadImage(img);
 }
 
-int vfx_capture_strip(int every_n_frames, int on_stage)
+long long vfx_sim_steps(void) { return sim_steps; }
+
+int vfx_capture_strip_with(VfxTarget view, int every_n_frames, int on_stage)
 {
-    if (!has_effect || every_n_frames < 1 || last_w == 0) return 0;
+    if (!has_effect || every_n_frames < 1 || view.width < 1 || view.height < 1) return 0;
     long long count = ((long long)effect.duration + every_n_frames - 1) / every_n_frames;
-    int saved = frame, size = 0;
-    if (count * last_w * last_h * 4 > STRIP_MAX_BYTES) return 0;
-    Captura c = {{LoadRenderTextureEx(last_w, last_h, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16), LoadRenderTexture(last_w, last_h)}, on_stage};
-    Image strip = GenImageColor((int)count * last_w, last_h, BLANK);
-    for (int i = 0; i < (int)count; i++) draw_strip_frame(&strip, &c, i * every_n_frames, i);
+    int saved = frame, size = 0, cur = -1;
+    if (count > STRIP_MAX_BYTES / 4 / view.width / view.height) return 0;
+    Captura c = {{LoadRenderTextureEx(view.width, view.height, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16),
+                  LoadRenderTexture(view.width, view.height)}, view, on_stage};
+    Image strip = GenImageColor((int)count * view.width, view.height, BLANK);
+    for (int i = 0; i < effect.layer_count; i++) reset_layer(i);
+    for (int i = 0; i < (int)count; i++) {
+        advance_to(&cur, i * every_n_frames);
+        frame = cur;
+        draw_strip_frame(&strip, &c, i);
+    }
     if (strip_png) MemFree(strip_png);
     strip_png = ExportImageToMemory(strip, ".png", &size);
     UnloadImage(strip);
@@ -385,6 +399,11 @@ int vfx_capture_strip(int every_n_frames, int on_stage)
     frame = saved;
     resim();
     return strip_png ? size : 0;
+}
+
+int vfx_capture_strip(int every_n_frames, int on_stage)
+{
+    return vfx_capture_strip_with((VfxTarget){last_target, last_w, last_h}, every_n_frames, on_stage);
 }
 
 const unsigned char *vfx_strip_png(void) { return strip_png; }
