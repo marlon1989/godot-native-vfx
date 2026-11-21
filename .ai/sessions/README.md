@@ -6,6 +6,8 @@
 
 ## Sessões recentes
 
+- Quitação total das `16` dívidas abertas (`DESC-003`, `009..012`, `016..019`, `021..027` -> `27/27` fechadas em `1c2cdff`..`4ba9346`), auditoria `Gemini 4 Neon High` e portão `105/105` (`90,18s`) + `2/2` (`2,59s`) em 2026-11-21. [Compact Dívidas Zeradas 27/27](2026-11-21-04-compact-dividas-zeradas-27-27.md)
+
 - Quitação total das `16` dívidas restantes (`DESC-003`, `009..012`, `016..019`, `021..027` — **`27/27` resolvidas**), com portão completo `105/105` desktop (`181.86s`), `2/2` web (`7.30s`), `check_rules: 0` e `test_git_check: 2/2 OK` em 2026-11-21. [Compact Quitação Total DESC-001..027](2026-11-21-04-compact-todas-dividas-quitadas.md)
 
 - Consolidação de `65fcc8f` (`DESC-013` eixo dinâmico + zoom em `web/curva.js`, `DESC-014` resolução `.import` em `web/godot_import.js`/`web/app.js`; `check_rules: 0`, `test_git_check: 2/2`, `test_gestos: 17/17`, `test_godot_import: 16/16`) em 2026-11-21. [Compact DESC-013 e DESC-014](2026-11-21-03-compact-desc013-014.md)
