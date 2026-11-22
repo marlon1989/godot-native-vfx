@@ -35,10 +35,10 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - **Catálogo completo (`15` armadilhas — RNG, oráculo, seed, tooling):** [gotchas/README.md](.ai/gotchas/README.md).
 
 ## Sessões (`sessions/`)
+- [2026-11-22-01-compact-exportador-godot-v1-shaders-zip.md](sessions/2026-11-22-01-compact-exportador-godot-v1-shaders-zip.md) — Exportador Godot v1 + `.gdshader` + `.zip` (`0906a1e`..`4291077`); `fogos_artificio_3d` 24 seeds (`±2.7%`), `109/109` + `2/2`.
 - [2026-11-21-04-compact-dividas-zeradas-27-27.md](sessions/2026-11-21-04-compact-dividas-zeradas-27-27.md) — Quitação `27/27` (`4ba9346`) + `/reflect` (`bc286ed`); `105/105` desktop + `2/2` web.
 - [2026-11-21-03-compact-desc013-014.md](sessions/2026-11-21-03-compact-desc013-014.md) — `DESC-013` curva/zoom + `DESC-014` `.import` (`65fcc8f`).
-- [2026-11-21-02-compact-catraca-zerada-desc004-008-015-020.md](sessions/2026-11-21-02-compact-catraca-zerada-desc004-008-015-020.md) — `-O2`, LRU `DESC-004`, catraca `{}`, trail3d `DESC-008`, importador `DESC-015/020` (`facce23`).
-- **Histórico completo (`2026-11-17`..`2026-11-21`):** [sessions/README.md](sessions/README.md) e [historico-e-decisoes.md](concepts/historico-e-decisoes.md).
+- **Histórico completo (`2026-11-17`..`2026-11-22`):** [sessions/README.md](sessions/README.md) e [historico-e-decisoes.md](concepts/historico-e-decisoes.md).
 
 ## Procedimentos (`procedures/`)
 - [ciclo-lote-tdd-e-oraculo.md](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) `[ev:15]` — Saída vermelha por mutante, portão em primeiro plano e oráculo Godot com tolerância/SE fixos.

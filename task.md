@@ -1,37 +1,38 @@
 ---
-workstream_id: desc-zeradas-27-27-v020
+workstream_id: exportador-godot-v1-shaders-zip
 active_lote: null
 terminal_state: completed
 from_agent: compact (Gemini)
 to_agent: coordinator
-updated_at: 2026-11-21
+updated_at: 2026-11-22
 claim_policy: offer_not_claim
-last_commit: bc286ed
+last_commit: 4291077
 ---
 
 # Bastão da Sessão (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="desc-zeradas-27-27-v020" active_lote="null" terminal_state="completed" target_agent="coordinator">
-Portão verde em `4ba9346` e `/reflect` consolidado em `bc286ed` (`master` limpo): `105/105` desktop (`90,18s`), `2/2` web (`2,59s`), `check_rules: 0`, `test_git_check: 2/2 OK` `[measured]`. Catraca `.vfx-comment-baseline.json`: `{}`. Dívidas `.ai/tasks/issues-desculpas.md`: **27/27 resolvidas (`0` abertas)**. Auditoria `Gemini 4 Neon (high)` aplicada (`!s->cerr[0]`, média arredondada 4 seeds `100000*s+7`, `amount: 800` `seed = 4`).
+<handoff_baton workstream="exportador-godot-v1-shaders-zip" active_lote="null" terminal_state="completed" target_agent="coordinator">
+Exportador Godot 4.7.2 3D linear 100% nativo concluído (`0906a1e`..`4291077`): `.tscn`, `GDScript` embutido para `start > 0`, shaders `.gdshader` (`godot_scroll`/`godot_dissolve`), `.zip` determinístico com assets no botão **Exportar Godot** e oráculo `paridade_fogos` (24 seeds, `±2.7%` área). Portão verde: `109/109` desktop (`95.69s`), `2/2` web (`2.75s`), `check_rules: 0`, `test_git_check: 2/2 OK` `[measured]`.
 </handoff_baton>
 
 ## 1. Estado Terminal & Conquistas Reais
 
-- [x] Sincronização pós-`/reflect` (`bc286ed`) — `[measured]` `git status --short` limpo; regra `#7` em `CLAUDE.md`, gotcha `mudanca-rng-desloca-testes-seed-unica.md` e `evidence_count` atualizados em ADRs `0004..0006` — `.ai/sessions/2026-11-21-04-compact-dividas-zeradas-27-27.md`.
-- [x] Quitação completa `DESC-003`, `009..012`, `016..019`, `021..027` (`1c2cdff`, `4ba9346`) — `[measured]` `105/105` desktop (`90,18s`) + `2/2` web (`2,59s`) + `check_rules: 0` + `test_git_check: 2/2 OK` — `.ai/sessions/2026-11-21-04-compact-dividas-zeradas-27-27.md`.
-- [x] `DESC-013`/`014` (`65fcc8f`) & Catraca `{}` / `DESC-004`/`008`/`015`/`020` (`facce23`) — consolidados — `.ai/sessions/2026-11-21-03-compact-desc013-014.md`.
+- [x] **Lote E5 (`4291077`):** `web/godot_export_zip.js` (ZIP STORE + CRC-32 zero-deps) + download `.zip` em `web/app.js` (`Module.FS.readFile("/sprites/" + rel)`) + `zipfile.testzip()` OK + `8/8` testes em `tests/test_godot_export.js` `[measured]` — `.ai/sessions/2026-11-22-01-compact-exportador-godot-v1-shaders-zip.md`.
+- [x] **Lote E4 (`a8a7af9`) + Round-Trips Reais Godot 4.7.2:** `web/godot_export_shader.js` (`godot_scroll`, `godot_dissolve`, `GradientTexture2D`, `INV_VIEW_MATRIX`); round-trips validados no Godot 4.7.2 (`AoE01` `MAD<=0.11`, `VFX_Sparks01` `MAD<=0.076`, `Projectile01_Impact` `MAD<=0.002`) `[measured]`.
+- [x] **Lotes E1–E3 (`0906a1e`..`9757433`):** `web/godot_export_tscn.js`, `web/godot_export.js`, `vfx/fogos_artificio_3d.json` e oráculo 24 seeds (`q12` `1.0269`, `q28` `0.9726`, `q42` `0.9825`, `q58` `0.9950`) integrados ao CTest (`paridade_fogos`, `comparar_fogos`) `[measured]`.
 
 ## 2. Próximos Passos & Instruções Condicionais
 
 - **Regra condicional (usuário, 2026-11-18):** *"Para subir o neon pro high, em tarefas em c e shaders."*
-- **Status do backlog:** `0` dívidas `DESC-*` abertas; pronto para próxima feature ou `/reflect` periódico.
+- **Status do backlog:** Exportador Godot v1 3D linear completo (`0` dívidas `DESC-*` abertas); pronto para próxima feature (ex.: suporte opcional a `motion`/`trail3d` na exportação ou `/reflect` periódico).
 
 <verbatim_residue>
-- `bc286ed` docs(memory): aplicar experiencia /reflect (regra #7, gotcha RNG, evidence_count)
-- `3ee02f5` docs(memory): compactar quitacao total das 27 dividas (4ba9346)
-- `1c2cdff` fix(vfx,editor,tests): quitar todas as dividas restantes (DESC-003..027)
-- `4ba9346` fix(vfx,web,tests): quitar todas as 16 dividas abertas (DESC-003, 009..012, 016..019, 021..027)
-- `cmake --workflow --preset desktop` (`100% tests passed out of 105`, `90.18 sec`)
-- `cmake --workflow --preset web` (`100% tests passed out of 2`, `2.59 sec`)
-- `python tools/check_rules.py --explain` (`0 violações, 0 exceções usadas`) | `python tests/test_git_check.py` (`Ran 2 tests in 0.389s OK`)
+- `4291077` feat(export): empacotar .tscn + assets em .zip nativo sem dependências (Lote E5)
+- `a8a7af9` feat(export): exportar shaders portados godot_scroll e godot_dissolve como .gdshader (Lote E4)
+- `9757433` feat(export): validar paridade visual de fogos_artificio_3d contra Godot 4.7.2 (Lote E3)
+- `3ce6f8b` feat(export): adicionar atraso start via GDScript embutido e botão Exportar Godot (Lote E2)
+- `0906a1e` feat(export): adicionar núcleo exportador Godot 4.7.2 3D linear (Lote E1)
+- `cmake --workflow --preset desktop` (`100% tests passed out of 109`, `95.69 sec`)
+- `cmake --workflow --preset web` (`100% tests passed out of 2`, `2.75 sec`)
+- `python tools/check_rules.py --explain` (`0 violações, 0 exceções usadas`) | `python tests/test_git_check.py` (`Ran 2 tests in 0.409s OK`)
 </verbatim_residue>
