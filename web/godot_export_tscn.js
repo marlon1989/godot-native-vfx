@@ -7,6 +7,11 @@ var GodotExportTscn = (function () {
     return String(limpo);
   }
 
+  function flut(v) {
+    var s = num(v);
+    return s.indexOf(".") < 0 && s.indexOf("e") < 0 && s.indexOf("E") < 0 ? s + ".0" : s;
+  }
+
   function inteiro(v) {
     if (typeof v !== "number" || !Number.isFinite(v)) {
       throw new Error("inteiro inválido na exportação: " + v);
@@ -110,6 +115,7 @@ var GodotExportTscn = (function () {
 
   return {
     num: num,
+    flut: flut,
     inteiro: inteiro,
     texto: texto,
     vec2: vec2,

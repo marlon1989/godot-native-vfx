@@ -117,6 +117,7 @@ add_test(NAME comparar_projectile COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_D
 add_test(NAME projectile_impact_late COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_projectile_impact_late.py)
 add_test(NAME comparar_projectile_impact_late COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_comparar_projectile_impact_late.py)
 add_test(NAME comparar_sparks COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_comparar_sparks.py)
+add_test(NAME comparar_fogos COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_comparar_fogos.py)
 
 # Harness do oráculo Godot (MF1): grava os quadros do AoE01 para tools/godot_ref/comparar_aoe.py. Não é teste.
 add_executable(dump_aoe tools/godot_ref/dump_aoe.c)
@@ -142,11 +143,18 @@ target_include_directories(medir_sparks_runtime PRIVATE tests)
 target_link_libraries(medir_sparks_runtime PRIVATE stage vfxcore)
 target_compile_options(medir_sparks_runtime PRIVATE ${VFX_WARNINGS})
 
+# Paridade de exportação (Fogos de Artifício 3D): métricas do runtime contra Godot 4.7.2.
+add_executable(medir_fogos_runtime tools/godot_ref/medir_fogos_runtime.c)
+target_include_directories(medir_fogos_runtime PRIVATE tests)
+target_link_libraries(medir_fogos_runtime PRIVATE stage vfxcore)
+target_compile_options(medir_fogos_runtime PRIVATE ${VFX_WARNINGS})
+
 # Paridade Godot no portão: cada medidor roda nas seeds canônicas e o comparador decide o exit.
 add_test(NAME run_paridade COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_run_paridade.py)
 add_test(NAME paridade_sparks COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/run_paridade.py $<TARGET_FILE:medir_sparks_runtime> 1 144 ${CMAKE_SOURCE_DIR}/tools/godot_ref/comparar_sparks.py ${CMAKE_SOURCE_DIR}/tests/fixtures/godot_ref/sparks.json WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME paridade_projectile COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/run_paridade.py $<TARGET_FILE:medir_projectile_runtime> 1 96 ${CMAKE_SOURCE_DIR}/tools/godot_ref/comparar_projectile.py ${CMAKE_SOURCE_DIR}/tests/fixtures/godot_ref/projectile.json WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME paridade_projectile_impact_late COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/run_paridade.py $<TARGET_FILE:medir_projectile_impact_late_runtime> 1 144 ${CMAKE_SOURCE_DIR}/tools/godot_ref/comparar_projectile_impact_late.py ${CMAKE_SOURCE_DIR}/tests/fixtures/godot_ref/projectile_impact_late.json WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME paridade_fogos COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/run_paridade.py $<TARGET_FILE:medir_fogos_runtime> 1 24 ${CMAKE_SOURCE_DIR}/tools/godot_ref/comparar_fogos.py ${CMAKE_SOURCE_DIR}/tests/fixtures/godot_ref/fogos_artificio_3d.json WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 # Auxiliar dos testes JS: o parser C real valida o que a página gera.
 add_executable(parse_check tests/parse_check.c)

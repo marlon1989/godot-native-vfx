@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const GodotExport = require("../web/godot_export.js");
 const GodotImport = require("../web/godot_import.js");
 const GodotTscn = require("../web/godot_tscn.js");
@@ -178,7 +180,8 @@ test("invariantes do .tscn: billboard_keep_scale, fixed_fps, seed, load_steps e 
   assert.match(tscn, /fixed_fps = 60/);
   assert.match(tscn, /use_fixed_seed = true/);
   assert.match(tscn, /seed = 100007/);
-  assert.match(tscn, /_limits = \[0, 10, 0\.0, 1\.0\]/);
+  assert.match(tscn, /_limits = \[0\.0, 10\.0, 0\.0, 1\.0\]/);
+  assert.match(tscn, /Vector2\(0, 0\.2\), 0\.0, 2\.0, 1, 1/);
 });
 
 test("falha alto em recursos fora do escopo v1", () => {
@@ -255,4 +258,20 @@ test("UI exportarGodot baixa .tscn valido e exibe erro em efeito fora do escopo"
   h.ctx.exportarGodot();
   assert.equal(baixados.length, 1);
   assert.match(h.ctx.ultimoErro, /Exportar Godot:.*linear/);
+});
+
+test("vfx/fogos_artificio_3d.json exporta e faz round-trip completo", () => {
+  const arq = path.join(__dirname, "..", "vfx", "fogos_artificio_3d.json");
+  const orig = JSON.parse(fs.readFileSync(arq, "utf8"));
+  const tscn = GodotExport.exportarTscn(orig);
+  const reimp = GodotImport.importarTscn(tscn, orig.id);
+
+  assert.equal(reimp.layers.length, 4);
+  assert.deepEqual(reimp.layers.map((c) => [c.name, c.start]), [
+    ["Foguete", 0],
+    ["Clarao", 22],
+    ["BuqueOuro", 22],
+    ["EstalosNeon", 34],
+  ]);
+  assert.deepEqual(reimp.glow, orig.glow);
 });

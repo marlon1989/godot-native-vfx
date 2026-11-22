@@ -32,11 +32,11 @@ var GodotExport = (function () {
       if (y > maxY) maxY = y;
       var esq = i > 0 ? (y - pontos[i - 1][1]) / (x - pontos[i - 1][0]) : 0;
       var dir = i < n - 1 ? (pontos[i + 1][1] - y) / (pontos[i + 1][0] - x) : 0;
-      dados.push(T.vec2([x, y]) + ", " + T.num(esq) + ", " + T.num(dir) + ", 1, 1");
+      dados.push(T.vec2([x, y]) + ", " + T.flut(esq) + ", " + T.flut(dir) + ", 1, 1");
     }
     var linhas = [];
     if (minY < 0 || maxY > 1) {
-      linhas.push("_limits = [" + T.num(Math.min(0, minY)) + ", " + T.num(Math.max(1, maxY)) + ", 0.0, 1.0]");
+      linhas.push("_limits = [" + T.flut(Math.min(0, minY)) + ", " + T.flut(Math.max(1, maxY)) + ", 0.0, 1.0]");
     }
     linhas.push("_data = [" + dados.join(", ") + "]");
     linhas.push("point_count = " + n);

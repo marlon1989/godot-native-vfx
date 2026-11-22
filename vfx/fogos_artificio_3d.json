@@ -1,0 +1,203 @@
+{
+  "id": "fogos_artificio_3d",
+  "duration": 90,
+  "seed": 100007,
+  "color_space": "linear",
+  "camera": {
+    "position": [0, 2.2, 8.5],
+    "target": [0, 2.2, 0],
+    "fov": 55
+  },
+  "glow": {
+    "enabled": true,
+    "threshold": 0.5,
+    "scale": 1.5,
+    "intensity": 0.15,
+    "levels": [0, 0.3, 0.2, 0.1, 0, 0.13, 0.25],
+    "blend": 0
+  },
+  "layers": [
+    {
+      "type": "particles3d",
+      "name": "Foguete",
+      "start": 0,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.2, 0],
+      "amount": 24,
+      "life": 24,
+      "life_random": 0.1,
+      "one_shot": true,
+      "explosiveness": 0.15,
+      "randomness": 0.1,
+      "local_coords": false,
+      "align_y": false,
+      "emission": {
+        "shape": "point"
+      },
+      "direction": [0, 1, 0],
+      "spread": 6,
+      "gravity": [0, -1.5, 0],
+      "speed": {
+        "min": 7.2,
+        "max": 8.4
+      },
+      "scale": {
+        "min": 0.22,
+        "max": 0.32,
+        "curve": [[0, 1], [0.7, 0.7], [1, 0]]
+      },
+      "color": [4.5, 3.2, 1.2, 1],
+      "color_ramp": [[0, "#ffffffff"], [0.5, "#ffaa33ff"], [1, "#ff330000"]],
+      "draw": {
+        "mesh": "quad",
+        "size": [1, 1]
+      },
+      "material": {
+        "blend": "add",
+        "billboard": "particles",
+        "cull": "disabled",
+        "priority": 0,
+        "texture": "demo/Textures/Circle02.png",
+        "vertex_srgb": true
+      }
+    },
+    {
+      "type": "particles3d",
+      "name": "Clarao",
+      "start": 22,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0],
+      "amount": 1,
+      "life": 16,
+      "life_random": 0,
+      "one_shot": true,
+      "explosiveness": 1,
+      "randomness": 0,
+      "local_coords": false,
+      "align_y": false,
+      "emission": {
+        "shape": "point"
+      },
+      "direction": [0, 1, 0],
+      "spread": 0,
+      "gravity": [0, 0, 0],
+      "speed": {
+        "min": 0,
+        "max": 0
+      },
+      "scale": {
+        "min": 2.8,
+        "max": 2.8,
+        "curve": [[0, 0.3], [0.25, 1], [1, 0]]
+      },
+      "color": [4.5, 3.4, 1.5, 1],
+      "alpha_curve": [[0, 1], [0.4, 0.8], [1, 0]],
+      "draw": {
+        "mesh": "quad",
+        "size": [1, 1]
+      },
+      "material": {
+        "blend": "add",
+        "billboard": "particles",
+        "cull": "disabled",
+        "priority": 1,
+        "texture": "demo/Textures/Flare01.png",
+        "vertex_srgb": true
+      }
+    },
+    {
+      "type": "particles3d",
+      "name": "BuqueOuro",
+      "start": 22,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0],
+      "amount": 96,
+      "life": 52,
+      "life_random": 0.15,
+      "one_shot": true,
+      "explosiveness": 0.96,
+      "randomness": 0.1,
+      "local_coords": false,
+      "align_y": false,
+      "emission": {
+        "shape": "sphere",
+        "radius": 0.15
+      },
+      "direction": [0, 1, 0],
+      "spread": 180,
+      "gravity": [0, -3.6, 0],
+      "speed": {
+        "min": 2.6,
+        "max": 5.2
+      },
+      "damping": {
+        "min": 1.2,
+        "max": 1.8
+      },
+      "scale": {
+        "min": 0.28,
+        "max": 0.52,
+        "curve": [[0, 0.7], [0.3, 1], [1, 0]]
+      },
+      "color": [4.2, 2.5, 0.7, 1],
+      "color_ramp": [[0, "#fff8d0ff"], [0.45, "#ff9922ff"], [1, "#ff220000"]],
+      "draw": {
+        "mesh": "quad",
+        "size": [1, 1]
+      },
+      "material": {
+        "blend": "add",
+        "billboard": "particles",
+        "cull": "disabled",
+        "priority": 0,
+        "texture": "demo/Textures/Circle02.png",
+        "vertex_srgb": true
+      }
+    },
+    {
+      "type": "particles3d",
+      "name": "EstalosNeon",
+      "start": 34,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 3.0, -0.3],
+      "amount": 64,
+      "life": 44,
+      "life_random": 0.15,
+      "one_shot": true,
+      "explosiveness": 0.92,
+      "randomness": 0.1,
+      "local_coords": false,
+      "align_y": false,
+      "emission": {
+        "shape": "sphere",
+        "radius": 0.12
+      },
+      "direction": [0, 1, 0],
+      "spread": 180,
+      "gravity": [0, -3.2, 0],
+      "speed": {
+        "min": 1.8,
+        "max": 4.0
+      },
+      "damping": {
+        "min": 1.0,
+        "max": 1.5
+      },
+      "scale": {
+        "min": 0.24,
+        "max": 0.44,
+        "curve": [[0, 0.8], [0.35, 1], [1, 0]]
+      },
+      "color": [1.4, 3.6, 4.5, 1],
+      "color_ramp": [[0, "#ccffffff"], [0.5, "#66aaffff"], [1, "#ff22ee00"]],
+      "draw": {
+        "mesh": "quad",
+        "size": [1, 1]
+      },
+      "material": {
+        "blend": "add",
+        "billboard": "particles",
+        "cull": "disabled",
+        "priority": 0,
+        "texture": "demo/Textures/Circle02.png",
+        "vertex_srgb": true
+      }
+    }
+  ]
+}
