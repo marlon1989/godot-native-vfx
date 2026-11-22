@@ -7,9 +7,9 @@ tier: semantic
 applies_to: ["tools/**/*", "task.md", ".ai/**/*"]
 paths: ["tools/dispatch.ps1", ".ai/_rules/model-routing.md"]
 enforced_by: none
-abstract: "Dual-Engine sem Claude Code: Antigravity (Gemini 4 Neon/Hydrogen + Orchestrator Argon condicional) + Codex CLI headless (GPT-6.2 Sol/Astra, Terra/Luna) via tools/dispatch.ps1."
-summary: "Decisão de 2026-11-11 (atualizada em 2026-11-18 com Gemini 4 Neon): Neon/Hydrogen operam no Antigravity (desbloqueando revisão cruzada 65–67 Eng / 54–55 Omni sobre Astra); tools/dispatch.ps1 roda Codex CLI GPT-6.2 Sol/Astra."
-evidence_count: 14
+abstract: "Esteira 4 Baldes Tri-Provedor: Antigravity (Neon/Hydrogen + Argon separado + Claude Opus 5.5 separado com Orchestrator configurável) + Codex CLI (GPT-6.2 Sol/Astra via dispatch.ps1 --google 0 --claude 0)."
+summary: "Decisão de 2026-11-11 (atualizada em 2026-11-21 com Orchestrator configurável Neon/Argon/Opus 5.5): 4 baldes independentes, revisão cruzada tri-provedor (Astra/Neon/Opus 5.5) e isolamento Codex CLI em dispatch.ps1."
+evidence_count: 15
 supporting_sessions: [2026-11-11-04, 2026-11-11-05, 2026-11-11-06, 2026-11-11-07, 2026-11-11-08, 2026-11-12-03, 2026-11-12-04, 2026-11-12-06, 2026-11-12-07, 2026-11-12-08, 2026-11-13-01, 2026-11-14-01]
 valid_from: 2026-11-11T00:00:00Z
 valid_to: null
@@ -66,3 +66,9 @@ O orquestrador passa a atuar como juiz rigoroso de portão e mutações, enquant
    - **Revisão cruzada real desbloqueada (`65–67 Eng`):** `Neon high` (`65 Eng`, `54 Omni`) e `Neon xhigh` (`67 Eng`, `55 Omni`) igualam `GPT-6.2 Astra xhigh/max` em Engineering e superam em Omniscience (`+5 a +6 pts`), eliminando a obrigação de auto-auditoria `Astra -> Astra`.
    - **Substituição no balde Google:** `Neon low` supera `Hydrogen medium` em `orchestrator_dispatcher` (`+3 Eng`, `+7 Omni`, `+4pp Auto`, mais rápido e mais barato); `Neon medium` supera `Hydrogen high` em `multimodal_visual_inspector` (`+4 Eng`, `+7 Omni`, mesmo tempo/custo); `Neon high` domina `Hydrogen xhigh` (`+5 Eng`, `+8 Omni` no mesmo tempo `14.8m`); `Hydrogen low` segue líder imbatível em `bulk_mechanical_worker` (`1.5m`, `162 tok/s`).
    - **Calibração `advise.py` e régua de subida:** reduzido double-counting de `tok_s` em `orchestrator_dispatcher` (elevando `AutoBench`/`Omniscience`) e adicionado `Omniscience` em `multimodal_visual_inspector`, mantendo `GPT-6.2 Astra xhigh` como coder C99 crítico (`49.0% FC`, `5.9m`, `33k` tok) e `GPT-6.2 Sol high/xhigh` na rotina Codex. No Antigravity, o gatilho explícito para subir `Neon medium → high` é **tarefas em C e shaders** (além de auditoria cruzada sobre `Astra xhigh`).
+
+## Atualização 2026-11-21 (Orquestrador Configurável + Auto-Chaveamento `swarm` + 4 Baldes)
+
+1. **Verificação Empírica via `swarm(action="models", all=true)`:** O Antigravity expõe **3 baldes independentes** com cotas legíveis ao vivo — Gemini Models (`Neon`/`Hydrogen` `low..xhigh`), Gemini 4 Argon semanal (`gemini-pro-orchestrator-g1-pro` / `Argon medium`) e Claude/GPT (`claude-opus-5-5-{low,medium,high}` apenas — **`xhigh`/`max` não existem na UI**) — além do **4º balde no Codex CLI**.
+2. **Roteamento Automático pelo Coordenador:** Para eliminar a troca manual por tarefa no dropdown, o coordenador lê as cotas vivas com `swarm(action="models", all=true)` e despacha workers no modelo exato via `swarm(action="add", model="...")` ou via `tools/dispatch.ps1` (Codex CLI). Testado em execução (`[measured]`): `swarm(action="model")` exige swarm ativo (`no swarm yet; add a worker to start one`), portanto no chat avulso o usuário mantém um padrão fixo e o coordenador só emite alerta de troca em 1 linha se o balde atual cruzar `< 15%`.
+3. **Ativação Seletiva de `Claude Opus 5.5` no `pipeline-advisor` & Isolamento Codex:** `access_profile.json` reabilita `Anthropic: true` via `override_active_families: ["Claude Opus 5.5"]` excluindo `Fable 5.2`, `Haiku 5.5`, `Sonnet 5.5` (`Omni <= 30 < 35`) e `claude-opus-5-5-{low,xhigh,max}`. Como `Opus 5.5 high` tem teto `58 Eng`, a auditoria cruzada `>= 59 Eng` permanece estritamente `Astra` $\leftrightarrow$ `Neon`. `tools/dispatch.ps1` passa `--google 0 --claude 0` ao `advise.py` para manter o Codex CLI 100% isolado.

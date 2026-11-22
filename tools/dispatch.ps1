@@ -3,9 +3,9 @@
     Despachante Codex CLI (AA v5.0.1) integrado ao ecossistema Gemini Antigravity.
 .DESCRIPTION
     Executa workers headless via Codex CLI (gpt-6.2-sol/gpt-6.2-astra/gpt-6.1-terra/gpt-6-luna; requer
-    codex-cli >= 0.169.0), enquanto Gemini 4 Neon/Hydrogen (e Argon medium / Orchestrator Argon condicionais)
-    operam na UI e nos subagentes do Antigravity (gemini CLI em modo gemini-api-key sem chave).
-    Consulta pipeline-advisor (advise.py --google 0 --json), promove sol 6.1 -> gpt-6.2-sol, reserva
+    codex-cli >= 0.169.0), enquanto Gemini 4 Neon/Hydrogen, Gemini 4 Argon (balde proprio) e Claude Opus 5.5
+    (balde Claude/GPT do Antigravity) operam na UI e no Orchestrator do Antigravity.
+    Consulta pipeline-advisor (advise.py --google 0 --claude 0 --json), promove sol 6.1 -> gpt-6.2-sol, reserva
     gpt-6.2-astra para deep_oracle_reflect ou -Agent astra explicito, aplica guarda anti-inversao no juiz,
     modo read-only (-s read-only) e handoff explicito para o Antigravity se a cota Codex falhar.
 #>
@@ -147,8 +147,8 @@ function Resolve-AdvisorRoute {
         return Resolve-FallbackRoute -TargetRole $TargetRole
     }
 
-    # Gemini atua na UI/subagentes do Antigravity; headless em CLI usa Codex (google=0, Anthropic desabilitado no perfil).
-    $cliArgs = @($advisorScript, "--role", $TargetRole, "--google", "0", "--json")
+    # Gemini e Claude Opus 5.5 atuam na UI/Orchestrator do Antigravity; headless em CLI usa Codex (google=0, claude=0).
+    $cliArgs = @($advisorScript, "--role", $TargetRole, "--google", "0", "--claude", "0", "--json")
     if ($OpenAIQuota) { $cliArgs += @("--openai", $OpenAIQuota) }
 
     $rawJson = & python @cliArgs 2>$null
