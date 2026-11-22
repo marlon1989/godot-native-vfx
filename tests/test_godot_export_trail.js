@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const GodotExport = require("../web/godot_export.js");
 const GodotExportZip = require("../web/godot_export_zip.js");
+const GodotImport = require("../web/godot_import.js");
 const GodotTscn = require("../web/godot_tscn.js");
 const { carregarScripts } = require("./vm_harness.js");
 
@@ -226,4 +227,31 @@ test("scripts do exportador carregam no contexto global na ordem do shell.html",
   assert.match(res.tscn, /trail_enabled = true/);
   assert.match(res.tscn, /type="RibbonTrailMesh"/);
   assert.deepEqual(JSON.parse(JSON.stringify(res.assets)), [{ origem: "demo/Textures/Beam01.png", destino: "Textures/Beam01.png" }]);
+});
+
+test("Projectile01 e Projectile02 completos importam e empacotam .zip com trilhas, Mover, delays e ends", () => {
+  const raiz = path.join(__dirname, "..");
+  const demo = path.join(raiz, "sprites", "demo");
+  const lerTxt = (p) => {
+    const f = path.join(demo, p.replace(/^res:\/\//, "").replace(/^demo\//, ""));
+    return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null;
+  };
+  const lerBin = (rel) => new Uint8Array(fs.readFileSync(path.join(raiz, "sprites", rel)));
+
+  for (const nome of ["vfx_Projectile01", "vfx_Projectile02"]) {
+    const txt = fs.readFileSync(path.join(demo, "Prefabs", nome + ".tscn"), "utf8");
+    const e = GodotImport.importarTscn(txt, nome, lerTxt);
+    const res = GodotExport.exportarComAssets(e);
+    assert.match(res.tscn, /\[node name="Mover" type="Node3D" parent="\."\]/);
+    assert.match(res.tscn, /velocity = Vector3\(0, 0, -14\)/);
+    assert.match(res.tscn, /ends = \{/);
+    assert.match(res.tscn, /delays = \{/);
+    assert.match(res.tscn, /type="RibbonTrailMesh"/);
+    assert.match(res.tscn, /particle_trails;/);
+    assert.match(res.tscn, /TRANSFORM = EMISSION_TRANSFORM;/);
+    const pkg = GodotExportZip.empacotarGodot(e, lerBin);
+    assert.equal(pkg.nome, nome + ".zip");
+    assert.ok(lerNomesZip(pkg.bytes).includes(nome + ".tscn"));
+    assert.ok(lerNomesZip(pkg.bytes).length >= 9);
+  }
 });
