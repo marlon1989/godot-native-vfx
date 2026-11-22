@@ -117,7 +117,63 @@ var GodotExportShader = (function () {
     return doc.sub("ShaderMaterial", linhas);
   }
 
-  return { gerarGdshader: gerarGdshader, materialShaderSub: materialShaderSub };
+  var SHADER_TRAIL = [
+    "shader_type spatial;",
+    "render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, particle_trails;",
+    "",
+    "uniform sampler2D MainTex : hint_default_white;",
+    "uniform vec2 Scroll = vec2(0.0, 0.0);",
+    "uniform bool UseRedAsAlpha = false;",
+    "uniform sampler2D ColorRamp : repeat_disable, hint_default_white;",
+    "",
+    "void fragment() {",
+    "\tvec4 tex = texture(MainTex, vec2(UV.y, UV.x) - TIME * Scroll);",
+    "\tvec3 tex_rgb = UseRedAsAlpha ? vec3(1.0) : tex.rgb;",
+    "\tfloat tex_a = UseRedAsAlpha ? tex.r : tex.a;",
+    "\tvec4 ramp = texture(ColorRamp, vec2(UV.y, 0.5));",
+    "\tALBEDO = COLOR.rgb * ramp.rgb * tex_rgb;",
+    "\tALPHA = COLOR.a * ramp.a * tex_a;",
+    "}",
+    "",
+  ].join("\n");
+
+  function gradiente1dSub(doc, paradas) {
+    if (!Array.isArray(paradas) || paradas.length === 0) {
+      throw new Error("color_ramp vazio na exportação");
+    }
+    var offsets = [], cores = [], hdr = false;
+    paradas.forEach(function (p) {
+      offsets.push(p[0]);
+      var rgba = T.hexParaRgba(p[1]);
+      if (Array.isArray(p[1])) hdr = true;
+      cores.push(rgba[0], rgba[1], rgba[2], rgba[3]);
+    });
+    var gRef = doc.sub("Gradient", [
+      "offsets = " + T.packedFloat(offsets),
+      "colors = " + T.packedColor(cores),
+    ]);
+    var linhas = ["gradient = " + gRef];
+    if (hdr) linhas.push("use_hdr = true");
+    return doc.sub("GradientTexture1D", linhas);
+  }
+
+  function materialTrailSub(doc, c, caminhoRes) {
+    var shRef = doc.sub("Shader", ["code = " + T.texto(SHADER_TRAIL)]);
+    var linhas = [];
+    if (c.priority) linhas.push("render_priority = " + T.inteiro(c.priority));
+    linhas.push("shader = " + shRef);
+    if (c.texture) linhas.push("shader_parameter/MainTex = " + doc.ext("Texture2D", caminhoRes(c.texture)));
+    if (c.scroll) linhas.push("shader_parameter/Scroll = " + T.vec2(c.scroll));
+    if (c.use_red_as_alpha === true) linhas.push("shader_parameter/UseRedAsAlpha = true");
+    if (c.color_ramp) linhas.push("shader_parameter/ColorRamp = " + gradiente1dSub(doc, c.color_ramp));
+    return doc.sub("ShaderMaterial", linhas);
+  }
+
+  return {
+    gerarGdshader: gerarGdshader,
+    materialShaderSub: materialShaderSub,
+    materialTrailSub: materialTrailSub,
+  };
 })();
 
 if (typeof module !== "undefined") module.exports = GodotExportShader;

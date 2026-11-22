@@ -1,6 +1,7 @@
 var GodotExport = (function () {
   var T = typeof module !== "undefined" ? require("./godot_export_tscn.js") : GodotExportTscn;
   var SH = typeof module !== "undefined" ? require("./godot_export_shader.js") : GodotExportShader;
+  var TR = typeof module !== "undefined" ? require("./godot_export_trail.js") : GodotExportTrail;
   var FPS = 60;
   var BLEND = { mix: 0, add: 1, sub: 2, mul: 3 };
   var BILLBOARD = { none: 0, enabled: 1, fixed_y: 2, particles: 3 };
@@ -9,51 +10,14 @@ var GodotExport = (function () {
 
   function opt(v, padrao) { return v === undefined ? padrao : v; }
 
-  function destinoAsset(rel) {
-    var limpo = String(rel).replace(/^\/+/, "");
-    return limpo.indexOf("demo/") === 0 ? limpo.slice(5) : limpo;
-  }
-
-  function caminhoRes(rel, opcoes) {
-    var pre = (opcoes && opcoes.prefixoRes) || "res://";
-    var dest = destinoAsset(rel);
-    if (opcoes && opcoes.coletar && !opcoes.coletar.vistos[dest]) {
-      opcoes.coletar.vistos[dest] = true;
-      opcoes.coletar.lista.push({ origem: String(rel).replace(/^\/+/, ""), destino: dest });
-    }
-    return pre + dest;
-  }
-
   function faixaDe(v, padrao) {
     if (v === undefined) return { min: padrao, max: padrao };
     if (typeof v === "number") return { min: v, max: v };
     return { min: opt(v.min, padrao), max: opt(v.max, padrao) };
   }
 
-  function curvaSub(doc, pontos) {
-    if (!Array.isArray(pontos) || pontos.length === 0) {
-      throw new Error("curva vazia na exportação");
-    }
-    var minY = Infinity, maxY = -Infinity, dados = [], n = pontos.length;
-    for (var i = 0; i < n; i++) {
-      var x = pontos[i][0], y = pontos[i][1];
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-      var esq = i > 0 ? (y - pontos[i - 1][1]) / (x - pontos[i - 1][0]) : 0;
-      var dir = i < n - 1 ? (pontos[i + 1][1] - y) / (pontos[i + 1][0] - x) : 0;
-      dados.push(T.vec2([x, y]) + ", " + T.flut(esq) + ", " + T.flut(dir) + ", 1, 1");
-    }
-    var linhas = [];
-    if (minY < 0 || maxY > 1) {
-      linhas.push("_limits = [" + T.flut(Math.min(0, minY)) + ", " + T.flut(Math.max(1, maxY)) + ", 0.0, 1.0]");
-    }
-    linhas.push("_data = [" + dados.join(", ") + "]");
-    linhas.push("point_count = " + n);
-    return doc.sub("Curve", linhas);
-  }
-
   function curvaTexturaSub(doc, pontos) {
-    var cRef = curvaSub(doc, pontos);
+    var cRef = T.curvaSub(doc, pontos);
     return doc.sub("CurveTexture", ["curve = " + cRef]);
   }
 
@@ -61,9 +25,9 @@ var GodotExport = (function () {
     if (!Array.isArray(curvas) || curvas.length !== 3) {
       throw new Error("curve_xyz exige exatamente 3 curvas");
     }
-    var cx = curvaSub(doc, curvas[0]);
-    var cy = curvaSub(doc, curvas[1]);
-    var cz = curvaSub(doc, curvas[2]);
+    var cx = T.curvaSub(doc, curvas[0]);
+    var cy = T.curvaSub(doc, curvas[1]);
+    var cz = T.curvaSub(doc, curvas[2]);
     return doc.sub("CurveXYZTexture", [
       "curve_x = " + cx,
       "curve_y = " + cy,
@@ -91,7 +55,7 @@ var GodotExport = (function () {
   function materialSub(doc, mat, opcoes) {
     var m = mat || {};
     if (m.shader) {
-      return SH.materialShaderSub(doc, m, function (rel) { return caminhoRes(rel, opcoes); });
+      return SH.materialShaderSub(doc, m, function (rel) { return T.caminhoRes(rel, opcoes); });
     }
     var blend = BLEND[opt(m.blend, "mix")];
     var bb = BILLBOARD[opt(m.billboard, "none")];
@@ -107,7 +71,7 @@ var GodotExport = (function () {
     linhas.push("shading_mode = 0");
     linhas.push("vertex_color_use_as_albedo = true");
     if (m.vertex_srgb === true) linhas.push("vertex_color_is_srgb = true");
-    if (m.texture) linhas.push("albedo_texture = " + doc.ext("Texture2D", caminhoRes(m.texture, opcoes)));
+    if (m.texture) linhas.push("albedo_texture = " + doc.ext("Texture2D", T.caminhoRes(m.texture, opcoes)));
     if (bb !== 0) {
       linhas.push("billboard_mode = " + bb);
       linhas.push("billboard_keep_scale = true");
@@ -121,7 +85,7 @@ var GodotExport = (function () {
       var sz = d.size || [1, 1];
       return doc.sub("QuadMesh", ["size = " + T.vec2(sz)]);
     }
-    return doc.ext("ArrayMesh", caminhoRes(d.mesh, opcoes));
+    return doc.ext("ArrayMesh", T.caminhoRes(d.mesh, opcoes));
   }
 
   function addEmissao(linhas, em) {
@@ -345,11 +309,27 @@ var GodotExport = (function () {
     return motion.velocity;
   }
 
+  function validarTrilha(c, nome) {
+    var dur = c.length_seconds !== undefined ? c.length_seconds : (c.length !== undefined ? c.length / FPS : NaN);
+    if (typeof dur !== "number" || !Number.isFinite(dur) || dur <= 0) {
+      throw new Error('camada "' + nome + '": length_seconds inválido (' + c.length_seconds + ")");
+    }
+    if (c.length !== undefined && (typeof c.length !== "number" || !Number.isFinite(c.length) || c.length <= 0)) {
+      throw new Error('camada "' + nome + '": length inválido (' + c.length + ")");
+    }
+    if (c.scroll !== undefined) {
+      var ok = Array.isArray(c.scroll) && c.scroll.length === 2 &&
+        c.scroll.every(function (v) { return typeof v === "number" && Number.isFinite(v); });
+      if (!ok) throw new Error('camada "' + nome + '": scroll inválido');
+    }
+  }
+
   function validarCamada(c, idx, vistos, temMotion) {
     var nome = nomeNoGodot(c && c.name ? c.name : "Layer_" + (idx + 1));
-    if (!c || c.type !== "particles3d") {
+    if (!c || (c.type !== "particles3d" && c.type !== "trail3d")) {
       throw new Error('camada "' + nome + '" (tipo ' + (c && c.type) + ") não suportada na exportação nativa v1");
     }
+    if (c.type === "trail3d") validarTrilha(c, nome);
     var inicio = opt(c.start, 0);
     if (typeof inicio !== "number" || !Number.isFinite(inicio) || inicio < 0) {
       throw new Error('camada "' + nome + '": start inválido (' + inicio + ")");
@@ -396,7 +376,10 @@ var GodotExport = (function () {
     var camadas = efeito.layers.map(function (c, i) { return validarCamada(c, i, vistos, Boolean(vel)); });
     doc.no(efeito.id || "VfxEffect", "Node3D", undefined, linhasRaiz(doc, camadas, vel));
     if (vel) doc.no("Mover", "Node3D", ".", []);
-    camadas.forEach(function (c) { addCamada(doc, c, efeito.seed, opcoes); });
+    camadas.forEach(function (c) {
+      if (c.type === "trail3d") TR.addTrilha(doc, c, efeito.seed, opcoes);
+      else addCamada(doc, c, efeito.seed, opcoes);
+    });
     addChao(doc, efeito.floor);
     addGlow(doc, efeito.glow);
     addCamera(doc, efeito.camera);

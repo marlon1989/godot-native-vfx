@@ -113,6 +113,43 @@ var GodotExportTscn = (function () {
     };
   }
 
+  function destinoAsset(rel) {
+    var limpo = String(rel).replace(/^\/+/, "");
+    return limpo.indexOf("demo/") === 0 ? limpo.slice(5) : limpo;
+  }
+
+  function caminhoRes(rel, opcoes) {
+    var pre = (opcoes && opcoes.prefixoRes) || "res://";
+    var dest = destinoAsset(rel);
+    if (opcoes && opcoes.coletar && !opcoes.coletar.vistos[dest]) {
+      opcoes.coletar.vistos[dest] = true;
+      opcoes.coletar.lista.push({ origem: String(rel).replace(/^\/+/, ""), destino: dest });
+    }
+    return pre + dest;
+  }
+
+  function curvaSub(doc, pontos) {
+    if (!Array.isArray(pontos) || pontos.length === 0) {
+      throw new Error("curva vazia na exportação");
+    }
+    var minY = Infinity, maxY = -Infinity, dados = [], n = pontos.length;
+    for (var i = 0; i < n; i++) {
+      var x = pontos[i][0], y = pontos[i][1];
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      var esq = i > 0 ? (y - pontos[i - 1][1]) / (x - pontos[i - 1][0]) : 0;
+      var dir = i < n - 1 ? (pontos[i + 1][1] - y) / (pontos[i + 1][0] - x) : 0;
+      dados.push(vec2([x, y]) + ", " + flut(esq) + ", " + flut(dir) + ", 1, 1");
+    }
+    var linhas = [];
+    if (minY < 0 || maxY > 1) {
+      linhas.push("_limits = [" + flut(Math.min(0, minY)) + ", " + flut(Math.max(1, maxY)) + ", 0.0, 1.0]");
+    }
+    linhas.push("_data = [" + dados.join(", ") + "]");
+    linhas.push("point_count = " + n);
+    return doc.sub("Curve", linhas);
+  }
+
   return {
     num: num,
     flut: flut,
@@ -125,6 +162,8 @@ var GodotExportTscn = (function () {
     packedFloat: packedFloat,
     packedColor: packedColor,
     hexParaRgba: hexParaRgba,
+    caminhoRes: caminhoRes,
+    curvaSub: curvaSub,
     criarDoc: criarDoc,
   };
 })();
