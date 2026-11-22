@@ -52,7 +52,7 @@
         "priority": 0,
         "vertex_srgb": true
       },
-      "name": "Sparks",
+      "name": "VFX_Sparks01/Sparks",
       "one_shot": false,
       "radial_accel": {
         "min": 0,
@@ -111,7 +111,7 @@
         "priority": 0,
         "vertex_srgb": true
       },
-      "name": "Sparks",
+      "name": "VFX_Sparks02/Sparks",
       "one_shot": false,
       "radial_accel": {
         "min": 0,

@@ -136,6 +136,7 @@ test("VFX_Sparks: transforms compostos com o pai, colisão e chão em -0.9 (caix
   const e = efeito("Scenes/VFX_Sparks.tscn", "faiscas");
   const s = e.layers.filter((l) => l.type === "particles3d");
   assert.equal(s.length, 2);
+  assert.deepEqual(s.map((l) => l.name), ["VFX_Sparks01/Sparks", "VFX_Sparks02/Sparks"]);
   assert.deepEqual(s[0].transform, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.699155, 0]);
   assert.deepEqual(s[1].transform, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.625947, -4]);
   assert.deepEqual(s[0].collision, { bounce: 0.3, friction: 0 });

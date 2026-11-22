@@ -403,3 +403,16 @@ test("GodotExportZip gera .zip deterministico com .tscn e assets reais", () => {
   assert.throws(() => GodotExportZip.empacotarGodot(fogos, () => null), /asset ausente/);
   assert.throws(() => GodotExportZip.criarZip([{ nome: "../fora", dados: new Uint8Array([1]) }]), /inválido/);
 });
+
+test("VFX_Sparks qualificado exporta direto sem renomear e colisao pos-sanitizacao falha alto", () => {
+  const arq = path.join(__dirname, "..", "tests", "fixtures", "6g", "import_Scenes_VFX_Sparks.json");
+  const sparks = JSON.parse(fs.readFileSync(arq, "utf8"));
+  const tscn = GodotExport.exportarTscn(sparks);
+  const reimp = GodotImport.importarTscn(tscn, "sparks_reex");
+  assert.deepEqual(reimp.layers.map((l) => l.name), ["VFX_Sparks01_Sparks", "VFX_Sparks02_Sparks"]);
+
+  const colide = structuredClone(sparks);
+  colide.layers[0].name = "A/B";
+  colide.layers[1].name = "A_B";
+  assert.throws(() => GodotExport.exportarTscn(colide), /duplicado/);
+});

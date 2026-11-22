@@ -368,20 +368,45 @@ var GodotImport = (function () {
     return !!ref && ref.ref === "ext" && /\.tscn$/.test(r.exts[ref.id].path) && no.props.visible !== false;
   }
 
+  function caminhoNo(no) {
+    return no.pai && no.pai !== "." ? no.pai + "/" + no.nome : no.nome;
+  }
+
+  function qualificarDuplicados(camadas, caminhos) {
+    var contagem = {};
+    camadas.forEach(function (c) { contagem[c.name] = (contagem[c.name] || 0) + 1; });
+    camadas.forEach(function (c, i) {
+      if (contagem[c.name] > 1 && caminhos[i]) c.name = caminhos[i];
+    });
+  }
+
+  function coletarCamadas(r, raiz) {
+    var atrasos = (raiz && raiz.props.delays) || {}, camadas = [], caminhos = [];
+    r.nos.forEach(function (no) {
+      if (no.pai === undefined) return;
+      var inicio = quadros(atrasos[no.nome] || 0);
+      if (ehTrilha(no, r)) {
+        camadas.push(camadaTrilha(no, r, inicio + atrasoDosRastros(raiz, r, no.nome)));
+        caminhos.push(caminhoNo(no));
+      } else if (no.tipo === "GPUParticles3D") {
+        camadas.push(camadaParticulas(no, r, inicio));
+        caminhos.push(caminhoNo(no));
+      } else if (ehInstancia(no, r)) {
+        var subs = camadasDaInstancia(no, r);
+        camadas = camadas.concat(subs);
+        subs.forEach(function () { caminhos.push(null); });
+      }
+    });
+    if (r.pilha.length === 0) qualificarDuplicados(camadas, caminhos);
+    return camadas;
+  }
+
   function importarTscn(texto, id, ler, pilha) {
     var r = tscn.indexar(texto);
     r.ler = ler;
     r.pilha = pilha || [];
     var raiz = r.nos.find(function (n) { return n.pai === undefined; });
-    var atrasos = (raiz && raiz.props.delays) || {};
-    var camadas = [];
-    r.nos.forEach(function (no) {
-      if (no.pai === undefined) return;
-      var inicio = quadros(atrasos[no.nome] || 0);
-      if (ehTrilha(no, r)) camadas.push(camadaTrilha(no, r, inicio + atrasoDosRastros(raiz, r, no.nome)));
-      else if (no.tipo === "GPUParticles3D") camadas.push(camadaParticulas(no, r, inicio));
-      else if (ehInstancia(no, r)) camadas = camadas.concat(camadasDaInstancia(no, r));
-    });
+    var camadas = coletarCamadas(r, raiz);
     var fim = camadas.reduce(function (m, c) { return Math.max(m, c.start + c.life); }, 60);
     var e = { id: id, duration: fim, seed: 1, color_space: "linear", layers: camadas };
     var caixa = r.nos.find(function (n) { return n.tipo === "GPUParticlesCollisionBox3D"; });

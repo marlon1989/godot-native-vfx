@@ -304,8 +304,12 @@ var GodotExport = (function () {
     ]);
   }
 
+  function nomeNoGodot(bruto) {
+    return String(bruto).replace(/[:/@."%]+/g, "_");
+  }
+
   function validarCamada(c, idx, vistos) {
-    var nome = c && c.name ? String(c.name) : "Layer_" + (idx + 1);
+    var nome = nomeNoGodot(c && c.name ? c.name : "Layer_" + (idx + 1));
     if (!c || c.type !== "particles3d") {
       throw new Error('camada "' + nome + '" (tipo ' + (c && c.type) + ") não suportada na exportação nativa v1");
     }
