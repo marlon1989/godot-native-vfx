@@ -1,5 +1,6 @@
 var GodotExport = (function () {
   var T = typeof module !== "undefined" ? require("./godot_export_tscn.js") : GodotExportTscn;
+  var SH = typeof module !== "undefined" ? require("./godot_export_shader.js") : GodotExportShader;
   var FPS = 60;
   var BLEND = { mix: 0, add: 1, sub: 2, mul: 3 };
   var BILLBOARD = { none: 0, enabled: 1, fixed_y: 2, particles: 3 };
@@ -82,7 +83,7 @@ var GodotExport = (function () {
   function materialSub(doc, mat, opcoes) {
     var m = mat || {};
     if (m.shader) {
-      throw new Error("shader customizado não suportado na exportação nativa v1: " + m.shader);
+      return SH.materialShaderSub(doc, m, function (rel) { return caminhoRes(rel, opcoes); });
     }
     var blend = BLEND[opt(m.blend, "mix")];
     var bb = BILLBOARD[opt(m.billboard, "none")];

@@ -184,35 +184,26 @@ test("invariantes do .tscn: billboard_keep_scale, fixed_fps, seed, load_steps e 
   assert.match(tscn, /Vector2\(0, 0\.2\), 0\.0, 2\.0, 1, 1/);
 });
 
+function testarRejeicaoCamada(base, alteracao, regex) {
+  const c = Object.assign({}, base.layers[0], alteracao);
+  assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { layers: [c] })), regex);
+}
+
 test("falha alto em recursos fora do escopo v1", () => {
   const base = efeitoCompleto();
 
   assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { color_space: "srgb" })), /linear/);
   assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { motion: { velocity: [0, 0, -5] } })), /motion/);
   assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { layers: [] })), /sem camadas/);
+  assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { layers: [{ type: "particles", name: "P2D" }] })), /não suportada/);
+  assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { layers: [base.layers[0], Object.assign({}, base.layers[0])] })), /duplicado/);
+  assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { glow: Object.assign({}, base.glow, { blend: 1 }) })), /glow\.blend/);
 
-  const com2d = Object.assign({}, base, { layers: [{ type: "particles", name: "P2D" }] });
-  assert.throws(() => GodotExport.exportarTscn(com2d), /não suportada/);
-
-  const comStartNeg = Object.assign({}, base, { layers: [Object.assign({}, base.layers[0], { start: -1 })] });
-  assert.throws(() => GodotExport.exportarTscn(comStartNeg), /start/);
-
-  const comEnd = Object.assign({}, base, { layers: [Object.assign({}, base.layers[0], { end: 40 })] });
-  assert.throws(() => GodotExport.exportarTscn(comEnd), /end/);
-
-  const comShader = Object.assign({}, base, {
-    layers: [Object.assign({}, base.layers[0], { material: { shader: "godot_scroll" } })],
-  });
-  assert.throws(() => GodotExport.exportarTscn(comShader), /shader customizado/);
-
-  const duplicado = Object.assign({}, base, { layers: [base.layers[0], Object.assign({}, base.layers[0])] });
-  assert.throws(() => GodotExport.exportarTscn(duplicado), /duplicado/);
-
-  const comNaN = Object.assign({}, base, { layers: [Object.assign({}, base.layers[0], { spread: NaN })] });
-  assert.throws(() => GodotExport.exportarTscn(comNaN), /número inválido/);
-
-  const glowErrado = Object.assign({}, base, { glow: Object.assign({}, base.glow, { blend: 1 }) });
-  assert.throws(() => GodotExport.exportarTscn(glowErrado), /glow\.blend/);
+  testarRejeicaoCamada(base, { start: -1 }, /start/);
+  testarRejeicaoCamada(base, { end: 40 }, /end/);
+  testarRejeicaoCamada(base, { material: { shader: "desconhecido" } }, /shader customizado/);
+  testarRejeicaoCamada(base, { material: { shader: "godot_scroll", billboard: "enabled" } }, /billboard/);
+  testarRejeicaoCamada(base, { spread: NaN }, /número inválido/);
 });
 
 test("camadas com start > 0 geram GDScript embutido, emitting = false e fazem round-trip", () => {
@@ -274,4 +265,105 @@ test("vfx/fogos_artificio_3d.json exporta e faz round-trip completo", () => {
     ["EstalosNeon", 34],
   ]);
   assert.deepEqual(reimp.glow, orig.glow);
+});
+
+const CAMADA_SCROLL = {
+  type: "particles3d",
+  name: "Cilindro",
+  start: 0,
+  amount: 1,
+  life: 30,
+  one_shot: true,
+  direction: [0, 1, 0],
+  spread: 0,
+  gravity: [0, 0, 0],
+  speed: 0,
+  scale: 1,
+  color: [0, 2, 4, 1],
+  draw: { mesh: "demo/Models/Cylinder.obj" },
+  material: {
+    shader: "godot_scroll",
+    blend: "add",
+    cull: "disabled",
+    billboard: "none",
+    priority: 1,
+    uniforms: {
+      Speed: [0, -2],
+      MainTex: "demo/Textures/Texture04.png",
+      Mask: { gradient: [[0, "#000000ff"], [1, "#ffffffff"]], from: [1, 0], to: [1, 1], repeat: 1 },
+    },
+  },
+};
+
+const CAMADA_DISSOLVE = {
+  type: "particles3d",
+  name: "Fogo",
+  start: 0,
+  amount: 12,
+  life: 36,
+  one_shot: true,
+  direction: [0, 1, 0],
+  spread: 30,
+  gravity: [0, 0, 0],
+  speed: { min: 1, max: 2 },
+  scale: 1,
+  color: [3, 1.5, 0.3, 1],
+  draw: { mesh: "quad", size: [1, 1] },
+  material: {
+    shader: "godot_dissolve",
+    blend: "add",
+    cull: "back",
+    billboard: "particles",
+    priority: 0,
+    uniforms: {
+      MainTex: "demo/Textures/Circle02.png",
+      DissolveTex: "demo/Textures/Texture04.png",
+      DissolveTiling: [2, 2],
+      DissolveSpeed: [0.5, -1],
+      DissolveAmount: 0.65,
+    },
+  },
+};
+
+function conferirScroll(m0) {
+  assert.equal(m0.shader, "godot_scroll");
+  assert.equal(m0.blend, "add");
+  assert.equal(m0.cull, "disabled");
+  assert.equal(m0.billboard, "none");
+  assert.equal(m0.priority, 1);
+  assert.deepEqual(m0.uniforms.Speed, [0, -2]);
+  assert.equal(m0.uniforms.MainTex, "demo/Textures/Texture04.png");
+  assert.deepEqual(m0.uniforms.Mask.from, [1, 0]);
+  assert.equal(m0.uniforms.Mask.repeat, 1);
+}
+
+function conferirDissolve(m1) {
+  assert.equal(m1.shader, "godot_dissolve");
+  assert.equal(m1.blend, "add");
+  assert.equal(m1.cull, "back");
+  assert.equal(m1.billboard, "particles");
+  assert.equal(m1.uniforms.MainTex, "demo/Textures/Circle02.png");
+  assert.equal(m1.uniforms.DissolveTex, "demo/Textures/Texture04.png");
+  assert.deepEqual(m1.uniforms.DissolveTiling, [2, 2]);
+  assert.deepEqual(m1.uniforms.DissolveSpeed, [0.5, -1]);
+  perto(m1.uniforms.DissolveAmount, 0.65, 1e-4);
+}
+
+test("shaders portados godot_scroll e godot_dissolve exportam .gdshader e fazem round-trip", () => {
+  const e = {
+    id: "teste_shaders",
+    duration: 60,
+    seed: 1,
+    color_space: "linear",
+    layers: [structuredClone(CAMADA_SCROLL), structuredClone(CAMADA_DISSOLVE)],
+  };
+  const tscn = GodotExport.exportarTscn(e);
+  assert.match(tscn, /type="Shader"/);
+  assert.match(tscn, /type="ShaderMaterial"/);
+  assert.match(tscn, /type="GradientTexture2D"/);
+  assert.match(tscn, /INV_VIEW_MATRIX/);
+
+  const reimp = GodotImport.importarTscn(tscn, e.id);
+  conferirScroll(reimp.layers[0].material);
+  conferirDissolve(reimp.layers[1].material);
 });
