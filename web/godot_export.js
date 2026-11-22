@@ -199,29 +199,56 @@ var GodotExport = (function () {
     return doc.sub("ParticleProcessMaterial", linhas);
   }
 
-  var SCRIPT_ATRASO = [
+  var SCRIPT_CONTROLE = [
     "extends Node3D",
     "",
     "@export var delays: Dictionary = {}",
+    "@export var ends: Dictionary = {}",
+    "@export var velocity: Vector3 = Vector3.ZERO",
     "",
     "func _ready():",
     "\tplay()",
     "",
+    "func _physics_process(delta: float):",
+    "\tif velocity != Vector3.ZERO and has_node(\"Mover\"):",
+    "\t\t$Mover.position += velocity * delta",
+    "",
+    "func _coletar_particulas() -> Array:",
+    "\tvar lista: Array = []",
+    "\tfor c in get_children():",
+    "\t\tif c is GPUParticles3D:",
+    "\t\t\tlista.append(c)",
+    "\tif has_node(\"Mover\"):",
+    "\t\tfor c in $Mover.get_children():",
+    "\t\t\tif c is GPUParticles3D:",
+    "\t\t\t\tlista.append(c)",
+    "\treturn lista",
+    "",
     "func play():",
-    "\tfor child in get_children():",
-    "\t\tif child is GPUParticles3D:",
-    "\t\t\tvar delay = float(delays.get(child.name, 0.0))",
-    "\t\t\tif delay > 0.0:",
-    "\t\t\t\t_play_delayed(child, delay)",
-    "\t\t\telse:",
-    "\t\t\t\tchild.restart()",
-    "\t\t\t\tchild.emitting = true",
+    "\tif has_node(\"Mover\"):",
+    "\t\t$Mover.position = Vector3.ZERO",
+    "\tfor ps in _coletar_particulas():",
+    "\t\tps.visible = true",
+    "\t\tvar delay = float(delays.get(ps.name, 0.0))",
+    "\t\tvar fim = float(ends.get(ps.name, 0.0))",
+    "\t\tif delay > 0.0:",
+    "\t\t\t_play_delayed(ps, delay)",
+    "\t\telse:",
+    "\t\t\tps.restart()",
+    "\t\t\tps.emitting = true",
+    "\t\tif fim > 0.0:",
+    "\t\t\t_stop_at(ps, fim)",
     "",
     "func _play_delayed(ps: GPUParticles3D, delay: float):",
     "\tps.emitting = false",
     "\tawait get_tree().create_timer(delay).timeout",
     "\tps.restart()",
     "\tps.emitting = true",
+    "",
+    "func _stop_at(ps: GPUParticles3D, fim: float):",
+    "\tawait get_tree().create_timer(fim).timeout",
+    "\tps.emitting = false",
+    "\tps.visible = false",
   ].join("\n");
 
   function addCamada(doc, c, seedRaiz, opcoes) {
@@ -246,7 +273,7 @@ var GodotExport = (function () {
     }
     linhas.push("process_material = " + pmRef);
     linhas.push("draw_pass_1 = " + drawRef);
-    doc.no(c.name, "GPUParticles3D", ".", linhas);
+    doc.no(c.name, "GPUParticles3D", c.pai || ".", linhas);
   }
 
   function norm(v) {
@@ -308,7 +335,17 @@ var GodotExport = (function () {
     return String(bruto).replace(/[:/@."%]+/g, "_");
   }
 
-  function validarCamada(c, idx, vistos) {
+  function validarMotion(motion) {
+    if (motion === undefined || motion === null) return null;
+    if (typeof motion !== "object" || !Array.isArray(motion.velocity) || motion.velocity.length !== 3) {
+      throw new Error("motion.velocity inválido na exportação");
+    }
+    var ok = motion.velocity.every(function (v) { return typeof v === "number" && Number.isFinite(v); });
+    if (!ok) throw new Error("motion.velocity inválido na exportação");
+    return motion.velocity;
+  }
+
+  function validarCamada(c, idx, vistos, temMotion) {
     var nome = nomeNoGodot(c && c.name ? c.name : "Layer_" + (idx + 1));
     if (!c || c.type !== "particles3d") {
       throw new Error('camada "' + nome + '" (tipo ' + (c && c.type) + ") não suportada na exportação nativa v1");
@@ -317,22 +354,33 @@ var GodotExport = (function () {
     if (typeof inicio !== "number" || !Number.isFinite(inicio) || inicio < 0) {
       throw new Error('camada "' + nome + '": start inválido (' + inicio + ")");
     }
-    if (c.end !== undefined) {
-      throw new Error('camada "' + nome + '": campo end não suportado na exportação nativa v1');
+    if (c.end !== undefined && (typeof c.end !== "number" || !Number.isFinite(c.end) || c.end <= inicio)) {
+      throw new Error('camada "' + nome + '": end inválido (' + c.end + ")");
     }
-    if (vistos[nome]) throw new Error('nome de camada duplicado: "' + nome + '"');
+    if (c.follow !== undefined && typeof c.follow !== "boolean") {
+      throw new Error('camada "' + nome + '": follow inválido');
+    }
+    var seguir = c.follow !== false;
+    if (vistos[nome] || (temMotion && !seguir && nome === "Mover")) {
+      throw new Error('nome de camada duplicado: "' + nome + '"');
+    }
     vistos[nome] = true;
-    return Object.assign({}, c, { name: nome, start: inicio });
+    var pai = temMotion && seguir ? "Mover" : ".";
+    return Object.assign({}, c, { name: nome, start: inicio, follow: seguir, pai: pai });
   }
 
-  function linhasRaiz(doc, camadas) {
-    var atrasos = [];
+  function linhasRaiz(doc, camadas, vel) {
+    var atrasos = [], fins = [];
     camadas.forEach(function (c) {
       if (c.start > 0) atrasos.push(T.texto(c.name) + ": " + T.num(c.start / FPS));
+      if (c.end !== undefined) fins.push(T.texto(c.name) + ": " + T.num(c.end / FPS));
     });
-    if (!atrasos.length) return [];
-    var scriptRef = doc.sub("GDScript", ["script/source = " + T.texto(SCRIPT_ATRASO)]);
-    return ["script = " + scriptRef, "delays = { " + atrasos.join(", ") + " }"];
+    if (!atrasos.length && !fins.length && !vel) return [];
+    var linhas = ["script = " + doc.sub("GDScript", ["script/source = " + T.texto(SCRIPT_CONTROLE)])];
+    if (atrasos.length) linhas.push("delays = { " + atrasos.join(", ") + " }");
+    if (fins.length) linhas.push("ends = { " + fins.join(", ") + " }");
+    if (vel) linhas.push("velocity = " + T.vec3(vel));
+    return linhas;
   }
 
   function exportarTscn(efeito, opcoes) {
@@ -340,13 +388,14 @@ var GodotExport = (function () {
     if (efeito.color_space !== "linear") {
       throw new Error('exportação Godot v1 exige color_space: "linear"');
     }
-    if (efeito.motion) throw new Error("motion não suportado na exportação nativa v1");
+    var vel = validarMotion(efeito.motion);
     if (!Array.isArray(efeito.layers) || efeito.layers.length === 0) {
       throw new Error("efeito sem camadas para exportar");
     }
     var doc = T.criarDoc(), vistos = {};
-    var camadas = efeito.layers.map(function (c, i) { return validarCamada(c, i, vistos); });
-    doc.no(efeito.id || "VfxEffect", "Node3D", undefined, linhasRaiz(doc, camadas));
+    var camadas = efeito.layers.map(function (c, i) { return validarCamada(c, i, vistos, Boolean(vel)); });
+    doc.no(efeito.id || "VfxEffect", "Node3D", undefined, linhasRaiz(doc, camadas, vel));
+    if (vel) doc.no("Mover", "Node3D", ".", []);
     camadas.forEach(function (c) { addCamada(doc, c, efeito.seed, opcoes); });
     addChao(doc, efeito.floor);
     addGlow(doc, efeito.glow);

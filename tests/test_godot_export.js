@@ -194,14 +194,17 @@ test("falha alto em recursos fora do escopo v1", () => {
   const base = efeitoCompleto();
 
   assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { color_space: "srgb" })), /linear/);
-  assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { motion: { velocity: [0, 0, -5] } })), /motion/);
+  assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { motion: { velocity: [0, NaN, -5] } })), /motion\.velocity/);
+  assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { motion: "invalido" })), /motion\.velocity/);
   assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { layers: [] })), /sem camadas/);
   assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { layers: [{ type: "particles", name: "P2D" }] })), /não suportada/);
   assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { layers: [base.layers[0], Object.assign({}, base.layers[0])] })), /duplicado/);
   assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { glow: Object.assign({}, base.glow, { blend: 1 }) })), /glow\.blend/);
 
   testarRejeicaoCamada(base, { start: -1 }, /start/);
-  testarRejeicaoCamada(base, { end: 40 }, /end/);
+  testarRejeicaoCamada(base, { start: 10, end: 10 }, /end inválido/);
+  testarRejeicaoCamada(base, { end: -5 }, /end inválido/);
+  testarRejeicaoCamada(base, { follow: "sim" }, /follow inválido/);
   testarRejeicaoCamada(base, { material: { shader: "desconhecido" } }, /shader customizado/);
   testarRejeicaoCamada(base, { material: { shader: "godot_scroll", billboard: "enabled" } }, /billboard/);
   testarRejeicaoCamada(base, { spread: NaN }, /número inválido/);
@@ -415,4 +418,33 @@ test("VFX_Sparks qualificado exporta direto sem renomear e colisao pos-sanitizac
   colide.layers[0].name = "A/B";
   colide.layers[1].name = "A_B";
   assert.throws(() => GodotExport.exportarTscn(colide), /duplicado/);
+});
+
+test("motion, end e follow geram Mover, GDScript unificado e preservam delays no round-trip", () => {
+  const corpo = Object.assign(structuredClone(CAMADA_ESTRELAS), { name: "Corpo", start: 0, end: 30, follow: true });
+  const muzzle = Object.assign(structuredClone(CAMADA_ANEL), { name: "Muzzle", start: 0, end: 12, follow: false });
+  const impacto = Object.assign(structuredClone(CAMADA_ANEL), { name: "Impacto", start: 30, follow: false });
+  const e = { id: "proj_e6", duration: 90, seed: 7, color_space: "linear", motion: { velocity: [0, 0, -12] }, layers: [corpo, muzzle, impacto] };
+
+  const tscn = GodotExport.exportarTscn(e);
+  assert.match(tscn, /\[node name="Mover" type="Node3D" parent="\."\]/);
+  assert.match(tscn, /\[node name="Corpo" type="GPUParticles3D" parent="Mover"\]/);
+  assert.match(tscn, /\[node name="Muzzle" type="GPUParticles3D" parent="\."\]/);
+  assert.match(tscn, /\[node name="Impacto" type="GPUParticles3D" parent="\."\]/);
+  assert.match(tscn, /velocity = Vector3\(0, 0, -12\)/);
+  assert.match(tscn, /delays = \{ "Impacto": 0\.5 \}/);
+  assert.match(tscn, /ends = \{ "Corpo": 0\.5, "Muzzle": 0\.2 \}/);
+  assert.match(tscn, /func _physics_process\(delta: float\):/);
+  assert.match(tscn, /ps\.visible = false/);
+
+  const reimp = GodotImport.importarTscn(tscn, e.id);
+  assert.deepEqual(reimp.layers.map((l) => [l.name, l.start]), [["Corpo", 0], ["Muzzle", 0], ["Impacto", 30]]);
+
+  const soEnd = { id: "so_end", duration: 60, seed: 1, color_space: "linear", layers: [Object.assign(structuredClone(CAMADA_ANEL), { name: "Curto", end: 18 })] };
+  const tscnEnd = GodotExport.exportarTscn(soEnd);
+  assert.doesNotMatch(tscnEnd, /name="Mover"/);
+  assert.match(tscnEnd, /ends = \{ "Curto": 0\.3 \}/);
+
+  const colideMover = Object.assign(structuredClone(e), { layers: [Object.assign(structuredClone(CAMADA_ANEL), { name: "Mover", follow: false })] });
+  assert.throws(() => GodotExport.exportarTscn(colideMover), /duplicado/);
 });
