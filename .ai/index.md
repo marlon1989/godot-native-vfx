@@ -17,7 +17,8 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [tokensave-usage.md](.ai/_rules/tokensave-usage.md) — TokenSave só leitura no `@manager`/`@scout`; proibido `memory`, headless e `health`/`dead_code`.
 
 ## Decisões (`decisions/`)
-- [0006-editor-web-importador-godot-servidor-shaders.md](.ai/decisions/0006-editor-web-importador-godot-servidor-shaders.md) `[ev:3]` — Editor descarta respostas superadas; importador falha alto; `serve.py` rejeita `%2e`/DOS; `.fs` sem `#version`.
+- [0007-exportador-godot-nativo-v2.md](.ai/decisions/0007-exportador-godot-nativo-v2.md) `[ev:3]` — Exportador Godot 4.7.2 v2 nativo: `Mover`+`GDScript`, `RibbonTrailMesh`+`SHADER_TRAIL`, shaders e `.zip`.
+- [0006-editor-web-importador-godot-servidor-shaders.md](.ai/decisions/0006-editor-web-importador-godot-servidor-shaders.md) `[ev:6]` — Editor descarta respostas superadas; importador falha alto; `serve.py` rejeita `%2e`/DOS; `.fs` sem `#version`.
 - [0005-pipeline-3d-e-parser-json.md](.ai/decisions/0005-pipeline-3d-e-parser-json.md) `[ev:3]` — 3D: HDR vértice/8 (sRGB) ou `u_hdr` (linear, teto 65504); samplers unidade 1+; emissão Godot; defaults parser.
 - [0004-runtime-c99-core.md](.ai/decisions/0004-runtime-c99-core.md) `[ev:3]` — Núcleo C99: estado = f(efeito, frame); erro por camadas; pós RGBA16F; slots `__*`; glow Godot 4.7.2.
 - [0003-triunvirato-automacao-headless-e-failover.md](.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md) `[ev:15]` — 4 baldes (`Neon`/`Hydrogen`, `Argon`, `Opus 5.5` + Codex `Astra`/`Sol`) e roteamento `swarm`/`dispatch.ps1`.
@@ -32,7 +33,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [load-json-mantem-frame.md](.ai/gotchas/load-json-mantem-frame.md) `[ev:3]` — `vfx_load_json` não volta ao frame 0; testes GPU chamam `vfx_seek(0)`.
 - [emscripten-glfw-window-keydown-ui.md](.ai/gotchas/emscripten-glfw-window-keydown-ui.md) `[ev:1]` — `GLFW.onKeydown` bloqueia Tab/Backspace e vaza `t`; filtrar fora do canvas.
 - [remontagem-painel-blur-no-tab-e-clique.md](.ai/gotchas/remontagem-painel-blur-no-tab-e-clique.md) `[ev:1]` — `remontarPainel` no blur/change engole Tab/clique; adiar com `cliqueAtivo`/`tabAtivo`.
-- **Catálogo completo (`15` armadilhas — RNG, oráculo, seed, tooling):** [gotchas/README.md](.ai/gotchas/README.md).
+- **Catálogo completo (`16` armadilhas — RNG, exportador Godot, oráculo, seed, tooling):** [gotchas/README.md](.ai/gotchas/README.md).
 
 ## Sessões (`sessions/`)
 - [2026-11-22-03-compact-exportador-godot-v2-motion-trail3d.md](sessions/2026-11-22-03-compact-exportador-godot-v2-motion-trail3d.md) — Exportador Godot v2 Rota A (`4a346a6`..`32bf89f`): `motion`/`end`/`follow` + `trail3d` `RibbonTrailMesh`, validado no Godot 4.7.2 (`110/110` + `2/2`).
