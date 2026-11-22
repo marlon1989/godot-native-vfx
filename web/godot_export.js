@@ -9,11 +9,19 @@ var GodotExport = (function () {
 
   function opt(v, padrao) { return v === undefined ? padrao : v; }
 
+  function destinoAsset(rel) {
+    var limpo = String(rel).replace(/^\/+/, "");
+    return limpo.indexOf("demo/") === 0 ? limpo.slice(5) : limpo;
+  }
+
   function caminhoRes(rel, opcoes) {
     var pre = (opcoes && opcoes.prefixoRes) || "res://";
-    var limpo = String(rel).replace(/^\/+/, "");
-    if (limpo.indexOf("demo/") === 0) limpo = limpo.slice(5);
-    return pre + limpo;
+    var dest = destinoAsset(rel);
+    if (opcoes && opcoes.coletar && !opcoes.coletar.vistos[dest]) {
+      opcoes.coletar.vistos[dest] = true;
+      opcoes.coletar.lista.push({ origem: String(rel).replace(/^\/+/, ""), destino: dest });
+    }
+    return pre + dest;
   }
 
   function faixaDe(v, padrao) {
@@ -342,7 +350,13 @@ var GodotExport = (function () {
     return doc.serializar();
   }
 
-  return { exportarTscn: exportarTscn };
+  function exportarComAssets(efeito, opcoes) {
+    var coletar = { vistos: {}, lista: [] };
+    var opc = Object.assign({}, opcoes, { coletar: coletar });
+    return { tscn: exportarTscn(efeito, opc), assets: coletar.lista };
+  }
+
+  return { exportarTscn: exportarTscn, exportarComAssets: exportarComAssets };
 })();
 
 if (typeof module !== "undefined") module.exports = GodotExport;

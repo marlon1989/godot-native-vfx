@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const GodotExport = require("../web/godot_export.js");
+const GodotExportZip = require("../web/godot_export_zip.js");
 const GodotImport = require("../web/godot_import.js");
 const GodotTscn = require("../web/godot_tscn.js");
 const { harness } = require("./vm_harness.js");
@@ -229,20 +230,23 @@ test("camadas com start > 0 geram GDScript embutido, emitting = false e fazem ro
   assert.equal(reimp.layers[2].start, 36);
 });
 
-test("UI exportarGodot baixa .tscn valido e exibe erro em efeito fora do escopo", (t) => {
+test("UI exportarGodot baixa .zip valido e exibe erro em efeito fora do escopo", (t) => {
   const e = efeitoCompleto();
   const h = harness(t, JSON.stringify(e));
   const baixados = [];
-  h.ctx.GodotExport = GodotExport;
-  h.ctx.Blob = class { constructor(partes) { this.texto = partes.join(""); } };
-  h.ctx.URL = { createObjectURL: (b) => b.texto, revokeObjectURL() {} };
-  h.ctx.document.createElement = () => ({ click() { baixados.push({ nome: this.download, conteudo: this.href }); } });
+  h.ctx.GodotExportZip = GodotExportZip;
+  h.ctx.Module.FS = { readFile: (p) => new Uint8Array(Buffer.from("ASSET:" + p)) };
+  h.ctx.Blob = class { constructor(partes, opc) { this.dados = partes[0]; this.tipo = opc.type; } };
+  h.ctx.URL = { createObjectURL: (b) => b, revokeObjectURL() {} };
+  h.ctx.document.createElement = () => ({ click() { baixados.push({ nome: this.download, blob: this.href }); } });
   h.ctx.formatarErroUI = (m) => m;
 
   h.ctx.exportarGodot();
   assert.equal(baixados.length, 1);
-  assert.equal(baixados[0].nome, "teste_export.tscn");
-  assert.match(baixados[0].conteudo, /^\[gd_scene /);
+  assert.equal(baixados[0].nome, "teste_export.zip");
+  assert.equal(baixados[0].blob.tipo, "application/zip");
+  assert.equal(baixados[0].blob.dados[0], 0x50);
+  assert.equal(baixados[0].blob.dados[1], 0x4b);
   assert.equal(h.ctx.ultimoErro, "");
 
   h.ctx.efeito = { id: "dois_d", duration: 60, seed: 1, layers: [{ type: "particles", name: "P" }] };
@@ -366,4 +370,36 @@ test("shaders portados godot_scroll e godot_dissolve exportam .gdshader e fazem 
   const reimp = GodotImport.importarTscn(tscn, e.id);
   conferirScroll(reimp.layers[0].material);
   conferirDissolve(reimp.layers[1].material);
+});
+
+function lerNomesZip(bytes) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const nomes = [];
+  let pos = 0;
+  while (pos + 30 <= bytes.length && dv.getUint32(pos, true) === 0x04034b50) {
+    const tamDados = dv.getUint32(pos + 18, true);
+    const tamNome = dv.getUint16(pos + 26, true);
+    nomes.push(Buffer.from(bytes.subarray(pos + 30, pos + 30 + tamNome)).toString("utf8"));
+    pos += 30 + tamNome + tamDados;
+  }
+  return nomes;
+}
+
+test("GodotExportZip gera .zip deterministico com .tscn e assets reais", () => {
+  assert.equal(GodotExportZip.crc32(new Uint8Array(Buffer.from("123456789"))), 0xcbf43926);
+
+  const raiz = path.join(__dirname, "..");
+  const fogos = JSON.parse(fs.readFileSync(path.join(raiz, "vfx", "fogos_artificio_3d.json"), "utf8"));
+  const ler = (rel) => new Uint8Array(fs.readFileSync(path.join(raiz, "sprites", rel)));
+  const pkg = GodotExportZip.empacotarGodot(fogos, ler);
+
+  assert.equal(pkg.nome, "fogos_artificio_3d.zip");
+  assert.deepEqual(lerNomesZip(pkg.bytes), [
+    "fogos_artificio_3d.tscn",
+    "Textures/Circle02.png",
+    "Textures/Flare01.png",
+  ]);
+
+  assert.throws(() => GodotExportZip.empacotarGodot(fogos, () => null), /asset ausente/);
+  assert.throws(() => GodotExportZip.criarZip([{ nome: "../fora", dados: new Uint8Array([1]) }]), /inválido/);
 });

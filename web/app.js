@@ -267,8 +267,8 @@ async function aoMudarEmDisco(nome) {
   await abrir(nome);
 }
 
-function baixarTexto(nome, conteudo) {
-  var blob = new Blob([conteudo], { type: "text/plain;charset=utf-8" });
+function baixarBytes(nome, dados, tipo) {
+  var blob = new Blob([dados], { type: tipo });
   var url = URL.createObjectURL(blob);
   var a = document.createElement("a");
   a.href = url;
@@ -277,11 +277,15 @@ function baixarTexto(nome, conteudo) {
   URL.revokeObjectURL(url);
 }
 
+function lerAssetRuntime(rel) {
+  return Module.FS.readFile("/sprites/" + rel);
+}
+
 function exportarGodot() {
   if (!efeito) return;
   try {
-    var tscn = GodotExport.exportarTscn(efeito);
-    baixarTexto((efeito.id || "efeito") + ".tscn", tscn);
+    var pacote = GodotExportZip.empacotarGodot(efeito, lerAssetRuntime);
+    baixarBytes(pacote.nome, pacote.bytes, "application/zip");
     mostrar("");
   } catch (e) {
     mostrar("Exportar Godot: " + e.message);
