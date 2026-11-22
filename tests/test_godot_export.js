@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const GodotExport = require("../web/godot_export.js");
 const GodotImport = require("../web/godot_import.js");
 const GodotTscn = require("../web/godot_tscn.js");
+const { harness } = require("./vm_harness.js");
 
 function perto(a, b, tol) {
   assert.ok(Math.abs(a - b) <= (tol || 1e-3), "esperado " + a + " ~ " + b);
@@ -190,8 +191,8 @@ test("falha alto em recursos fora do escopo v1", () => {
   const com2d = Object.assign({}, base, { layers: [{ type: "particles", name: "P2D" }] });
   assert.throws(() => GodotExport.exportarTscn(com2d), /não suportada/);
 
-  const comStart = Object.assign({}, base, { layers: [Object.assign({}, base.layers[0], { start: 10 })] });
-  assert.throws(() => GodotExport.exportarTscn(comStart), /start/);
+  const comStartNeg = Object.assign({}, base, { layers: [Object.assign({}, base.layers[0], { start: -1 })] });
+  assert.throws(() => GodotExport.exportarTscn(comStartNeg), /start/);
 
   const comEnd = Object.assign({}, base, { layers: [Object.assign({}, base.layers[0], { end: 40 })] });
   assert.throws(() => GodotExport.exportarTscn(comEnd), /end/);
@@ -209,4 +210,49 @@ test("falha alto em recursos fora do escopo v1", () => {
 
   const glowErrado = Object.assign({}, base, { glow: Object.assign({}, base.glow, { blend: 1 }) });
   assert.throws(() => GodotExport.exportarTscn(glowErrado), /glow\.blend/);
+});
+
+test("camadas com start > 0 geram GDScript embutido, emitting = false e fazem round-trip", () => {
+  const semAtraso = GodotExport.exportarTscn(efeitoCompleto());
+  assert.doesNotMatch(semAtraso, /type="GDScript"/);
+
+  const e = efeitoCompleto();
+  e.layers[0].start = 0;
+  e.layers[1].start = 24;
+  const c2 = structuredClone(CAMADA_ANEL);
+  c2.name = "Estalo";
+  c2.start = 36;
+  e.layers.push(c2);
+
+  const tscn = GodotExport.exportarTscn(e);
+  assert.match(tscn, /type="GDScript"/);
+  assert.match(tscn, /create_timer\(delay\)/);
+  assert.match(tscn, /emitting = false/);
+
+  const reimp = GodotImport.importarTscn(tscn, e.id);
+  assert.equal(reimp.layers[0].start, 0);
+  assert.equal(reimp.layers[1].start, 24);
+  assert.equal(reimp.layers[2].start, 36);
+});
+
+test("UI exportarGodot baixa .tscn valido e exibe erro em efeito fora do escopo", (t) => {
+  const e = efeitoCompleto();
+  const h = harness(t, JSON.stringify(e));
+  const baixados = [];
+  h.ctx.GodotExport = GodotExport;
+  h.ctx.Blob = class { constructor(partes) { this.texto = partes.join(""); } };
+  h.ctx.URL = { createObjectURL: (b) => b.texto, revokeObjectURL() {} };
+  h.ctx.document.createElement = () => ({ click() { baixados.push({ nome: this.download, conteudo: this.href }); } });
+  h.ctx.formatarErroUI = (m) => m;
+
+  h.ctx.exportarGodot();
+  assert.equal(baixados.length, 1);
+  assert.equal(baixados[0].nome, "teste_export.tscn");
+  assert.match(baixados[0].conteudo, /^\[gd_scene /);
+  assert.equal(h.ctx.ultimoErro, "");
+
+  h.ctx.efeito = { id: "dois_d", duration: 60, seed: 1, layers: [{ type: "particles", name: "P" }] };
+  h.ctx.exportarGodot();
+  assert.equal(baixados.length, 1);
+  assert.match(h.ctx.ultimoErro, /Exportar Godot:.*linear/);
 });

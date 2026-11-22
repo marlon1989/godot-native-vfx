@@ -99,6 +99,8 @@ function ligarControles() {
   document.getElementById("salvar").onclick = salvar;
   document.getElementById("desfazer").onclick = ACOES_DE_TECLA.desfazer;
   document.getElementById("refazer").onclick = ACOES_DE_TECLA.refazer;
+  var btnExportar = document.getElementById("exportar");
+  if (btnExportar) btnExportar.onclick = exportarGodot;
   ligarMonitorCliques();
   document.addEventListener("keydown", aoTeclar);
   window.onbeforeunload = function (e) {

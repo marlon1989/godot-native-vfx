@@ -190,6 +190,31 @@ var GodotExport = (function () {
     return doc.sub("ParticleProcessMaterial", linhas);
   }
 
+  var SCRIPT_ATRASO = [
+    "extends Node3D",
+    "",
+    "@export var delays: Dictionary = {}",
+    "",
+    "func _ready():",
+    "\tplay()",
+    "",
+    "func play():",
+    "\tfor child in get_children():",
+    "\t\tif child is GPUParticles3D:",
+    "\t\t\tvar delay = float(delays.get(child.name, 0.0))",
+    "\t\t\tif delay > 0.0:",
+    "\t\t\t\t_play_delayed(child, delay)",
+    "\t\t\telse:",
+    "\t\t\t\tchild.restart()",
+    "\t\t\t\tchild.emitting = true",
+    "",
+    "func _play_delayed(ps: GPUParticles3D, delay: float):",
+    "\tps.emitting = false",
+    "\tawait get_tree().create_timer(delay).timeout",
+    "\tps.restart()",
+    "\tps.emitting = true",
+  ].join("\n");
+
   function addCamada(doc, c, seedRaiz, opcoes) {
     var matRef = materialSub(doc, c.material, opcoes);
     var pmRef = processoSub(doc, c);
@@ -197,6 +222,7 @@ var GodotExport = (function () {
     var linhas = [];
     if (c.transform) linhas.push("transform = " + T.transform(c.transform));
     linhas.push("material_override = " + matRef);
+    if ((c.start || 0) > 0) linhas.push("emitting = false");
     linhas.push("amount = " + T.inteiro(opt(c.amount, 8)));
     linhas.push("lifetime = " + T.num(opt(c.life, FPS) / FPS));
     if (c.one_shot === true) linhas.push("one_shot = true");
@@ -274,15 +300,26 @@ var GodotExport = (function () {
     if (!c || c.type !== "particles3d") {
       throw new Error('camada "' + nome + '" (tipo ' + (c && c.type) + ") não suportada na exportação nativa v1");
     }
-    if ((c.start || 0) !== 0) {
-      throw new Error('camada "' + nome + '": atraso start > 0 ainda não suportado no Lote E1');
+    var inicio = opt(c.start, 0);
+    if (typeof inicio !== "number" || !Number.isFinite(inicio) || inicio < 0) {
+      throw new Error('camada "' + nome + '": start inválido (' + inicio + ")");
     }
     if (c.end !== undefined) {
       throw new Error('camada "' + nome + '": campo end não suportado na exportação nativa v1');
     }
     if (vistos[nome]) throw new Error('nome de camada duplicado: "' + nome + '"');
     vistos[nome] = true;
-    return Object.assign({}, c, { name: nome });
+    return Object.assign({}, c, { name: nome, start: inicio });
+  }
+
+  function linhasRaiz(doc, camadas) {
+    var atrasos = [];
+    camadas.forEach(function (c) {
+      if (c.start > 0) atrasos.push(T.texto(c.name) + ": " + T.num(c.start / FPS));
+    });
+    if (!atrasos.length) return [];
+    var scriptRef = doc.sub("GDScript", ["script/source = " + T.texto(SCRIPT_ATRASO)]);
+    return ["script = " + scriptRef, "delays = { " + atrasos.join(", ") + " }"];
   }
 
   function exportarTscn(efeito, opcoes) {
@@ -290,17 +327,14 @@ var GodotExport = (function () {
     if (efeito.color_space !== "linear") {
       throw new Error('exportação Godot v1 exige color_space: "linear"');
     }
-    if (efeito.motion) throw new Error("motion não suportado no Lote E1");
+    if (efeito.motion) throw new Error("motion não suportado na exportação nativa v1");
     if (!Array.isArray(efeito.layers) || efeito.layers.length === 0) {
       throw new Error("efeito sem camadas para exportar");
     }
-    var doc = T.criarDoc();
-    var nomeRaiz = efeito.id || "VfxEffect";
-    doc.no(nomeRaiz, "Node3D", undefined, []);
-    var vistos = {};
-    efeito.layers.forEach(function (c, i) {
-      addCamada(doc, validarCamada(c, i, vistos), efeito.seed, opcoes);
-    });
+    var doc = T.criarDoc(), vistos = {};
+    var camadas = efeito.layers.map(function (c, i) { return validarCamada(c, i, vistos); });
+    doc.no(efeito.id || "VfxEffect", "Node3D", undefined, linhasRaiz(doc, camadas));
+    camadas.forEach(function (c) { addCamada(doc, c, efeito.seed, opcoes); });
     addChao(doc, efeito.floor);
     addGlow(doc, efeito.glow);
     addCamera(doc, efeito.camera);

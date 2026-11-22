@@ -267,6 +267,27 @@ async function aoMudarEmDisco(nome) {
   await abrir(nome);
 }
 
+function baixarTexto(nome, conteudo) {
+  var blob = new Blob([conteudo], { type: "text/plain;charset=utf-8" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportarGodot() {
+  if (!efeito) return;
+  try {
+    var tscn = GodotExport.exportarTscn(efeito);
+    baixarTexto((efeito.id || "efeito") + ".tscn", tscn);
+    mostrar("");
+  } catch (e) {
+    mostrar("Exportar Godot: " + e.message);
+  }
+}
+
 function buscar(frame) { Module.ccall("vfx_seek", null, ["number"], [frame]); }
 
 function pausar() {
