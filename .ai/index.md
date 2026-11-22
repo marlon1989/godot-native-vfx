@@ -37,6 +37,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - **Catálogo completo (`14` armadilhas — oráculo, seed, tooling):** [Catálogo de armadilhas](.ai/gotchas/README.md).
 
 ## Sessões (`sessions/`)
+- [`sessions/2026-11-21-04-compact-dividas-zeradas-27-27.md`](sessions/2026-11-21-04-compact-dividas-zeradas-27-27.md) — **L0:** Quitação `27/27` (`4ba9346`) + sincronia pós-`/reflect` (`bc286ed`); `105/105` desktop + `2/2` web.
 - [`sessions/2026-11-21-04-compact-todas-dividas-quitadas.md`](sessions/2026-11-21-04-compact-todas-dividas-quitadas.md) — **L0:** Quitação integral `DESC-001..027` (`27/27` resolvidas; `105/105` desktop `181.86s` + `2/2` web `7.30s`).
 - [`sessions/2026-11-21-03-compact-desc013-014.md`](sessions/2026-11-21-03-compact-desc013-014.md) — **L0:** `DESC-013` eixo dinâmico/zoom em `web/curva.js` + `DESC-014` resolução `.import` em `web/godot_import.js` (`65fcc8f`, `17/17` + `16/16` JS).
 - [`sessions/2026-11-21-02-compact-catraca-zerada-desc004-008-015-020.md`](sessions/2026-11-21-02-compact-catraca-zerada-desc004-008-015-020.md) — **L0:** `-O2` + VFS AoE (`40a3ec5`), `DESC-004` (`ad6aaef`), `DESC-008` (`1d06934`), catraca `{}` (`3738692`), `DESC-015/020` (`facce23`, `104/104+2/2`).

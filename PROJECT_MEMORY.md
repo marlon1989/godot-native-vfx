@@ -6,7 +6,7 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, curl noise 4D, tira `O(N)`, LRU shaders, trail3d `scroll`/`dewiggle`, importador Godot endurecido, catraca `{}`, preset `-O2` e **27/27 dívidas `DESC-*` quitadas** (`105/105` + `2/2`).
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2 (`RelWithDebInfo`); web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e Python stdlib.
-- **Repositório:** working tree pós-`6071745` em `master` (pronto para commit de quitação `DESC-001..027`) [measured, git].
+- **Repositório:** `master` limpo em `bc286ed` (quitação `4ba9346`, compact `3ee02f5`, `/reflect` `bc286ed`) `[measured]`.
 
 ## 2. Marcos e decisões consolidadas
 
