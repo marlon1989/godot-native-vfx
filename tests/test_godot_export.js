@@ -1,0 +1,212 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const GodotExport = require("../web/godot_export.js");
+const GodotImport = require("../web/godot_import.js");
+const GodotTscn = require("../web/godot_tscn.js");
+
+function perto(a, b, tol) {
+  assert.ok(Math.abs(a - b) <= (tol || 1e-3), "esperado " + a + " ~ " + b);
+}
+
+function vetorPerto(a, b, tol) {
+  assert.equal(a.length, b.length);
+  for (let i = 0; i < a.length; i++) perto(a[i], b[i], tol);
+}
+
+const CAMADA_ESTRELAS = {
+  type: "particles3d",
+  name: "Estrelas",
+  start: 0,
+  transform: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0],
+  amount: 48,
+  life: 60,
+  life_random: 0.25,
+  one_shot: true,
+  explosiveness: 0.95,
+  randomness: 0.3,
+  local_coords: false,
+  align_y: true,
+  emission: { shape: "sphere", radius: 0.2, scale: [1, 1.5, 1] },
+  direction: [0, 1, 0],
+  spread: 180,
+  gravity: [0, -4.5, 0],
+  speed: { min: 2.0, max: 5.0 },
+  radial_accel: { min: 0, max: 3, curve: [[0, 0], [0.5, 4.5], [1, 0]] },
+  damping: { min: 1, max: 2, curve: [[0, 1], [1, 10]] },
+  angle: { min: -45, max: 45 },
+  scale: { min: 0.3, max: 0.8, curve: [[0, 0.2], [0.4, 1], [1, 0]] },
+  color: [4.0, 2.2, 0.8, 1],
+  color_ramp: [[0, "#ffffffff"], [0.5, "#ffaa33ff"], [1, "#ff220000"]],
+  alpha_curve: [[0, 1], [0.7, 0.8], [1, 0]],
+  turbulence: {
+    strength: 1.5,
+    scale: 6,
+    speed: [0.5, 1, 0],
+    speed_random: 0.2,
+    influence: { min: 0.1, max: 0.4 },
+  },
+  collision: { bounce: 0.5, friction: 0.2 },
+  draw: { mesh: "quad", size: [0.25, 0.5] },
+  material: {
+    blend: "add",
+    billboard: "particles",
+    cull: "disabled",
+    priority: 2,
+    texture: "demo/Textures/Circle02.png",
+    vertex_srgb: true,
+  },
+};
+
+const CAMADA_ANEL = {
+  type: "particles3d",
+  name: "Anel",
+  start: 0,
+  amount: 1,
+  life: 30,
+  one_shot: true,
+  emission: { shape: "box", extents: [0.5, 0.1, 0.5] },
+  direction: [0, 1, 0],
+  spread: 0,
+  gravity: [0, 0, 0],
+  speed: 0,
+  scale: {
+    min: 1,
+    max: 1,
+    curve_xyz: [
+      [[0, 0.2], [1, 2.0]],
+      [[0, 1.0], [1, 0.5]],
+      [[0, 0.2], [1, 2.0]],
+    ],
+  },
+  color: [1.5, 3.0, 4.0, 1],
+  draw: { mesh: "demo/Models/Ring.obj" },
+  material: {
+    blend: "add",
+    billboard: "none",
+    cull: "back",
+    texture: "demo/Textures/Circle02.png",
+  },
+};
+
+function efeitoCompleto() {
+  return {
+    id: "teste_export",
+    duration: 90,
+    seed: 100007,
+    color_space: "linear",
+    floor: -0.9,
+    camera: { position: [0, 3, 8], target: [0, 1, 0], fov: 60 },
+    glow: {
+      enabled: true,
+      threshold: 0.5,
+      scale: 1.5,
+      intensity: 0.25,
+      levels: [0, 0.4, 0.2, 0.1, 0, 0.13, 0.25],
+      blend: 0,
+    },
+    layers: [structuredClone(CAMADA_ESTRELAS), structuredClone(CAMADA_ANEL)],
+  };
+}
+
+function conferirEstrelas(c0, orig0) {
+  assert.equal(c0.name, "Estrelas");
+  assert.equal(c0.amount, 48);
+  assert.equal(c0.life, 60);
+  perto(c0.life_random, 0.25, 1e-4);
+  assert.equal(c0.one_shot, true);
+  perto(c0.explosiveness, 0.95, 1e-4);
+  perto(c0.randomness, 0.3, 1e-4);
+  assert.equal(c0.align_y, true);
+  assert.deepEqual(c0.emission, orig0.emission);
+  vetorPerto(c0.direction, [0, 1, 0], 1e-4);
+  perto(c0.spread, 180, 1e-4);
+  vetorPerto(c0.gravity, [0, -4.5, 0], 1e-4);
+  assert.deepEqual(c0.speed, { min: 2, max: 5 });
+  vetorPerto(c0.color, [4, 2.2, 0.8, 1], 1e-4);
+  assert.deepEqual(c0.collision, { bounce: 0.5, friction: 0.2 });
+  assert.deepEqual(c0.turbulence, orig0.turbulence);
+}
+
+function conferirMaterialEstrelas(c0) {
+  assert.equal(c0.material.blend, "add");
+  assert.equal(c0.material.billboard, "particles");
+  assert.equal(c0.material.cull, "disabled");
+  assert.equal(c0.material.priority, 2);
+  assert.equal(c0.material.texture, "demo/Textures/Circle02.png");
+  assert.equal(c0.material.vertex_srgb, true);
+  assert.deepEqual(c0.draw, { mesh: "quad", size: [0.25, 0.5] });
+  assert.equal(c0.color_ramp.length, 3);
+  assert.equal(c0.color_ramp[1][1], "#ffaa33ff");
+  const pico = c0.scale.curve.find((p) => Math.abs(p[0] - 0.4) < 1e-3);
+  assert.ok(pico, "pico em t=0.4 preservado");
+  perto(pico[1], 1.0, 1e-3);
+}
+
+test("round-trip preserva propriedades 3D, camera, glow e chao", () => {
+  const orig = efeitoCompleto();
+  const tscn = GodotExport.exportarTscn(orig);
+  const reimp = GodotImport.importarTscn(tscn, orig.id);
+
+  assert.equal(reimp.color_space, "linear");
+  perto(reimp.floor, orig.floor, 1e-4);
+  assert.deepEqual(reimp.glow, orig.glow);
+  vetorPerto(reimp.camera.position, orig.camera.position, 1e-4);
+  perto(reimp.camera.fov, orig.camera.fov, 1e-4);
+  assert.equal(reimp.layers.length, 2);
+
+  conferirEstrelas(reimp.layers[0], orig.layers[0]);
+  conferirMaterialEstrelas(reimp.layers[0]);
+
+  const c1 = reimp.layers[1];
+  assert.equal(c1.name, "Anel");
+  assert.deepEqual(c1.draw, { mesh: "demo/Models/Ring.obj" });
+  assert.equal(c1.scale.curve_xyz.length, 3);
+  perto(c1.scale.curve_xyz[0][0][1], 0.2, 1e-3);
+  perto(c1.scale.curve_xyz[0][15][1], 2.0, 1e-3);
+});
+
+test("invariantes do .tscn: billboard_keep_scale, fixed_fps, seed, load_steps e dedup", () => {
+  const tscn = GodotExport.exportarTscn(efeitoCompleto());
+  const idx = GodotTscn.indexar(tscn);
+  const exts = Object.keys(idx.exts);
+  const subs = Object.keys(idx.subs);
+
+  assert.match(tscn, new RegExp("^\\[gd_scene load_steps=" + (exts.length + subs.length + 1) + " format=3\\]"));
+  assert.equal(exts.length, 2);
+  assert.match(tscn, /billboard_keep_scale = true/);
+  assert.match(tscn, /fixed_fps = 60/);
+  assert.match(tscn, /use_fixed_seed = true/);
+  assert.match(tscn, /seed = 100007/);
+  assert.match(tscn, /_limits = \[0, 10, 0\.0, 1\.0\]/);
+});
+
+test("falha alto em recursos fora do escopo v1", () => {
+  const base = efeitoCompleto();
+
+  assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { color_space: "srgb" })), /linear/);
+  assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { motion: { velocity: [0, 0, -5] } })), /motion/);
+  assert.throws(() => GodotExport.exportarTscn(Object.assign({}, base, { layers: [] })), /sem camadas/);
+
+  const com2d = Object.assign({}, base, { layers: [{ type: "particles", name: "P2D" }] });
+  assert.throws(() => GodotExport.exportarTscn(com2d), /não suportada/);
+
+  const comStart = Object.assign({}, base, { layers: [Object.assign({}, base.layers[0], { start: 10 })] });
+  assert.throws(() => GodotExport.exportarTscn(comStart), /start/);
+
+  const comEnd = Object.assign({}, base, { layers: [Object.assign({}, base.layers[0], { end: 40 })] });
+  assert.throws(() => GodotExport.exportarTscn(comEnd), /end/);
+
+  const comShader = Object.assign({}, base, {
+    layers: [Object.assign({}, base.layers[0], { material: { shader: "godot_scroll" } })],
+  });
+  assert.throws(() => GodotExport.exportarTscn(comShader), /shader customizado/);
+
+  const duplicado = Object.assign({}, base, { layers: [base.layers[0], Object.assign({}, base.layers[0])] });
+  assert.throws(() => GodotExport.exportarTscn(duplicado), /duplicado/);
+
+  const comNaN = Object.assign({}, base, { layers: [Object.assign({}, base.layers[0], { spread: NaN })] });
+  assert.throws(() => GodotExport.exportarTscn(comNaN), /número inválido/);
+
+  const glowErrado = Object.assign({}, base, { glow: Object.assign({}, base.glow, { blend: 1 }) });
+  assert.throws(() => GodotExport.exportarTscn(glowErrado), /glow\.blend/);
+});
