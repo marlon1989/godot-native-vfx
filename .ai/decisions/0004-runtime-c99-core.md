@@ -7,8 +7,8 @@ paths: ["src/main.c", "src/stage.c", "src/vfx.c", "src/vfx.h", "src/vfx_params.c
 enforced_by: none
 abstract: "Invariantes do núcleo C99: estado = f(efeito, frame) por resim, erro em camadas, FBO float com degradação, 7 slots internos __*, glow espelhando Godot 4.7.2, rlgl.h após raylib.h e mipmaps lineares na CPU."
 summary: "Consolida decisões extraídas de comentários de src/ (auditoria 2026-11-20): determinismo, API de erro, cadeia de pós em RGBA16F, slots de shader, glow, rastro 2D e texturas lineares. Débitos conhecidos em tasks/issues-desculpas.md (DESC-001..004)."
-evidence_count: 1
-supporting_sessions: []
+evidence_count: 3
+supporting_sessions: [2026-11-21-01, 2026-11-21-02, 2026-11-21-04]
 valid_from: 2026-11-20T00:00:00Z
 valid_to: null
 relations:

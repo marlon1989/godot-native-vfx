@@ -14,6 +14,7 @@
 - [`preview-reuses-stale-server.md`](preview-reuses-stale-server.md) — `preview_start` reaproveita servidor antigo; após mudar `serve.py`, reiniciar servidor. (`evidence_count: 1`)
 
 ## Oráculo Godot & Seeds
+- [`mudanca-rng-desloca-testes-seed-unica.md`](mudanca-rng-desloca-testes-seed-unica.md) — Mudança de RNG desloca testes estocásticos de seed única; usar amostra robusta/média `lround` em vez de seed sortuda. (`evidence_count: 2`)
 - [`seed-identica-irmao-godot-oraculo.md`](seed-identica-irmao-godot-oraculo.md) — Mesma seed fixa em irmãos `GPUParticles3D` no Godot faz emissores colidirem; variar por filho. (`evidence_count: 1`)
 - [`ablacao-remover-layers-desloca-seed.md`](ablacao-remover-layers-desloca-seed.md) — Deletar itens de `layers[]` em ablações desloca o índice de `vfx_layer_seed`; neutralizar mantendo posições. (`evidence_count: 1`)
 

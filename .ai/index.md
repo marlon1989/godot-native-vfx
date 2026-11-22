@@ -17,9 +17,9 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`_rules/tokensave-usage.md`](.ai/_rules/tokensave-usage.md) — **L0:** TokenSave só leitura no `@manager`/`@scout`; proibido `memory`, workers headless e `health`/`dead_code` via MCP `graph_root`. (`enforced_by: none`)
 
 ## Decisões (`decisions/`)
-- [`decisions/0006-editor-web-importador-godot-servidor-shaders.md`](.ai/decisions/0006-editor-web-importador-godot-servidor-shaders.md) [evidence_count: 1] — **L0:** Editor: geração/documento e fila descartam respostas superadas; importador Godot falha alto; serve.py rejeita %2e e DOS; .fs sem #version.
-- [`decisions/0005-pipeline-3d-e-parser-json.md`](.ai/decisions/0005-pipeline-3d-e-parser-json.md) [evidence_count: 1] — **L0:** 3D: HDR = vértice/8 (sRGB) ou u_hdr (linear, teto 65504); samplers desde a unidade 1; emissão como o Godot; defaults do parser.
-- [`decisions/0004-runtime-c99-core.md`](.ai/decisions/0004-runtime-c99-core.md) [evidence_count: 1] — **L0:** Núcleo C99: estado = f(efeito, frame); erro por camadas; pós em RGBA16F com degradação; slots __* separados; glow do Godot 4.7.2.
+- [`decisions/0006-editor-web-importador-godot-servidor-shaders.md`](.ai/decisions/0006-editor-web-importador-godot-servidor-shaders.md) [evidence_count: 3] — **L0:** Editor: geração/documento e fila descartam respostas superadas; importador Godot falha alto; serve.py rejeita %2e e DOS; .fs sem #version.
+- [`decisions/0005-pipeline-3d-e-parser-json.md`](.ai/decisions/0005-pipeline-3d-e-parser-json.md) [evidence_count: 3] — **L0:** 3D: HDR = vértice/8 (sRGB) ou u_hdr (linear, teto 65504); samplers desde a unidade 1; emissão como o Godot; defaults do parser.
+- [`decisions/0004-runtime-c99-core.md`](.ai/decisions/0004-runtime-c99-core.md) [evidence_count: 3] — **L0:** Núcleo C99: estado = f(efeito, frame); erro por camadas; pós em RGBA16F com degradação; slots __* separados; glow do Godot 4.7.2.
 - [`decisions/0003-triunvirato-automacao-headless-e-failover.md`](.ai/decisions/0003-triunvirato-automacao-headless-e-failover.md) [evidence_count: 14] — **L0:** Dual-Engine sem Claude: Antigravity (Gemini 4 Neon/Hydrogen + Argon cond.) + Codex CLI (GPT-6.2 Sol/Astra).
 - [`decisions/0002-rollback-de-abertura-encadeada.md`](.ai/decisions/0002-rollback-de-abertura-encadeada.md) [evidence_count: 3] — **L0:** abrir(c) que falha sobre abrir(b)/irPara em voo volta ao estado a, anterior à cadeia.
 - [`decisions/0001-stack-architecture.md`](.ai/decisions/0001-stack-architecture.md) [evidence_count: 4] — **L0:** Runtime em C + raylib compilado para WebAssembly, painéis HTML/JS e servidor local Python.
@@ -34,7 +34,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - [`gotchas/load-json-mantem-frame.md`](.ai/gotchas/load-json-mantem-frame.md) — **L0:** vfx_load_json não volta ao frame 0; testes de GPU dependentes do tempo chamam vfx_seek(0) depois do load. (`evidence_count: 3`)
 - [`gotchas/emscripten-glfw-window-keydown-ui.md`](.ai/gotchas/emscripten-glfw-window-keydown-ui.md) — **L0:** GLFW.onKeydown no Emscripten bloqueia Tab/Backspace em inputs e vaza `t`; filtrar capture listeners fora do canvas. (`evidence_count: 1`)
 - [`gotchas/remontagem-painel-blur-no-tab-e-clique.md`](.ai/gotchas/remontagem-painel-blur-no-tab-e-clique.md) — **L0:** remontarPainel na microtask do blur/change engole Tab e cliques em summary; adiar enquanto cliqueAtivo/tabAtivo. (`evidence_count: 1`)
-- **Catálogo completo (`13` armadilhas — oráculo, seed, tooling):** [Catálogo de armadilhas](.ai/gotchas/README.md).
+- **Catálogo completo (`14` armadilhas — oráculo, seed, tooling):** [Catálogo de armadilhas](.ai/gotchas/README.md).
 
 ## Sessões (`sessions/`)
 - [`sessions/2026-11-21-04-compact-todas-dividas-quitadas.md`](sessions/2026-11-21-04-compact-todas-dividas-quitadas.md) — **L0:** Quitação integral `DESC-001..027` (`27/27` resolvidas; `105/105` desktop `181.86s` + `2/2` web `7.30s`).

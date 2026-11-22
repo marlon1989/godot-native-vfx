@@ -10,8 +10,8 @@ from_agent: coordinator (Gemini)
 workstream_id: quitacao-total-desc001-027-v020
 terminal_state: completed
 last_commit: 6071745
-abstract: "Quitação integral das 16 dívidas restantes (DESC-003, 009..012, 016..019, 021..027) fechando 27/27 resolvidas em issues-desculpas.md com portão 105/105 desktop + 2/2 web verde."
-summary: "Quitadas todas as 16 dívidas abertas em 5 lotes (A: DESC-003/009; B: DESC-017..019 + baseline6g/godot_ref/particles3d; C: DESC-010..012/016; D: DESC-021..025; E: DESC-026..027). Portão final [measured]: 105/105 desktop (181.86s), 2/2 web (7.30s), check_rules 0 e test_git_check 2/2 OK."
+valid_to: 2026-11-21
+similarity_candidate: 2026-11-21-04-compact-dividas-zeradas-27-27.md
 keep_tokens:
   - 6071745
   - src/vfx.c

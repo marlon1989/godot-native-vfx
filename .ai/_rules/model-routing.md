@@ -8,8 +8,8 @@ paths: ["task.md", "PLANO_VFX.md", ".ai/**/*"]
 enforced_by: none
 abstract: "Cada passo leva `rota:`; execução Inline-First (<=2 arquivos), checker Read-Only em 1 turno e Dual-Engine (Gemini 4 Neon/Hydrogen + Orchestrator Argon condicional + Codex GPT-6.2 Sol/Astra)."
 summary: "Roteamento Dual-Engine sem Claude Code calibrado em AA v5.0.1 (2026-11-18): Gemini 4 Neon/Hydrogen no Antigravity + Codex CLI (GPT-6.2 Sol/Astra via dispatch.ps1), revisão cruzada real 65–67 Eng e anti-burn."
-evidence_count: 16
-supporting_sessions: [2026-11-04-03, 2026-11-04-04, 2026-11-07-01, 2026-11-07-04, 2026-11-07-05, 2026-11-07-06, 2026-11-07-07, 2026-11-07-08, 2026-11-10-02, 2026-11-10-04, 2026-11-11-06, 2026-11-11-07, 2026-11-11-08, 2026-11-12-03, 2026-11-12-08, 2026-11-13-01]
+evidence_count: 18
+supporting_sessions: [2026-11-04-03, 2026-11-04-04, 2026-11-07-01, 2026-11-07-04, 2026-11-07-05, 2026-11-07-06, 2026-11-07-07, 2026-11-07-08, 2026-11-10-02, 2026-11-10-04, 2026-11-11-06, 2026-11-11-07, 2026-11-11-08, 2026-11-12-03, 2026-11-12-08, 2026-11-13-01, 2026-11-21-02, 2026-11-21-04]
 generated:
   by: agent:gemini-4-hydrogen
   at: 2026-11-17T00:00:00Z

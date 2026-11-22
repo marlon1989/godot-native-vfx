@@ -29,6 +29,7 @@ Teto de SessionStart: bastão mutável (`PROJECT_MEMORY.md` + `task.md`) <= 8.00
 4. **[Limites]:** Funções ≤ 30L, arquivos ≤ 500L, ≤ 4 parâmetros. *(Fonte: `.ai/_rules/coding-standards.md`)*
 5. **[Um Lote por Vez]:** Apresente a spec/contrato e espere aprovação antes de despachar cada lote. *(Fonte: `.ai/procedures/ciclo-lote-tdd-e-oraculo.md`)*
 6. **[Roteamento por Tarefa]:** Todo passo do plano leva `rota:`; o manager passa modelo e esforço na chamada do maker e do checker pela tabela, com o oráculo um nível $\ge$ ao implementador. *(Fonte: `.ai/_rules/model-routing.md`)*
+7. **[Auditoria Cruzada]:** Feche lotes multi-arquivo ou C99/GPU com 1 turno Read-Only de `@checker` ($\ge$ maker) antes do portão final, corrigindo achados sem cherry-pick de seed. *(Fonte: `.ai/_rules/model-routing.md`)*
 <!-- ai-memory:end -->
 </promoted_rules>
 

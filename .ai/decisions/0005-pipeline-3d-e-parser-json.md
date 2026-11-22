@@ -7,8 +7,8 @@ paths: ["src/vfx_3d.c", "src/vfx_material3d.c", "src/vfx_particles3d.c", "src/vf
 enforced_by: none
 abstract: "Pipeline 3D: HDR = vértice/8 em sRGB e u_hdr em linear (teto 65504), samplers desde a unidade 1, simulação espelhando o Godot (hash 0x45d9f3bu, 3 sorteios), rastro length-1 segmentos e defaults do parser."
 summary: "Consolida decisões extraídas de comentários de vfx_3d, material3d, particles3d, tex3d, trail3d e vfx_json*: cor HDR/linear, ordenação alfa, paridade de emissão com o Godot, texturas e parser. Débitos: DESC-005..009 em tasks/issues-desculpas.md."
-evidence_count: 1
-supporting_sessions: []
+evidence_count: 3
+supporting_sessions: [2026-11-21-01, 2026-11-21-02, 2026-11-21-04]
 valid_from: 2026-11-20T00:00:00Z
 valid_to: null
 relations:

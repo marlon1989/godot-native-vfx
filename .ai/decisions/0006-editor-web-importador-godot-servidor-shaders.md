@@ -7,8 +7,8 @@ paths: ["web/abertura.js", "web/app.js", "web/app_entrada.js", "web/carga_shader
 enforced_by: none
 abstract: "Editor: geração/documento descartam respostas superadas, fila serializa edições, só Salvar grava; importador Godot falha alto; servidor valida SAVE_PATH sem URL-decode; .fs sem #version, runtime injeta u_time."
 summary: "Consolida decisões extraídas de comentários de web/, server/serve.py e shaders/*.fs (auditoria 2026-11-20): máquina de geração, fila, histórico, painéis, editores de parada, importador .tscn, prefabs, servidor e contrato dos .fs. Débitos: DESC-010..016."
-evidence_count: 1
-supporting_sessions: []
+evidence_count: 3
+supporting_sessions: [2026-11-21-02, 2026-11-21-03, 2026-11-21-04]
 valid_from: 2026-11-20T00:00:00Z
 valid_to: null
 relations:
