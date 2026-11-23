@@ -28,11 +28,13 @@
     {
       "name": "desktop",
       "configurePreset": "desktop",
+      "execution": { "jobs": 8 },
       "output": { "outputOnFailure": true }
     },
     {
       "name": "web",
       "configurePreset": "web",
+      "execution": { "jobs": 2 },
       "output": { "outputOnFailure": true }
     }
   ],
