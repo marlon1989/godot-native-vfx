@@ -268,27 +268,52 @@ static void test_reload_2d(void)
     check_reload_2d(PARTICLES_2D, ",\"x\":7,\"y\":-3,\"blend\":\"add\"");
 }
 
-int main(void)
+static int parse_modo(int argc, char **argv)
 {
-    if (!gpu_open("test_reload")) return SKIP_CODE;
-    open_targets();
-    test_reload_2d();
-    load_shaders();
+    if (argc == 1) return 0;
+    if (argc != 3 || strcmp(argv[1], "--antes") != 0) return -1;
+    if (strcmp(argv[2], "5") == 0) return 5;
+    if (strcmp(argv[2], "30") == 0) return M_RESET;
+    return -1;
+}
+
+static void run_corpus(int modo)
+{
     check_minimo("vfx", add_dir("vfx", ""), 4);
     check_minimo("tests/fixtures/6g", add_dir("tests/fixtures/6g", "import_"), 7);
     check_minimo("tests/fixtures/recarga", add_dir("tests/fixtures/recarga", ""), 2);
     check(n_efeitos < MAX_EFEITOS, "corpus atingiu MAX_EFEITOS e foi truncado", "corpus");
     check(n_efeitos >= 2, "corpus com menos de 2 efeitos", "corpus");
     for (size_t k = 0; k < sizeof ANTES / sizeof ANTES[0]; k++) {
+        if (modo && ANTES[k] != modo) continue;
         for (int i = 0; i < n_efeitos; i++) {
             if (com_camadas[i]) check_efeito(i, ANTES[k]);
         }
     }
+}
+
+static void check_resets(void)
+{
     char msg[128];
     snprintf(msg, sizeof msg, "%d B com reset em M_RESET, esperado 2 (projetil e curto)", resets);
     check(resets == 2, msg, "corpus");
     check_frame_zerado(M_RESET);
     check_frame_mantido();
+}
+
+int main(int argc, char **argv)
+{
+    int modo = parse_modo(argc, argv);
+    if (modo < 0) {
+        printf("uso: test_reload [--antes 5|30]\n");
+        return 2;
+    }
+    if (!gpu_open("test_reload")) return SKIP_CODE;
+    open_targets();
+    if (modo == 0 || modo == 5) test_reload_2d();
+    load_shaders();
+    run_corpus(modo);
+    if (modo == 0 || modo == M_RESET) check_resets();
     print_so_a();
     CloseWindow();
     printf("%s: %d efeitos\n", ok ? "PASS" : "FAIL", n_efeitos);

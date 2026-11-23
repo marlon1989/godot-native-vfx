@@ -25,10 +25,9 @@ static unsigned long long fnv1a(const unsigned char *p, int n)
     return h;
 }
 
-static int tira(const char *path, Texture2D sprite)
+static int tira(const char *path, Texture2D sprite, RenderTexture2D rt)
 {
     char *text = LoadFileText(path);
-    RenderTexture2D rt = LoadRenderTexture(WIDTH, HEIGHT);
     int n = 0;
     if (!text) return 0;
     if (vfx_load_json(text) == 0) {
@@ -41,12 +40,11 @@ static int tira(const char *path, Texture2D sprite)
     } else {
         printf("erro de carga em %s: %s\n", path, vfx_last_error());
     }
-    UnloadRenderTexture(rt);
     UnloadFileText(text);
     return n;
 }
 
-static void compara_linha(const char *linha, Texture2D sprite, int *lidas)
+static void compara_linha(const char *linha, Texture2D sprite, RenderTexture2D rt, int *lidas)
 {
     char path[256];
     int bytes;
@@ -57,7 +55,7 @@ static void compara_linha(const char *linha, Texture2D sprite, int *lidas)
         return;
     }
     (*lidas)++;
-    int n = tira(path, sprite);
+    int n = tira(path, sprite, rt);
     check(n == bytes, "T-07 tamanho da tira igual ao da linha de base");
     if (n > 0) {
         h = fnv1a(vfx_strip_png(), n);
@@ -81,9 +79,11 @@ int main(void)
         return ok ? SKIP_CODE : 1;
     }
     Texture2D sprite = LoadTexture("sprites/teste.png");
-    while (fgets(linha, sizeof linha, f)) compara_linha(linha, sprite, &lidas);
+    RenderTexture2D rt = LoadRenderTexture(WIDTH, HEIGHT);
+    while (fgets(linha, sizeof linha, f)) compara_linha(linha, sprite, rt, &lidas);
     fclose(f);
     check(lidas >= MIN_LINHAS, "T-07 a fixture tem todas as linhas de base");
+    UnloadRenderTexture(rt);
     UnloadTexture(sprite);
     CloseWindow();
     return ok ? 0 : 1;

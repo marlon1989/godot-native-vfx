@@ -6,12 +6,14 @@
 #include <string.h>
 #include "cJSON.h"
 #include "harness.h"
+#include "external/glad.h"
 
 #define SCENE "tests/fixtures/6g/import_Scenes_VFX_Sparks.json"
 
 static const char *names[] = {"VFX_Sparks01", "VFX_Sparks02"};
 static const int frames[2][3] = {{36, 38, 40}, {16, 32, 38}};
 static RenderTexture2D scene_rt, output_rt;
+static Color pixels[WIDTH * HEIGHT];
 static const char *dump_dir;
 
 static cJSON *read_json(const char *path)
@@ -57,15 +59,26 @@ static int load_effect(const cJSON *scene, int index, unsigned int seed)
     return ok;
 }
 
-static int area(Image image)
+static int area(void)
 {
-    const Color *pixels = image.data;
     int count = 0;
     for (int i = 0; i < WIDTH * HEIGHT; i++) {
         Color c = pixels[i];
         count += 299 * c.r + 587 * c.g + 114 * c.b >= 84912;
     }
     return count;
+}
+
+static void flip_pixels(void)
+{
+    Color row[WIDTH];
+    for (int y = 0; y < HEIGHT / 2; y++) {
+        Color *top = pixels + y * WIDTH;
+        Color *bottom = pixels + (HEIGHT - 1 - y) * WIDTH;
+        memcpy(row, top, sizeof row);
+        memcpy(top, bottom, sizeof row);
+        memcpy(bottom, row, sizeof row);
+    }
 }
 
 static int measure_frame(int frame, const char *name, unsigned int seed)
@@ -77,16 +90,17 @@ static int measure_frame(int frame, const char *name, unsigned int seed)
     vfx_draw(empty, WIDTH, HEIGHT);
     EndTextureMode();
     vfx_post_draw(scene_rt, output_rt);
-    Image image = LoadImageFromTexture(output_rt.texture);
-    if (image.data) ImageFormat(&image, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
-    int count = image.data && image.width == WIDTH && image.height == HEIGHT ? area(image) : -1;
-    if (count >= 0 && dump_dir) {
+    BeginTextureMode(output_rt);
+    glReadPixels(0, 0, WIDTH, HEIGHT, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    EndTextureMode();
+    int count = area();
+    if (dump_dir) {
         char path[1024];
+        Image image = {pixels, WIDTH, HEIGHT, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
         snprintf(path, sizeof path, "%s/%s_%u_q%d.png", dump_dir, name, seed, frame);
-        ImageFlipVertical(&image);
-        if (!ExportImage(image, path)) count = -1;
+        flip_pixels();
+        if (!ExportImage(image, path)) return -1;
     }
-    UnloadImage(image);
     return count;
 }
 

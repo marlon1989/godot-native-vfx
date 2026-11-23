@@ -41,7 +41,9 @@ class ServerTest(unittest.TestCase):
         web.mkdir()
         self.server, self.watcher = serve.make_server(0, web, self.vfx, self.shaders)
         self.port = self.server.server_address[1]
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        threading.Thread(
+            target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+        ).start()
         threading.Thread(target=self.watcher.run, args=(0.02,), daemon=True).start()
 
     def tearDown(self):
