@@ -4,11 +4,13 @@
 
 ## 1. Estado atual (v0.2.0-dev)
 
-- **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, curl noise 4D, tira `O(N)`, LRU shaders, trail3d `scroll`/`dewiggle`, importador Godot endurecido, **exportador Godot 4.7.2 3D linear v2 100% nativo** (`.tscn` + `GDScript` `Mover`/`delays`/`ends` + `.gdshader` `godot_scroll`/`godot_dissolve`/`godot_trail` + `RibbonTrailMesh` + `.zip`), catraca `{}`, `-O2` e `27/27` `DESC-*` quitadas (`110/110` + `2/2`).
+- **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, curl noise 4D, tira `O(N)`, LRU shaders, trail3d `scroll`/`dewiggle`, importador Godot endurecido, **exportador Godot 4.7.2 3D linear v2 100% nativo** (`.tscn` + `GDScript` `Mover`/`delays`/`ends` + `.gdshader` `godot_scroll`/`godot_dissolve`/`godot_trail` + `RibbonTrailMesh` + `.zip`), portão paralelo CTest (`~150,9s` → `26,51s`), catraca `{}`, `-O2` e `27/27` `DESC-*` quitadas (`111/111` + `2/2`).
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2 (`RelWithDebInfo`); web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e Python stdlib.
-- **Repositório:** `master` em `32bf89f` (`4a346a6`..`32bf89f` exportador Godot v2 `motion`/`end`/`follow`/`trail3d` Rota A) `[measured]`.
+- **Repositório:** `master` em `a80b9a9` (`70b8278`..`a80b9a9` otimização do portão de testes `~150,9s` → `26,51s`) `[measured]`.
 
 ## 2. Marcos e decisões consolidadas
+
+- [x] **Otimização do Portão de Testes (`70b8278`..`a80b9a9`):** CTest paralelo (`8` jobs desktop / `2` web em `CMakePresets.json`), escalonamento `COST` em `CMakeLists.txt`, `poll_interval=0.01` em `test_serve.py`, `glReadPixels` em `medir_{projectile,sparks}_runtime.c`, reuso de `RenderTexture2D` em `test_baseline6g.c` e split `reload_curto`/`reload_longo` (`--antes 5|30`); workflow completo caiu de `~150,9s` para `26,51s` (`111/111` `20,60s` + `2/2` `2,10s`) — `.ai/sessions/2026-11-22-04-compact-otimizacao-portao-testes.md`.
 
 - [x] **Exportador Godot 4.7.2 v2 (`0906a1e`..`32bf89f`):** `godot_export_{tscn,shader,trail,zip}.js` + `godot_export.js` (`Mover`/`delays`/`ends`/`velocity`, `RibbonTrailMesh`, `SHADER_TRAIL` `blend_mix`+`particle_trails`, `godot_scroll`/`godot_dissolve`, `nomeNoGodot` + `pai/nome`); validado no Godot 4.7.2 Forward+ (`Projectile01`/`02` `0` erros; `fogos_artificio_3d` 24 seeds `±2.7%`; round-trips `AoE01`/`Sparks01`/`Projectile01_Impact`) — `.ai/sessions/2026-11-22-03-compact-exportador-godot-v2-motion-trail3d.md`.
 - [x] **Quitação total `DESC-001..DESC-027` (`27/27`, `4ba9346`):** `vfx_shutdown`, `layer_line` JSON, compilação síncrona, slider dinâmico, filtro uniforms, voo colisor, `one_shot`/`speed_random` 4D/`TIME`, câmera/reload/strip/glow e harness VM JS — `.ai/sessions/2026-11-21-04-compact-dividas-zeradas-27-27.md`.
