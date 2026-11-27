@@ -30,6 +30,9 @@ var ACOES_DE_TECLA = {
   alternar: function () { acoesDaTimeline.alternar(); },
   "passo-1": function () { acoesDaTimeline.passo(-1); },
   "passo+1": function () { acoesDaTimeline.passo(1); },
+  alternarCamera: function () { definirModoCamera(orbitaCamera ? "fixa" : "orbita"); },
+  resetarCamera: resetarCamera,
+  focarOrigem: focarOrigem,
 };
 
 function teclaEmPainel(alvo) {
@@ -77,10 +80,91 @@ function ligarMonitorCliques() {
   monitorarCliques(campos);
   monitorarCliques(document.getElementById("timeline"));
   if (campos && typeof campos.addEventListener === "function") campos.addEventListener("keydown", aoPressionarTab, true);
-  if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+  if (typeof window === "undefined" || !window || typeof window.addEventListener !== "function") return;
   window.addEventListener("mouseup", aoSoltarMouse, true);
   window.addEventListener("pointercancel", aoSoltarMouse, true);
   window.addEventListener("blur", aoSoltarMouse);
+}
+
+var arrasteCamera = null;
+
+function iniciarArrasteCamera(canvas, e) {
+  if (!orbitaCamera || arrasteCamera || ![0, 1, 2].includes(e.button)) return;
+  if (![e.clientX, e.clientY].every(Number.isFinite)) return;
+  e.preventDefault();
+  if (typeof canvas.focus === "function") canvas.focus();
+  if (typeof canvas.setPointerCapture === "function") canvas.setPointerCapture(e.pointerId);
+  arrasteCamera = { canvas: canvas, id: e.pointerId, x: e.clientX, y: e.clientY, pan: e.button !== 0 || e.shiftKey };
+  if (canvas.classList) canvas.classList.add("arrastando");
+}
+
+function moverCamera(e) {
+  if (!orbitaCamera || !arrasteCamera || e.pointerId !== arrasteCamera.id || typeof CameraOrbita === "undefined") return;
+  var dx = e.clientX - arrasteCamera.x, dy = e.clientY - arrasteCamera.y;
+  if (![dx, dy].every(Number.isFinite)) return;
+  orbitaCamera = arrasteCamera.pan ? CameraOrbita.panOrbita(orbitaCamera, dx, dy, arrasteCamera.canvas.clientHeight) :
+    CameraOrbita.orbitar(orbitaCamera, dx, dy);
+  arrasteCamera.x = e.clientX;
+  arrasteCamera.y = e.clientY;
+  enviarCameraOrbita();
+}
+
+function cancelarArrasteCamera() {
+  if (!arrasteCamera) return;
+  var canvas = arrasteCamera.canvas, id = arrasteCamera.id;
+  arrasteCamera = null;
+  if (canvas.classList) canvas.classList.remove("arrastando");
+  if (typeof canvas.hasPointerCapture === "function" && canvas.hasPointerCapture(id) &&
+      typeof canvas.releasePointerCapture === "function") canvas.releasePointerCapture(id);
+}
+
+function soltarPonteiroDaCamera(e) {
+  if (arrasteCamera && e.pointerId === arrasteCamera.id) cancelarArrasteCamera();
+}
+
+function zoomDaCamera(e) {
+  if (!orbitaCamera || typeof CameraOrbita === "undefined") return;
+  e.preventDefault();
+  orbitaCamera = CameraOrbita.zoomOrbita(orbitaCamera, e.deltaY, e.deltaMode);
+  enviarCameraOrbita();
+}
+
+function focarOrigem() {
+  if (!orbitaCamera || typeof CameraOrbita === "undefined") return;
+  var atual = typeof emAbertura !== "undefined" && emAbertura ? emAbertura.efeito : efeito;
+  var frame = typeof Module !== "undefined" && Module && typeof Module.ccall === "function" ?
+    Module.ccall("vfx_frame", "number", [], []) : 0;
+  if (!Number.isFinite(frame)) frame = 0;
+  var centro = CameraOrbita.centroDoEfeito3d(atual, frame);
+  orbitaCamera = CameraOrbita.focarOrigem(orbitaCamera, centro);
+  enviarCameraOrbita();
+}
+
+function ligarCameraOrbita() {
+  if (typeof CameraOrbita === "undefined") return;
+  var seletor = document.getElementById("cameraModo"), botao = document.getElementById("resetarCamera");
+  var canvas = document.getElementById("canvas");
+  if (seletor) seletor.onchange = function (e) {
+    definirModoCamera(e.target.value);
+    if (typeof e.target.blur === "function") e.target.blur();
+  };
+  if (botao) botao.onclick = function () {
+    resetarCamera();
+    if (typeof botao.blur === "function") botao.blur();
+  };
+  if (canvas && typeof canvas.addEventListener === "function") {
+    canvas.addEventListener("pointerdown", function (e) { iniciarArrasteCamera(canvas, e); });
+    canvas.addEventListener("pointermove", moverCamera);
+    canvas.addEventListener("pointerup", soltarPonteiroDaCamera);
+    canvas.addEventListener("pointercancel", soltarPonteiroDaCamera);
+    canvas.addEventListener("lostpointercapture", soltarPonteiroDaCamera);
+    canvas.addEventListener("wheel", zoomDaCamera, { passive: false });
+  }
+  if (typeof window !== "undefined" && window && typeof window.addEventListener === "function") {
+    window.addEventListener("blur", cancelarArrasteCamera);
+  }
+  refletirModoCamera();
+  reaplicarCameraOrbita();
 }
 
 function ligarControles() {
@@ -102,7 +186,8 @@ function ligarControles() {
   var btnExportar = document.getElementById("exportar");
   if (btnExportar) btnExportar.onclick = exportarGodot;
   ligarMonitorCliques();
-  document.addEventListener("keydown", aoTeclar);
+  ligarCameraOrbita();
+  if (typeof document.addEventListener === "function") document.addEventListener("keydown", aoTeclar);
   window.onbeforeunload = function (e) {
     if (!naoSalvo()) return;
     e.preventDefault();

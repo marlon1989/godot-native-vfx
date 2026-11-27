@@ -26,7 +26,7 @@ target_include_directories(cjson PUBLIC third_party/cJSON)
 add_library(vfxcore STATIC src/vfx.c src/vfx_3d.c src/vfx_json.c src/vfx_json3d.c src/vfx_json_curve.c src/vfx_json_glow.c src/vfx_json_layer.c src/vfx_json_mat.c src/vfx_json_space.c src/vfx_json_trail.c src/vfx_material3d.c src/vfx_particles.c src/vfx_particles3d.c src/vfx_params.c src/vfx_glow.c src/vfx_glow_src.c src/vfx_screen.c src/vfx_shader.c src/vfx_trail.c src/vfx_trail3d.c)
 target_include_directories(vfxcore PUBLIC src)
 target_link_libraries(vfxcore PUBLIC raylib cjson stage)
-target_sources(vfxcore PRIVATE src/vfx_noise3d.c src/vfx_tex3d.c src/vfx_texture_linear.c)
+target_sources(vfxcore PRIVATE src/vfx_camera.c src/vfx_noise3d.c src/vfx_tex3d.c src/vfx_texture_linear.c)
 target_compile_options(vfxcore PRIVATE ${VFX_WARNINGS})
 
 add_executable(vfx src/main.c)
@@ -45,7 +45,7 @@ if(EMSCRIPTEN)
         --preload-file ${CMAKE_SOURCE_DIR}/sprites@/sprites
         --exclude-file "*/.godot*"
         "SHELL:--exclude-file */sprites/testes"
-        "-sEXPORTED_FUNCTIONS=_main,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_pause,_vfx_seek,_vfx_frame,_vfx_set_param,_vfx_set_uniform,_vfx_load_shader,_vfx_shader_missing,_vfx_shader_uniforms_json,_vfx_schema_json,_vfx_capture_strip,_vfx_strip_png,_stage_set_background,_stage_set_target"
+        "-sEXPORTED_FUNCTIONS=_main,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_pause,_vfx_seek,_vfx_frame,_vfx_set_param,_vfx_set_uniform,_vfx_load_shader,_vfx_shader_missing,_vfx_shader_uniforms_json,_vfx_schema_json,_vfx_capture_strip,_vfx_strip_png,_stage_set_background,_stage_set_target,_vfx_view_camera_pos,_vfx_view_camera_target,_vfx_view_camera_reset"
         "-sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString,HEAPU8,FS"
         -sALLOW_MEMORY_GROWTH=1)
     # Todo web/*.js vai para o build; tests/test_exports.py exige que o shell.html carregue cada um.

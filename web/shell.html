@@ -12,21 +12,25 @@
     #palco { grid-column: 1; grid-row: 2; min-width: 0; min-height: 0; padding: 8px; box-sizing: border-box; container-type: size;
              display: flex; align-items: center; justify-content: center; }
     canvas { image-rendering: pixelated; width: min(100%, calc(100cqh * 16 / 9)); height: auto; }
+    canvas.orbita { cursor: grab; touch-action: none; }
+    canvas.orbita.arrastando { cursor: grabbing; }
     #erro { grid-column: 1 / -1; grid-row: 1; padding: 6px 10px; background: #b00020; color: #fff;
             font: 14px monospace; display: none; max-height: 20vh; overflow: auto; overflow-wrap: anywhere; }
     #painel { grid-column: 2; grid-row: 2; min-height: 0; padding: 0 8px 8px; overflow: auto; background: #222;
-              box-sizing: border-box; }
+              box-sizing: border-box; scroll-padding-top: 120px; }
     .topo-fixo { position: sticky; top: 0; background: #222; z-index: 2; padding: 8px 0 1px; }
     #painel .topo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+    #painel .topo label { display: flex; gap: 4px; align-items: center; margin: 0; }
+    #painel .topo label select { width: auto; }
     #painel select, #painel input[type=number], #painel input[type=text] { min-width: 0; max-width: 100%; box-sizing: border-box; }
     #painel select { width: 100%; }
     #painel input[type=number] { width: 64px; }
     #naosalvo { color: #fc6; }
-    /* A tira tem fundo transparente: xadrez para enxergar as bordas; altura fixa e rolagem lateral para não encolher. */
     #rolotira { overflow-x: auto; margin-top: 8px; }
     #tira { display: block; height: 160px; max-width: none; background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0 / 16px 16px; }
     #rolotira:not(:has(#tira[src])) { display: none; }
     #rolotira:not(:has(#tira[src])) + #fecharTira { display: none; }
+    #fecharTira { scroll-margin-top: 8px; }
     #painel label { display: grid; grid-template-columns: 145px minmax(0, 1fr); gap: 6px; align-items: center; margin: 3px 0; }
     #painel .nome { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
     #painel .atalhos-dir { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -99,6 +103,8 @@
       <div class="topo">
         <label>fundo <select id="fundo"><option>escuro</option><option>claro</option><option>xadrez</option></select></label>
         <label>alvo <select id="alvo"><option>nenhum</option><option>manequim</option><option>caixa teste</option></select></label>
+        <label>câmera <select id="cameraModo"><option value="fixa">fixa</option><option value="orbita">360°</option></select></label>
+        <button id="resetarCamera" title="Resetar câmera (R)" hidden>Resetar</button>
         <button id="capturar">Capturar tira</button>
         <select id="importar"></select>
         <button id="exportar">Exportar Godot</button>
@@ -129,6 +135,7 @@
   <script src="edicao_viva.js"></script>
   <script src="historico.js"></script>
   <script src="fila.js"></script>
+  <script src="camera_orbita.js"></script>
   <script src="abertura.js"></script>
   <script src="app.js"></script>
   <script src="app_entrada.js"></script>

@@ -3,6 +3,7 @@
 #include <string.h>
 #include "stage.h"
 #include "vfx_3d.h"
+#include "vfx_camera.h"
 #include "vfx_glow.h"
 #include "vfx_layer.h"
 #include "vfx_material3d.h"
@@ -119,6 +120,7 @@ static void free_effect_resources(void)
 
 void vfx_shutdown(void)
 {
+    vfx_view_camera_reset();
     free_effect_resources();
     vfx_screen_shutdown();
     vfx_glow_shutdown();
@@ -137,6 +139,7 @@ void vfx_shutdown(void)
 int vfx_load_json(const char *json)
 {
     if (vfx_parse(json, &pending, last_error, sizeof last_error)) return 1;
+    vfx_view_camera_reset();
     last_error[0] = '\0';
     vfx_shader_clear_errors();
     free_effect_resources();
@@ -353,19 +356,21 @@ static void draw_layers(Texture2D target, Vector2 center)
     }
 }
 
-static void draw_scene(Texture2D target, int width, int height)
+static void draw_scene(Texture2D target, int width, int height, const VfxCamera *cam)
 {
+    Vfx3dView view = {has_effect ? &effect : NULL, cam, sims3d, trails3d};
     draw_layers(target, (Vector2){width / 2.0f, height / 2.0f});
-    vfx_3d_draw(has_effect ? &effect : NULL, sims3d, trails3d, frame);
+    vfx_3d_draw(&view, frame);
 }
 
 void vfx_draw(Texture2D target, int width, int height)
 {
+    VfxCamera cam = vfx_view_camera_resolve(&effect.camera);
     vfx_shader_frame_begin();
     last_target = target;
     last_w = width;
     last_h = height;
-    draw_scene(target, width, height);
+    draw_scene(target, width, height, &cam);
 }
 
 void vfx_post_draw(RenderTexture2D scene, RenderTexture2D out)
@@ -393,7 +398,7 @@ static void draw_strip_frame(Image *strip, const Captura *c, int i)
     BeginTextureMode(c->rts[0]);
     ClearBackground(BLANK);
     if (c->on_stage) stage_draw(c->view.target, c->view.width, c->view.height);
-    draw_scene(c->view.target, c->view.width, c->view.height);
+    draw_scene(c->view.target, c->view.width, c->view.height, &effect.camera);
     EndTextureMode();
     vfx_post_draw(c->rts[0], c->rts[1]);
     Image img = LoadImageFromTexture(c->rts[1].texture);

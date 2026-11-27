@@ -130,6 +130,22 @@ function checkTimeline(module) {
   assert.equal(module.ccall("vfx_frame", "number", [], []), 0, "play ativo não reiniciou");
 }
 
+function checkCamera(module) {
+  const effect = { id: "wasm_camera", duration: 60, seed: 1, layers: [{ type: "particles3d", life: 30, amount: 8 }] };
+  loadJson(module, JSON.stringify(effect), "efeito da câmera");
+  const baseline = module.HEAPU8.buffer.byteLength;
+  const types = ["number", "number", "number"];
+  for (let i = 0; i < 100; i++) {
+    module.ccall("vfx_view_camera_pos", null, types, [5, 2, 6 + i]);
+    assert.equal(lastError(module), "", "posição deixou erro no runtime");
+    module.ccall("vfx_view_camera_target", null, types, [0, 0, 0]);
+    assert.equal(lastError(module), "", "alvo deixou erro no runtime");
+    module.ccall("vfx_view_camera_reset", null, [], []);
+    assert.equal(lastError(module), "", "reset deixou erro no runtime");
+  }
+  assert.equal(module.HEAPU8.buffer.byteLength, baseline, "exports de câmera aumentaram o heap");
+}
+
 function checkDynamicParams(module) {
   loadJson(module, apiEffect(97, 73), "efeito com seed/duração mutadas");
   assert.equal(seek(module, 73), 73, "duração mutada não chegou ao runtime");
@@ -222,6 +238,7 @@ test("blindagem da API e memória no WebAssembly", async (t) => {
   const fixtures = readFixtures();
   await t.test("carrega os nove prefabs e cenas 6g", () => checkFixtures(module, fixtures));
   await t.test("controla play, pause, seek e frame", () => checkTimeline(module));
+  await t.test("chama os três exports de câmera sem erro ou crescimento do heap", () => checkCamera(module));
   await t.test("muta seed, duração e parâmetros vivos", () => checkDynamicParams(module));
   await t.test("carrega e reflete todos os shaders", () => checkShaders(module));
   await t.test("resiste a 100 trocas sem crescimento do heap", () => checkEndurance(module, fixtures));

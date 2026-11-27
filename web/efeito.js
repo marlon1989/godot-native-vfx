@@ -119,9 +119,13 @@ function acaoDeCtrl(k, shift, alvo) {
 
 function acaoDoTeclado(ev, alvo) {
   var k = ev.key.toLowerCase(), ctrl = ev.ctrlKey || ev.metaKey;
+  if (ev.altKey) return null;
   if (ctrl && k === "s" && !ev.shiftKey) return "salvar";
   if (ctrl) return acaoDeCtrl(k, ev.shiftKey, alvo);
   if (controle(alvo)) return null;
+  if (k === "c") return "alternarCamera";
+  if (k === "r") return "resetarCamera";
+  if (k === "f") return "focarOrigem";
   if (ev.key === " ") return "alternar";
   if (ev.key === "ArrowLeft") return "passo-1";
   if (ev.key === "ArrowRight") return "passo+1";

@@ -5,6 +5,7 @@ var trocasEmVoo = 0;
 var efeitoDoPainel = null;
 var barraDeErro = document.getElementById("erro"), ultimoErro = "", pedidoImportacao = 0;
 var cliqueAtivo = false, tabAtivo = false, remontagemPendente = null;
+var orbitaCamera = null;
 var NOME_VALIDO = /^(?!(con|nul|aux|prn|com[1-9]|lpt[1-9])$)[a-z_][a-z0-9_]{0,62}$/;
 
 function mostrar(msg) {
@@ -16,6 +17,13 @@ function mostrar(msg) {
 
 function naoSalvo() { return naoSalvoEm(efeito, salvo); }
 
+function ajustarTopoPainel() {
+  var painel = document.getElementById("painel");
+  if (!painel || typeof painel.querySelector !== "function") return;
+  var topo = painel.querySelector(".topo-fixo");
+  if (topo) painel.style.scrollPaddingTop = topo.offsetHeight + "px";
+}
+
 function atualizarMarcador() {
   var sujo = naoSalvo();
   document.getElementById("naosalvo").hidden = !sujo;
@@ -23,6 +31,7 @@ function atualizarMarcador() {
     o.textContent = o.value + (o.value === ARQUIVO && sujo ? " *" : "");
   });
   if (typeof atualizarBotoesHistorico === "function") atualizarBotoesHistorico();
+  ajustarTopoPainel();
 }
 
 function erroDoRuntime() { return Module.ccall("vfx_last_error", "string", [], []); }
@@ -36,11 +45,78 @@ function remontarPainel(opcoes) {
   efeitoDoPainel = efeito;
 }
 
-async function aplicar(completo, opcoes) {
+function enviarCameraOrbita() {
+  if (!orbitaCamera || typeof CameraOrbita === "undefined") return;
+  var tipos = ["number", "number", "number"];
+  Module.ccall("vfx_view_camera_pos", null, tipos, CameraOrbita.posicaoDaOrbita(orbitaCamera));
+  Module.ccall("vfx_view_camera_target", null, tipos, orbitaCamera.target);
+}
+
+function refletirModoCamera() {
+  var seletor = document.getElementById("cameraModo"), botao = document.getElementById("resetarCamera");
+  var canvas = document.getElementById("canvas");
+  if (seletor) seletor.value = orbitaCamera ? "orbita" : "fixa";
+  if (botao) botao.hidden = !orbitaCamera;
+  if (canvas && canvas.classList) {
+    if (orbitaCamera) canvas.classList.add("orbita");
+    else canvas.classList.remove("orbita");
+  }
+  ajustarTopoPainel();
+}
+
+function definirModoCamera(modo) {
+  if (typeof CameraOrbita === "undefined") return;
+  var atual = emAbertura ? emAbertura.efeito : efeito;
+  if (modo === "orbita" && CameraOrbita.temCamada3d(atual)) {
+    if (!orbitaCamera) {
+      orbitaCamera = CameraOrbita.criarOrbita(atual.camera);
+      enviarCameraOrbita();
+    }
+  } else if (orbitaCamera) {
+    orbitaCamera = null;
+    cancelarArrasteCamera();
+    Module.ccall("vfx_view_camera_reset", null, [], []);
+  }
+  refletirModoCamera();
+}
+
+function atualizarDisponibilidadeDaCamera(disponivel) {
+  var seletor = document.getElementById("cameraModo");
+  if (seletor) {
+    seletor.disabled = !disponivel;
+    seletor.title = disponivel ? "" : "Disponível em efeitos com camadas 3D";
+  }
+  if (!disponivel && orbitaCamera) definirModoCamera("fixa");
+}
+
+function reaplicarCameraOrbita(trocaDeEfeito) {
+  if (typeof CameraOrbita === "undefined") return;
+  var disponivel = CameraOrbita.temCamada3d(efeito);
+  if (!trocaDeEfeito) atualizarDisponibilidadeDaCamera(disponivel);
+  if (disponivel) enviarCameraOrbita();
+}
+
+function resetarCamera() {
+  if (!orbitaCamera || typeof CameraOrbita === "undefined") return;
+  var atual = emAbertura ? emAbertura.efeito : efeito;
+  orbitaCamera = CameraOrbita.criarOrbita(atual.camera);
+  enviarCameraOrbita();
+}
+
+function sincronizarCameraDoEfeito() {
+  if (typeof CameraOrbita === "undefined") return;
+  atualizarDisponibilidadeDaCamera(CameraOrbita.temCamada3d(efeito));
+  if (!orbitaCamera) return;
+  cancelarArrasteCamera();
+  resetarCamera();
+}
+
+async function aplicar(completo, opcoes, trocaDeEfeito) {
   var minha = geracao;
   if (completo) await carregarShaders();
   if (minha !== geracao) return false;
   var rc = Module.ccall("vfx_load_json", "number", ["string"], [serializar(efeito)]);
+  if (!rc) reaplicarCameraOrbita(trocaDeEfeito);
   if (!rc && completo && typeof reinstalarPendentes === "function") reinstalarPendentes();
   if (rc) {
     mostrar(erroDoRuntime());
@@ -67,9 +143,9 @@ function editarLeve(mudanca) {
   return mudar(function () { antesDaEdicaoViva(); mudanca(); }, false, false);
 }
 
-function aplicarTroca() {
+function aplicarTroca(trocaDeEfeito = true) {
   trocasEmVoo++;
-  return aplicar(true).finally(function () { trocasEmVoo--; });
+  return aplicar(true, undefined, trocaDeEfeito).finally(function () { trocasEmVoo--; });
 }
 
 function prepararImportacao(minha) {
@@ -85,7 +161,7 @@ async function irPara(texto, importando) {
   var atual = JSON.stringify(efeito);
   if (importando) prepararImportacao(minha);
   efeito = JSON.parse(texto);
-  var ok = await aplicarTroca().catch(function (e) { if (minha === geracao) mostrar(e.message); return false; });
+  var ok = await aplicarTroca(!!importando).catch(function (e) { if (minha === geracao) mostrar(e.message); return false; });
   if (minha !== geracao) return false;
   if (importando) {
     if (!ok) await restaurarAbertura(emAbertura, true);
@@ -154,9 +230,10 @@ async function novo() {
   ARQUIVO = nome + ".json";
   salvo = "";
   selecionada = -1;
-  var ok = await aplicar(true).catch(function (e) { if (minha === geracao) mostrar(e.message); return false; });
+  var ok = await aplicar(true, undefined, true).catch(function (e) { if (minha === geracao) mostrar(e.message); return false; });
   if (minha !== geracao) return;
   if (ok) {
+    sincronizarCameraDoEfeito();
     limparTira();
     limparHistorico();
     await listarEfeitos();
@@ -238,6 +315,7 @@ async function importarGodot(caminho) {
   var aplicacao = irPara(serializar(objeto), true), minha = geracao;
   if (!(await aplicacao) || minha !== geracao) return;
   emAbertura = null;
+  sincronizarCameraDoEfeito();
   limparTira();
   ++documento;
   ARQUIVO = nome + ".json";

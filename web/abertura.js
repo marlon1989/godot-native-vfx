@@ -23,6 +23,7 @@ async function abrir(nome) {
       limparTira();
       limparHistorico();
       emAbertura = null;
+      sincronizarCameraDoEfeito();
       return;
     }
   } catch (e) {

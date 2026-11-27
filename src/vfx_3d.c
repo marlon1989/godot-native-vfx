@@ -123,16 +123,23 @@ static void draw_particle(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam
     else draw_facing(c, q, cam, s);
 }
 
+static const float *camera_up(const float *forward)
+{
+    static const float vertical[3] = {0, 1, 0}, polar[3] = {0, 0, -1};
+    float horizontal2 = forward[0] * forward[0] + forward[2] * forward[2];
+    return horizontal2 < 1e-12f ? polar : vertical;
+}
+
 static void camera_axes(Camera3D cam, float angle, int fixed_y, float cols[3][3])
 {
     float f[3] = {cam.target.x - cam.position.x, cam.target.y - cam.position.y, cam.target.z - cam.position.z};
-    float up[3] = {0, 1, 0}, r[3], u[3], a = angle * DEG, ca = cosf(a), sa = sinf(a);
+    float r[3], u[3], a = angle * DEG, ca = cosf(a), sa = sinf(a);
     if (fixed_y) {
         f[1] = 0;
         if (f[0] * f[0] + f[2] * f[2] < 1e-12f) f[2] = -1;
     }
     unit3(f);
-    cross3(f, up, r);
+    cross3(f, camera_up(f), r);
     unit3(r);
     cross3(r, f, u);
     for (int i = 0; i < 3; i++) {
@@ -194,16 +201,21 @@ static void draw_layer(const VfxParticles3d *c, const VfxSim3d *s, const DrawCtx
 
 typedef struct { int layer, prio; float dist2; } DrawKey;
 
-static DrawKey key_of(const VfxEffect *e, int i, int frame)
+static float dist2(const float *a, const float *b)
+{
+    float x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
+    return x * x + y * y + z * z;
+}
+
+static DrawKey key_of(const VfxEffect *e, const VfxCamera *cam, int i, int frame)
 {
     const VfxLayer *l = &e->layers[i];
     int trail = l->type == VFX_LAYER_TRAIL3D;
     const float *tf = trail ? l->as.trail3d.transform : l->as.particles3d.transform;
     int prio = trail ? l->as.trail3d.priority : l->as.particles3d.priority;
-    float o[3], d2 = 0;
+    float o[3];
     vfx_p3d_origin(tf, vfx_layer_velocity(e, l), frame, o);
-    for (int k = 0; k < 3; k++) d2 += (o[k] - e->camera.position[k]) * (o[k] - e->camera.position[k]);
-    return (DrawKey){i, prio, d2};
+    return (DrawKey){i, prio, dist2(o, cam->position)};
 }
 
 static int before(DrawKey a, DrawKey b)
@@ -213,14 +225,14 @@ static int before(DrawKey a, DrawKey b)
     return a.layer > b.layer;
 }
 
-static int order_of(const VfxEffect *e, int frame, int *ord)
+static int order_of(const VfxEffect *e, const VfxCamera *cam, int frame, int *ord)
 {
     DrawKey k[VFX_MAX_LAYERS];
     int n = 0;
     for (int i = 0; i < e->layer_count; i++) {
         int j;
         if (e->layers[i].type != VFX_LAYER_PARTICLES3D && e->layers[i].type != VFX_LAYER_TRAIL3D) continue;
-        k[n] = key_of(e, i, frame);
+        k[n] = key_of(e, cam, i, frame);
         for (j = n++; j > 0 && before(k[j], k[j - 1]); j--) {
             DrawKey t = k[j - 1];
             k[j - 1] = k[j];
@@ -235,31 +247,46 @@ static Camera3D camera_of(const VfxCamera *c)
 {
     Vector3 pos = {c->position[0], c->position[1], c->position[2]};
     Vector3 tgt = {c->target[0], c->target[1], c->target[2]};
-    return (Camera3D){pos, tgt, {0, 1, 0}, c->fov, CAMERA_PERSPECTIVE};
+    float f[3] = {tgt.x - pos.x, tgt.y - pos.y, tgt.z - pos.z};
+    unit3(f);
+    const float *up = camera_up(f);
+    return (Camera3D){pos, tgt, {up[0], up[1], up[2]}, c->fov, CAMERA_PERSPECTIVE};
 }
 
-void vfx_3d_draw(const VfxEffect *e, const VfxSim3d *sims, const VfxTrailSim3d *trails, int frame)
+static int valid_camera(const VfxCamera *cam)
+{
+    return cam->fov > 0 && cam->fov < 180 && dist2(cam->position, cam->target) >= 1e-12f;
+}
+
+static void draw_view_layer(const Vfx3dView *v, int i, DrawCtx *ctx)
+{
+    const VfxLayer *l = &v->effect->layers[i];
+    if (!vfx_layer_live(l, ctx->frame)) return;
+    if (l->type == VFX_LAYER_TRAIL3D) {
+        VfxTrailView tv = {&l->as.trail3d, &v->trails[i], ctx->cam.position, ctx->frame};
+        vfx_trail3d_draw(&tv, ctx->linear);
+    } else if (l->start == 0 || ctx->frame > l->start) {
+        ctx->layer = i;
+        draw_layer(&l->as.particles3d, &v->sims[i], ctx);
+    }
+}
+
+void vfx_3d_draw(const Vfx3dView *v, int frame)
 {
     int ord[VFX_MAX_LAYERS], n;
-    if (!e) return;
-    n = order_of(e, frame, ord);
+    if (!v || !v->effect) return;
+    const VfxCamera *cam = v->camera ? v->camera : &v->effect->camera;
+    if (!valid_camera(cam)) {
+        cam = &v->effect->camera;
+        if (!valid_camera(cam)) return;
+    }
+    n = order_of(v->effect, cam, frame, ord);
     if (n == 0) return;
-    DrawCtx ctx = {.cam = camera_of(&e->camera), .frame = frame, .linear = e->linear != 0};
+    DrawCtx ctx = {.cam = camera_of(cam), .frame = frame, .linear = v->effect->linear != 0};
     BeginMode3D(ctx.cam);
     rlDrawRenderBatchActive();
     rlDisableDepthMask();
-    for (int k = 0; k < n; k++) {
-        int i = ord[k];
-        const VfxLayer *l = &e->layers[i];
-        if (!vfx_layer_live(l, frame)) continue;
-        if (l->type == VFX_LAYER_TRAIL3D) {
-            VfxTrailView tv = {&l->as.trail3d, &trails[i], ctx.cam.position, frame};
-            vfx_trail3d_draw(&tv, ctx.linear);
-        } else if (l->start == 0 || frame > l->start) {
-            ctx.layer = i;
-            draw_layer(&l->as.particles3d, &sims[i], &ctx);
-        }
-    }
+    for (int k = 0; k < n; k++) draw_view_layer(v, ord[k], &ctx);
     rlDrawRenderBatchActive();
     rlEnableBackfaceCulling();
     rlEnableDepthMask();
