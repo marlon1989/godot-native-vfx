@@ -97,7 +97,7 @@ var GodotExportZip = (function () {
     return concatenar(locais.concat(centrais, [fimCentral(itens.length, tamCd, off)]));
   }
 
-  function empacotarGodot(efeito, lerBytes, opcoes) {
+  function prepararGodot(efeito, lerBytes, opcoes) {
     if (typeof lerBytes !== "function") throw new Error("leitor de assets obrigatório para gerar zip");
     var res = E.exportarComAssets(efeito, opcoes);
     var nomeCena = (efeito.id || "efeito") + ".tscn";
@@ -109,10 +109,15 @@ var GodotExportZip = (function () {
       }
       entradas.push({ nome: a.destino, dados: bytes });
     });
-    return { nome: (efeito.id || "efeito") + ".zip", bytes: criarZip(entradas), assets: res.assets };
+    return { nome: (efeito.id || "efeito") + ".zip", entradas: entradas, assets: res.assets };
   }
 
-  return { crc32: crc32, criarZip: criarZip, empacotarGodot: empacotarGodot };
+  function empacotarGodot(efeito, lerBytes, opcoes) {
+    var pacote = prepararGodot(efeito, lerBytes, opcoes);
+    return { nome: pacote.nome, bytes: criarZip(pacote.entradas), assets: pacote.assets };
+  }
+
+  return { crc32: crc32, criarZip: criarZip, prepararGodot: prepararGodot, empacotarGodot: empacotarGodot };
 })();
 
 if (typeof module !== "undefined") module.exports = GodotExportZip;

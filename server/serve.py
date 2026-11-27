@@ -115,7 +115,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             json.loads(body, parse_constant=refuse_constant)
         except ValueError:
             return self.send_error(400, "JSON inválido")
-        save_atomically(Path(self.folders["/vfx/"]) / (m.group(1) + ".json"), body)
+        target = Path(self.folders["/vfx/"]) / (m.group(1) + ".json")
+        try:
+            save_atomically(target, body, self.headers.get("If-None-Match") == "*")
+        except FileExistsError:
+            return self.send_error(412, "efeito já existe")
         self.send_response(204)
         self.end_headers()
 
@@ -156,16 +160,18 @@ def refuse_constant(name):
     raise ValueError(name)
 
 
-def save_atomically(target, body):
+def save_atomically(target, body, exclusive=False):
     """Grava num temporário da mesma pasta e troca: quem lê vê o arquivo antigo ou o novo, nunca pela metade."""
     fd, tmp = tempfile.mkstemp(dir=target.parent, suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(body)
-        os.replace(tmp, target)
-    except OSError:
+        if exclusive:
+            os.link(tmp, target)
+        else:
+            os.replace(tmp, target)
+    finally:
         Path(tmp).unlink(missing_ok=True)
-        raise
 
 
 def make_server(port, web_dir, vfx_dir, shaders_dir):

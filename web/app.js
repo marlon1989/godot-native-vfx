@@ -25,6 +25,7 @@ function ajustarTopoPainel() {
 }
 
 function atualizarMarcador() {
+  if (typeof atualizarMarcoImpacto === "function") atualizarMarcoImpacto();
   var sujo = naoSalvo();
   document.getElementById("naosalvo").hidden = !sujo;
   Array.from(document.getElementById("efeitos").options).forEach(function (o) {
@@ -215,7 +216,7 @@ async function salvar() {
   atualizarMarcador();
 }
 
-async function novo() {
+async function novo(preset) {
   if (naoSalvo() && !confirm("Descartar as alterações não salvas?")) return;
   var nome = prompt("Nome do novo efeito (minúsculas, números e _):");
   if (nome === null) return;
@@ -226,7 +227,7 @@ async function novo() {
   if (!NOME_VALIDO.test(nome) || nomes.indexOf(nome + ".json") >= 0) return mostrar("nome inválido (minúsculas, números e _) ou já existe: " + nome);
   emAbertura = null;
   ++documento;
-  efeito = novoEfeito(nome);
+  efeito = (typeof preset === "function" ? preset : novoEfeito)(nome);
   ARQUIVO = nome + ".json";
   salvo = "";
   selecionada = -1;
@@ -333,6 +334,7 @@ async function aoMudarEmDisco(nome) {
     montarPainel();
     return mostrar(falhou || erroDoRuntime());
   }
+  if (typeof conferirComparacaoImpacto === "function") void conferirComparacaoImpacto(nome);
   if (nome !== ARQUIVO) return;
   try {
     var resp = await fetch("/vfx/" + nome, { cache: "no-store" });

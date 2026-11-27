@@ -380,9 +380,11 @@ var GodotExport = (function () {
       if (c.type === "trail3d") TR.addTrilha(doc, c, efeito.seed, opcoes);
       else addCamada(doc, c, efeito.seed, opcoes);
     });
-    addChao(doc, efeito.floor);
-    addGlow(doc, efeito.glow);
-    addCamera(doc, efeito.camera);
+    if (!(opcoes && opcoes.paraJogo)) {
+      addChao(doc, efeito.floor);
+      addGlow(doc, efeito.glow);
+      addCamera(doc, efeito.camera);
+    }
     return doc.serializar();
   }
 

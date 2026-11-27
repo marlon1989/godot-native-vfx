@@ -185,6 +185,7 @@ function ligarControles() {
   document.getElementById("refazer").onclick = ACOES_DE_TECLA.refazer;
   var btnExportar = document.getElementById("exportar");
   if (btnExportar) btnExportar.onclick = exportarGodot;
+  if (typeof ligarMarcoImpacto === "function") ligarMarcoImpacto();
   ligarMonitorCliques();
   ligarCameraOrbita();
   if (typeof document.addEventListener === "function") document.addEventListener("keydown", aoTeclar);

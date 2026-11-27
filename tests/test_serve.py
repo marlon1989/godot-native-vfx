@@ -132,6 +132,16 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.vfx.iterdir()), ["teste.json"])
         self.assertEqual((self.vfx / "teste.json").read_text(), '{"id": "a"}')
 
+    def test_put_create_only_does_not_overwrite(self):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        for status, body in ((204, b'{"id":"novo"}'), (412, b'{"id":"outro"}')):
+            conn.request("PUT", "/vfx/novo.json", body, {"If-None-Match": "*"})
+            response = conn.getresponse()
+            self.assertEqual(response.status, status)
+            response.read()
+        conn.close()
+        self.assertEqual((self.vfx / "novo.json").read_bytes(), b'{"id":"novo"}')
+
     def test_put_refuses_non_json(self):
         for body in (b"isto nao e json", b"", b'{"a":', b"NaN", bytes([0xFF, 0xFE, 0x00])):
             status, _ = self.request("PUT", "/vfx/ruim.json", body)

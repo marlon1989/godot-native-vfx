@@ -31,6 +31,9 @@
     #rolotira:not(:has(#tira[src])) { display: none; }
     #rolotira:not(:has(#tira[src])) + #fecharTira { display: none; }
     #fecharTira { scroll-margin-top: 8px; }
+    #compararImpacto figure { margin: 8px 0; }
+    #compararImpacto img { display: block; width: 100%; height: auto; background: #444; }
+    #compararImpacto img:not([src]) { display: none; }
     #painel label { display: grid; grid-template-columns: 145px minmax(0, 1fr); gap: 6px; align-items: center; margin: 3px 0; }
     #painel .nome { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
     #painel .atalhos-dir { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -95,6 +98,7 @@
       <div class="topo">
         <select id="efeitos"></select>
         <button id="novo">Novo</button>
+        <button id="novoImpacto">Novo impacto 3D</button>
         <button id="salvar" title="Ctrl+S">Salvar</button>
         <button id="desfazer" title="Ctrl+Z" disabled>Desfazer</button>
         <button id="refazer" title="Ctrl+Shift+Z" disabled>Refazer</button>
@@ -112,6 +116,29 @@
     </div>
     <div id="rolotira"><img id="tira" alt="tira de frames"></div>
     <button id="fecharTira">Fechar tira</button>
+    <details id="compararImpacto">
+      <summary>Variantes e exportação para jogo</summary>
+      <button id="criarVariante">Criar variante</button>
+      <span id="varianteCriada" role="status"></span>
+      <figure id="comparacao0">
+        <figcaption>Sem captura</figcaption>
+        <button type="button">Capturar na posição 1</button><button type="button">Limpar posição 1</button>
+        <div><img alt="Tira da posição 1"></div>
+      </figure>
+      <figure id="comparacao1">
+        <figcaption>Sem captura</figcaption>
+        <button type="button">Capturar na posição 2</button><button type="button">Limpar posição 2</button>
+        <div><img alt="Tira da posição 2"></div>
+      </figure>
+      <figure id="comparacao2">
+        <figcaption>Sem captura</figcaption>
+        <button type="button">Capturar na posição 3</button><button type="button">Limpar posição 3</button>
+        <div><img alt="Tira da posição 3"></div>
+      </figure>
+      <label>Pasta em res:// <input type="text" id="destinoImpacto"></label>
+      <button type="button" id="exportarImpacto" disabled>Exportar para jogo</button>
+      <p id="estadoImpacto" role="status"></p>
+    </details>
     <div id="campos"></div>
   </div>
   <div id="timeline"></div>
@@ -138,6 +165,7 @@
   <script src="camera_orbita.js"></script>
   <script src="abertura.js"></script>
   <script src="app.js"></script>
+  <script src="marco_impacto.js"></script>
   <script src="app_entrada.js"></script>
   <script src="faixa.js"></script>
   <script src="painel3d.js"></script>
