@@ -119,7 +119,7 @@ var GodotExportShader = (function () {
 
   var SHADER_TRAIL = [
     "shader_type spatial;",
-    "render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, particle_trails;",
+    "render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;",
     "",
     "uniform sampler2D MainTex : hint_default_white;",
     "uniform vec2 Scroll = vec2(0.0, 0.0);",
@@ -131,8 +131,8 @@ var GodotExportShader = (function () {
     "\tvec3 tex_rgb = UseRedAsAlpha ? vec3(1.0) : tex.rgb;",
     "\tfloat tex_a = UseRedAsAlpha ? tex.r : tex.a;",
     "\tvec4 ramp = texture(ColorRamp, vec2(UV.y, 0.5));",
-    "\tALBEDO = COLOR.rgb * ramp.rgb * tex_rgb;",
-    "\tALPHA = COLOR.a * ramp.a * tex_a;",
+    "\tALBEDO = ramp.rgb * tex_rgb;",
+    "\tALPHA = ramp.a * tex_a;",
     "}",
     "",
   ].join("\n");

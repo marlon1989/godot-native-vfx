@@ -9,29 +9,35 @@ function mudar(mudanca, completo, pilha) {
   return vez;
 }
 
+function limparVivas() {
+  vivasEmVoo = null;
+  if (typeof atualizarMarcador === "function") atualizarMarcador();
+}
+
 async function mudarAgora(mudanca, completo, pilha, doc) {
   if (doc !== documento) return;
   var minha = geracao, opcoes = { preservarFoco: true };
   var antes = JSON.stringify(efeito), selAntes = selecionada, motivo, base;
   vivasEmVoo = [];
+  if (typeof atualizarMarcador === "function") atualizarMarcador();
   try {
     mudanca();
     base = pendente;
     if (await aplicar(completo, opcoes)) {
       if (pilha && doc === documento) empilharEstado(historico, antes);
-      vivasEmVoo = null;
+      limparVivas();
       return;
     }
     motivo = ultimoErro;
   } catch (e) {
     motivo = e.message;
   }
-  if (doc !== documento || minha !== geracao) { vivasEmVoo = null; return; }
+  if (doc !== documento || minha !== geracao) { limparVivas(); return; }
   efeito = JSON.parse(antes);
   selecionada = selAntes;
   if (base !== undefined && pendente !== base) pendente = antes;
   vivasEmVoo.forEach(function (refazer) { refazer(efeito); });
-  vivasEmVoo = null;
+  limparVivas();
   await restaurarPainel(minha, motivo, opcoes);
 }
 

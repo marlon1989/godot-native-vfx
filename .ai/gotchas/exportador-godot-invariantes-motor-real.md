@@ -26,7 +26,7 @@ Testes Node (`tests/test_godot_export*.js`) passam `100%` com mutantes mortos, m
 
 ## Causas observadas
 - **`Curve._data` sem decimal (`2026-11-22-01`):** inteiros literais viram `Variant::INT` no parser do Godot em vez de `Variant::FLOAT`; exigir `T.flut()`.
-- **`RibbonTrailMesh` sem `particle_trails` (`2026-11-22-03`):** `ShaderMaterial` sem `particle_trails` em `render_mode` não ativa skinning do ring buffer.
+- **`RibbonTrailMesh` com `particle_trails` + `COLOR` (`2026-11-27`):** `ShaderMaterial` em `RibbonTrailMesh` com `shader_type particles` (`TRANSFORM = EMISSION_TRANSFORM;`) no Godot 4.7.2 Forward+ renderiza invisível se usar `render_mode ..., particle_trails;` ou multiplicar por `COLOR`; remover `particle_trails` e `COLOR` e usar `billboard: true` (`transform_align = 3`) quando alinhado à câmera.
 - **Partícula congelada na origem (`2026-11-22-03`):** `ParticleProcessMaterial` com velocidade `0` + `local_coords = false` + `amount = 1` não segue `$Mover`; exige `shader_type particles` com `TRANSFORM = EMISSION_TRANSFORM;`.
 - **Orientação e wrap (`2026-11-22-03`):** `RibbonTrailMesh` sem `transform_align` colapsa de perfil, tem comprimento em `UV.y` (rotacionado 90° em relação ao `GPUTrail3D`) e exige `repeat_disable` em `ColorRamp`.
 

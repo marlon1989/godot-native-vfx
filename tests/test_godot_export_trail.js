@@ -114,7 +114,11 @@ function conferirMaterialTrilha(no, idx) {
   const sh = idx.subs[mat.props.shader.id];
   assert.equal(sh.tipo, "Shader");
   assert.match(sh.props.code, /shader_type spatial;/);
-  assert.match(sh.props.code, /render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, particle_trails;/);
+  assert.match(sh.props.code, /render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;/);
+  assert.doesNotMatch(sh.props.code, /particle_trails/);
+  assert.match(sh.props.code, /ALBEDO = ramp\.rgb \* tex_rgb;/);
+  assert.match(sh.props.code, /ALPHA = ramp\.a \* tex_a;/);
+  assert.doesNotMatch(sh.props.code, /\bCOLOR\b/);
   assert.match(sh.props.code, /uniform sampler2D ColorRamp : repeat_disable, hint_default_white;/);
   assert.match(sh.props.code, /vec2\(UV\.y, UV\.x\) - TIME \* Scroll/);
   assert.match(sh.props.code, /UseRedAsAlpha/);
@@ -247,7 +251,8 @@ test("Projectile01 e Projectile02 completos importam e empacotam .zip com trilha
     assert.match(res.tscn, /ends = \{/);
     assert.match(res.tscn, /delays = \{/);
     assert.match(res.tscn, /type="RibbonTrailMesh"/);
-    assert.match(res.tscn, /particle_trails;/);
+    assert.match(res.tscn, /render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;/);
+    assert.doesNotMatch(res.tscn, /particle_trails/);
     assert.match(res.tscn, /TRANSFORM = EMISSION_TRANSFORM;/);
     const pkg = GodotExportZip.empacotarGodot(e, lerBin);
     assert.equal(pkg.nome, nome + ".zip");

@@ -1,11 +1,10 @@
 var geracao = 0;
+var navegacao = 0;
 var emAbertura = null;
 var documento = 0;
+var aberturasEmVoo = 0;
 
-async function abrir(nome) {
-  var abrindo = emAbertura;
-  var minha = ++geracao, de = abrindo || { efeito: efeito, salvo: salvo, arquivo: ARQUIVO, selecionada: selecionada, documento: documento };
-  var anterior = { ...de, minha: minha };
+async function executarAbertura(nome, minha, anterior, abrindo) {
   try {
     var resp = await fetch("/vfx/" + nome, { cache: "no-store" });
     if (minha !== geracao) return;
@@ -14,6 +13,7 @@ async function abrir(nome) {
     if (minha !== geracao) return;
     efeito = JSON.parse(texto);
     ++documento;
+    gravacaoFalhou = false;
     salvo = canonico(texto);
     ARQUIVO = nome;
     selecionada = -1;
@@ -33,6 +33,24 @@ async function abrir(nome) {
   await restaurarAbertura(anterior, abrindo !== null);
 }
 
+async function abrir(nome, porDisco) {
+  var abrindo = emAbertura;
+  if (!porDisco) navegacao++;
+  var minha = ++geracao, de = abrindo || {
+    efeito: efeito, salvo: salvo, arquivo: ARQUIVO, selecionada: selecionada,
+    documento: documento, gravacaoFalhou: typeof gravacaoFalhou === "boolean" ? gravacaoFalhou : false,
+  };
+  var anterior = { ...de, minha: minha };
+  aberturasEmVoo++;
+  if (typeof atualizarMarcador === "function") atualizarMarcador();
+  try {
+    await executarAbertura(nome, minha, anterior, abrindo);
+  } finally {
+    aberturasEmVoo--;
+    if (typeof atualizarMarcador === "function") atualizarMarcador();
+  }
+}
+
 async function restaurarAbertura(anterior, reaplicar) {
   var motivo = ultimoErro;
   efeito = anterior.efeito;
@@ -40,6 +58,7 @@ async function restaurarAbertura(anterior, reaplicar) {
   ARQUIVO = anterior.arquivo;
   selecionada = anterior.selecionada;
   documento = anterior.documento;
+  gravacaoFalhou = !!anterior.gravacaoFalhou;
   document.getElementById("efeitos").value = ARQUIVO;
   emAbertura = null;
   if (typeof atualizarBotoesHistorico === "function") atualizarBotoesHistorico();
