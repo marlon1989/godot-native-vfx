@@ -36,10 +36,12 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - **Catálogo completo (`16` armadilhas — RNG, exportador Godot, oráculo, seed, tooling):** [gotchas/README.md](.ai/gotchas/README.md).
 
 ## Sessões (`sessions/`)
+- [2026-11-29-01-compact-marco-projetil.md](sessions/2026-11-29-01-compact-marco-projetil.md) — Marco 3 (`349d2ad`): preset projétil 96q, comparador 12/8, fix `SHADER_TRAIL` Godot 4.7.2, `115/115` + `2/2`.
+- [2026-11-27-01-compact-marco-impacto.md](sessions/2026-11-27-01-compact-marco-impacto.md) — Marco 1 (`bfd7b64`): preset, variantes, comparação e ZIP para jogo no Godot 4.7.2.
 - [2026-11-22-04-compact-otimizacao-portao-testes.md](sessions/2026-11-22-04-compact-otimizacao-portao-testes.md) — Otimização do portão (`70b8278`..`a80b9a9`): CTest `8/2` jobs + `COST` + `glReadPixels` + `reload_curto`/`longo`, `~150,9s` → `26,51s` (`111/111` + `2/2`).
 - [2026-11-22-03-compact-exportador-godot-v2-motion-trail3d.md](sessions/2026-11-22-03-compact-exportador-godot-v2-motion-trail3d.md) — Exportador Godot v2 Rota A (`4a346a6`..`32bf89f`): `motion`/`end`/`follow` + `trail3d` `RibbonTrailMesh`, validado no Godot 4.7.2 (`110/110` + `2/2`).
 - [2026-11-22-02-compact-import-export-nomes-nos.md](sessions/2026-11-22-02-compact-import-export-nomes-nos.md) — Qualificação `pai/nome` em camadas duplicadas e sanitização `nomeNoGodot` (`204508a`); `ctest -R godot` `12/12`, `test_godot_export` `9/9`.
-- **Histórico completo (`2026-11-17`..`2026-11-22`):** [sessions/README.md](sessions/README.md) e [historico-e-decisoes.md](concepts/historico-e-decisoes.md).
+- **Histórico completo (`2026-11-17`..`2026-11-27`):** [sessions/README.md](sessions/README.md) e [historico-e-decisoes.md](concepts/historico-e-decisoes.md).
 
 ## Procedimentos (`procedures/`)
 - [ciclo-lote-tdd-e-oraculo.md](.ai/procedures/ciclo-lote-tdd-e-oraculo.md) `[ev:15]` — Saída vermelha por mutante, portão em primeiro plano e oráculo Godot com tolerância/SE fixos.

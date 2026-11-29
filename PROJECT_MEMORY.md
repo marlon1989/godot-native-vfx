@@ -4,11 +4,14 @@
 
 ## 1. Estado atual (v0.2.0-dev)
 
-- **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, curl noise 4D, tira `O(N)`, LRU shaders, trail3d `scroll`/`dewiggle`, importador Godot endurecido, **exportador Godot 4.7.2 3D linear v2 100% nativo** (`.tscn` + `GDScript` `Mover`/`delays`/`ends` + `.gdshader` `godot_scroll`/`godot_dissolve`/`godot_trail` + `RibbonTrailMesh` + `.zip`), portão paralelo CTest (`~150,9s` → `26,51s`), catraca `{}`, `-O2` e `27/27` `DESC-*` quitadas (`111/111` + `2/2`).
+- **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, curl noise 4D, tira `O(N)`, LRU shaders, trail3d `scroll`/`dewiggle`, importador Godot endurecido, **exportador Godot 4.7.2 3D linear v2 100% nativo** (`.tscn` + `GDScript` `Mover`/`delays`/`ends` + `.gdshader` `godot_scroll`/`godot_dissolve`/`godot_trail` + `RibbonTrailMesh` + `.zip`), portão paralelo CTest (`~150,9s` → `26,51s`), catraca `{}`, `-O2` e `27/27` `DESC-*` quitadas e fluxos de impacto (`bfd7b64`) e projétil 3D (`349d2ad`).
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2 (`RelWithDebInfo`); web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e Python stdlib.
-- **Repositório:** `master` em `a80b9a9` (`70b8278`..`a80b9a9` otimização do portão de testes `~150,9s` → `26,51s`) `[measured]`.
+- **Repositório:** `master` em `349d2ad` (Marco 3 — fluxo de projétil 3D).
 
 ## 2. Marcos e decisões consolidadas
+
+- [x] **Marco 3 — Fluxo de projétil 3D (`349d2ad`):** preset linear 96q (`Clarão`, `Núcleo` local + `Rastro` `trail3d` `billboard: true` sob `Mover`, `Impacto` `[48,96)` em `x=4.8`), comparador duplo `12`/`8`, travas em voo/disco, `SHADER_TRAIL` sem `particle_trails`/`COLOR` (ADR `0007`), `RunMarcoProjetil.{gd,tscn}`, `115/115` + `2/2` (`[measured]`) — [sessão](.ai/sessions/2026-11-29-01-compact-marco-projetil.md).
+- [x] **Marco 1 de impacto (`bfd7b64`):** preset 3D, variantes com criação exclusiva, comparação de três tiras e ZIP para jogo validado no Godot 4.7.2. Plano e evidências na [sessão](.ai/sessions/2026-11-27-01-compact-marco-impacto.md).
 
 - [x] **Otimização do Portão de Testes (`70b8278`..`a80b9a9`):** CTest paralelo (`8` jobs desktop / `2` web em `CMakePresets.json`), escalonamento `COST` em `CMakeLists.txt`, `poll_interval=0.01` em `test_serve.py`, `glReadPixels` em `medir_{projectile,sparks}_runtime.c`, reuso de `RenderTexture2D` em `test_baseline6g.c` e split `reload_curto`/`reload_longo` (`--antes 5|30`); workflow completo caiu de `~150,9s` para `26,51s` (`111/111` `20,60s` + `2/2` `2,10s`) — `.ai/sessions/2026-11-22-04-compact-otimizacao-portao-testes.md`.
 

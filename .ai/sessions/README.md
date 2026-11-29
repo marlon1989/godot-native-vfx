@@ -6,6 +6,10 @@
 
 ## Sessões recentes
 
+- Marco 3 — Fluxo de projétil 3D (`349d2ad`), com preset 96q, comparador duplo 12/8, fix `SHADER_TRAIL` no Godot 4.7.2, `RunMarcoProjetil.{gd,tscn}` e portão `115/115` + `2/2` em 2026-11-29. [Compact do Marco 3 — Fluxo de projétil 3D](2026-11-29-01-compact-marco-projetil.md)
+
+- Primeiro marco de impacto (`bfd7b64`), com preset, variantes, comparação e ZIP para jogo, validado no navegador e no Godot 4.7.2 em 2026-11-27. [Compact do primeiro marco de impacto](2026-11-27-01-compact-marco-impacto.md)
+
 - Otimização do portão CMake/CTest (`70b8278`..`a80b9a9`, `~150,9s` → `26,51s`, `111/111` + `2/2`, `checker-lote2` `APPROVE`) em 2026-11-22. [Compact Otimização do Portão](2026-11-22-04-compact-otimizacao-portao-testes.md)
 
 - Quitação total das `16` dívidas abertas (`DESC-003`, `009..012`, `016..019`, `021..027` -> `27/27` fechadas em `1c2cdff`..`4ba9346`), auditoria `Gemini 4 Neon High`, portão `105/105` (`90,18s`) + `2/2` (`2,59s`) e sincronia pós-`/reflect` (`bc286ed`) em 2026-11-21. [Compact Dívidas Zeradas 27/27](2026-11-21-04-compact-dividas-zeradas-27-27.md)
