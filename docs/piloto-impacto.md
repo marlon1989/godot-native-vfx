@@ -1,6 +1,6 @@
 # Marco 2 — Piloto de impacto 3D
 
-Estado: coleta pendente. Referência do editor: `bfd7b64`. Validação técnica e
+Estado: coleta pendente. Referência do editor: `fab1933`. Validação técnica e
 observações com artistas são registradas em seções distintas.
 
 ## Preparação
@@ -11,7 +11,7 @@ observações com artistas são registradas em seções distintas.
   A e B.
 - Cada tentativa começa num projeto Godot 4.7.2 Forward+ limpo com
   `RunMarcoImpacto.tscn` e `RunMarcoImpacto.gd` na raiz. Cada tentativa no
-  editor usa uma cópia local de `bfd7b64`, com `vfx/` e downloads próprios.
+  editor usa uma cópia local de `fab1933`, com `vfx/` e downloads próprios.
   O servidor é iniciado na raiz da cópia com `python server/serve.py --port
   8765` e aberto em `http://127.0.0.1:8765/`. Encerrar o servidor ao trocar
   de cópia. O preparo do ambiente acontece antes da medição.
