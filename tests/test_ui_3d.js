@@ -282,3 +282,15 @@ test("particles3d aplica atalho cardinal de direção em um clique", async () =>
   await ctx.filaDeEdicoes;
   assert.deepEqual(validar(ctx).direction, [0, 1, 0]);
 });
+
+test("numero3d preserva nós DOM ao editar entre campos numéricos", async () => {
+  const ctx = await editor("particles3d");
+  const xAntes = controle(ctx, "gravity.x"), yAntes = controle(ctx, "gravity.y");
+  await mudar(ctx, "gravity.x", 3);
+  assert.equal(controle(ctx, "gravity.x"), xAntes);
+  assert.equal(controle(ctx, "gravity.y"), yAntes);
+  await mudar(ctx, "gravity.y", -2);
+  assert.equal(controle(ctx, "gravity.y"), yAntes);
+  assert.equal(validar(ctx).gravity[0], 3);
+  assert.equal(validar(ctx).gravity[1], -2);
+});

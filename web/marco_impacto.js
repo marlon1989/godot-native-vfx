@@ -41,26 +41,45 @@ function presetProjetil(id) {
   };
 }
 
+var varianteSalva = null;
+
+function definirVarianteSalva(arquivo, nome) {
+  varianteSalva = arquivo ? { arquivo: arquivo, nome: nome } : null;
+  var aviso = document.getElementById("varianteCriada");
+  if (aviso) aviso.textContent = varianteSalva ? "Variante salva: " + nome : "";
+}
+
+async function gravarVariante(arquivo, copia, ctx) {
+  var resp = await fetch("/vfx/" + arquivo, {
+    method: "PUT", headers: { "If-None-Match": "*" }, body: serializar(copia) + "\n",
+  });
+  if (!mesmoContexto(ctx.minha, ctx.doc, ctx.ativo)) return false;
+  if (resp.status === 412) { mostrar("Já existe uma variante com esse nome"); return false; }
+  if (!resp.ok) throw new Error("HTTP " + resp.status);
+  await listarEfeitos();
+  return mesmoContexto(ctx.minha, ctx.doc, ctx.ativo);
+}
+
 async function criarVarianteImpacto() {
   if (acoesBloqueadas()) return;
   var nome = prompt("Nome da variante");
   if (nome === null) return;
   if (!NOME_VALIDO.test(nome)) return mostrar("Nome de variante inválido");
-  var arquivo = nome + ".json", copia = { ...efeito, id: nome };
-  var minha = geracao, doc = documento, ativo = ARQUIVO;
+  var arquivo = nome + ".json", ctx = { minha: geracao, doc: documento, ativo: ARQUIVO };
+  varianteEmVoo++;
+  atualizarMarcador();
   try {
-    var resp = await fetch("/vfx/" + arquivo, {
-      method: "PUT", headers: { "If-None-Match": "*" }, body: serializar(copia) + "\n",
-    });
-    if (!mesmoContexto(minha, doc, ativo)) return;
-    if (resp.status === 412) return mostrar("Já existe uma variante com esse nome");
-    if (!resp.ok) throw new Error("HTTP " + resp.status);
-    await listarEfeitos();
-    if (!mesmoContexto(minha, doc, ativo)) return;
-    mostrar("");
-    document.getElementById("varianteCriada").textContent = "Variante salva: " + nome;
+    if (typeof fecharEdicaoViva === "function") fecharEdicaoViva();
+    if (typeof filaDeEdicoes !== "undefined") await filaDeEdicoes;
+    if (!mesmoContexto(ctx.minha, ctx.doc, ctx.ativo)) return;
+    if (!await gravarVariante(arquivo, { ...efeito, id: nome }, ctx)) return;
+    await abrir(arquivo);
+    if (ARQUIVO === arquivo) { mostrar(""); definirVarianteSalva(arquivo, nome); }
   } catch (e) {
-    if (mesmoContexto(minha, doc, ativo)) mostrar("Criar variante: " + e.message);
+    if (mesmoContexto(ctx.minha, ctx.doc, ctx.ativo)) mostrar("Criar variante: " + e.message);
+  } finally {
+    varianteEmVoo--;
+    atualizarMarcador();
   }
 }
 
@@ -80,6 +99,7 @@ function destinoImpacto() {
 }
 
 function atualizarMarcoImpacto() {
+  if (varianteSalva && ARQUIVO !== varianteSalva.arquivo) definirVarianteSalva(null, "");
   var ativo = document.getElementById("arquivoAtivoImpacto");
   if (ativo) ativo.textContent = ARQUIVO ? "Arquivo ativo: " + ARQUIVO : "Sem arquivo ativo";
   var estado = document.getElementById("estadoImpacto"), botao = document.getElementById("exportarImpacto");

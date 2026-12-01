@@ -379,3 +379,20 @@ test("edição local ou remoção durante confirmação em disco cancela captura
   await pCap2;
   assert.deepEqual(h.capturas, []);
 });
+
+test("criarVariante abre a variante criada, sincroniza #efeitos e limpa aviso ao trocar", async (t) => {
+  const h = comComparador(t, presetImpacto("a"));
+  const p = h.el("criarVariante").onclick();
+  await esperar();
+  responder(h, "/vfx/variante.json", "");
+  await esperar();
+  responder(h, "/vfx/", ["a.json", "variante.json"]);
+  await esperar();
+  responder(h, "/vfx/variante.json", { ...presetImpacto("a"), id: "variante" });
+  await p;
+  assert.equal(h.ctx.ARQUIVO, "variante.json");
+  assert.equal(h.el("efeitos").value, "variante.json");
+  assert.equal(h.el("varianteCriada").textContent, "Variante salva: variante");
+  await abrirEfeito(h, presetImpacto("a"));
+  assert.equal(h.el("varianteCriada").textContent, "");
+});

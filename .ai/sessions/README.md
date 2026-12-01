@@ -6,6 +6,8 @@
 
 ## Sessões recentes
 
+- Correções de UX pré-Piloto Impacto 3D (sobre `01180d0`, em working tree): auto-abertura em `Criar variante`, renomeação `"Tira rápida"`/`"Exportar cena"`, CSS escopado no comparador, `editarSemRemontar()` em `numero3d`/`frames` e portão `115/115` + `2/2` em 2026-12-01. [Compact UX pré-Piloto Impacto 3D](2026-12-01-01-compact-ux-pre-piloto-impacto.md)
+
 - Marco 3 — Fluxo de projétil 3D (`349d2ad`), com preset 96q, comparador duplo 12/8, fix `SHADER_TRAIL` no Godot 4.7.2, `RunMarcoProjetil.{gd,tscn}` e portão `115/115` + `2/2` em 2026-11-29. [Compact do Marco 3 — Fluxo de projétil 3D](2026-11-29-01-compact-marco-projetil.md)
 
 - Primeiro marco de impacto (`bfd7b64`), com preset, variantes, comparação e ZIP para jogo, validado no navegador e no Godot 4.7.2 em 2026-11-27. [Compact do primeiro marco de impacto](2026-11-27-01-compact-marco-impacto.md)

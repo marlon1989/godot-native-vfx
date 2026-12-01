@@ -19,9 +19,9 @@ observações com artistas são registradas em seções distintas.
   com duas alternativas que se distinguem em cor ou intensidade. O artista
   compara as duas no mesmo enquadramento e identifica a escolhida. No editor,
   vale o perfil do preset de 60 quadros, com câmera e seed fixas.
-- No editor, reabrir cada JSON salvo antes de capturar e confirmar duas
-  legendas distintas e atuais. Reabrir a variante escolhida antes de
-  exportar. Conferir o ID no ZIP e no `.tscn` e extrair no destino
+- No editor, `Criar variante` já abre a variante criada; ao alternar entre
+  arquivos salvos, confirmar duas legendas distintas e atuais antes de
+  capturar. Conferir o ID no ZIP e no `.tscn` e extrair no destino
   `res://` indicado. Abrir o projeto Godot para importar os recursos.
 - Executar a cena hospedeira com
   `godot --path <projeto> res://RunMarcoImpacto.tscn -- res://<pasta>/<id>.tscn`.

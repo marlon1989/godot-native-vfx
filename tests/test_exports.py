@@ -102,6 +102,13 @@ class ExportsTest(unittest.TestCase):
         tipos_js = set(re.findall(r'"([^"]+)"', bloco.group(1)))
         self.assertEqual(sorted(tipos_c - tipos_js), [], "tipo do parser C ausente em TIPOS_DE_CAMADA")
 
+    def test_comparador_contraste_e_rotulos_do_topo(self):
+        shell = (RAIZ / "web" / "shell.html").read_text(encoding="utf-8")
+        self.assertRegex(shell, r'<button id="capturar"[^>]*>Tira rápida</button>')
+        self.assertRegex(shell, r'<button id="exportar"[^>]*>Exportar cena</button>')
+        self.assertRegex(shell, r'#painel\s+#compararImpacto\s*>\s*summary\s*\{[^}]*color:\s*#eee[^}]*background:\s*#333')
+        self.assertRegex(shell, r'#painel\s+#compararImpacto\s+label\s*\{[^}]*grid-template-columns:\s*1fr')
+
 
 if __name__ == "__main__":
     unittest.main()

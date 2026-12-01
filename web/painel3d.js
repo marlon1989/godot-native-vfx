@@ -29,7 +29,7 @@ function numero3d(nome, spec, valor, gravar) {
   n.defaultValue = n.value;
   n.onchange = function () {
     var texto = n.defaultValue = n.value, v = Number(texto);
-    return editar(function () {
+    return editarSemRemontar(function () {
       if (!texto || !Number.isFinite(v) || v < spec.min || v > spec.max ||
           (spec.step === 1 && !Number.isInteger(v))) {
         throw new Error("campo " + nome + " fora da faixa");

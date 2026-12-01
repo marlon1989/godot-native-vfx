@@ -6,10 +6,11 @@
 
 - **Produto:** Fases 0–6H, LOW A–D, T1–T4, AoE, Projectile 12/12, Sparks 6/6, Impactos Tardios 6/6, curl noise 4D, tira `O(N)`, LRU shaders, trail3d `scroll`/`dewiggle`, importador Godot endurecido, **exportador Godot 4.7.2 3D linear v2 100% nativo** (`.tscn` + `GDScript` `Mover`/`delays`/`ends` + `.gdshader` `godot_scroll`/`godot_dissolve`/`godot_trail` + `RibbonTrailMesh` + `.zip`), portão paralelo CTest (`~150,9s` → `26,51s`), catraca `{}`, `-O2` e `27/27` `DESC-*` quitadas e fluxos de impacto (`bfd7b64`) e projétil 3D (`349d2ad`).
 - **Stack:** C99 + raylib 6.2; desktop GL 3.3/GCC 16.2 (`RelWithDebInfo`); web WebGL2/emsdk 6.0.12; cJSON, CMake/Ninja, JS global e Python stdlib.
-- **Repositório:** `master` em `349d2ad` (Marco 3 — fluxo de projétil 3D).
+- **Repositório:** `master` em `01180d0` (`bea046d` compact Marcos 1/3 + `01180d0` travas Anti-Burn #4/#5 em `.ai/_rules/model-routing.md` e `CLAUDE.md`); lote UX pré-piloto Marco 2 pronto na working tree (`115/115` + `2/2`, pendente commit).
 
 ## 2. Marcos e decisões consolidadas
 
+- [x] **UX pré-Piloto Impacto 3D (sobre `01180d0`, em working tree):** `Criar variante` auto-abre `<nome>.json` sob `varianteEmVoo` e limpa `#varianteCriada` ao trocar; topo renomeado (`"Tira rápida"`, `"Exportar cena"`); `#painel #compararImpacto > summary` e `#destinoImpacto` corrigidos sem quebrar `.particles3d`/`.trail3d`; `editarSemRemontar()` em `numero3d`/`frames`; `docs/designs/ux-pre-piloto-impacto-3d.md`; portão `115/115` + `2/2` (`[measured]`) — [sessão](.ai/sessions/2026-12-01-01-compact-ux-pre-piloto-impacto.md).
 - [x] **Marco 3 — Fluxo de projétil 3D (`349d2ad`):** preset linear 96q (`Clarão`, `Núcleo` local + `Rastro` `trail3d` `billboard: true` sob `Mover`, `Impacto` `[48,96)` em `x=4.8`), comparador duplo `12`/`8`, travas em voo/disco, `SHADER_TRAIL` sem `particle_trails`/`COLOR` (ADR `0007`), `RunMarcoProjetil.{gd,tscn}`, `115/115` + `2/2` (`[measured]`) — [sessão](.ai/sessions/2026-11-29-01-compact-marco-projetil.md).
 - [x] **Marco 1 de impacto (`bfd7b64`):** preset 3D, variantes com criação exclusiva, comparação de três tiras e ZIP para jogo validado no Godot 4.7.2. Plano e evidências na [sessão](.ai/sessions/2026-11-27-01-compact-marco-impacto.md).
 

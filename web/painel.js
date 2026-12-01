@@ -178,6 +178,10 @@ function trocar(camada, chave) {
   return function (v) { return editar(function () { camada[chave] = v; }); };
 }
 
+function trocarLeve(camada, chave) {
+  return function (v) { return editarSemRemontar(function () { camada[chave] = v; }); };
+}
+
 function campoFim(camada) {
   var n = document.createElement("input");
   n.type = "number";
@@ -221,11 +225,11 @@ function camposEstruturais(camada, campos) {
   if (camada.type === "particles") campos.append(seletor("blend", ["alpha", "add"], camada.blend || "alpha", trocar(camada, "blend")));
   if (camada.type === "flipbook") {
     campos.append(seletor("sheet", folhas, camada.sheet, trocar(camada, "sheet")),
-                  entradaNumerica("frames", camada.frames, trocar(camada, "frames")),
+                  entradaNumerica("frames", camada.frames, trocarLeve(camada, "frames")),
                   seletor("blend", ["alpha", "add"], camada.blend || "alpha", trocar(camada, "blend")));
   }
   if (camada.type === "flash") {
-    campos.append(entradaNumerica("frames", camada.frames, trocar(camada, "frames")), corDoFlash(camada));
+    campos.append(entradaNumerica("frames", camada.frames, trocarLeve(camada, "frames")), corDoFlash(camada));
   }
   if (camada.type === "shader" || camada.type === "screen") {
     var semShader = camada.type === "screen" ? [""] : [];

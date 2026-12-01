@@ -1,5 +1,5 @@
 var comparacoesPorModo = { impacto: [null, null, null], projetil: [null, null, null] };
-var capturaSeq = 0, conferenciaSeq = 0;
+var capturaSeq = 0, conferenciaSeq = 0, varianteEmVoo = 0;
 var capturaPedidoPorSlot = [0, 0, 0];
 
 function modoComparador() {
@@ -12,7 +12,7 @@ function ehProjetil() {
 
 function acoesBloqueadas() {
   if (!efeito || !ARQUIVO) return true;
-  if (trocasEmVoo > 0 || aberturasEmVoo > 0 || novosEmVoo > 0 || salvandoEmVoo > 0) return true;
+  if (trocasEmVoo > 0 || aberturasEmVoo > 0 || novosEmVoo > 0 || salvandoEmVoo > 0 || varianteEmVoo > 0) return true;
   return vivasEmVoo !== null || emAbertura !== null || gravacaoFalhou;
 }
 

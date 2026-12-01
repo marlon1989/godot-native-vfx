@@ -123,8 +123,9 @@ async function aplicar(completo, opcoes, trocaDeEfeito) {
     mostrar(erroDoRuntime());
     return false;
   }
-  atualizarMarcador();
   if (completo) remontarPainel(opcoes);
+  else efeitoDoPainel = efeito;
+  atualizarMarcador();
   mostrar(completo ? erroDoRuntime() : "");
   return true;
 }
@@ -138,6 +139,10 @@ async function restaurarPainel(minha, motivo, opcoes) {
 
 function editar(mudanca) {
   return mudar(function () { fecharEdicaoViva(); mudanca(); }, true, true);
+}
+
+function editarSemRemontar(mudanca) {
+  return mudar(function () { fecharEdicaoViva(); mudanca(); }, false, true);
 }
 
 function editarLeve(mudanca) {

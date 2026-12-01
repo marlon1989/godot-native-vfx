@@ -34,6 +34,9 @@
     #compararImpacto figure { margin: 8px 0; }
     #compararImpacto img { display: block; width: 100%; height: auto; background: #444; }
     #compararImpacto img:not([src]) { display: none; }
+    #painel #compararImpacto > summary { color: #eee; background: #333; }
+    #painel #compararImpacto label { grid-template-columns: 1fr; }
+    #destinoImpacto { width: 100%; }
     #painel label { display: grid; grid-template-columns: 145px minmax(0, 1fr); gap: 6px; align-items: center; margin: 3px 0; }
     #painel .nome { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
     #painel .atalhos-dir { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -110,9 +113,9 @@
         <label>alvo <select id="alvo"><option>nenhum</option><option>manequim</option><option>caixa teste</option></select></label>
         <label>câmera <select id="cameraModo"><option value="fixa">fixa</option><option value="orbita">360°</option></select></label>
         <button id="resetarCamera" title="Resetar câmera (R)" hidden>Resetar</button>
-        <button id="capturar">Capturar tira</button>
+        <button id="capturar">Tira rápida</button>
         <select id="importar"></select>
-        <button id="exportar">Exportar Godot</button>
+        <button id="exportar">Exportar cena</button>
       </div>
     </div>
     <div id="rolotira"><img id="tira" alt="tira de frames"></div>

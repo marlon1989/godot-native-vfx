@@ -4,6 +4,11 @@ var emAbertura = null;
 var documento = 0;
 var aberturasEmVoo = 0;
 
+function sincronizarSeletorEfeitos() {
+  var sel = document.getElementById("efeitos");
+  if (sel) sel.value = ARQUIVO;
+}
+
 async function executarAbertura(nome, minha, anterior, abrindo) {
   try {
     var resp = await fetch("/vfx/" + nome, { cache: "no-store" });
@@ -18,6 +23,7 @@ async function executarAbertura(nome, minha, anterior, abrindo) {
     ARQUIVO = nome;
     selecionada = -1;
     emAbertura = anterior;
+    sincronizarSeletorEfeitos();
     if (await aplicarTroca()) {
       if (minha !== geracao) return;
       limparTira();
