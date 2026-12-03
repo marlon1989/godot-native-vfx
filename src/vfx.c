@@ -409,18 +409,15 @@ static void draw_strip_frame(Image *strip, const Captura *c, int i)
 
 long long vfx_sim_steps(void) { return sim_steps; }
 
-int vfx_capture_strip_with(VfxTarget view, int every_n_frames, int on_stage)
+static int capture_frame_list(VfxTarget view, const int *frames, int count, int on_stage)
 {
-    if (!has_effect || every_n_frames < 1 || view.width < 1 || view.height < 1) return 0;
-    long long count = ((long long)effect.duration + every_n_frames - 1) / every_n_frames;
     int saved = frame, size = 0, cur = -1;
-    if (count > STRIP_MAX_BYTES / 4 / view.width / view.height) return 0;
     Captura c = {{LoadRenderTextureEx(view.width, view.height, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16),
                   LoadRenderTexture(view.width, view.height)}, view, on_stage};
-    Image strip = GenImageColor((int)count * view.width, view.height, BLANK);
+    Image strip = GenImageColor(count * view.width, view.height, BLANK);
     for (int i = 0; i < effect.layer_count; i++) reset_layer(i);
-    for (int i = 0; i < (int)count; i++) {
-        advance_to(&cur, i * every_n_frames);
+    for (int i = 0; i < count; i++) {
+        advance_to(&cur, frames[i]);
         frame = cur;
         draw_strip_frame(&strip, &c, i);
     }
@@ -434,9 +431,56 @@ int vfx_capture_strip_with(VfxTarget view, int every_n_frames, int on_stage)
     return strip_png ? size : 0;
 }
 
+int vfx_capture_strip_with(VfxTarget view, int every_n_frames, int on_stage)
+{
+    if (!has_effect || every_n_frames < 1 || view.width < 1 || view.height < 1) return 0;
+    int count = 1 + (effect.duration - 1) / every_n_frames;
+    if (count > STRIP_MAX_BYTES / 4 / view.width / view.height) return 0;
+    int *frames = MemAlloc((size_t)count * sizeof *frames);
+    if (!frames) return 0;
+    for (int i = 0; i < count; i++) frames[i] = i * every_n_frames;
+    int size = capture_frame_list(view, frames, count, on_stage);
+    MemFree(frames);
+    return size;
+}
+
 int vfx_capture_strip(int every_n_frames, int on_stage)
 {
     return vfx_capture_strip_with((VfxTarget){last_target, last_w, last_h}, every_n_frames, on_stage);
+}
+
+static int parse_frames_csv(const char *csv, int *out, int cap, int limit)
+{
+    int count = 0;
+    for (;;) {
+        if (count == cap || *csv < '0' || *csv > '9') return 0;
+        int value = 0;
+        do {
+            int digit = *csv++ - '0';
+            if (digit >= limit || value > (limit - 1 - digit) / 10) return 0;
+            value = value * 10 + digit;
+        } while (*csv >= '0' && *csv <= '9');
+        if (count && value <= out[count - 1]) return 0;
+        out[count++] = value;
+        if (!*csv) return count;
+        if (*csv++ != ',') return 0;
+    }
+}
+
+int vfx_capture_frames(const char *csv, int on_stage)
+{
+    if (!has_effect || last_w < 1 || last_h < 1 || !csv || !csv[0]) return 0;
+    size_t max_frames = STRIP_MAX_BYTES / 4 / last_w / last_h;
+    if (!max_frames) return 0;
+    size_t cap = strlen(csv) / 2 + 1;
+    if (cap > max_frames) cap = max_frames;
+    int *frames = MemAlloc(cap * sizeof *frames);
+    if (!frames) return 0;
+    int count = parse_frames_csv(csv, frames, (int)cap, effect.duration);
+    VfxTarget view = {last_target, last_w, last_h};
+    int size = count ? capture_frame_list(view, frames, count, on_stage) : 0;
+    MemFree(frames);
+    return size;
 }
 
 const unsigned char *vfx_strip_png(void) { return strip_png; }

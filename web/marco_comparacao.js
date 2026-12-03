@@ -106,6 +106,115 @@ function gravarTiraComparacao(conjunto, i, perfil, url) {
   mostrar("");
 }
 
+function sorteioDeVida(seed, indice, sorteiosPorParticula) {
+  var estado = (seed ^ Math.imul(indice + 1, 0x9e3779b9)) || 1;
+  function proximo() {
+    estado ^= estado << 13;
+    estado ^= estado >>> 17;
+    estado ^= estado << 5;
+    return (estado >>> 8) / 16777216;
+  }
+  return function () {
+    var vida = proximo();
+    for (var i = 1; i < sorteiosPorParticula; i++) proximo();
+    return vida;
+  };
+}
+
+function simularParticulas2d(c, seed, indice) {
+  var f = Math.fround, sortear = sorteioDeVida(seed, indice, 5);
+  var max = f(c.life.max ?? c.life), min = f(c.life.min ?? max);
+  var variacao = f(max - min), capacidade = c.max_particles ?? 256;
+  var incremento = f(f(c.rate || 0) * f(1 / 60)), acumulado = 0, mortes = [];
+  return function (decorrido) {
+    mortes = mortes.filter(fim => fim > decorrido);
+    acumulado = f(acumulado + incremento);
+    var emissoes = Math.floor(acumulado);
+    acumulado -= emissoes;
+    if (decorrido === 0) emissoes += c.burst || 0;
+    var novas = Math.min(emissoes, capacidade - mortes.length);
+    for (var i = 0; i < novas; i++) {
+      var vida = f(min + f(variacao * sortear()));
+      mortes.push(decorrido + Math.ceil(vida));
+    }
+    return mortes.length > 0;
+  };
+}
+
+function faseDeEmissao3d(x) {
+  x = Math.imul((x >>> 16) ^ x, 0x45d9f3b);
+  x = Math.imul((x >>> 16) ^ x, 0x45d9f3b);
+  return (((x >>> 16) ^ x) & 0xffff) / 65536;
+}
+
+function idadeAoNascer3d(c, slot, decorrido, quantidade) {
+  var f = Math.fround, explosividade = f(c.explosiveness || 0);
+  if (c.randomness > 0 && explosividade < 1) {
+    var ciclo = Math.floor(decorrido / c.life);
+    if (slot * c.life > (decorrido % c.life) * quantidade) ciclo--;
+    var fase = faseDeEmissao3d(ciclo * quantidade + slot);
+    slot = f(slot + f(f(c.randomness) * fase));
+  }
+  var instante = f(f(f(slot * c.life) * f(1 - explosividade)) / quantidade);
+  var nascimento = Math.ceil(instante);
+  if (decorrido < nascimento || (decorrido - nascimento) % c.life !== 0) return -1;
+  if (c.one_shot && (decorrido !== nascimento || (instante > 0 && instante >= c.life - 1))) return -1;
+  return f(nascimento - instante);
+}
+
+function simularParticulas3d(c, seed, indice) {
+  var f = Math.fround, quantidade = c.amount ?? 8, variacao = f(c.life_random || 0);
+  var sortear = sorteioDeVida(c.seed ?? seed, c.seed === undefined ? indice : 0, 12);
+  var idades = new Float32Array(quantidade), vidas = new Float32Array(quantidade);
+  return function (decorrido) {
+    var vivas = false;
+    for (var slot = 0; slot < quantidade; slot++) {
+      var idade = idadeAoNascer3d(c, slot, decorrido, quantidade);
+      if (idade >= 0) {
+        idades[slot] = idade;
+        vidas[slot] = f(c.life * f(1 - f(sortear() * variacao)));
+      } else {
+        idades[slot]++;
+      }
+      if (idades[slot] < vidas[slot]) vivas = true;
+    }
+    return vivas && (!c.start || decorrido > 0);
+  };
+}
+
+function quadroDeParticulas(inicio, fim, passo, simular) {
+  var primeiro = -1;
+  for (var q = inicio; q < fim; q++) {
+    if (!simular(q - inicio)) continue;
+    if (q % passo === 0) return -1;
+    if (primeiro < 0) primeiro = q;
+  }
+  return primeiro;
+}
+
+function quadroDescoberto(ef, indice, passo, duracao) {
+  var c = ef.layers[indice], inicio = Math.max(0, Math.floor(c.start || 0));
+  var limite = c.end > 0 ? Math.min(c.end, duracao) : duracao;
+  if (c.type === "particles") return quadroDeParticulas(inicio, limite, passo, simularParticulas2d(c, ef.seed, indice));
+  if (c.type === "particles3d") return quadroDeParticulas(inicio, limite, passo, simularParticulas3d(c, ef.seed, indice));
+  var calcularFim = typeof fimDaCamada === "function" ? fimDaCamada : require("./timeline.js").fimDaCamada;
+  var fim = calcularFim({ ...c, start: inicio, end: limite }, duracao);
+  if (c.type === "trail" || c.type === "trail3d") inicio++;
+  if (inicio >= fim || Math.ceil(inicio / passo) * passo < fim) return -1;
+  return inicio;
+}
+
+function quadrosComparacao(ef, passo, duracao) {
+  if (duracao < 1 || passo < 1) return [];
+  var quadros = new Set();
+  for (var q = 0; q < duracao; q += passo) quadros.add(q);
+  for (var i = 0; i < (ef?.layers?.length || 0); i++) {
+    var alvo = quadroDescoberto(ef, i, passo, duracao);
+    if (alvo >= 0) quadros.add(alvo);
+  }
+  return Array.from(quadros).sort((a, b) => a - b);
+}
+
 async function capturarComparacaoImpacto(i) {
   if (acoesBloqueadas()) return;
   var modo = modoComparador(), duracao = modo === "projetil" ? 96 : 60, passo = modo === "projetil" ? 8 : 12;
@@ -123,7 +232,10 @@ async function capturarComparacaoImpacto(i) {
     if (acoesBloqueadas() || naoSalvo() || serializar(efeito) !== textoConfirmado) return;
     if (!disco.ok) return mostrar(disco.erro);
   }
-  var tamanho = Module.ccall("vfx_capture_strip", "number", ["number", "number"], [passo, 0]);
+  var quadros = quadrosComparacao(efeito, passo, duracao);
+  var tamanho = quadros.length > Math.ceil(duracao / passo)
+    ? Module.ccall("vfx_capture_frames", "number", ["string", "number"], [quadros.join(","), 0])
+    : Module.ccall("vfx_capture_strip", "number", ["number", "number"], [passo, 0]);
   if (!tamanho) return mostrar("Captura da variante falhou");
   var ptr = Module.ccall("vfx_strip_png", "number", [], []);
   var url = URL.createObjectURL(new Blob([Module.HEAPU8.slice(ptr, ptr + tamanho)], { type: "image/png" }));
@@ -156,3 +268,5 @@ async function exportarImpacto() {
     baixarBytes(pacote.nome, pacote.bytes, "application/zip");
   } catch (e) { mostrar("Exportar para jogo: " + e.message); }
 }
+
+if (typeof module !== "undefined") module.exports = { quadrosComparacao: quadrosComparacao };

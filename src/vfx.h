@@ -227,6 +227,7 @@ typedef struct {
 
 int  vfx_capture_strip_with(VfxTarget view, int every_n_frames, int on_stage);
 int  vfx_capture_strip(int every_n_frames, int on_stage);
+int  vfx_capture_frames(const char *csv, int on_stage);
 const char *vfx_schema_json(void);
 const unsigned char *vfx_strip_png(void);
 

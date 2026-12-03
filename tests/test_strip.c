@@ -174,6 +174,7 @@ static int test_explicit_target_before_draw(Texture2D sprite)
     vfx_play(1);
     ticks(5);
     ok &= ck(vfx_capture_strip(EVERY, 0) == 0, "sem vfx_draw previo deve retornar 0");
+    ok &= ck(vfx_capture_frames("0", 0) == 0, "lista sem vfx_draw previo deve retornar 0");
     ok &= ck(vfx_capture_strip_with((VfxTarget){sprite, 0, HEIGHT}, EVERY, 0) == 0, "largura 0 deve falhar");
     ok &= ck(vfx_capture_strip_with((VfxTarget){sprite, WIDTH, 0}, EVERY, 0) == 0, "altura 0 deve falhar");
     int n = vfx_capture_strip_with((VfxTarget){sprite, WIDTH, HEIGHT}, EVERY, 0);
@@ -212,13 +213,45 @@ static int test_linear_steps(Texture2D sprite)
     return ok;
 }
 
+static int test_invalid_csv(void)
+{
+    const char *invalid[] = {NULL, "", ",0", "0,,12", "0,12,", "5,5", "10,2", "-1",
+                             "+1", "0, 1", "a", "48", "999", "99999999999999999999"};
+    const unsigned char *png = vfx_strip_png();
+    long long steps = vfx_sim_steps();
+    for (size_t i = 0; i < sizeof invalid / sizeof invalid[0]; i++) {
+        if (!ck(vfx_capture_frames(invalid[i], 0) == 0, invalid[i] ? invalid[i] : "CSV nulo")) return 0;
+    }
+    return ck(vfx_strip_png() == png && vfx_sim_steps() == steps && vfx_frame() == 5,
+              "CSV invalido alterou a captura ou a simulacao");
+}
+
+static int test_capture_frames(Texture2D sprite)
+{
+    const char *flash = "{\"id\":\"f\",\"duration\":48,\"seed\":1,\"layers\":["
+                        "{\"type\":\"flash\",\"start\":15,\"frames\":2,\"intensity\":1,\"color\":\"#ffffff\"}]}";
+    if (!ck(vfx_load_json(flash) == 0, "carregar flash")) return 0;
+    vfx_seek(5);
+    vfx_draw(sprite, WIDTH, HEIGHT);
+    int n = vfx_capture_frames("0,12,15,24", 0);
+    if (!ck(n > 0, "captura por lista falhou")) return 0;
+    Image img = LoadImageFromMemory(".png", vfx_strip_png(), n);
+    int ok = ck(img.width == 4 * WIDTH && img.height == HEIGHT, "dimensoes da tira por lista");
+    for (int i = 0; ok && i < 4; i++) {
+        Color center = GetImageColor(img, i * WIDTH + WIDTH / 2, HEIGHT / 2);
+        ok = ck((center.r > 0) == (i == 2), "flash visivel apenas no quadro 15");
+    }
+    UnloadImage(img);
+    return ok && test_invalid_csv();
+}
+
 int main(void)
 {
     if (!gpu_open("test_strip")) return SKIP_CODE;
     Texture2D sprite = LoadTexture("sprites/teste.png");
     int ok = sprite.id != 0 && test_explicit_target_before_draw(sprite) &&
              test_determinism(sprite) && test_limits() && test_on_stage() &&
-             test_linear_steps(sprite);
+             test_linear_steps(sprite) && test_capture_frames(sprite);
     UnloadTexture(sprite);
     CloseWindow();
     return ok ? 0 : 1;

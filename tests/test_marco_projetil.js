@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { presetImpacto, presetProjetil, opcoesImpacto } = require("../web/marco_impacto.js");
+const { quadrosComparacao } = require("../web/marco_comparacao.js");
 const { prepararGodot, empacotarGodot } = require("../web/godot_export_zip.js");
 const { carregarScripts, esperar, resposta, harness } = require("./vm_harness.js");
 
@@ -99,6 +100,24 @@ function figura() {
   };
 }
 
+function interceptarCapturas(h) {
+  h.capturas = [];
+  h.capturasFrames = [];
+  const modulo = h.ctx.Module, chamar = modulo.ccall;
+  modulo.HEAPU8 = Uint8Array.of(1);
+  modulo.ccall = (nome, tipo, tipos, valores) => {
+    if (nome === "vfx_capture_strip") h.capturas.push(Array.from(valores));
+    else if (nome === "vfx_capture_frames") h.capturasFrames.push(Array.from(valores));
+    else return chamar(nome, tipo, tipos, valores);
+    return 1;
+  };
+}
+
+function conferirSemCaptura(h) {
+  assert.deepEqual(h.capturas, []);
+  assert.deepEqual(h.capturasFrames, []);
+}
+
 function comComparador(t, inicial = presetImpacto("a")) {
   const h = harness(t, JSON.stringify(inicial)), { ctx } = h, obter = ctx.document.getElementById;
   h.figuras = Array.from({ length: 3 }, figura);
@@ -110,20 +129,13 @@ function comComparador(t, inicial = presetImpacto("a")) {
   for (const [, script] of SHELL.matchAll(/<script src="(marco_\w+\.js)"><\/script>/g)) carregarScripts(ctx, [script]);
   h.pedidos = [];
   h.downloads = [];
-  h.capturas = [];
+  interceptarCapturas(h);
   Object.assign(ctx, {
     fetch: (url, opcoes) => new Promise((ok, rejeitar) => h.pedidos.push({ url, opcoes, ok, rejeitar })),
-    Blob, URL: { createObjectURL: () => "blob:" + h.capturas.length, revokeObjectURL() {} },
+    Blob, URL: { createObjectURL: () => "blob:" + (h.capturas.length + h.capturasFrames.length), revokeObjectURL() {} },
     GodotExportZip: { prepararGodot() {}, empacotarGodot: (ef) => ({ nome: ef.id + ".zip", bytes: [] }) },
     baixarBytes: (nome) => h.downloads.push(nome), prompt: () => "variante", confirm: () => true,
   });
-  const chamar = ctx.Module.ccall;
-  ctx.Module.HEAPU8 = Uint8Array.of(1);
-  ctx.Module.ccall = (nome, tipo, tipos, valores) => {
-    if (nome !== "vfx_capture_strip") return chamar(nome, tipo, tipos, valores);
-    h.capturas.push(Array.from(valores));
-    return 1;
-  };
   ctx.ligarMarcoImpacto();
   return h;
 }
@@ -175,20 +187,75 @@ test("alternar efeitos preserva as três tiras de cada duração e usa passos de
   await abrirEfeito(h, projetilTeste("b"));
   assert.deepEqual(tiras(h), projeteis);
   assert.deepEqual(h.capturas, [[12, 0], [12, 0], [12, 0], [8, 0], [8, 0], [8, 0]]);
+  assert.deepEqual(h.capturasFrames, []);
   assert.deepEqual(Array.from({ length: Math.ceil(h.ctx.efeito.duration / h.capturas[3][0]) },
     (_, i) => i * h.capturas[3][0]), [0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88]);
+});
+
+test("comparador inclui o flash no quadro 49 do projétil", async (t) => {
+  const ef = { ...presetProjetil("a"), color_space: "srgb" };
+  ef.layers.push({ type: "flash", color: "#ffffff", frames: 2, start: 49 });
+  validarComParser(ef);
+  const quadros = [0, 8, 16, 24, 32, 40, 48, 49, 56, 64, 72, 80, 88];
+  assert.deepEqual(quadrosComparacao(ef, 8, 96), quadros);
+  const h = comComparador(t, ef);
+  await capturar(h, 0);
+  assert.deepEqual(h.capturasFrames, [[quadros.join(","), 0]]);
+  assert.deepEqual(h.capturas, []);
+});
+
+test("quadros descobertos respeitam o fim da tira e o instante visível de cada camada", () => {
+  const layers = [
+    { type: "flash", start: 58, frames: 5, end: null },
+    { type: "trail3d", start: 13, end: 16 },
+    { type: "particles", start: 25, end: 28, rate: 30, life: { min: 5, max: 5 } },
+    { type: "particles3d", start: 33, one_shot: true, amount: 1, life: 3, end: 0 },
+  ];
+  assert.deepEqual(quadrosComparacao({ layers }, 12, 60), [0, 12, 14, 24, 26, 34, 36, 48, 58]);
+});
+
+for (const type of ["trail", "trail3d"]) {
+  test(`rastro ${type} precisa de dois pontos quando começa na grade`, () => {
+    const layers = [{ type, start: 12, end: 15 }];
+    assert.deepEqual(quadrosComparacao({ layers }, 12, 24), [0, 12, 13]);
+  });
+}
+
+test("partículas sem burst aparecem ao completar a primeira emissão", () => {
+  const camada = { type: "particles", start: 13, end: 18, burst: 0, rate: 15, life: { min: 5, max: 5 } };
+  assert.deepEqual(quadrosComparacao({ layers: [camada] }, 12, 24), [0, 12, 16]);
+  assert.deepEqual(quadrosComparacao({ layers: [camada] }, 7, 21), [0, 7, 14, 16]);
+});
+
+test("comparador inclui a primeira emissão 2D quando as partículas expiram entre quadros da grade", () => {
+  const layers = [{ type: "particles", start: 14, end: 25, burst: 0, rate: 15, life: { min: 1, max: 1 } }];
+  assert.deepEqual(quadrosComparacao({ layers }, 12, 36), [0, 12, 17, 24]);
+  assert.deepEqual(quadrosComparacao({ layers }, 7, 28), [0, 7, 14, 21]);
+});
+
+test("comparador descarta a segunda emissão 3D one_shot no limite life - 1", () => {
+  const layers = [{ type: "particles3d", start: 34, amount: 2, life: 2, explosiveness: 0, one_shot: true }];
+  assert.deepEqual(quadrosComparacao({ layers }, 12, 48), [0, 12, 24, 35, 36]);
+});
+
+test("partículas 3D one_shot expiram após a vida da última partícula emitida", () => {
+  const camada = { type: "particles3d", start: 29, amount: 2, life: 4, explosiveness: 0, one_shot: true };
+  assert.deepEqual(quadrosComparacao({ layers: [camada] }, 12, 48), [0, 12, 24, 30, 36]);
+  const fracionaria = { ...camada, start: 30, amount: 3, explosiveness: 0.2 };
+  assert.deepEqual(quadrosComparacao({ layers: [fracionaria] }, 12, 48), [0, 12, 24, 36]);
 });
 
 for (const [nome, preset] of [["impacto", presetImpacto], ["projétil", projetilTeste]]) {
   test(`comparação de ${nome} exige duração, câmera e seed compatíveis`, async (t) => {
     const h = comComparador(t, preset("a"));
     await capturar(h, 0);
+    assert.deepEqual(h.capturas.pop(), [preset === presetImpacto ? 12 : 8, 0]);
     const antes = tiras(h);
     for (const mudanca of [{ seed: 18 }, { camera: { ...CAMERA, fov: 51 } }, { duration: 75 }]) {
       const ef = { ...preset("b"), ...mudanca };
       await abrirEfeito(h, ef);
       await h.figuras[1].botoes[0].onclick();
-      assert.equal(h.capturas.length, 1);
+      conferirSemCaptura(h);
       assert.equal(h.pedidos.length, 0);
       if (mudanca.duration === undefined) assert.deepEqual(tiras(h), antes);
     }
@@ -201,7 +268,7 @@ async function conferirBloqueio(h) {
   const pedidos = h.pedidos.length;
   await Promise.all(botoes.map((b) => b.onclick()));
   assert.equal(h.pedidos.length, pedidos);
-  assert.deepEqual(h.capturas, []);
+  conferirSemCaptura(h);
   assert.deepEqual(h.downloads, []);
 }
 
@@ -280,7 +347,7 @@ test("captura e exportação do projétil exigem salvo e conferem o disco", asyn
     await p;
     assert.match(h.el("erroTexto").textContent, /disco/);
   }
-  assert.deepEqual(h.capturas, []);
+  conferirSemCaptura(h);
   assert.deepEqual(h.downloads, []);
   await capturar(h, 0);
   const exportado = h.el("exportarImpacto").onclick();
@@ -332,10 +399,11 @@ test("captura atrasada não substitui tira de pedido mais recente na mesma posi�
   const captura = h.figuras[0].botoes[0].onclick(), antiga = h.pedidos.shift();
   assert.equal(antiga?.url, "/vfx/a.json");
   await capturar(h, 0);
+  assert.deepEqual(h.capturas.pop(), [8, 0]);
   const atual = tiras(h);
   antiga.ok(resposta(JSON.stringify(h.ctx.efeito)));
   await captura;
-  assert.deepEqual(h.capturas, [[8, 0]]);
+  conferirSemCaptura(h);
   assert.deepEqual(tiras(h), atual);
 });
 
@@ -350,11 +418,12 @@ test("captura e exportação com resposta atrasada não agem sobre outro arquivo
   await esperar();
   await abrirEfeito(h, projetilTeste("b"));
   await capturar(h, 0);
+  assert.deepEqual(h.capturas.pop(), [8, 0]);
   const atual = tiras(h);
   corpo(JSON.stringify(projetilTeste("a")));
   exportacao.rejeitar(new Error("offline"));
   await Promise.all([captura, exportado]);
-  assert.deepEqual(h.capturas, [[8, 0]]);
+  conferirSemCaptura(h);
   assert.deepEqual(h.downloads, []);
   assert.deepEqual(tiras(h), atual);
   assert.equal(h.el("erroTexto").textContent, "");
@@ -369,7 +438,7 @@ test("edição local ou remoção durante confirmação em disco cancela captura
   reqCap.ok(resposta(JSON.stringify(projetilTeste("a"))));
   reqExp.ok(resposta(JSON.stringify(projetilTeste("a"))));
   await Promise.all([pCap, pExp]);
-  assert.deepEqual(h.capturas, []);
+  conferirSemCaptura(h);
   assert.deepEqual(h.downloads, []);
   h.ctx.efeito.seed--;
   h.ctx.atualizarMarcador();
@@ -377,7 +446,7 @@ test("edição local ou remoção durante confirmação em disco cancela captura
   h.figuras[0].botoes[1].onclick();
   reqCap2.ok(resposta(JSON.stringify(h.ctx.efeito)));
   await pCap2;
-  assert.deepEqual(h.capturas, []);
+  conferirSemCaptura(h);
 });
 
 test("criarVariante abre a variante criada, sincroniza #efeitos e limpa aviso ao trocar", async (t) => {
