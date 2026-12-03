@@ -1,4 +1,5 @@
 """Fases 1 e 4: o servidor serve vfx/, avisa por SSE quando um arquivo muda, lista pastas e salva efeitos."""
+import hashlib
 import http.client
 import json
 import os
@@ -93,10 +94,18 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(resp.fp.readline(), b"data: shaders/onda.fs\n")
 
     def request(self, method, path, body=None):
+        status, _, data = self.request_meta(method, path, (body, {}))
+        return status, data
+
+    def request_meta(self, method, path, extra=None):
+        body, headers = extra or (None, {})
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
-        conn.request(method, path, body=body)
-        resp = conn.getresponse()
-        return resp.status, resp.read()
+        try:
+            conn.request(method, path, body=body, headers=headers)
+            resp = conn.getresponse()
+            return resp.status, dict(resp.getheaders()), resp.read()
+        finally:
+            conn.close()
 
     def test_put_saves_body_atomically(self):
         replaced = []
@@ -180,6 +189,57 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(json.loads(data), ["outro.json", "teste.json"])
         status, data = self.request("GET", "/shaders/")
         self.assertEqual(json.loads(data), ["onda.fs"])
+
+    def test_get_and_head_return_sha256_etag_and_reject_reserved(self):
+        expected = '"' + hashlib.sha256(b'{"id": "a"}').hexdigest() + '"'
+        st_get, h_get, body_get = self.request_meta("GET", "/vfx/teste.json")
+        st_head, h_head, body_head = self.request_meta("HEAD", "/vfx/teste.json")
+        self.assertEqual((st_get, st_head), (200, 200))
+        self.assertEqual(body_get, b'{"id": "a"}')
+        self.assertEqual(body_head, b"")
+        self.assertEqual(h_get.get("ETag"), expected)
+        self.assertEqual(h_head.get("ETag"), expected)
+        st_res, _, _ = self.request_meta("GET", "/vfx/con.json")
+        st_res_h, _, _ = self.request_meta("HEAD", "/vfx/con.json")
+        self.assertEqual((st_res, st_res_h), (404, 404))
+
+    def test_put_if_match_valid_stale_missing_and_conflicting(self):
+        _, h_get, _ = self.request_meta("GET", "/vfx/teste.json")
+        etag1 = h_get["ETag"]
+        st_ok, h_put, _ = self.request_meta("PUT", "/vfx/teste.json", (b'{"id": "b"}', {"If-Match": etag1}))
+        etag2 = h_put.get("ETag")
+        self.assertEqual(st_ok, 204)
+        self.assertEqual(etag2, '"' + hashlib.sha256(b'{"id": "b"}').hexdigest() + '"')
+        self.assertNotEqual(etag2, etag1)
+        st_stale, _, _ = self.request_meta("PUT", "/vfx/teste.json", (b'{"id": "c"}', {"If-Match": etag1}))
+        self.assertEqual(st_stale, 412)
+        self.assertEqual((self.vfx / "teste.json").read_bytes(), b'{"id": "b"}')
+        st_miss, _, _ = self.request_meta("PUT", "/vfx/ausente.json", (b"{}", {"If-Match": etag2}))
+        self.assertEqual(st_miss, 412)
+        self.assertFalse((self.vfx / "ausente.json").exists())
+        st_both, _, _ = self.request_meta("PUT", "/vfx/teste.json", (b'{"id": "d"}', {"If-Match": etag2, "If-None-Match": "*"}))
+        self.assertEqual(st_both, 412)
+        self.assertEqual((self.vfx / "teste.json").read_bytes(), b'{"id": "b"}')
+
+    def test_concurrent_puts_with_same_if_match_linearize(self):
+        _, h_get, _ = self.request_meta("GET", "/vfx/teste.json")
+        etag1 = h_get["ETag"]
+        barrier = threading.Barrier(2)
+        results = []
+
+        def worker(payload):
+            barrier.wait(timeout=5)
+            st, _, _ = self.request_meta("PUT", "/vfx/teste.json", (payload, {"If-Match": etag1}))
+            results.append(st)
+
+        t1 = threading.Thread(target=worker, args=(b'{"id": "t1"}',))
+        t2 = threading.Thread(target=worker, args=(b'{"id": "t2"}',))
+        t1.start()
+        t2.start()
+        t1.join(timeout=5)
+        t2.join(timeout=5)
+        self.assertEqual(sorted(results), [204, 412])
+        self.assertIn((self.vfx / "teste.json").read_bytes(), (b'{"id": "t1"}', b'{"id": "t2"}'))
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,7 @@
 grava vfx/<nome>.json (PUT) e avisa por SSE quando um JSON muda."""
 import argparse
 import functools
+import hashlib
 import http.server
 import json
 import os
@@ -21,6 +22,15 @@ MAX_DISCARD = 8 << 20
 SAVE_PATH = re.compile(r"/vfx/([a-z_][a-z0-9_]{0,62})\.json")
 RESERVED = re.compile(r"(con|nul|aux|prn|com[1-9]|lpt[1-9])")
 LISTINGS = {"/vfx/": "*.json", "/shaders/": "*.fs"}
+SAVE_LOCK = threading.Lock()
+
+
+class PreconditionError(Exception):
+    pass
+
+
+def etag_bytes(data):
+    return f'"{hashlib.sha256(data).hexdigest()}"'
 
 
 class Watcher:
@@ -86,8 +96,35 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.stream_events()
         elif self.path in LISTINGS:
             self.send_listing(self.path)
+        elif (m := SAVE_PATH.fullmatch(self.path)):
+            self.send_vfx_file(m.group(1), True)
         else:
             super().do_GET()
+
+    def do_HEAD(self):
+        if (m := SAVE_PATH.fullmatch(self.path)):
+            self.send_vfx_file(m.group(1), False)
+        else:
+            super().do_HEAD()
+
+    def send_vfx_file(self, name, send_body):
+        if RESERVED.fullmatch(name):
+            return self.send_error(404)
+        target = Path(self.folders["/vfx/"]) / (name + ".json")
+        with SAVE_LOCK:
+            try:
+                data = target.read_bytes()
+            except OSError:
+                data = None
+        if data is None:
+            return self.send_error(404)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("ETag", etag_bytes(data))
+        self.end_headers()
+        if send_body:
+            self.wfile.write(data)
 
     def send_listing(self, prefix):
         names = sorted(p.name for p in Path(self.folders[prefix]).glob(LISTINGS[prefix]) if p.is_file())
@@ -98,29 +135,45 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_PUT(self):
-        m = SAVE_PATH.fullmatch(self.path)
+    def read_put_body(self, valid_name):
         length = self.headers.get("Content-Length", "")
         if not (length.isascii() and length.isdigit()):
             self.close_connection = True
-            return self.send_error(411, "Content-Length obrigatório")
-        if not m or RESERVED.fullmatch(m.group(1)):
+            self.send_error(411, "Content-Length obrigatório")
+            return None
+        if not valid_name:
             self.discard_body(int(length))
-            return self.send_error(400, "nome de efeito inválido")
+            self.send_error(400, "nome de efeito inválido")
+            return None
         if int(length) > MAX_BODY:
             self.discard_body(int(length))
-            return self.send_error(413, "efeito grande demais")
+            self.send_error(413, "efeito grande demais")
+            return None
         body = self.rfile.read(int(length))
         try:
             json.loads(body, parse_constant=refuse_constant)
         except ValueError:
-            return self.send_error(400, "JSON inválido")
+            self.send_error(400, "JSON inválido")
+            return None
+        return body
+
+    def do_PUT(self):
+        m = SAVE_PATH.fullmatch(self.path)
+        valid_name = bool(m and not RESERVED.fullmatch(m.group(1)))
+        body = self.read_put_body(valid_name)
+        if body is None:
+            return
         target = Path(self.folders["/vfx/"]) / (m.group(1) + ".json")
+        if_match = self.headers.get("If-Match")
+        exclusive = self.headers.get("If-None-Match") == "*"
         try:
-            save_atomically(target, body, self.headers.get("If-None-Match") == "*")
+            new_etag = save_with_preconditions(target, body, if_match, exclusive)
         except FileExistsError:
             return self.send_error(412, "efeito já existe")
+        except PreconditionError as e:
+            return self.send_error(412, str(e))
         self.send_response(204)
+        self.send_header("ETag", new_etag)
         self.end_headers()
 
     def discard_body(self, length):
@@ -172,6 +225,17 @@ def save_atomically(target, body, exclusive=False):
             os.replace(tmp, target)
     finally:
         Path(tmp).unlink(missing_ok=True)
+
+
+def save_with_preconditions(target, body, if_match, exclusive):
+    with SAVE_LOCK:
+        if if_match is not None and exclusive:
+            raise PreconditionError("pré-condições conflitantes")
+        if if_match is not None:
+            if not target.is_file() or etag_bytes(target.read_bytes()) != if_match:
+                raise PreconditionError("efeito mudou em disco")
+        save_atomically(target, body, exclusive)
+        return etag_bytes(body)
 
 
 def make_server(port, web_dir, vfx_dir, shaders_dir):

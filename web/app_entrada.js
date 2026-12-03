@@ -9,7 +9,11 @@ function despacharRemontagem(agendar) {
   if (!remontagemPendente) return;
   var pend = remontagemPendente;
   remontagemPendente = null;
-  agendar(function () { if (efeito && !cliqueAtivo && !tabAtivo) remontarPainel(pend.opcoes); });
+  agendar(function () {
+    if (!efeito) return;
+    if (cliqueAtivo || tabAtivo) { remontagemPendente = remontagemPendente || pend; return; }
+    remontarPainel(pend.opcoes);
+  });
 }
 
 function aoSoltarMouse() {

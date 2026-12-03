@@ -159,10 +159,7 @@ function aplicarTroca(trocaDeEfeito = true) {
 }
 
 function prepararImportacao(minha) {
-  var anterior = emAbertura || {
-    efeito: efeito, arquivo: ARQUIVO, salvo: salvo, selecionada: selecionada,
-    documento: documento, gravacaoFalhou: gravacaoFalhou,
-  };
+  var anterior = emAbertura || capturarEstadoDocumento();
   emAbertura = { ...anterior, minha: minha, importando: true };
   selecionada = -1;
 }
@@ -184,6 +181,7 @@ async function irPara(texto, importando) {
   if (ok && abrindo) {
     ARQUIVO = abrindo.arquivo;
     salvo = abrindo.salvo;
+    etagSalvo = abrindo.etagSalvo || null;
     document.getElementById("efeitos").value = ARQUIVO;
     atualizarMarcador();
   }
@@ -213,26 +211,32 @@ async function listarEfeitos() {
   return nomes;
 }
 
+function tratarConflitoSalvar(alvo, novoArquivo) {
+  if (novoArquivo) return mostrar("salvar vfx/" + alvo + ": já existe em disco; salve com outro nome");
+  mostrar("salvar vfx/" + alvo + ": mudou em disco; reabra antes de salvar");
+  if (typeof confirm === "function" && confirm("vfx/" + alvo + " mudou em disco. Reabrir a versão do disco?")) abrir(alvo);
+}
+
 async function salvar() {
   if (!efeito) return;
-  if (trocasEmVoo > 0 || aberturasEmVoo > 0 || novosEmVoo > 0 || salvandoEmVoo > 0) {
-    return mostrar("salvar: aguarde a troca de efeito terminar");
-  }
-  var texto = serializar(efeito), alvo = ARQUIVO, minha = geracao, doc = documento;
+  if (salvarBloqueado()) return mostrar("salvar: aguarde a operação em andamento terminar");
+  var texto = serializar(efeito), alvo = ARQUIVO, minha = geracao, doc = documento, novoArquivo = !salvo && !etagSalvo;
   salvandoEmVoo++;
   atualizarMarcador();
   try {
-    var resp = await fetch("/vfx/" + alvo, { method: "PUT", body: texto + "\n" });
+    var resp = await fetch("/vfx/" + alvo, { method: "PUT", headers: cabecalhosDeSalvar(), body: texto + "\n" });
+    if (resp.status === 412) {
+      if (minha === geracao && doc === documento && ARQUIVO === alvo) { gravacaoFalhou = true; tratarConflitoSalvar(alvo, novoArquivo); }
+      return;
+    }
     if (!resp.ok) throw new Error("HTTP " + resp.status);
+    var novoEtag = lerEtag(resp);
+    if (emAbertura && emAbertura.arquivo === alvo) { emAbertura.salvo = texto; emAbertura.etagSalvo = novoEtag; }
     if (minha !== geracao || doc !== documento || ARQUIVO !== alvo) return;
-    salvo = texto;
-    gravacaoFalhou = false;
+    salvo = texto; etagSalvo = novoEtag; gravacaoFalhou = false;
     await listarEfeitos();
   } catch (e) {
-    if (minha === geracao && doc === documento && ARQUIVO === alvo) {
-      gravacaoFalhou = true;
-      mostrar("salvar vfx/" + alvo + ": " + e.message);
-    }
+    if (minha === geracao && doc === documento && ARQUIVO === alvo) { gravacaoFalhou = true; mostrar("salvar vfx/" + alvo + ": " + e.message); }
   } finally {
     salvandoEmVoo--;
     atualizarMarcador();
@@ -244,9 +248,7 @@ async function novo(preset) {
   var nome = prompt("Nome do novo efeito (minúsculas, números e _):");
   if (nome === null) return;
   navegacao++;
-  var minha = ++geracao, antes = emAbertura || {
-    efeito: efeito, arquivo: ARQUIVO, salvo: salvo, selecionada: selecionada, gravacaoFalhou: gravacaoFalhou,
-  };
+  var minha = ++geracao, antes = emAbertura || capturarEstadoDocumento();
   novosEmVoo++;
   atualizarMarcador();
   try {
@@ -259,6 +261,7 @@ async function novo(preset) {
     efeito = (typeof preset === "function" ? preset : novoEfeito)(nome);
     ARQUIVO = nome + ".json";
     salvo = "";
+    etagSalvo = null;
     selecionada = -1;
     var ok = await aplicar(true, undefined, true).catch(function (e) { if (minha === geracao) mostrar(e.message); return false; });
     if (minha !== geracao) return;
@@ -272,12 +275,7 @@ async function novo(preset) {
 
 async function restaurarNovo(antes, minha) {
   var motivo = ultimoErro;
-  efeito = antes.efeito;
-  ARQUIVO = antes.arquivo;
-  salvo = antes.salvo;
-  selecionada = antes.selecionada;
-  gravacaoFalhou = !!antes.gravacaoFalhou;
-  document.getElementById("efeitos").value = ARQUIVO;
+  restaurarEstadoDocumento(antes);
   await restaurarPainel(minha, motivo);
 }
 
@@ -350,6 +348,7 @@ async function importarGodot(caminho) {
   ++documento;
   ARQUIVO = nome + ".json";
   salvo = "";
+  etagSalvo = null;
   limparHistorico();
   await listarEfeitos();
 }
@@ -364,14 +363,14 @@ async function aoMudarEmDisco(nome) {
     return mostrar(falhou || erroDoRuntime());
   }
   if (typeof conferirComparacaoImpacto === "function") void conferirComparacaoImpacto(nome);
-  if (nome !== ARQUIVO) return;
+  if (nome !== ARQUIVO || salvandoEmVoo > 0) return;
   var nav = navegacao;
   try {
     var resp = await fetch("/vfx/" + nome, { cache: "no-store" });
     var texto = await resp.text();
-    if (nav !== navegacao || nome !== ARQUIVO) return;
+    if (nav !== navegacao || nome !== ARQUIVO || salvandoEmVoo > 0) return;
     var disco = canonico(texto);
-    if (disco === salvo) return;
+    if (disco === salvo) { etagSalvo = lerEtag(resp) || etagSalvo; return; }
     if (naoSalvo()) return mostrar("vfx/" + nome + " mudou em disco; suas alterações não salvas foram mantidas");
   } catch (e) {
     if (nav === navegacao && nome === ARQUIVO) mostrar("vfx/" + nome + ": " + e.message);
