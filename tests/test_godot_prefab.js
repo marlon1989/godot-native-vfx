@@ -165,8 +165,13 @@ test("T-06 derivado não finito (speed 1e308 · 90 / 60 dá infinito): erro, sem
   const msg = erroDe(() => importarTscn(PROJETIL({ speed: "1e308", impact: "res://i.tscn" }), "p", mapa({ "res://i.tscn": pre })));
   assert.match(msg, /finito/);
   const real = efeito("Prefabs/vfx_Projectile01.tscn", "p1");
+  assert.equal(real.motion.velocity.length, 3);
   assert.ok(real.motion.velocity.every(Number.isFinite));
-  real.layers.forEach((c) => assert.ok(c.transform.every(Number.isFinite), c.name));
+  assert.ok(real.layers.length > 0);
+  real.layers.forEach((c) => {
+    assert.equal(c.transform.length, 12, c.name);
+    assert.ok(c.transform.every(Number.isFinite), c.name);
+  });
 });
 
 const INST = (nome, linhas) =>

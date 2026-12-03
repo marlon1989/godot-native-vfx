@@ -63,6 +63,7 @@ function aoTeclar(e) {
 
 function acompanharQuadro() {
   atualizarCabeca(Module.ccall("vfx_frame", "number", [], []), efeito ? efeito.duration : 0, tocando);
+  if (typeof sincronizarAvisoRuntime === "function") sincronizarAvisoRuntime();
   requestAnimationFrame(acompanharQuadro);
 }
 
@@ -171,13 +172,18 @@ function ligarCameraOrbita() {
   reaplicarCameraOrbita();
 }
 
+function fecharErro() {
+  if (typeof dispensarAvisoRuntime === "function") dispensarAvisoRuntime();
+  mostrar("");
+}
+
 function ligarControles() {
   document.getElementById("efeitos").onchange = function (e) {
     if (!naoSalvo() || confirm("Descartar as alterações não salvas?")) abrir(e.target.value);
     else e.target.value = ARQUIVO;
   };
   document.getElementById("novo").onclick = novo;
-  document.getElementById("fecharErro").onclick = function () { mostrar(""); };
+  document.getElementById("fecharErro").onclick = fecharErro;
   document.getElementById("fundo").onchange = function (e) {
     Module.ccall("stage_set_background", null, ["number"], [e.target.selectedIndex]);
   };

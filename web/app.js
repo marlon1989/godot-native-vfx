@@ -10,6 +10,7 @@ var NOME_VALIDO = /^(?!(con|nul|aux|prn|com[1-9]|lpt[1-9])$)[a-z_][a-z0-9_]{0,62
 
 function mostrar(msg) {
   ultimoErro = msg || "";
+  if (typeof erroAtualEhRuntime !== "undefined") erroAtualEhRuntime = false;
   document.getElementById("erroTexto").textContent = formatarErroUI(ultimoErro);
   barraDeErro.style.display = ultimoErro ? "block" : "none";
   marcarCampo(ultimoErro);
@@ -126,7 +127,9 @@ async function aplicar(completo, opcoes, trocaDeEfeito) {
   if (completo) remontarPainel(opcoes);
   else efeitoDoPainel = efeito;
   atualizarMarcador();
-  mostrar(completo ? erroDoRuntime() : "");
+  if (trocaDeEfeito) mostrar("");
+  if (typeof exibirErroRuntime === "function") exibirErroRuntime(erroDoRuntime());
+  else mostrar(completo ? erroDoRuntime() : "");
   return true;
 }
 
@@ -360,7 +363,8 @@ async function aoMudarEmDisco(nome) {
     var falhou = null;
     await carregarShaders().catch(function (e) { falhou = e.message; });
     montarPainel();
-    return mostrar(falhou || erroDoRuntime());
+    if (falhou || typeof exibirErroRuntime !== "function") return mostrar(falhou || erroDoRuntime());
+    return exibirErroRuntime(erroDoRuntime());
   }
   if (typeof conferirComparacaoImpacto === "function") void conferirComparacaoImpacto(nome);
   if (nome !== ARQUIVO || salvandoEmVoo > 0) return;

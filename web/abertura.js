@@ -4,6 +4,32 @@ var emAbertura = null;
 var documento = 0;
 var aberturasEmVoo = 0;
 var etagSalvo = null;
+var avisoDispensado = null;
+var erroAtualEhRuntime = false;
+
+function exibirErroRuntime(msg) {
+  if (!msg) {
+    avisoDispensado = null;
+    if (erroAtualEhRuntime) mostrar("");
+    return;
+  }
+  if (ultimoErro && !erroAtualEhRuntime) return;
+  if (avisoDispensado && avisoDispensado.doc === documento && avisoDispensado.msg === msg) return;
+  if (ultimoErro !== msg) {
+    mostrar(msg);
+    erroAtualEhRuntime = true;
+  }
+}
+
+function dispensarAvisoRuntime() {
+  if (erroAtualEhRuntime && ultimoErro) avisoDispensado = { doc: documento, msg: ultimoErro };
+}
+
+function sincronizarAvisoRuntime() {
+  if (typeof Module !== "undefined" && Module && typeof Module.ccall === "function") {
+    exibirErroRuntime(erroDoRuntime());
+  }
+}
 
 function sincronizarSeletorEfeitos() {
   var sel = document.getElementById("efeitos");

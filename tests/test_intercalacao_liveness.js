@@ -62,6 +62,14 @@ async function esperarPorta(h, nome) {
   if (!h[nome]) return;
   await new Promise((r) => { h[nome + "Res"] = r; });
   h[nome] = false;
+  h[nome + "Res"] = null;
+}
+
+function soltarPorta(h, nome) {
+  const res = h[nome + "Res"];
+  assert.equal(typeof res, "function");
+  h[nome + "Res"] = null;
+  res();
 }
 
 function criarFetchFake(h) {
@@ -140,7 +148,7 @@ async function dispararConflito412ComGetPausado(h, etag1) {
   assert.equal(h.ctx.salvandoEmVoo, 1);
   assert.equal(h.ctx.acoesBloqueadas(), true);
   h.pauseGet = true;
-  h.pausePutRes();
+  soltarPorta(h, "pausePut");
   await pSalvar;
   await esperar();
   assert.equal(h.puts[0].headers["If-Match"], etag1);
@@ -159,7 +167,7 @@ test("1. Lost update (412) + recuperacao via confirm() -> abrir(ARQUIVO)", async
   assert.equal(h.ctx.acoesBloqueadas(), false);
   const etagExt = semearDisco(h, "a.json", { id: "a", duration: 75, seed: 1, layers: [] });
   await dispararConflito412ComGetPausado(h, etag1);
-  h.pauseGetRes();
+  soltarPorta(h, "pauseGet");
   await esperar();
   await esperar();
   assert.equal(h.ctx.aberturasEmVoo, 0);
@@ -239,7 +247,7 @@ test("4. salvar() durante criarVarianteImpacto() em voo nao dispara PUT nem trav
   await h.ctx.salvar();
   assert.equal(h.puts.length, 0);
   assert.ok(h.ctx.document.getElementById("erroTexto").textContent.includes("aguarde"));
-  h.pausePutRes();
+  soltarPorta(h, "pausePut");
   await pVar;
   assert.equal(h.puts.length, 1);
   assert.equal(h.ctx.varianteEmVoo, 0);
@@ -259,7 +267,7 @@ async function verificarSseComSalvar(h) {
   assert.equal(h.ctx.salvandoEmVoo, 1);
   await h.ctx.aoMudarEmDisco("a.json");
   assert.equal(h.gets.length, getsAntes);
-  h.pausePutRes();
+  soltarPorta(h, "pausePut");
   await pSalva;
   const docAntes = h.ctx.documento;
   const etagReformatado = etagDe(JSON_A);
@@ -281,7 +289,7 @@ async function verificarSalvarComVivasEmVoo(h) {
   await h.ctx.salvar();
   assert.equal(h.puts.length, putsAntes);
   assert.ok(h.ctx.document.getElementById("erroTexto").textContent.includes("aguarde"));
-  h.pauseShaderRes();
+  soltarPorta(h, "pauseShader");
   await pMudar;
   assert.equal(h.ctx.vivasEmVoo, null);
   assert.equal(h.ctx.efeito.duration, 66);

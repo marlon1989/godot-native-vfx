@@ -33,7 +33,7 @@ const NO = (nome, tipo, pai, linhas) =>
 const SUB = (tipo, id, linhas) => '[sub_resource type="' + tipo + '" id="' + id + '"]\n' + (linhas || []).join("\n") + "\n\n";
 const RAIZ_NO = NO("Raiz", "Node3D", undefined, []);
 const PARTICULA = (linhas) => NO("P", "GPUParticles3D", ".", linhas || []);
-const perto = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 1e-5);
+const perto = (a, b) => Array.isArray(a) && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= 1e-5);
 
 test("color_space linear em todo import, inclusive cena sem camadas", () => {
   for (const rel of ARQUIVOS) {

@@ -288,7 +288,10 @@ function definirCaminho(camada, caminho, valor) {
 
 function recusouRuntime() {
   var msg = erroDoRuntime(), recusou = /^set_(param|uniform)\(/.test(msg);
-  mostrar(msg);
+  if (typeof exibirErroRuntime === "function") {
+    if (recusou) avisoDispensado = null;
+    exibirErroRuntime(msg);
+  } else mostrar(msg);
   return recusou;
 }
 
