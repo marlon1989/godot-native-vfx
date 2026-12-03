@@ -1,41 +1,43 @@
 ---
-workstream_id: ux-pre-piloto-impacto-3d
+workstream_id: lotes-1-3-linearizability-liveness-impact-frame
 active_lote: null
 terminal_state: completed
 from_agent: compact
 to_agent: coordinator
-updated_at: 2026-12-01
+updated_at: 2026-12-03
 claim_policy: offer_not_claim
-last_commit: 01180d0
+last_commit: bff31c4
 ---
 
 # Bastão da Sessão (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="ux-pre-piloto-impacto-3d" active_lote="null" terminal_state="completed" target_agent="coordinator">
-Correções de UX pré-Marco 2 planejadas (`docs/designs/ux-pre-piloto-impacto-3d.md`), implementadas em working tree sobre `01180d0` e validadas com portão completo verde (`115/115` desktop + `2/2` web + `check_rules` 0). Pendente commit (atualizando a referência `bfd7b64` em `docs/piloto-impacto.md` L3/L14 para o commit final) antes da coleta do Marco 2 com artistas.
+<handoff_baton workstream="lotes-1-3-linearizability-liveness-impact-frame" active_lote="null" terminal_state="completed" target_agent="coordinator">
+Lotes 1–3 (`e3840d4`, `6fbdd50`, `5ff8771`) e atualização de roteamento em 3 baldes (`bff31c4`) concluídos e commitados em `master` com working tree limpo e portão completo verde (`117/117` desktop + `2/2` web + `check_rules` 0). Próximo marco operacional: coleta presencial/assistida do Marco 2 com artistas (`docs/piloto-impacto.md`, atualizando referência se desejar incluir `5ff8771`).
 </handoff_baton>
 
 ## 1. Estado terminal
 
-- [x] **UX pré-Piloto Impacto 3D (working tree sobre `01180d0`) `[measured]`:** auto-abertura em `Criar variante` (`varianteEmVoo`, `#efeitos.value`, `#varianteCriada`), topo `"Tira rápida"`/`"Exportar cena"`, CSS escopado (`#painel #compararImpacto > summary`, `#destinoImpacto`), `editarSemRemontar()` em `numero3d`/`frames`, testes novos e portão `115/115` + `2/2` + `test_exports` `11/11` — [sessão](.ai/sessions/2026-12-01-01-compact-ux-pre-piloto-impacto.md).
-- [x] **Anti-Burn EGM/Drift (`01180d0`) `[reported]`:** Travas #4/#5 em `.ai/_rules/model-routing.md` e `CLAUDE.md`.
-- [x] **Marco 3 — Fluxo de projétil 3D (`349d2ad`) `[measured]`:** `115/115` + `2/2` — [sessão](.ai/sessions/2026-11-29-01-compact-marco-projetil.md).
-- [ ] **Pendência imediata:** atualizar `bfd7b64` → commit final em `docs/piloto-impacto.md` (`L3`, `L14`), commitar e executar coleta Marco 2 (`docs/piloto-impacto.md`).
+- [x] **Lote 1 (`e3840d4`) `[measured]`:** `ETag` SHA-256 / `If-Match` sob `SAVE_LOCK` (`server/serve.py`), recuperação `412`/`404` + SSE/`despacharRemontagem` (`web/abertura.js`, `web/app.js`, `web/app_entrada.js`), `tests/test_serve.py` e `tests/test_intercalacao_liveness.js` (`116/116` + `2/2`).
+- [x] **Lote 2 (`6fbdd50`) `[measured]`:** exposição de `vfx_screen_warning()`/`vfx_glow_warning()` via `exibirErroRuntime()` em `acompanharQuadro()`, auditoria `vacuously true` (`test_godot_prefab.js`, `test_godot_linear.js`, `test_intercalacao_liveness.js`) e `tests/test_degradacao_ui.js` (`117/117` + `2/2`).
+- [x] **Lote 3 (`5ff8771`) `[measured]`:** `vfx_capture_frames` (`src/vfx.c`, `src/vfx.h`, `CMakeLists.txt`) + `quadrosComparacao` sem aliasing de `impact frame` (`web/marco_comparacao.js`), validado com `validarComParser()` (`117/117` + `2/2`).
+- [x] **Roteamento 3 Baldes (`bff31c4`) `[measured]`:** `CLAUDE.md` e `.ai/_rules/model-routing.md` atualizados (sem `Argon`; Opção 2 híbrida `swarm` + `tools/dispatch.ps1`).
+- [ ] **Pendência operacional:** executar coleta do Marco 2 com artistas (`docs/piloto-impacto.md`).
 
 ## 2. Próximos Passos & Instruções Condicionais
 
+- **Usuário (2026-12-03):** usar **Opção 2** (Antigravity leve/`visual` + `tools/dispatch.ps1` OpenAI para código/testes/auditoria).
 - **Usuário (2026-11-18):** *"Para subir o neon pro high, em tarefas em c e shaders."*
-- **Condição pré-coleta (2026-12-01):** atualizar a referência do editor (`bfd7b64`) em `docs/piloto-impacto.md` (`L3`, `L14`) para o hash resultante ao commitar este lote (nota: cota Codex CLI `gpt-6.2-sol` esgotada até `2026-12-04`).
 
 ## Access & Verification
 
-- **Comandos verdes pós-última edição `[measured]`:** `cmake --workflow --preset desktop` (`115/115` `20.44s`), `cmake --workflow --preset web` (`2/2` `1.74s`), `python tests/test_exports.py` (`11/11`), `python tools/check_rules.py` (`0`), `python tests/test_git_check.py` (`2/2`), `git diff --check` (`0`).
+- **Portão completo pós-`5ff8771` `[measured]`:** `cmake --workflow --preset desktop` (`117/117` `20.36s`), `cmake --workflow --preset web` (`2/2` `1.81s`), `python tests/test_exports.py` (`11/11`), `python tools/check_rules.py` (`0`), `python tests/test_git_check.py` (`2/2`), `git diff --check` (`0`).
+- **Pós-`bff31c4` `[measured]`:** `python tools/check_rules.py` (`0`), `python tests/test_git_check.py` (`2/2` `0.920s`), `git diff --check` (`0`).
 
 <verbatim_residue>
-- `01180d0 docs(routing): add anti-burn rules for EGM and high-effort drift`
-- `349d2ad feat(vfx): add 3d projectile milestone workflow`
-- Modified: `web/shell.html`, `web/marco_comparacao.js`, `web/abertura.js`, `web/marco_impacto.js`, `web/app.js`, `web/painel3d.js`, `web/painel.js`, `docs/piloto-impacto.md`, `tests/test_marco_projetil.js`, `tests/test_ui_3d.js`, `tests/test_exports.py`
-- Added: `docs/designs/ux-pre-piloto-impacto-3d.md`
-- `cmake --workflow --preset desktop` -> `100% tests passed out of 115` (`20.44 sec`)
-- `cmake --workflow --preset web` -> `100% tests passed out of 2` (`1.74 sec`)
+- `bff31c4 docs(routing): remove Argon and codify hybrid swarm + dispatch.ps1 Option 2`
+- `5ff8771 feat(vfx): avoid impact-frame aliasing in comparison strips`
+- `6fbdd50 feat(editor): surface runtime degradation warnings and harden tests`
+- `e3840d4 feat(editor): add ETag/If-Match PUT preconditions and liveness tests`
+- `0c91070 docs(piloto): update editor reference to fab1933`
+- `fab1933 fix(web): resolve pre-pilot impact 3d ux friction`
 </verbatim_residue>
