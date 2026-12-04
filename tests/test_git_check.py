@@ -1,4 +1,4 @@
-"""E3: nenhum arquivo nosso rastreado tem espaço sobrando nem marcador de conflito (git diff --check)."""
+"""Verifica a higiene dos arquivos versionados e o orçamento do bastão."""
 import os
 import subprocess
 import unittest
@@ -26,6 +26,12 @@ class GitCheckTest(unittest.TestCase):
     def test_crlf_nao_conta_como_espaco_sem_autocrlf(self):
         r = self.checar(SEM_AUTOCRLF)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_teto_de_caracteres_do_bastao(self):
+        tarefa = len((RAIZ / "task.md").read_text(encoding="utf-8"))
+        memoria = len((RAIZ / "PROJECT_MEMORY.md").read_text(encoding="utf-8"))
+        self.assertLessEqual(tarefa, 5000, "task.md excedeu o orçamento do bastão")
+        self.assertLessEqual(tarefa + memoria, 8000, "O bastão excedeu o orçamento total")
 
 if __name__ == "__main__":
     unittest.main()

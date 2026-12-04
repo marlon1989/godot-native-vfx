@@ -1,6 +1,7 @@
 """Servidor local: serve a página e o wasm de build/web, as pastas vfx/ e shaders/, lista essas pastas,
 grava vfx/<nome>.json (PUT) e avisa por SSE quando um JSON muda."""
 import argparse
+import email.utils
 import functools
 import hashlib
 import http.server
@@ -11,6 +12,7 @@ import re
 import tempfile
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,6 +33,17 @@ class PreconditionError(Exception):
 
 def etag_bytes(data):
     return f'"{hashlib.sha256(data).hexdigest()}"'
+
+
+def not_modified_since(value, mtime):
+    try:
+        since = email.utils.parsedate_to_datetime(value)
+    except (TypeError, IndexError, OverflowError, ValueError):
+        return False
+    if since.tzinfo is None:
+        since = since.replace(tzinfo=timezone.utc)
+    modified = datetime.fromtimestamp(mtime, timezone.utc).replace(microsecond=0)
+    return since.tzinfo is timezone.utc and modified <= since
 
 
 class Watcher:
@@ -111,21 +124,30 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if RESERVED.fullmatch(name):
             return self.send_error(404)
         target = Path(self.folders["/vfx/"]) / (name + ".json")
-        with SAVE_LOCK:
-            try:
-                data = target.read_bytes()
-            except OSError:
-                data = None
-        if data is None:
+        try:
+            with SAVE_LOCK, target.open("rb") as effect:
+                data = effect.read()
+                mtime = os.fstat(effect.fileno()).st_mtime
+        except OSError:
             return self.send_error(404)
-        return self.send_json(data, etag_bytes(data), send_body)
+        etag = etag_bytes(data)
+        modified = self.date_time_string(mtime)
+        since = self.headers.get("If-Modified-Since")
+        if since and "If-None-Match" not in self.headers and not_modified_since(since, mtime):
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Last-Modified", modified)
+            return self.end_headers()
+        return self.send_json(data, etag, send_body, modified)
 
-    def send_json(self, body, etag=None, send_body=True):
+    def send_json(self, body, etag=None, send_body=True, modified=None):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         if etag is not None:
             self.send_header("ETag", etag)
+        if modified is not None:
+            self.send_header("Last-Modified", modified)
         self.end_headers()
         if send_body:
             self.wfile.write(body)

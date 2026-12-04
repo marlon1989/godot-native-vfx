@@ -65,6 +65,17 @@ class LimitesTest(unittest.TestCase):
         self.assertEqual(regras("src/a.h", "int x;\n" * 500), [])
         self.assertEqual(regras("src/a.h", "int x;\n" * 501), [(None, "file-len", 501)])
 
+    def test_runtime_nao_usa_rng_global_ou_relogio(self):
+        for chamada in ("rand", "GetRandomValue", "SetRandomSeed", "GetTime", "GetFrameTime", "time", "clock"):
+            with self.subTest(chamada=chamada):
+                codigo = f"#define FONTE {chamada}\n"
+                self.assertEqual(regras("src/vfx.c", codigo), [(None, "runtime-nondeterminism", 1)])
+                self.assertEqual(regras("src/main.c", codigo), [])
+
+    def test_runtime_ignora_identificadores_em_strings_e_comentarios(self):
+        codigo = 'const char *nome = "GetTime"; /* rand */\nint tempo = 0;\n'
+        self.assertEqual(regras("src/vfx.h", codigo), [])
+
 
 class WaiversTest(unittest.TestCase):
     def rodar(self, waivers):

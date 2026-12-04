@@ -203,6 +203,24 @@ class ServerTest(unittest.TestCase):
         st_res_h, _, _ = self.request_meta("HEAD", "/vfx/con.json")
         self.assertEqual((st_res, st_res_h), (404, 404))
 
+    def test_get_and_head_preserve_last_modified_and_conditional_read(self):
+        path = "/vfx/teste.json"
+        target = self.vfx / "teste.json"
+        os.utime(target, (1704067200, 1704067200))
+        _, headers, body = self.request_meta("GET", path)
+        modified = "Mon, 01 Jan 2024 00:00:00 GMT"
+        self.assertEqual(headers.get("Last-Modified"), modified)
+        self.assertEqual(body, b'{"id": "a"}')
+        for method in ("GET", "HEAD"):
+            with self.subTest(method=method):
+                status, cached, data = self.request_meta(method, path, (None, {"If-Modified-Since": modified}))
+                self.assertEqual((status, cached.get("ETag"), data), (304, headers["ETag"], b""))
+        target.write_bytes(b'{"id": "b"}')
+        os.utime(target, (1704067201, 1704067201))
+        status, fresh, data = self.request_meta("GET", path, (None, {"If-Modified-Since": modified}))
+        self.assertEqual((status, data), (200, b'{"id": "b"}'))
+        self.assertNotEqual(fresh.get("ETag"), headers["ETag"])
+
     def test_put_if_match_valid_stale_missing_and_conflicting(self):
         _, h_get, _ = self.request_meta("GET", "/vfx/teste.json")
         etag1 = h_get["ETag"]

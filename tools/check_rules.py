@@ -1,4 +1,4 @@
-"""T3: confere os limites de .ai/_rules/coding-standards.md que dá para medir sem compilador.
+"""Confere os limites estruturais e as fontes de aleatoriedade e tempo do runtime.
 
 Regras: func-len (<= 30 linhas), params (<= 4 parâmetros), file-len (<= 500 linhas) e no-comments (ratchet).
 Escopo: os `paths` da regra (src, web, server, shaders, tests) em .c .h .js .py .fs .vs.
@@ -19,7 +19,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 PASTAS = ["src", "web", "server", "shaders", "tests"]
 EXTS = {".c", ".h", ".js", ".py", ".fs", ".vs"}
 FORA = ["tests/fixtures/"]
-LIMITES = {"func-len": 30, "params": 4, "file-len": 500}
+LIMITES = {"func-len": 30, "params": 4, "file-len": 500, "runtime-nondeterminism": 0}
 WAIVERS = ".vfx-check-waivers"
 COMMENT_BASELINE = ".vfx-comment-baseline.json"
 EXPLICA = {
@@ -28,7 +28,8 @@ EXPLICA = {
     "params": "Mais de 4 parâmetros. Agrupe os que andam juntos numa struct/objeto ou divida a função.",
     "file-len": "Arquivo com mais de 500 linhas (extrair módulo ao chegar a 450). Separe por responsabilidade.",
     "no-comments": "Comentário não permitido (use código claro, docstrings em .py ou @range/@color em uniform "
-                   "de .fs/.vs; decisões arquiteturais vão para .ai/decisions/).",
+                   "de .fs/.vs).",
+    "runtime-nondeterminism": "Use a seed e o frame do efeito para simular em vez do RNG global ou do relógio.",
 }
 CHAVE_NAO_FUNCAO = {"if", "for", "while", "switch", "catch", "with", "return", "sizeof", "do", "else"}
 NOQA_RE = re.compile(r"^#\s*noqa\b", re.I)
@@ -38,6 +39,12 @@ GLSL_DIRECTIVE_RE = re.compile(
 C_TOK_RE = re.compile(
     r'"(?:\\(?:\r\n|.)|[^"\\\n])*"|\'(?:\\(?:\r\n|.)|[^\'\\\n])*\'|(//[^\r\n]*|/\*.*?\*/)',
     re.S,
+)
+RUNTIME_SOURCES = r"(?:rand|srand|GetRandomValue|SetRandomSeed|LoadRandomSequence|GetTime|GetFrameTime|time|clock)"
+RUNTIME_NONDETERMINISM = re.compile(
+    rf"\b{RUNTIME_SOURCES}\s*\(|&[ \t]*{RUNTIME_SOURCES}\b|"
+    rf"^[ \t]*#[ \t]*define[ \t]+\w+(?:\([^\n]*?\))?[ \t]+{RUNTIME_SOURCES}\b",
+    re.M,
 )
 JS_REGEX_RE = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[a-z]*")
 JS_BASE_RE = re.compile(
@@ -143,8 +150,16 @@ def funcoes_py(texto):
     return achadas
 
 
+def violacoes_runtime(rel, texto):
+    if not re.fullmatch(r"src/vfx\w*\.[ch]", rel):
+        return []
+    codigo = C_TOK_RE.sub(lambda m: re.sub(r"[^\n]", " ", m[0]), texto)
+    return [(rel, None, "runtime-nondeterminism", 1, codigo.count("\n", 0, m.start()) + 1)
+            for m in RUNTIME_NONDETERMINISM.finditer(codigo)]
+
+
 def violacoes(rel, texto):
-    out = []
+    out = violacoes_runtime(rel, texto)
     linhas = texto.count("\n") + (not texto.endswith("\n"))
     if linhas > LIMITES["file-len"]:
         out.append((rel, None, "file-len", linhas, 1))
