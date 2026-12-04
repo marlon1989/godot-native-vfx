@@ -95,6 +95,13 @@ async function confirmarDiscoAtivo(arquivo, textoAtivo) {
   }
 }
 
+async function confirmarProjetilIntacto(pedidoAtual) {
+  var minha = geracao, doc = documento, arquivo = ARQUIVO, texto = serializar(efeito), disco = await confirmarDiscoAtivo(arquivo, texto);
+  if (!mesmoContexto(minha, doc, arquivo) || (pedidoAtual && !pedidoAtual()) || acoesBloqueadas() || naoSalvo() || serializar(efeito) !== texto) return;
+  if (!disco.ok) mostrar(disco.erro);
+  return disco.ok;
+}
+
 function gravarTiraComparacao(conjunto, i, perfil, url) {
   if (conjunto[i]) URL.revokeObjectURL(conjunto[i].url);
   conjunto[i] = {
@@ -225,12 +232,9 @@ async function capturarComparacaoImpacto(i) {
     return mostrar("Comparação exige " + duracao + " quadros e a mesma câmera e seed das outras tiras");
   }
   if (modo === "projetil") {
-    var seq = ++capturaSeq, minha = geracao, doc = documento, arquivo = ARQUIVO, textoConfirmado = serializar(efeito);
+    var seq = ++capturaSeq;
     capturaPedidoPorSlot[i] = seq;
-    var disco = await confirmarDiscoAtivo(arquivo, textoConfirmado);
-    if (!mesmoContexto(minha, doc, arquivo) || capturaPedidoPorSlot[i] !== seq) return;
-    if (acoesBloqueadas() || naoSalvo() || serializar(efeito) !== textoConfirmado) return;
-    if (!disco.ok) return mostrar(disco.erro);
+    if (!await confirmarProjetilIntacto(function () { return capturaPedidoPorSlot[i] === seq; })) return;
   }
   var quadros = quadrosComparacao(efeito, passo, duracao);
   var tamanho = quadros.length > Math.ceil(duracao / passo)
@@ -257,11 +261,7 @@ async function exportarImpacto() {
   if (acoesBloqueadas()) return;
   if (ehProjetil()) {
     if (naoSalvo()) return mostrar("Salve o projétil antes de exportar");
-    var minha = geracao, doc = documento, arquivo = ARQUIVO, textoConfirmado = serializar(efeito);
-    var disco = await confirmarDiscoAtivo(arquivo, textoConfirmado);
-    if (!mesmoContexto(minha, doc, arquivo)) return;
-    if (acoesBloqueadas() || naoSalvo() || serializar(efeito) !== textoConfirmado) return;
-    if (!disco.ok) return mostrar(disco.erro);
+    if (!await confirmarProjetilIntacto()) return;
   }
   try {
     var pacote = GodotExportZip.empacotarGodot(efeito, lerAssetRuntime, opcoesImpacto(destinoImpacto()));

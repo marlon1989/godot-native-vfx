@@ -97,11 +97,8 @@ int get_num(const Where *w, const char *key, int required, double *v)
 
 static int get_pos_int(const Where *w, const char *key, int *v)
 {
-    double d = 0;
-    if (get_num(w, key, 1, &d)) return 1;
-    if (d < 1 || d > 1e9 || d != (int)d) return bad_field(w, key);
-    *v = (int)d;
-    return 0;
+    const Campo k = {w, w->obj, NULL};
+    return int_in(&k, key, (Faixa){1, 1e9, FAIXA_INTEIRA | FAIXA_OBRIGATORIA}, v);
 }
 
 static int get_str(const Where *w, const char *key, int required, char *dst)
@@ -161,10 +158,10 @@ static int parse_flash(const Where *w, VfxFlash *f)
     return 0;
 }
 
-static int parse_uniform_value(const cJSON *it, VfxUniform *u)
+int parse_uniform_value(const cJSON *it, int min_array, VfxUniform *u)
 {
     int n = cJSON_IsArray(it) ? cJSON_GetArraySize(it) : 1;
-    if (n < 1 || n > 4) return 1;
+    if (n > 4 || (cJSON_IsArray(it) && n < min_array)) return 1;
     for (int i = 0; i < n; i++) {
         const cJSON *c = cJSON_IsArray(it) ? cJSON_GetArrayItem(it, i) : it;
         if (!cJSON_IsNumber(c) || fabs(c->valuedouble) > VFX_LIMIT) return 1;
@@ -183,7 +180,7 @@ static int parse_uniforms(const Where *w, VfxShader *s)
     cJSON_ArrayForEach(it, o) {
         VfxUniform *u = &s->uniforms[s->uniform_count];
         snprintf(key, sizeof key, "uniforms.%.63s", it->string);
-        if (!vfx_is_ident(it->string) || parse_uniform_value(it, u)) return bad_field(w, key);
+        if (!vfx_is_ident(it->string) || parse_uniform_value(it, 1, u)) return bad_field(w, key);
         strcpy(u->name, it->string);
         s->uniform_count++;
     }
@@ -197,17 +194,6 @@ static int parse_shader(const Where *w, VfxShader *s)
     return parse_uniforms(w, s);
 }
 
-typedef struct { double lo, hi; } Intervalo;
-
-static int get_int_range(const Where *w, const char *key, Intervalo r, int *v)
-{
-    double d = *v;
-    if (get_num(w, key, 0, &d)) return 1;
-    if (d < r.lo || d > r.hi || d != (int)d) return bad_field(w, key);
-    *v = (int)d;
-    return 0;
-}
-
 static int parse_motion(const Where *w, VfxParticles *p)
 {
     if (!cJSON_GetObjectItemCaseSensitive(w->obj, "life")) return bad_field(w, "life");
@@ -218,26 +204,15 @@ static int parse_motion(const Where *w, VfxParticles *p)
 
 static int parse_particles(const Where *w, VfxParticles *p)
 {
-    double rate = 0;
+    const Campo k = {w, w->obj, NULL};
     p->max_particles = 256;
     p->angle.max = 360;
     p->scale.min = p->scale.max = 1;
     if (parse_motion(w, p)) return 1;
-    if (get_int_range(w, "max_particles", (Intervalo){1, VFX_MAX_PARTICLES}, &p->max_particles)) return 1;
-    if (get_int_range(w, "burst", (Intervalo){0, VFX_MAX_BURST}, &p->burst) || get_num(w, "rate", 0, &rate)) return 1;
-    if (rate < 0 || rate > VFX_MAX_RATE) return bad_field(w, "rate");
-    p->rate = (float)rate;
+    if (int_in(&k, "max_particles", (Faixa){1, VFX_MAX_PARTICLES, 1}, &p->max_particles)) return 1;
+    if (int_in(&k, "burst", (Faixa){0, VFX_MAX_BURST, 1}, &p->burst)) return 1;
+    if (num_in(&k, "rate", (Faixa){0, VFX_MAX_RATE, 0}, &p->rate)) return 1;
     return parse_gradient(w, &p->color) || parse_position_2d(w, &p->x, &p->y) || parse_blend_2d(w, &p->blend);
-}
-
-static int get_axis(const Where *w, const cJSON *obj, const char *key, float *dst)
-{
-    const cJSON *it = cJSON_GetObjectItemCaseSensitive(obj, key);
-    if (!it) return 0;
-    if (!cJSON_IsNumber(it) || fabs(it->valuedouble) > VFX_LIMIT)
-        return fail(w->c, w->line, "campo \"layers[%d].velocity.%s\" ausente ou inválido", w->layer, key);
-    *dst = (float)it->valuedouble;
-    return 0;
 }
 
 static int parse_velocity(const Where *w, VfxTrail *t)
@@ -245,7 +220,9 @@ static int parse_velocity(const Where *w, VfxTrail *t)
     const cJSON *v = cJSON_GetObjectItemCaseSensitive(w->obj, "velocity");
     if (!v) return 0;
     if (!cJSON_IsObject(v)) return bad_field(w, "velocity");
-    return get_axis(w, v, "x", &t->vx) || get_axis(w, v, "y", &t->vy);
+    const Campo k = {w, v, "velocity"};
+    const Faixa eixo = {-VFX_LIMIT, VFX_LIMIT, 0};
+    return num_in(&k, "x", eixo, &t->vx) || num_in(&k, "y", eixo, &t->vy);
 }
 
 static int parse_trail_size(const Where *w, VfxTrail *t)
@@ -292,41 +269,29 @@ static int parse_screen(const Where *w, VfxScreen *s)
 
 static int parse_by_type(const Where *w, const char *type, VfxLayer *l)
 {
-    if (strcmp(type, "flipbook") == 0) {
-        l->type = VFX_LAYER_FLIPBOOK;
-        return parse_flipbook(w, &l->as.flipbook);
+#define PARSE_TYPED_LAYER(name, tag, member, parser) \
+    if (strcmp(type, name) == 0) { \
+        l->type = tag; \
+        return parser(w, &l->as.member); \
     }
-    if (strcmp(type, "particles") == 0) {
-        l->type = VFX_LAYER_PARTICLES;
-        return parse_particles(w, &l->as.particles);
-    }
-    if (strcmp(type, "flash") == 0) {
-        l->type = VFX_LAYER_FLASH;
-        return parse_flash(w, &l->as.flash);
-    }
-    if (strcmp(type, "shader") == 0) {
-        l->type = VFX_LAYER_SHADER;
-        return parse_shader(w, &l->as.shader);
-    }
-    if (strcmp(type, "trail") == 0) {
-        l->type = VFX_LAYER_TRAIL;
-        return parse_trail(w, &l->as.trail);
-    }
-    if (strcmp(type, "screen") == 0) {
-        l->type = VFX_LAYER_SCREEN;
-        return parse_screen(w, &l->as.screen);
-    }
+    PARSE_TYPED_LAYER("flipbook", VFX_LAYER_FLIPBOOK, flipbook, parse_flipbook)
+    PARSE_TYPED_LAYER("particles", VFX_LAYER_PARTICLES, particles, parse_particles)
+    PARSE_TYPED_LAYER("flash", VFX_LAYER_FLASH, flash, parse_flash)
+    PARSE_TYPED_LAYER("shader", VFX_LAYER_SHADER, shader, parse_shader)
+    PARSE_TYPED_LAYER("trail", VFX_LAYER_TRAIL, trail, parse_trail)
+    PARSE_TYPED_LAYER("screen", VFX_LAYER_SCREEN, screen, parse_screen)
+#undef PARSE_TYPED_LAYER
     if (strcmp(type, "particles3d") == 0 || strcmp(type, "trail3d") == 0) return parse_3d_layer(w, type, l);
     return fail(w->c, w->line, "layers[%d].type \"%s\" ainda não suportado", w->layer, type);
 }
 
 static int parse_layer(const Where *w, VfxLayer *l)
 {
+    const Campo k = {w, w->obj, NULL};
     char type[VFX_NAME_LEN];
-    double start = 0;
-    if (get_str(w, "type", 1, type) || get_num(w, "start", 0, &start)) return 1;
-    if (start < 0 || start > 1e6 || start != floor(start)) return bad_field(w, "start");
-    l->start = (int)start;
+    int start = 0;
+    if (get_str(w, "type", 1, type) || int_in(&k, "start", (Faixa){0, 1e6, FAIXA_INTEIRA}, &start)) return 1;
+    l->start = start;
     if (linear_rejects_layer(w, type)) return 1;
     if (parse_end_follow(w, type, start, l)) return 1;
     if (parse_by_type(w, type, l)) return 1;

@@ -38,6 +38,14 @@ var GodotExportTrail = (function () {
     return doc.sub("RibbonTrailMesh", linhas);
   }
 
+  function addLinhasParticula(linhas, c, matRef, dados) {
+    if (c.transform) linhas.push("transform = " + T.transform(c.transform));
+    linhas.push("material_override = " + matRef);
+    if ((c.start || 0) > 0) linhas.push("emitting = false");
+    linhas.push("amount = " + T.inteiro(opt(c.amount, dados.amount)));
+    linhas.push("lifetime = " + T.num(dados.duracao === undefined ? opt(c.life, FPS) / FPS : Math.max(dados.duracao, dados.vidaBase)));
+  }
+
   function addTrilha(doc, c, seedRaiz, opcoes) {
     var duracao = Math.max(0.01, duracaoTrilha(c));
     var vidaBase = c.life > 0 ? c.life / FPS : 1;
@@ -45,27 +53,16 @@ var GodotExportTrail = (function () {
     var pmRef = processoTrilhaSub(doc);
     var drawRef = malhaTrilhaSub(doc, c, duracao);
     var linhas = [];
-    if (c.transform) linhas.push("transform = " + T.transform(c.transform));
-    linhas.push("material_override = " + matRef);
-    if ((c.start || 0) > 0) linhas.push("emitting = false");
-    linhas.push("amount = " + T.inteiro(opt(c.amount, 1)));
-    linhas.push("lifetime = " + T.num(Math.max(duracao, vidaBase)));
+    addLinhasParticula(linhas, c, matRef, { amount: 1, duracao: duracao, vidaBase: vidaBase });
     linhas.push("fixed_fps = " + FPS);
     linhas.push("local_coords = false");
     linhas.push("transform_align = " + (c.billboard === true ? 3 : 2));
     linhas.push("trail_enabled = true");
     linhas.push("trail_lifetime = " + T.num(duracao));
-    var semente = c.seed !== undefined ? c.seed : seedRaiz;
-    if (semente !== undefined) {
-      linhas.push("seed = " + T.inteiro(semente));
-      linhas.push("use_fixed_seed = true");
-    }
-    linhas.push("process_material = " + pmRef);
-    linhas.push("draw_pass_1 = " + drawRef);
-    doc.no(c.name, "GPUParticles3D", c.pai || ".", linhas);
+    doc.particulas3d(c, seedRaiz, linhas, { processo: pmRef, malha: drawRef });
   }
 
-  return { addTrilha: addTrilha };
+  return { addTrilha: addTrilha, addLinhasParticula: addLinhasParticula };
 })();
 
 if (typeof module !== "undefined") module.exports = GodotExportTrail;

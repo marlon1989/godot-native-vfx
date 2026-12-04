@@ -6,17 +6,14 @@ var CameraOrbita = (function () {
   var DIST_MAX = 200;
 
   function clamp(x, min, max) { return Math.max(min, Math.min(max, x)); }
+  function offsetOuPadrao(offset) { return Math.hypot(...offset) < 1e-6 ? [0, 2.5, 6] : offset; }
 
   function criarOrbita(cam) {
     cam = cam || PADRAO;
     var position = cam.position || PADRAO.position;
     var target = cam.target || PADRAO.target;
-    var offset = position.map(function (x, i) { return x - target[i]; });
+    var offset = offsetOuPadrao(position.map(function (x, i) { return x - target[i]; }));
     var dist = Math.hypot(...offset);
-    if (dist < 1e-6) {
-      offset = [0, 2.5, 6];
-      dist = Math.hypot(...offset);
-    }
     return {
       target: target.slice(), fov: cam.fov === undefined ? PADRAO.fov : cam.fov, dist: dist,
       yaw: Math.atan2(offset[0], offset[2]),
@@ -56,12 +53,8 @@ var CameraOrbita = (function () {
     var destino = alvo === undefined || alvo === null ? [0, 0, 0] : alvo;
     if (!Array.isArray(destino) || destino.length < 3 || !destino.slice(0, 3).every(Number.isFinite)) return { ...s };
     var pos = posicaoDaOrbita(s);
-    var offset = [pos[0] - destino[0], pos[1] - destino[1], pos[2] - destino[2]];
+    var offset = offsetOuPadrao([pos[0] - destino[0], pos[1] - destino[1], pos[2] - destino[2]]);
     var dist = Math.hypot(...offset);
-    if (dist < 1e-6) {
-      offset = [0, 2.5, 6];
-      dist = Math.hypot(...offset);
-    }
     return { ...s, target: destino.slice(0, 3), dist: dist,
       yaw: Math.atan2(offset[0], offset[2]), pitch: Math.atan2(offset[1], Math.hypot(offset[0], offset[2])) };
   }

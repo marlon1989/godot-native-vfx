@@ -6,18 +6,11 @@
 
 static int is_3d(const char *type) { return strcmp(type, "particles3d") == 0 || strcmp(type, "trail3d") == 0; }
 
-static int parse_offset(const Where *w, const char *key, float *out)
-{
-    double value = 0;
-    if (get_num(w, key, 0, &value)) return 1;
-    if (!(fabs(value) <= VFX_LIMIT)) return bad_field(w, key);
-    *out = (float)value;
-    return 0;
-}
-
 int parse_position_2d(const Where *w, float *x, float *y)
 {
-    return parse_offset(w, "x", x) || parse_offset(w, "y", y);
+    const Campo k = {w, w->obj, NULL};
+    const Faixa faixa = {-VFX_LIMIT, VFX_LIMIT, 0};
+    return num_in(&k, "x", faixa, x) || num_in(&k, "y", faixa, y);
 }
 
 int parse_blend_2d(const Where *w, VfxBlend *blend)
@@ -33,14 +26,8 @@ int parse_blend_2d(const Where *w, VfxBlend *blend)
 
 static int parse_end(const Where *w, double start, VfxLayer *l)
 {
-    const cJSON *it = cJSON_GetObjectItemCaseSensitive(w->obj, "end");
-    if (!it) return 0;
-    if (!cJSON_IsNumber(it) || !isfinite(it->valuedouble) || it->valuedouble != floor(it->valuedouble)) {
-        return bad_field(w, "end");
-    }
-    if (it->valuedouble <= start || it->valuedouble > 1e6) return bad_field(w, "end");
-    l->end = (int)it->valuedouble;
-    return 0;
+    const Campo k = {w, w->obj, NULL};
+    return int_in(&k, "end", (Faixa){start + 1, 1e6, FAIXA_INTEIRA}, &l->end);
 }
 
 static int parse_follow(const Where *w, const char *type, VfxLayer *l)

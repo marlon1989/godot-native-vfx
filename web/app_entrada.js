@@ -209,17 +209,10 @@ function ligarControles() {
 
 function descobrirTexturas3d(fs) {
   var caminhos = [], codificador = new TextEncoder();
-  function visitar(pasta) {
-    fs.readdir(pasta).forEach(function (nome) {
-      if (nome === "." || nome.includes("..") || nome.includes("\\")) return;
-      var caminho = pasta + "/" + nome, relativo = caminho.slice("/sprites/".length);
-      if (fs.isDir(fs.stat(caminho).mode)) visitar(caminho);
-      else if (relativo.length > 4 && relativo.endsWith(".png") && codificador.encode(relativo).length < 64) {
-        caminhos.push(relativo);
-      }
-    });
-  }
-  visitar("/sprites");
+  percorrerFs(fs, "/sprites", function (caminho) {
+    var relativo = caminho.slice("/sprites/".length);
+    if (relativo.length > 4 && relativo.endsWith(".png") && codificador.encode(relativo).length < 64) caminhos.push(relativo);
+  }, function (nome) { return nome !== "." && !nome.includes("..") && !nome.includes("\\"); });
   return caminhos.sort();
 }
 

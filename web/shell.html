@@ -13,7 +13,6 @@
              display: flex; align-items: center; justify-content: center; }
     canvas { image-rendering: pixelated; width: min(100%, calc(100cqh * 16 / 9)); height: auto; }
     canvas.orbita { cursor: grab; touch-action: none; }
-    canvas.orbita.arrastando { cursor: grabbing; }
     #erro { grid-column: 1 / -1; grid-row: 1; padding: 6px 10px; background: #b00020; color: #fff;
             font: 14px monospace; display: none; max-height: 20vh; overflow: auto; overflow-wrap: anywhere; }
     #painel { grid-column: 2; grid-row: 2; min-height: 0; padding: 0 8px 8px; overflow: auto; background: #222;
@@ -28,8 +27,7 @@
     #naosalvo { color: #fc6; }
     #rolotira { overflow-x: auto; margin-top: 8px; }
     #tira { display: block; height: 160px; max-width: none; background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0 / 16px 16px; }
-    #rolotira:not(:has(#tira[src])) { display: none; }
-    #rolotira:not(:has(#tira[src])) + #fecharTira { display: none; }
+    #rolotira:not(:has(#tira[src])), #rolotira:not(:has(#tira[src])) + #fecharTira { display: none; }
     #fecharTira { scroll-margin-top: 8px; }
     #compararImpacto figure { margin: 8px 0; }
     #compararImpacto img { display: block; width: 100%; height: auto; background: #444; }
@@ -46,13 +44,9 @@
     #painel details { margin: 6px 0; }
     #painel details > summary { font-weight: bold; padding: 3px 6px; cursor: pointer; color: #111; }
     #painel details > *:not(summary) { padding-left: 6px; }
-    #painel summary.flipbook, #painel summary.particles, #painel summary.flash, #painel summary.shader,
-    #painel summary.trail, #painel summary.screen { color: #111; }
-    #painel summary.flipbook { background: var(--flipbook); } #painel summary.particles { background: var(--particles); }
-    #painel summary.particles3d { background: var(--particles); }
+    #painel summary.flipbook { background: var(--flipbook); } #painel summary.particles, #painel summary.particles3d { background: var(--particles); }
     #painel summary.flash { background: var(--flash); } #painel summary.shader { background: var(--shader); }
-    #painel summary.trail { background: var(--trail); } #painel summary.screen { background: var(--screen); }
-    #painel summary.trail3d { background: var(--trail); }
+    #painel summary.trail, #painel summary.trail3d { background: var(--trail); } #painel summary.screen { background: var(--screen); }
     #painel .faixa { display: grid; grid-template-columns: 145px minmax(0, 1fr); gap: 6px; align-items: start; margin: 3px 0; }
     #painel .trilho { position: relative; height: 22px; }
     #painel .trilho::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: #555; }
@@ -65,13 +59,13 @@
     #painel .trilho input::-moz-range-thumb { pointer-events: auto; width: 12px; height: 18px; background: #ddd;
                                               border: 0; border-radius: 3px; cursor: pointer; }
     #painel .numeros { display: flex; gap: 6px; }
-    #painel .numeros label { display: flex; gap: 2px; align-items: center; }
     #painel .erro-campo { outline: 1px solid #f55; background: #3a1116; }
     #timeline { grid-column: 1 / -1; grid-row: 3; min-height: 0; padding: 6px 10px; overflow: auto; background: #1a1a1a;
                 box-sizing: border-box; }
     #timeline .controles { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
     #timeline .linha { display: grid; grid-template-columns: 110px minmax(0, 1fr) 170px; gap: 6px; align-items: center; margin: 2px 0; }
-    #timeline .botoes { display: flex; gap: 2px; align-items: center; }
+    canvas.orbita.arrastando, #timeline .barra.arrastando { cursor: grabbing; }
+    #painel .numeros label, #timeline .botoes { display: flex; gap: 2px; align-items: center; }
     #timeline .rotulo { color: #888; font-size: 10px; margin-right: 2px; }
     #timeline .trilha { position: relative; height: 20px; background: #2a2a2a; overflow: hidden; }
     #timeline .regua { height: 26px; cursor: pointer; background: #333; }
@@ -81,13 +75,10 @@
     #timeline .cabeca { position: absolute; top: 0; bottom: 0; width: 2px; background: #f55; pointer-events: none; z-index: 2; }
     #timeline .barra { position: absolute; top: 2px; bottom: 2px; min-width: 6px; box-sizing: border-box; padding: 0 4px;
                        border-radius: 3px; color: #000; cursor: grab; touch-action: none; overflow: hidden; white-space: nowrap; }
-    #timeline .barra.arrastando { cursor: grabbing; }
     #timeline .barra.selecionada { outline: 2px solid #fff; z-index: 1; }
-    #timeline .flipbook { background: var(--flipbook); } #timeline .particles { background: var(--particles); }
-    #timeline .particles3d { background: var(--particles); }
+    #timeline .flipbook { background: var(--flipbook); } #timeline .particles, #timeline .particles3d { background: var(--particles); }
     #timeline .flash { background: var(--flash); } #timeline .shader { background: var(--shader); }
-    #timeline .trail { background: var(--trail); } #timeline .screen { background: var(--screen); }
-    #timeline .trail3d { background: var(--trail); }
+    #timeline .trail, #timeline .trail3d { background: var(--trail); } #timeline .screen { background: var(--screen); }
   </style>
 </head>
 <body>

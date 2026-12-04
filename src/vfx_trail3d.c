@@ -1,4 +1,4 @@
-#include <math.h>
+#include "vfx_vec3.h"
 #include <string.h>
 #include "vfx_particles.h"
 #include "vfx_particles3d.h"
@@ -78,13 +78,6 @@ static const Shader *trail_shader(void)
 }
 
 static float len3(const float *a) { return sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
-
-static void cross3(const float *a, const float *b, float *out)
-{
-    out[0] = a[1] * b[2] - a[2] * b[1];
-    out[1] = a[2] * b[0] - a[0] * b[2];
-    out[2] = a[0] * b[1] - a[1] * b[0];
-}
 
 void vfx_trail3d_reset(VfxTrailSim3d *s) { s->count = 0; }
 

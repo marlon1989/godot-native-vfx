@@ -7,33 +7,22 @@
 #include "rlgl.h"
 
 #define GRAD_SIDE 64
-#define MODEL_MAX VFX_MAX_LAYERS
 #define HDR_SLOT "__vfx_hdr"
 static const char *HDR_SRC =
-"in vec2 fragTexCoord;\n"
-"in vec4 fragColor;\n"
-"out vec4 finalColor;\n"
-"uniform sampler2D texture0;\n"
-"uniform vec4 colDiffuse;\n"
+VFX_TEXTURE_FRAGMENT_HEADER
 "void main() {\n"
 "  vec4 c = texture(texture0, fragTexCoord) * colDiffuse * fragColor;\n"
 "  finalColor = vec4(c.rgb * 8.0, c.a);\n"
 "}\n";
 #define HDR_LIN_SLOT "__vfx_hdr_lin"
 static const char *HDR_LIN_SRC =
-"precision highp float;\n"
-"in vec2 fragTexCoord;\n"
-"in vec4 fragColor;\n"
-"out vec4 finalColor;\n"
+VFX_SRGB_FRAGMENT_PREFIX
 "uniform highp sampler2D texture0;\n"
 "uniform vec4 colDiffuse;\n"
 "uniform float u_vtx;\n"
 "uniform vec3 u_hdr;\n"
 "const float VFX_TINT_MAX = 65504.0;\n"
-"float s2l1(float x) {\n"
-"  x = x > 0.0 ? x : 0.0;\n"
-"  return x < 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4);\n"
-"}\n"
+VFX_SRGB_TO_LINEAR_FN
 "vec3 s2l(vec3 x) { return vec3(s2l1(x.r), s2l1(x.g), s2l1(x.b)); }\n"
 "void main() {\n"
 "  vec4 tx = texture(texture0, fragTexCoord);\n"
@@ -43,7 +32,7 @@ static const char *HDR_LIN_SRC =
 "}\n";
 
 static Texture2D grad_tex[VFX_MAX_LAYERS][VFX_MAX_UNIFORMS];
-static struct { char path[VFX_NAME_LEN]; Model model; } models[MODEL_MAX];
+static struct { char path[VFX_NAME_LEN]; Model model; } models[VFX_MAX_LAYERS];
 static int model_count;
 static Material base;
 
@@ -185,7 +174,7 @@ const Model *vfx_mat3d_model(const char *path)
     int i = 0;
     while (i < model_count && strcmp(models[i].path, path) != 0) i++;
     if (i == model_count) {
-        if (model_count == MODEL_MAX) return NULL;
+        if (model_count == VFX_MAX_LAYERS) return NULL;
         snprintf(file, sizeof file, "sprites/%s", path);
         strcpy(models[i].path, path);
         models[i].model = LoadModel(file);

@@ -63,14 +63,18 @@ class ExportsTest(unittest.TestCase):
 
     def test_toda_camada_tem_fundo_no_painel_e_timeline(self):
         vfx_json = (RAIZ / "src" / "vfx_json.c").read_text(encoding="utf-8")
-        tipos_c = set(re.findall(r'strcmp\(type,\s*"([^"]+)"\)\s*==\s*0', vfx_json))
+        tipos_c = set(re.findall(r'(?:PARSE_TYPED_LAYER\(\s*|strcmp\(type,\s*)"([^"]+)"', vfx_json))
         self.assertEqual(tipos_c, set(CAMADAS), "tipo de camada do parser C sem mapeamento de cor em CAMADAS")
         shell = (RAIZ / "web" / "shell.html").read_text(encoding="utf-8")
+        regras = {}
+        for seletores, declaracoes in re.findall(r"([^{}]+)\{([^{}]*)\}", shell):
+            for seletor in seletores.split(","):
+                regras[seletor.strip()] = declaracoes
         for tipo, cor in CAMADAS.items():
-            for seletor in (rf"#painel\s+summary\.{tipo}", rf"#timeline\s+\.{tipo}"):
+            for seletor in (f"#painel summary.{tipo}", f"#timeline .{tipo}"):
                 with self.subTest(tipo=tipo, seletor=seletor):
-                    regra = seletor + rf"\s*\{{[^}}]*background:\s*var\(--{cor}\)"
-                    self.assertRegex(shell, regra, f"{tipo} sem fundo em {seletor}")
+                    self.assertIn(seletor, regras, f"{tipo} sem regra em {seletor}")
+                    self.assertRegex(regras[seletor], rf"background:\s*var\(--{cor}\)")
 
     def test_extrator_le_nomes(self):
         self.assertEqual(exportados('"-sEXPORTED_FUNCTIONS=_main,_a,_b"'), {"a", "b"})
@@ -85,8 +89,9 @@ class ExportsTest(unittest.TestCase):
 
     def test_schema_tem_dica_no_painel(self):
         params_c = (RAIZ / "src" / "vfx_params.c").read_text(encoding="utf-8")
-        caminhos = {p.split(".")[0] for p in re.findall(r'\\"path\\":\\"([^\\"]+)\\"', params_c)}
-        self.assertTrue(caminhos, "nenhum caminho lido de SCHEMA em src/vfx_params.c")
+        paths = re.findall(r'\("([^"]+)",\s*\d+\)', params_c)
+        caminhos = {path.split(".")[0] for path in paths}
+        self.assertTrue(caminhos, "nenhum caminho lido dos descritores em src/vfx_params.c")
         painel = (RAIZ / "web" / "painel.js").read_text(encoding="utf-8")
         bloco = re.search(r"var DICAS = \{([^}]+)\};", painel)
         self.assertIsNotNone(bloco, "bloco DICAS ausente em web/painel.js")
@@ -95,7 +100,7 @@ class ExportsTest(unittest.TestCase):
 
     def test_timeline_cobre_tipos_do_parser(self):
         vfx_json = (RAIZ / "src" / "vfx_json.c").read_text(encoding="utf-8")
-        tipos_c = set(re.findall(r'strcmp\(type,\s*"([^"]+)"\)\s*==\s*0', vfx_json))
+        tipos_c = set(re.findall(r'(?:PARSE_TYPED_LAYER\(\s*|strcmp\(type,\s*)"([^"]+)"', vfx_json))
         timeline = (RAIZ / "web" / "timeline.js").read_text(encoding="utf-8")
         bloco = re.search(r"var TIPOS_DE_CAMADA = \[([^\]]+)\];", timeline)
         self.assertIsNotNone(bloco, "TIPOS_DE_CAMADA ausente em web/timeline.js")

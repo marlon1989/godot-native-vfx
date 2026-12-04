@@ -9,7 +9,7 @@ var GodotImport = (function () {
   var BILLBOARD = ["none", "enabled", "fixed_y", "particles"];
   var CULL = ["back", "front", "disabled"];
   var COR_PADRAO = [0, 0, 0, 1, 1, 1, 1, 1];
-  var IDENTIDADE = { b: [1, 0, 0, 0, 1, 0, 0, 0, 1], o: [0, 0, 0] };
+  var IDENTIDADE = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
 
   function opt(v, padrao) { return v === undefined ? padrao : v; }
   function quadros(segundos) { return Math.round(segundos * FPS); }
@@ -115,8 +115,6 @@ var GodotImport = (function () {
     return out;
   }
 
-  function gradienteDe(ref, r) { return gradiente(propsDe(ref, r)); }
-
   function gradienteDaTextura(ref, r, allowHdr) {
     var t = subDe(ref, r);
     return t ? gradiente(propsDe(t.props.gradient, r), allowHdr && t.props.use_hdr === true) : null;
@@ -124,7 +122,7 @@ var GodotImport = (function () {
 
   function gradiente2D(p, r) {
     return {
-      gradient: gradienteDe(p.gradient, r),
+      gradient: gradiente(propsDe(p.gradient, r)),
       from: opt(p.fill_from, [0, 0]),
       to: opt(p.fill_to, [1, 0]),
       repeat: opt(p.repeat, 0),
@@ -291,46 +289,28 @@ var GodotImport = (function () {
     return c;
   }
 
-  function matriz(v) {
-    if (!v) return IDENTIDADE;
-    return { b: v.slice(0, 9), o: v.slice(9, 12) };
-  }
-
-  function multiplicar(A, B) {
-    var out = [];
-    for (var i = 0; i < 3; i++) {
-      for (var j = 0; j < 3; j++) {
-        out.push(A[3 * i] * B[j] + A[3 * i + 1] * B[3 + j] + A[3 * i + 2] * B[6 + j]);
-      }
-    }
-    return out;
-  }
-
-  function compor(P, C) {
-    var o = [0, 1, 2].map(function (i) {
-      return P.b[3 * i] * C.o[0] + P.b[3 * i + 1] * C.o[1] + P.b[3 * i + 2] * C.o[2] + P.o[i];
-    });
-    return { b: multiplicar(P.b, C.b), o: o };
-  }
-
   function mundo(no, r) {
     if (no.pai === undefined) return IDENTIDADE;
-    var local = matriz(no.props.transform);
+    var local = no.props.transform ? no.props.transform.slice(0, 12) : IDENTIDADE;
     if (no.pai === ".") return local;
     var pai = r.porCaminho[no.pai];
-    return pai ? compor(mundo(pai, r), local) : local;
+    return pai ? prefab.compor(mundo(pai, r), local) : local;
   }
 
   function limpar(x) { return Number(x.toPrecision(12)); }
 
   function transformacao(no, r) {
-    var w = mundo(no, r);
-    return w.b.concat(w.o).map(limpar);
+    return mundo(no, r).map(limpar);
+  }
+
+  function mundoDaCamera(no, r) {
+    var t = mundo(no, r);
+    return { b: t.slice(0, 9), o: t.slice(9, 12) };
   }
 
   function chao(caixa, r) {
     var w = mundo(caixa, r), tam = opt(caixa.props.size, [2, 2, 2]);
-    return limpar(w.o[1] + w.b[4] * tam[1] / 2);
+    return limpar(w[10] + w[4] * tam[1] / 2);
   }
 
   function velocidadeDaRaiz(raiz, r) {
@@ -418,7 +398,7 @@ var GodotImport = (function () {
     }
     var glow = glowMod.ambiente(r, subDe);
     if (glow) e.glow = glow;
-    var cam = camera.daCena(r, mundo);
+    var cam = camera.daCena(r, mundoDaCamera);
     if (cam) e.camera = cam;
     return e;
   }

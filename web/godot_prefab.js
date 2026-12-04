@@ -12,18 +12,20 @@ var GodotPrefab = (function () {
     return Number(x.toPrecision(12)) + 0;
   }
 
-  function transformar(P, t) {
+  function compor(P, t) {
     var base = [], origem = [];
     for (var i = 0; i < 3; i++) {
       for (var j = 0; j < 3; j++) {
-        base.push(limpo(P[3 * i] * t[j] + P[3 * i + 1] * t[3 + j] + P[3 * i + 2] * t[6 + j]));
+        base.push(P[3 * i] * t[j] + P[3 * i + 1] * t[3 + j] + P[3 * i + 2] * t[6 + j]);
       }
     }
     for (var k = 0; k < 3; k++) {
-      origem.push(limpo(P[3 * k] * t[9] + P[3 * k + 1] * t[10] + P[3 * k + 2] * t[11] + P[9 + k]));
+      origem.push(P[3 * k] * t[9] + P[3 * k + 1] * t[10] + P[3 * k + 2] * t[11] + P[9 + k]);
     }
     return base.concat(origem);
   }
+
+  function transformar(P, t) { return compor(P, t).map(limpo); }
 
   function caminhoDe(raiz, r, prop) {
     var ref = raiz.props[prop];
@@ -184,7 +186,7 @@ var GodotPrefab = (function () {
     e.duration = duracao(e.layers);
   }
 
-  return { componer: componer, importarSub: importarSub, camadasDe: camadasDe, transformar: transformar, limpo: limpo, VOO: VOO };
+  return { componer: componer, importarSub: importarSub, camadasDe: camadasDe, transformar: transformar, compor: compor, limpo: limpo, VOO: VOO };
 })();
 
 if (typeof module !== "undefined") module.exports = GodotPrefab;

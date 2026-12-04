@@ -1,43 +1,39 @@
 ---
-workstream_id: lotes-1-3-linearizability-liveness-impact-frame
+workstream_id: reducao-sloc
 active_lote: null
 terminal_state: completed
 from_agent: compact
 to_agent: coordinator
-updated_at: 2026-12-03
+updated_at: 2026-12-04
 claim_policy: offer_not_claim
-last_commit: bff31c4
+last_commit: 70b9f19
 ---
 
 # Bastão da Sessão (`task.md` — Breakpoint 4)
 
-<handoff_baton workstream="lotes-1-3-linearizability-liveness-impact-frame" active_lote="null" terminal_state="completed" target_agent="coordinator">
-Lotes 1–3 (`e3840d4`, `6fbdd50`, `5ff8771`) e atualização de roteamento em 3 baldes (`bff31c4`) concluídos e commitados em `master` com working tree limpo e portão completo verde (`117/117` desktop + `2/2` web + `check_rules` 0). Próximo marco operacional: coleta presencial/assistida do Marco 2 com artistas (`docs/piloto-impacto.md`, atualizando referência se desejar incluir `5ff8771`).
-</handoff_baton>
+## 1. Estado Terminal & Conquistas Reais
 
-## 1. Estado terminal
+- [x] Redução segura aceita [reported]. [measured] 9.504 → 9.193 SLOC rastreados, −311 (3,27%). Meta de 50% (4.752 SLOC) ficou a 4.441 linhas. [Sessão](.ai/sessions/2026-12-04-01-compact-reducao-sloc.md).
+- Histórico [Lotes 1–3 e roteamento](.ai/sessions/2026-12-03-01-compact-lotes1-3-e-roteamento.md). Coleta do Marco 2 com artistas segue pendente em [piloto-impacto.md](docs/piloto-impacto.md). Bastão anterior em `git show 70b9f19:task.md`.
 
-- [x] **Lote 1 (`e3840d4`) `[measured]`:** `ETag` SHA-256 / `If-Match` sob `SAVE_LOCK` (`server/serve.py`), recuperação `412`/`404` + SSE/`despacharRemontagem` (`web/abertura.js`, `web/app.js`, `web/app_entrada.js`), `tests/test_serve.py` e `tests/test_intercalacao_liveness.js` (`116/116` + `2/2`).
-- [x] **Lote 2 (`6fbdd50`) `[measured]`:** exposição de `vfx_screen_warning()`/`vfx_glow_warning()` via `exibirErroRuntime()` em `acompanharQuadro()`, auditoria `vacuously true` (`test_godot_prefab.js`, `test_godot_linear.js`, `test_intercalacao_liveness.js`) e `tests/test_degradacao_ui.js` (`117/117` + `2/2`).
-- [x] **Lote 3 (`5ff8771`) `[measured]`:** `vfx_capture_frames` (`src/vfx.c`, `src/vfx.h`, `CMakeLists.txt`) + `quadrosComparacao` sem aliasing de `impact frame` (`web/marco_comparacao.js`), validado com `validarComParser()` (`117/117` + `2/2`).
-- [x] **Roteamento 3 Baldes (`bff31c4`) `[measured]`:** `CLAUDE.md` e `.ai/_rules/model-routing.md` atualizados (sem `Argon`; Opção 2 híbrida `swarm` + `tools/dispatch.ps1`).
-- [ ] **Pendência operacional:** executar coleta do Marco 2 com artistas (`docs/piloto-impacto.md`).
+## 2. Trabalho In-Flight & Métricas Literais
 
-## 2. Próximos Passos & Instruções Condicionais
+- [measured] `half` em `70b9f19`, alterações fora do stage. CTest 117/117 desktop e 2/2 web.
 
-- **Usuário (2026-12-03):** usar **Opção 2** (Antigravity leve/`visual` + `tools/dispatch.ps1` OpenAI para código/testes/auditoria).
-- **Usuário (2026-11-18):** *"Para subir o neon pro high, em tarefas em c e shaders."*
+## 3. Próximos Passos & Instruções Condicionais ("run X when Y")
 
-## Access & Verification
+- “rode o compact do template ai context starter kit e depois faça o commit”. O coordenador revisa e faz o commit após o compact.
+- Histórico: Opção 2 híbrida. “Para subir o neon pro high, em tarefas em c e shaders.”
 
-- **Portão completo pós-`5ff8771` `[measured]`:** `cmake --workflow --preset desktop` (`117/117` `20.36s`), `cmake --workflow --preset web` (`2/2` `1.81s`), `python tests/test_exports.py` (`11/11`), `python tools/check_rules.py` (`0`), `python tests/test_git_check.py` (`2/2`), `git diff --check` (`0`).
-- **Pós-`bff31c4` `[measured]`:** `python tools/check_rules.py` (`0`), `python tests/test_git_check.py` (`2/2` `0.920s`), `git diff --check` (`0`).
+## 4. Acesso e Verificação (Sem Segredos!)
+
+- [measured] `git diff --check` exit 0. [reported] Portão final exit 0.
+
+## 5. 🧬 Verbatim Residue
 
 <verbatim_residue>
-- `bff31c4 docs(routing): remove Argon and codify hybrid swarm + dispatch.ps1 Option 2`
-- `5ff8771 feat(vfx): avoid impact-frame aliasing in comparison strips`
-- `6fbdd50 feat(editor): surface runtime degradation warnings and harden tests`
-- `e3840d4 feat(editor): add ETag/If-Match PUT preconditions and liveness tests`
-- `0c91070 docs(piloto): update editor reference to fab1933`
-- `fab1933 fix(web): resolve pre-pilot impact 3d ux friction`
+- `70b9f19`
+- `cmake --workflow --preset desktop && cmake --workflow --preset web`
+- `python tools/check_rules.py`
+- `python tests/test_git_check.py`
 </verbatim_residue>

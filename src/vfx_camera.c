@@ -26,8 +26,7 @@ void vfx_view_camera_target(float x, float y, float z)
 
 void vfx_view_camera_reset(void)
 {
-    has_pos = 0;
-    has_target = 0;
+    has_pos = has_target = 0;
 }
 
 VfxCamera vfx_view_camera_resolve(const VfxCamera *base)

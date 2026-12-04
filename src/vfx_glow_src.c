@@ -1,9 +1,11 @@
 #include "vfx_glow.h"
 
+#define GLOW_HEADER "precision highp float;\n" \
+    "precision highp int;\n" \
+    "out vec4 finalColor;\n"
+
 const char *const VFX_GLOW_BLUR_SRC =
-"precision highp float;\n"
-"precision highp int;\n"
-"out vec4 finalColor;\n"
+GLOW_HEADER
 "uniform sampler2D texture0;\n"
 "uniform vec2 u_size;\n"
 "uniform float u_pass;\n"
@@ -66,9 +68,7 @@ const char *const VFX_GLOW_BLUR_SRC =
 "}\n";
 
 const char *const VFX_GLOW_UP_SRC =
-"precision highp float;\n"
-"precision highp int;\n"
-"out vec4 finalColor;\n"
+GLOW_HEADER
 "uniform sampler2D texture0;\n"
 "uniform vec2 u_size;\n"
 "uniform float u_w;\n"
@@ -98,9 +98,7 @@ const char *const VFX_GLOW_UP_SRC =
 "}\n";
 
 const char *const VFX_GLOW_ADD_SRC =
-"precision highp float;\n"
-"precision highp int;\n"
-"out vec4 finalColor;\n"
+GLOW_HEADER
 "uniform sampler2D texture0;\n"
 "uniform sampler2D texture1;\n"
 "uniform float u_intensity;\n"

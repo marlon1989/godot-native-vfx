@@ -3,27 +3,6 @@ var PRIORIDADE_3D = { min: -128, max: 127, step: 1 };
 var POSITIVO_3D = { min: 0, max: LIMITE_CAMPO_3D, step: "any" };
 var NUMERO_3D = { min: -LIMITE_CAMPO_3D, max: LIMITE_CAMPO_3D, step: "any" };
 
-function gravarCampo3d(camada, caminho, valor) {
-  var partes = caminho.split(".");
-  var grupo = partes.length === 2 ? partes[0] : null;
-  var chave = partes[partes.length - 1];
-  if (valor !== undefined) {
-    var alvo = grupo ? (camada[grupo] || (camada[grupo] = {})) : camada;
-    alvo[chave] = valor;
-  } else if (!grupo) {
-    delete camada[chave];
-  } else if (camada[grupo]) {
-    delete camada[grupo][chave];
-    if (!Object.keys(camada[grupo]).length) delete camada[grupo];
-  }
-}
-
-function trocar3d(camada, caminho) {
-  return function (v) {
-    return editar(function () { gravarCampo3d(camada, caminho, v); });
-  };
-}
-
 function numero3d(nome, spec, valor, gravar) {
   var n = entrada("number", spec, valor);
   n.defaultValue = n.value;
@@ -50,7 +29,7 @@ function vetor3d(camada, caminho, padrao, spec) {
       if (caminho === "direction" && !vetor.some(function (x) { return Math.fround(Math.fround(x) ** 2) > 0; })) {
         throw new Error("campo direction." + eixos[k] + " deve deixar a direção diferente de zero");
       }
-      gravarCampo3d(camada, caminho, vetor);
+      definirCaminho(camada, caminho, vetor, false);
     });
   });
 }
@@ -64,7 +43,7 @@ function caixa3d(camada, chave) {
 }
 
 function textura3d(camada, caminho) {
-  var mudar = trocar3d(camada, caminho);
+  var mudar = trocar(camada, caminho, false);
   var rotulo = seletor(caminho, [""].concat(texturas3d), valorDoCaminho(camada, caminho, ""), function (v) {
     return mudar(v || undefined);
   });
@@ -90,28 +69,28 @@ function blocoAparencia3d(camada, chave, padrao) {
 function material3d(camada, sec) {
   var mat = camada.material || {};
   sec.append(textura3d(camada, "material.texture"),
-    seletor("material.blend", ["alpha", "add"], mat.blend || "alpha", trocar3d(camada, "material.blend")),
+    seletor("material.blend", ["alpha", "add"], mat.blend || "alpha", trocar(camada, "material.blend", false)),
     seletor("material.billboard", ["none", "enabled", "fixed_y", "particles"],
-      mat.billboard || "none", trocar3d(camada, "material.billboard")),
-    seletor("material.cull", ["back", "front", "disabled"], mat.cull || "back", trocar3d(camada, "material.cull")),
+      mat.billboard || "none", trocar(camada, "material.billboard", false)),
+    seletor("material.cull", ["back", "front", "disabled"], mat.cull || "back", trocar(camada, "material.cull", false)),
     numero3d("material.priority", PRIORIDADE_3D, mat.priority ?? 0, function (v) {
-      gravarCampo3d(camada, "material.priority", v);
+      definirCaminho(camada, "material.priority", v, false);
     }));
 }
 
 function emissao3d(camada, sec) {
   var emissao = camada.emission || {};
   sec.append(seletor("emission.shape", ["point", "sphere", "sphere_surface", "box"],
-    emissao.shape || "point", trocar3d(camada, "emission.shape")),
+    emissao.shape || "point", trocar(camada, "emission.shape", false)),
     numero3d("emission.radius", POSITIVO_3D, emissao.radius ?? 1, function (v) {
-      gravarCampo3d(camada, "emission.radius", v);
+      definirCaminho(camada, "emission.radius", v, false);
     }), ...vetor3d(camada, "emission.extents", [1, 1, 1], POSITIVO_3D));
 }
 
 function atalhosDirecao3d(camada) {
   var caixa = elemento("div", "atalhos-dir");
   [["+X", [1, 0, 0]], ["-X", [-1, 0, 0]], ["+Y", [0, 1, 0]], ["-Y", [0, -1, 0]], ["+Z", [0, 0, 1]], ["-Z", [0, 0, -1]]]
-    .forEach(function (par) { caixa.append(botaoDo(par[0], function () { gravarCampo3d(camada, "direction", par[1].slice()); })); });
+    .forEach(function (par) { caixa.append(botaoDo(par[0], function () { definirCaminho(camada, "direction", par[1].slice(), false); })); });
   return campo("direção rápida", caixa);
 }
 

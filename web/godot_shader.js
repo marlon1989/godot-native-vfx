@@ -52,8 +52,7 @@ var GodotShader = (function () {
 
   function billboardDoCodigo(codigo) {
     var v = codigo.indexOf("void vertex"), f = codigo.indexOf("void fragment");
-    var vertice = v < 0 ? "" : codigo.slice(v, f > v ? f : undefined);
-    return vertice.indexOf("INV_VIEW_MATRIX") >= 0 ? "particles" : "none";
+    return v >= 0 && codigo.slice(v, f > v ? f : undefined).indexOf("INV_VIEW_MATRIX") >= 0 ? "particles" : "none";
   }
 
   function classificarShader(codigo, nome) {

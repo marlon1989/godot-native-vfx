@@ -77,16 +77,7 @@ var GodotExportShader = (function () {
   }
 
   function gradiente2dSub(doc, g) {
-    var offsets = [], cores = [];
-    (g.gradient || []).forEach(function (p) {
-      offsets.push(p[0]);
-      var rgba = T.hexParaRgba(p[1]);
-      cores.push(rgba[0], rgba[1], rgba[2], rgba[3]);
-    });
-    var gRef = doc.sub("Gradient", [
-      "offsets = " + T.packedFloat(offsets),
-      "colors = " + T.packedColor(cores),
-    ]);
+    var gRef = T.gradienteSub(doc, g.gradient || []);
     var linhas = ["gradient = " + gRef];
     if (g.from) linhas.push("fill_from = " + T.vec2(g.from));
     if (g.to) linhas.push("fill_to = " + T.vec2(g.to));
@@ -137,26 +128,6 @@ var GodotExportShader = (function () {
     "",
   ].join("\n");
 
-  function gradiente1dSub(doc, paradas) {
-    if (!Array.isArray(paradas) || paradas.length === 0) {
-      throw new Error("color_ramp vazio na exportação");
-    }
-    var offsets = [], cores = [], hdr = false;
-    paradas.forEach(function (p) {
-      offsets.push(p[0]);
-      var rgba = T.hexParaRgba(p[1]);
-      if (Array.isArray(p[1])) hdr = true;
-      cores.push(rgba[0], rgba[1], rgba[2], rgba[3]);
-    });
-    var gRef = doc.sub("Gradient", [
-      "offsets = " + T.packedFloat(offsets),
-      "colors = " + T.packedColor(cores),
-    ]);
-    var linhas = ["gradient = " + gRef];
-    if (hdr) linhas.push("use_hdr = true");
-    return doc.sub("GradientTexture1D", linhas);
-  }
-
   function materialTrailSub(doc, c, caminhoRes) {
     var shRef = doc.sub("Shader", ["code = " + T.texto(SHADER_TRAIL)]);
     var linhas = [];
@@ -165,7 +136,7 @@ var GodotExportShader = (function () {
     if (c.texture) linhas.push("shader_parameter/MainTex = " + doc.ext("Texture2D", caminhoRes(c.texture)));
     if (c.scroll) linhas.push("shader_parameter/Scroll = " + T.vec2(c.scroll));
     if (c.use_red_as_alpha === true) linhas.push("shader_parameter/UseRedAsAlpha = true");
-    if (c.color_ramp) linhas.push("shader_parameter/ColorRamp = " + gradiente1dSub(doc, c.color_ramp));
+    if (c.color_ramp) linhas.push("shader_parameter/ColorRamp = " + T.gradienteTextura1dSub(doc, c.color_ramp, true));
     return doc.sub("ShaderMaterial", linhas);
   }
 

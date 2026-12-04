@@ -118,22 +118,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 data = None
         if data is None:
             return self.send_error(404)
+        return self.send_json(data, etag_bytes(data), send_body)
+
+    def send_json(self, body, etag=None, send_body=True):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("ETag", etag_bytes(data))
+        self.send_header("Content-Length", str(len(body)))
+        if etag is not None:
+            self.send_header("ETag", etag)
         self.end_headers()
         if send_body:
-            self.wfile.write(data)
+            self.wfile.write(body)
 
     def send_listing(self, prefix):
         names = sorted(p.name for p in Path(self.folders[prefix]).glob(LISTINGS[prefix]) if p.is_file())
         body = json.dumps(names).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        self.send_json(body)
 
     def read_put_body(self, valid_name):
         length = self.headers.get("Content-Length", "")

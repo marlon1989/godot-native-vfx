@@ -4,6 +4,9 @@
 #include "vfx.h"
 
 #define VFX_META_LEN 2048
+#define VFX_TEXTURE_FRAGMENT_HEADER "in vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\nuniform sampler2D texture0;\nuniform vec4 colDiffuse;\n"
+#define VFX_SRGB_FRAGMENT_PREFIX "precision highp float;\nin vec2 fragTexCoord;\nin vec4 fragColor;\nout vec4 finalColor;\n"
+#define VFX_SRGB_TO_LINEAR_FN "float s2l1(float x) {\n  x = x > 0.0 ? x : 0.0;\n  return x < 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4);\n}\n"
 
 int vfx_shader_build(int web, const char *src, char *out, int outsz);
 int vfx_shader_meta_json(const char *src, char *out, int outsz);

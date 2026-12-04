@@ -18,12 +18,12 @@ static RenderTexture2D shown;
 static long long last_json_time = 0;
 static long long last_shader_time = 0;
 
-static void load_missing_active_shaders(void)
+static void load_shaders(int missing_only)
 {
     FilePathList files = LoadDirectoryFilesEx("shaders", ".fs", false);
     for (unsigned int i = 0; i < files.count; i++) {
         const char *name = GetFileNameWithoutExt(files.paths[i]);
-        if (!vfx_shader_active_missing(name)) continue;
+        if (missing_only && !vfx_shader_active_missing(name)) continue;
         char *text = LoadFileText(files.paths[i]);
         if (text) {
             vfx_load_shader(name, text);
@@ -40,7 +40,7 @@ static void reload_if_changed(void)
     last_json_time = t;
     char *text = LoadFileText("vfx/teste.json");
     if (text) {
-        if (vfx_load_json(text) == 0) load_missing_active_shaders();
+        if (vfx_load_json(text) == 0) load_shaders(1);
         UnloadFileText(text);
     }
 }
@@ -62,15 +62,7 @@ static void reload_shaders_if_changed(void)
     long long t = shaders_mod_time();
     if (t <= last_shader_time) return;
     last_shader_time = t;
-    FilePathList files = LoadDirectoryFilesEx("shaders", ".fs", false);
-    for (unsigned int i = 0; i < files.count; i++) {
-        char *text = LoadFileText(files.paths[i]);
-        if (text) {
-            vfx_load_shader(GetFileNameWithoutExt(files.paths[i]), text);
-            UnloadFileText(text);
-        }
-    }
-    UnloadDirectoryFiles(files);
+    load_shaders(0);
 }
 
 static void draw_error(void)

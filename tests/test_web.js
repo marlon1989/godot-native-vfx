@@ -159,7 +159,7 @@ test("parser C: aceita o efeito Novo e uma camada nova de cada tipo", () => {
   const r = parseNoC(serializar(novoEfeito("meu_efeito")));
   assert.equal(r.status, 0, r.stdout);
   const fonte = fs.readFileSync(path.join(__dirname, "..", "src", "vfx_json.c"), "utf8");
-  const tiposDoC = Array.from(fonte.matchAll(/strcmp\(type, "([^"]+)"\) == 0/g), (m) => m[1]);
+  const tiposDoC = Array.from(fonte.matchAll(/(?:PARSE_TYPED_LAYER\(\s*|strcmp\(type,\s*)"([^"]+)"/g), (m) => m[1]);
   assert.equal(tiposDoC.length, 8);
   assert.ok(tiposDoC.includes("particles3d") && tiposDoC.includes("trail3d"));
   assert.deepEqual(TIPOS_DE_CAMADA.slice().sort(), tiposDoC.sort());

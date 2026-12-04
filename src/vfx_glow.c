@@ -110,18 +110,28 @@ static void set_v2(const Shader *s, const char *nome, float a, float b)
     if (loc >= 0) SetShaderValue(*s, loc, v, SHADER_UNIFORM_VEC2);
 }
 
-static void passe(const Shader *sh, RenderTexture2D src, RenderTexture2D dst)
+static void begin_pass(RenderTexture2D dst, const Shader *sh, int clear, int additive)
 {
     BeginTextureMode(dst);
-    ClearBackground(BLANK);
-    rlSetBlendFactors(RL_ONE, RL_ZERO, RL_FUNC_ADD);
+    if (clear) ClearBackground(BLANK);
+    rlSetBlendFactors(RL_ONE, additive ? RL_ONE : RL_ZERO, RL_FUNC_ADD);
     BeginBlendMode(BLEND_CUSTOM);
     BeginShaderMode(*sh);
-    DrawTexturePro(src.texture, (Rectangle){0, 0, (float)src.texture.width, (float)src.texture.height},
-                   (Rectangle){0, 0, (float)dst.texture.width, (float)dst.texture.height}, (Vector2){0, 0}, 0, WHITE);
+}
+
+static void end_pass(void)
+{
     EndShaderMode();
     EndBlendMode();
     EndTextureMode();
+}
+
+static void passe(const Shader *sh, RenderTexture2D src, RenderTexture2D dst)
+{
+    begin_pass(dst, sh, 1, 0);
+    DrawTexturePro(src.texture, (Rectangle){0, 0, (float)src.texture.width, (float)src.texture.height},
+                   (Rectangle){0, 0, (float)dst.texture.width, (float)dst.texture.height}, (Vector2){0, 0}, 0, WHITE);
+    end_pass();
 }
 
 static void borra(int i, RenderTexture2D fonte, float thr, float scale)
@@ -148,17 +158,12 @@ static void niveis(RenderTexture2D scene, float thr, float scale, int top)
 
 static void soma_nivel(const Shader *up, RenderTexture2D lv, float w)
 {
-    BeginTextureMode(acc);
-    rlSetBlendFactors(RL_ONE, RL_ONE, RL_FUNC_ADD);
-    BeginBlendMode(BLEND_CUSTOM);
-    BeginShaderMode(*up);
+    begin_pass(acc, up, 0, 1);
     set_v2(up, "u_size", (float)acc.texture.width, (float)acc.texture.height);
     set_f(up, "u_w", w);
     DrawTexturePro(lv.texture, (Rectangle){0, 0, (float)lv.texture.width, (float)lv.texture.height},
                    (Rectangle){0, 0, (float)acc.texture.width, (float)acc.texture.height}, (Vector2){0, 0}, 0, WHITE);
-    EndShaderMode();
-    EndBlendMode();
-    EndTextureMode();
+    end_pass();
 }
 
 static void acumula(const VfxGlow *g, int maxi, int top)
@@ -174,18 +179,12 @@ static void acumula(const VfxGlow *g, int maxi, int top)
 static void soma_final(RenderTexture2D scene, RenderTexture2D dst, float intensity)
 {
     const Shader *add = usa(ADD_SLOT);
-    BeginTextureMode(dst);
-    ClearBackground(BLANK);
-    rlSetBlendFactors(RL_ONE, RL_ZERO, RL_FUNC_ADD);
-    BeginBlendMode(BLEND_CUSTOM);
-    BeginShaderMode(*add);
+    begin_pass(dst, add, 1, 0);
     SetShaderValueTexture(*add, GetShaderLocation(*add, "texture1"), acc.texture);
     set_f(add, "u_intensity", intensity);
     DrawTexturePro(scene.texture, (Rectangle){0, 0, (float)scene.texture.width, (float)scene.texture.height},
                    (Rectangle){0, 0, (float)dst.texture.width, (float)dst.texture.height}, (Vector2){0, 0}, 0, WHITE);
-    EndShaderMode();
-    EndBlendMode();
-    EndTextureMode();
+    end_pass();
 }
 
 static int maior_nivel(const VfxGlow *g)

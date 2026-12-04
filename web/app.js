@@ -300,14 +300,20 @@ function lerRecurso(res) {
   return Module.FS.readFile("/sprites/demo/" + res.replace("res://", ""), { encoding: "utf8" });
 }
 
+function percorrerFs(fs, pasta, visitarArquivo, aceitarNome) {
+  fs.readdir(pasta).forEach(function (nome) {
+    if (!aceitarNome(nome)) return;
+    var caminho = pasta + "/" + nome;
+    if (fs.isDir(fs.stat(caminho).mode)) percorrerFs(fs, caminho, visitarArquivo, aceitarNome);
+    else visitarArquivo(caminho, nome);
+  });
+}
+
 function coletarImports(fs, pasta, out) {
   out = out || [];
-  fs.readdir(pasta).forEach(function (nome) {
-    if (nome === "." || nome === "..") return;
-    var full = pasta + "/" + nome;
-    if (fs.isDir(fs.stat(full).mode)) coletarImports(fs, full, out);
-    else if (nome.endsWith(".import")) out.push(fs.readFile(full, { encoding: "utf8" }));
-  });
+  percorrerFs(fs, pasta, function (caminho, nome) {
+    if (nome.endsWith(".import")) out.push(fs.readFile(caminho, { encoding: "utf8" }));
+  }, function (nome) { return nome !== "." && nome !== ".."; });
   return out;
 }
 

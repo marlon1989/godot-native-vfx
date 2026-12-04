@@ -6,17 +6,12 @@ var DICA_DA_ORDEM = "ordem de desenho: a de baixo fica por cima";
 function inicioDaCamada(camada) { return camada.start || 0; }
 
 function fimDaCamada(camada, duracao) {
-  var fim = fimSemEnd(camada, duracao);
+  var inicio = inicioDaCamada(camada), fim = duracao;
+  if (camada.type === "flipbook") fim = inicio + camada.frames * TIMELINE_FPS / camada.fps;
+  else if (camada.type === "flash") fim = inicio + camada.frames;
+  else if (camada.type === "particles") fim = (camada.rate > 0 ? duracao : inicio) + camada.life.max;
+  else if (camada.type === "particles3d" && camada.one_shot) fim = inicio + camada.life * (2 - (camada.explosiveness || 0));
   return camada.end !== undefined ? Math.min(fim, camada.end) : fim;
-}
-
-function fimSemEnd(camada, duracao) {
-  var inicio = inicioDaCamada(camada);
-  if (camada.type === "flipbook") return inicio + camada.frames * TIMELINE_FPS / camada.fps;
-  if (camada.type === "flash") return inicio + camada.frames;
-  if (camada.type === "particles") return (camada.rate > 0 ? duracao : inicio) + camada.life.max;
-  if (camada.type === "particles3d" && camada.one_shot) return inicio + camada.life * (2 - (camada.explosiveness || 0));
-  return duracao;
 }
 
 function totalDaTimeline(efeito) {

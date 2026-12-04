@@ -1,4 +1,4 @@
-#include <math.h>
+#include "vfx_vec3.h"
 #include <string.h>
 #include "vfx_3d.h"
 #include "vfx_layer.h"
@@ -31,17 +31,11 @@ static unsigned char byte_of(float x)
     return (unsigned char)(v * 255.0f + 0.5f);
 }
 
-static Color tint_of(const float *rgba)
-{
-    return (Color){byte_of(rgba[0] / VFX_HDR_SCALE), byte_of(rgba[1] / VFX_HDR_SCALE), byte_of(rgba[2] / VFX_HDR_SCALE),
-                   byte_of(rgba[3])};
-}
-
 static Color vertex_of(const VfxParticles3d *c, const float *rgba, int linear)
 {
     float r[3];
-    if (!linear) return tint_of(rgba);
-    for (int i = 0; i < 3; i++) r[i] = c->color[i] > 0 ? rgba[i] / c->color[i] : 0;
+    for (int i = 0; i < 3; i++)
+        r[i] = linear ? (c->color[i] > 0 ? rgba[i] / c->color[i] : 0) : rgba[i] / VFX_HDR_SCALE;
     return (Color){byte_of(r[0]), byte_of(r[1]), byte_of(r[2]), byte_of(rgba[3])};
 }
 
@@ -61,19 +55,6 @@ static void draw_facing(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam, 
     float n = sqrtf(q->vel[0] * q->vel[0] + q->vel[1] * q->vel[1] + q->vel[2] * q->vel[2]);
     if (c->align_y && n > 0) up = (Vector3){q->vel[0] / n, q->vel[1] / n, q->vel[2] / n};
     DrawBillboardPro(cam, s.tex, s.src, pos, up, size, origin, q->angle, vertex_of(c, q->rgba, s.linear));
-}
-
-static void unit3(float *v)
-{
-    float n = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    if (n > 0) for (int i = 0; i < 3; i++) v[i] /= n;
-}
-
-static void cross3(const float *a, const float *b, float *out)
-{
-    out[0] = a[1] * b[2] - a[2] * b[1];
-    out[1] = a[2] * b[0] - a[0] * b[2];
-    out[2] = a[0] * b[1] - a[1] * b[0];
 }
 
 static void flat_axes(const VfxParticles3d *c, const VfxP3d *q, float *ex, float *ey)

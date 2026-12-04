@@ -1,22 +1,13 @@
 var GodotExportZip = (function () {
   var E = typeof module !== "undefined" ? require("./godot_export.js") : GodotExport;
-  var TABELA_CRC = null;
-
-  function tabelaCrc() {
-    if (TABELA_CRC) return TABELA_CRC;
-    var t = new Uint32Array(256);
-    for (var i = 0; i < 256; i++) {
-      var c = i;
-      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-      t[i] = c >>> 0;
-    }
-    TABELA_CRC = t;
-    return t;
-  }
+  var tabelaCrc = Uint32Array.from({ length: 256 }, function (_, c) {
+    for (var k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    return c >>> 0;
+  });
 
   function crc32(bytes) {
-    var t = tabelaCrc(), c = 0xffffffff;
-    for (var i = 0; i < bytes.length; i++) c = t[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    var c = 0xffffffff;
+    for (var i = 0; i < bytes.length; i++) c = tabelaCrc[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
   }
 
@@ -49,17 +40,12 @@ var GodotExportZip = (function () {
     return b;
   }
 
-  function cabecalhoCentral(it, offset) {
+  function cabecalhoCentral(it, local, offset) {
     var b = new Uint8Array(46 + it.nomeBytes.length);
     var dv = new DataView(b.buffer);
     dv.setUint32(0, 0x02014b50, true);
     dv.setUint16(4, 20, true);
-    dv.setUint16(6, 20, true);
-    dv.setUint16(8, 0x0800, true);
-    dv.setUint32(16, it.crc, true);
-    dv.setUint32(20, it.dados.length, true);
-    dv.setUint32(24, it.dados.length, true);
-    dv.setUint16(28, it.nomeBytes.length, true);
+    b.set(local.subarray(4, 30), 6);
     dv.setUint32(42, offset, true);
     b.set(it.nomeBytes, 46);
     return b;
@@ -89,7 +75,7 @@ var GodotExportZip = (function () {
     var itens = entradas.map(function (e) { return validarEntrada(e, vistos); });
     itens.forEach(function (it) {
       var loc = cabecalhoLocal(it);
-      centrais.push(cabecalhoCentral(it, off));
+      centrais.push(cabecalhoCentral(it, loc, off));
       locais.push(loc, it.dados);
       off += loc.length + it.dados.length;
     });

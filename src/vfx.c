@@ -93,23 +93,14 @@ static void resim(void)
     for (int f = 0; f <= frame; f++) sim_step_all(f);
 }
 
-const VfxSim *vfx_layer_sim(int layer)
-{
-    if (!has_effect || layer < 0 || layer >= effect.layer_count) return NULL;
-    return effect.layers[layer].type == VFX_LAYER_PARTICLES ? &sims[layer] : NULL;
-}
-
-const VfxSim3d *vfx_layer_sim3d(int layer)
-{
-    if (!has_effect || layer < 0 || layer >= effect.layer_count) return NULL;
-    return effect.layers[layer].type == VFX_LAYER_PARTICLES3D ? &sims3d[layer] : NULL;
-}
-
-const VfxTrailSim3d *vfx_layer_trail3d(int layer)
-{
-    if (!has_effect || layer < 0 || layer >= effect.layer_count) return NULL;
-    return effect.layers[layer].type == VFX_LAYER_TRAIL3D ? &trails3d[layer] : NULL;
-}
+#define VFX_LAYER_SIM(fn, sim_type, states, kind) \
+const sim_type *fn(int layer) { \
+    if (!has_effect || layer < 0 || layer >= effect.layer_count) return NULL; \
+    return effect.layers[layer].type == kind ? &states[layer] : NULL; }
+VFX_LAYER_SIM(vfx_layer_sim, VfxSim, sims, VFX_LAYER_PARTICLES)
+VFX_LAYER_SIM(vfx_layer_sim3d, VfxSim3d, sims3d, VFX_LAYER_PARTICLES3D)
+VFX_LAYER_SIM(vfx_layer_trail3d, VfxTrailSim3d, trails3d, VFX_LAYER_TRAIL3D)
+#undef VFX_LAYER_SIM
 
 static void free_effect_resources(void)
 {

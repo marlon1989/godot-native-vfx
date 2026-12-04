@@ -41,8 +41,8 @@ int num_in(const Campo *k, const char *key, Faixa r, float *v)
 int int_in(const Campo *k, const char *key, Faixa r, int *v)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
-    if (!it) return 0;
-    if (!cJSON_IsNumber(it) || it->valuedouble < r.lo || it->valuedouble > r.hi ||
+    if (!it) return r.flags & FAIXA_OBRIGATORIA ? erro_campo(k, key) : 0;
+    if (!cJSON_IsNumber(it) || !isfinite(it->valuedouble) || it->valuedouble < r.lo || it->valuedouble > r.hi ||
         it->valuedouble != (int)it->valuedouble)
         return erro_campo(k, key);
     *v = (int)it->valuedouble;
@@ -65,7 +65,7 @@ int bool_in(const Campo *k, const char *key, int *v)
     return 0;
 }
 
-static int enum_in(const Campo *k, const char *key, const char *const *nomes, int *v)
+int enum_in(const Campo *k, const char *key, const char *const *nomes, int *v)
 {
     const cJSON *it = cJSON_GetObjectItemCaseSensitive(k->o, key);
     if (!it) return 0;
@@ -98,55 +98,28 @@ int parse_transform(const Where *w, float *m)
     return read_nums(t, 12, m) ? bad_field(w, "transform") : 0;
 }
 
-int parse_life(const Where *w, int *life)
+int parse_life(const Where *w, int required, int *life)
 {
-    double d = 0;
+    const Campo k = {w, w->obj, NULL};
+    unsigned int flags = FAIXA_INTEIRA | (required ? FAIXA_OBRIGATORIA : 0);
     *life = 0;
-    if (!cJSON_GetObjectItemCaseSensitive(w->obj, "life")) return 0;
-    if (get_num(w, "life", 1, &d)) return 1;
-    if (d < 1 || d > 1e6 || d != (int)d) return bad_field(w, "life");
-    *life = (int)d;
-    return 0;
-}
-
-static int parse_life3d(const Where *w, VfxParticles3d *p)
-{
-    double d = 0;
-    if (get_num(w, "life", 1, &d)) return 1;
-    if (d < 1 || d > 1e6 || d != (int)d) return bad_field(w, "life");
-    p->life = (int)d;
-    return 0;
+    return int_in(&k, "life", (Faixa){1, 1e6, flags}, life);
 }
 
 static int parse_material(const Where *w, VfxParticles3d *p)
 {
     const cJSON *m = cJSON_GetObjectItemCaseSensitive(w->obj, "material");
-    const cJSON *tex, *blend;
+    static const char *const BILLBOARDS[] = {"none", "enabled", "fixed_y", "particles", NULL};
+    const Campo km = {w, m, "material"};
+    int bb = 0;
     if (!m || cJSON_IsNull(m)) return 0;
     if (!cJSON_IsObject(m)) return bad_field(w, "material");
-    tex = cJSON_GetObjectItemCaseSensitive(m, "texture");
-    blend = cJSON_GetObjectItemCaseSensitive(m, "blend");
-    if (tex && !cJSON_IsNull(tex)) {
-        if (!cJSON_IsString(tex) || strlen(tex->valuestring) >= VFX_NAME_LEN || !caminho_ok(tex->valuestring, ".png"))
-            return bad_nested(w, "material", "texture");
-        strcpy(p->texture, tex->valuestring);
-    }
+    if (parse_texture(&km, p->texture)) return 1;
+    const cJSON *blend = cJSON_GetObjectItemCaseSensitive(m, "blend");
     if (blend && !cJSON_IsNull(blend)) {
         if (!cJSON_IsString(blend)) return bad_nested(w, "material", "blend");
         p->blend = strcmp(blend->valuestring, "add") == 0 ? VFX_BLEND_ADD : VFX_BLEND_ALPHA;
     }
-    return 0;
-}
-
-static int parse_material3d(const Where *w, VfxParticles3d *p)
-{
-    static const char *const BILLBOARDS[] = {"none", "enabled", "fixed_y", "particles", NULL};
-    const Campo k = {w, w->obj, NULL};
-    Campo km;
-    const cJSON *m;
-    int bb = 0;
-    if (obj_in(&k, "material", &m)) return 1;
-    km = (Campo){w, m, "material"};
     if (enum_in(&km, "billboard", BILLBOARDS, &bb)) return 1;
     p->billboard = (VfxBillboard)bb;
     return int_in(&km, "priority", (Faixa){-128, 127, 1}, &p->priority);
@@ -160,7 +133,8 @@ static int parse_draw(const Where *w, VfxParticles3d *p)
     if (!d || cJSON_IsNull(d)) return 0;
     if (!cJSON_IsObject(d)) return bad_field(w, "draw");
     mesh = cJSON_GetObjectItemCaseSensitive(d, "mesh");
-    if (mesh && !(cJSON_IsString(mesh) && strcmp(mesh->valuestring, "quad") == 0)) return parse_mesh(w, mesh, p);
+    if (mesh && !(cJSON_IsString(mesh) && strcmp(mesh->valuestring, "quad") == 0))
+        return read_asset_path(mesh, ".obj", p->mesh) ? bad_nested(w, "draw", "mesh") : 0;
     sz = cJSON_GetObjectItemCaseSensitive(d, "size");
     if (!sz) return 0;
     return read_nums(sz, 2, p->size) ? bad_nested(w, "draw", "size") : 0;
@@ -303,10 +277,10 @@ static int parse_collision(const Where *w, VfxParticles3d *p)
 static int parse_particles3d(const Where *w, VfxParticles3d *p)
 {
     defaults3d(p);
-    if (parse_transform(w, p->transform) || parse_life3d(w, p)) return 1;
+    if (parse_transform(w, p->transform) || parse_life(w, 1, &p->life)) return 1;
     if (parse_emitter(w, p) || parse_seed3d(w, p) || parse_emission(w, p) || parse_motion3d(w, p)) return 1;
     if (parse_scale3d(w, p) || parse_color3d(w, p) || parse_turbulence(w, p) || parse_collision(w, p)) return 1;
-    if (parse_material(w, p) || parse_material3d(w, p) || parse_shader3d(w, p)) return 1;
+    if (parse_material(w, p) || parse_shader3d(w, p)) return 1;
     return parse_draw(w, p);
 }
 

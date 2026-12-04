@@ -135,11 +135,7 @@ static Vector2 total_shake(const VfxEffect *e, int frame)
 #define ENCODE_SLOT "__vfx_encode"
 static const char *ENCODE_SRC =
 "precision highp float;\n"
-"in vec2 fragTexCoord;\n"
-"in vec4 fragColor;\n"
-"out vec4 finalColor;\n"
-"uniform sampler2D texture0;\n"
-"uniform vec4 colDiffuse;\n"
+VFX_TEXTURE_FRAGMENT_HEADER
 "float l2s1(float x) {\n"
 "  x = x > 0.0 ? min(x, 1.0) : 0.0;\n"
 "  return x < 0.0031308 ? 12.92 * x : 1.055 * pow(x, 1.0 / 2.4) - 0.055;\n"

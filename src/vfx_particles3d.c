@@ -1,4 +1,4 @@
-#include <math.h>
+#include "vfx_vec3.h"
 #include <stdint.h>
 #include "vfx_noise3d.h"
 #include "vfx_particles.h"
@@ -16,21 +16,6 @@ typedef struct {
 
 static float uni(VfxSim3d *s) { return (float)(vfx_rng_next(&s->rng) >> 8) / 16777216.0f; }
 static float rnd(VfxSim3d *s, float lo, float hi) { return lo + (hi - lo) * uni(s); }
-
-static float dot3(const float *a, const float *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-
-static void unit3(float *v)
-{
-    float n = sqrtf(dot3(v, v));
-    if (n > 0) for (int i = 0; i < 3; i++) v[i] /= n;
-}
-
-static void cross3(const float *a, const float *b, float *out)
-{
-    out[0] = a[1] * b[2] - a[2] * b[1];
-    out[1] = a[2] * b[0] - a[0] * b[2];
-    out[2] = a[0] * b[1] - a[1] * b[0];
-}
 
 static void mat3(const float *m, const float *v, float *out)
 {
@@ -222,11 +207,6 @@ static void turbulence(VfxP3d *q, const VfxTurbulence *t, float tsec)
     for (int k = 0; k < 3; k++) q->vel[k] = mix(q->vel[k], n[k] * mag, i);
 }
 
-static void move(VfxP3d *q)
-{
-    for (int i = 0; i < 3; i++) q->pos[i] += q->vel[i] * DT;
-}
-
 static void collide(VfxP3d *q, const VfxEffect *e, const VfxParticles3d *c)
 {
     float keep, b = c->collision.bounce, cb = b + 1.0f, th;
@@ -255,7 +235,7 @@ static void step_one(VfxP3d *q, const VfxEffect *e, const VfxLayer *l, const Emi
     accelerate(q, c, x, frame->org);
     damp(q, c, x);
     if (c->turbulence.on) turbulence(q, &c->turbulence, frame->time);
-    move(q);
+    for (int i = 0; i < 3; i++) q->pos[i] += q->vel[i] * DT;
     if (c->local_coords && l->follow) carry(q, e);
     collide(q, e, c);
     if (c->align_y) align_axes(q, c->transform);

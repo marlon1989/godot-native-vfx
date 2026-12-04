@@ -35,23 +35,6 @@ var GodotExport = (function () {
     ]);
   }
 
-  function gradienteSub(doc, paradas) {
-    if (!Array.isArray(paradas) || paradas.length === 0) {
-      throw new Error("color_ramp vazio na exportação");
-    }
-    var offsets = [], cores = [];
-    paradas.forEach(function (p) {
-      offsets.push(p[0]);
-      var rgba = T.hexParaRgba(p[1]);
-      cores.push(rgba[0], rgba[1], rgba[2], rgba[3]);
-    });
-    var gRef = doc.sub("Gradient", [
-      "offsets = " + T.packedFloat(offsets),
-      "colors = " + T.packedColor(cores),
-    ]);
-    return doc.sub("GradientTexture1D", ["gradient = " + gRef]);
-  }
-
   function materialSub(doc, mat, opcoes) {
     var m = mat || {};
     if (m.shader) {
@@ -156,7 +139,7 @@ var GodotExport = (function () {
     }
     addEscala(doc, linhas, c.scale);
     linhas.push("color = " + T.cor(c.color || [1, 1, 1, 1]));
-    if (c.color_ramp) linhas.push("color_ramp = " + gradienteSub(doc, c.color_ramp));
+    if (c.color_ramp) linhas.push("color_ramp = " + T.gradienteTextura1dSub(doc, c.color_ramp));
     if (c.alpha_curve) linhas.push("alpha_curve = " + curvaTexturaSub(doc, c.alpha_curve));
     addTurbulencia(linhas, c.turbulence);
     addColisao(linhas, c.collision);
@@ -220,24 +203,13 @@ var GodotExport = (function () {
     var pmRef = processoSub(doc, c);
     var drawRef = desenhoRef(doc, c.draw, opcoes);
     var linhas = [];
-    if (c.transform) linhas.push("transform = " + T.transform(c.transform));
-    linhas.push("material_override = " + matRef);
-    if ((c.start || 0) > 0) linhas.push("emitting = false");
-    linhas.push("amount = " + T.inteiro(opt(c.amount, 8)));
-    linhas.push("lifetime = " + T.num(opt(c.life, FPS) / FPS));
+    TR.addLinhasParticula(linhas, c, matRef, { amount: 8 });
     if (c.one_shot === true) linhas.push("one_shot = true");
     if (c.explosiveness) linhas.push("explosiveness = " + T.num(c.explosiveness));
     if (c.randomness) linhas.push("randomness = " + T.num(c.randomness));
     if (c.local_coords === true) linhas.push("local_coords = true");
     linhas.push("fixed_fps = " + FPS);
-    var semente = c.seed !== undefined ? c.seed : seedRaiz;
-    if (semente !== undefined) {
-      linhas.push("seed = " + T.inteiro(semente));
-      linhas.push("use_fixed_seed = true");
-    }
-    linhas.push("process_material = " + pmRef);
-    linhas.push("draw_pass_1 = " + drawRef);
-    doc.no(c.name, "GPUParticles3D", c.pai || ".", linhas);
+    doc.particulas3d(c, seedRaiz, linhas, { processo: pmRef, malha: drawRef });
   }
 
   function norm(v) {

@@ -174,8 +174,8 @@ function camposDoEfeito(campos) {
     entradaNumerica("seed", efeito.seed, function (v) { editarLeve(function () { efeito.seed = v; }); }, "semente"));
 }
 
-function trocar(camada, chave) {
-  return function (v) { return editar(function () { camada[chave] = v; }); };
+function trocar(camada, caminho, usarPadroes) {
+  return function (v) { return editar(function () { definirCaminho(camada, caminho, v, usarPadroes); }); };
 }
 
 function trocarLeve(camada, chave) {
@@ -222,15 +222,14 @@ function campoSeguir(camada) {
 function camposEstruturais(camada, campos) {
   campos.append(campoNome(camada), campoInicio(camada), campoFim(camada));
   if (temSeguir(camada.type)) campos.append(campoSeguir(camada));
-  if (camada.type === "particles") campos.append(seletor("blend", ["alpha", "add"], camada.blend || "alpha", trocar(camada, "blend")));
-  if (camada.type === "flipbook") {
-    campos.append(seletor("sheet", folhas, camada.sheet, trocar(camada, "sheet")),
-                  entradaNumerica("frames", camada.frames, trocarLeve(camada, "frames")),
-                  seletor("blend", ["alpha", "add"], camada.blend || "alpha", trocar(camada, "blend")));
+  if (camada.type === "flipbook") campos.append(seletor("sheet", folhas, camada.sheet, trocar(camada, "sheet")));
+  if (camada.type === "flipbook" || camada.type === "flash") {
+    campos.append(entradaNumerica("frames", camada.frames, trocarLeve(camada, "frames")));
   }
-  if (camada.type === "flash") {
-    campos.append(entradaNumerica("frames", camada.frames, trocarLeve(camada, "frames")), corDoFlash(camada));
+  if (camada.type === "particles" || camada.type === "flipbook") {
+    campos.append(seletor("blend", ["alpha", "add"], camada.blend || "alpha", trocar(camada, "blend")));
   }
+  if (camada.type === "flash") campos.append(corDoFlash(camada));
   if (camada.type === "shader" || camada.type === "screen") {
     var semShader = camada.type === "screen" ? [""] : [];
     campos.append(seletor("shader", semShader.concat(shaders), camada.shader || "", function (v) {
@@ -275,15 +274,18 @@ function parametroPadrao(camada, chave) {
   return p;
 }
 
-function definirCaminho(camada, caminho, valor) {
-  var partes = caminho.split(".");
-  if (partes.length === 1) {
-    camada[caminho] = valor;
+function definirCaminho(camada, caminho, valor, usarPadroes) {
+  var partes = caminho.split("."), grupo = partes.length === 2 ? partes[0] : null;
+  var chave = partes[partes.length - 1], alvo = grupo ? camada[grupo] : camada;
+  if (valor === undefined) {
+    if (!alvo) return;
+    delete alvo[chave];
+    if (grupo && !Object.keys(alvo).length) delete camada[grupo];
+  } else {
+    if (!alvo && grupo) alvo = camada[grupo] = usarPadroes === false ? {} : parametroPadrao(camada, grupo);
+    alvo[chave] = valor;
     if (caminho === "length") delete camada.length_seconds;
-    return;
   }
-  if (!camada[partes[0]]) camada[partes[0]] = parametroPadrao(camada, partes[0]);
-  camada[partes[0]][partes[1]] = valor;
 }
 
 function recusouRuntime() {

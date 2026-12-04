@@ -36,6 +36,7 @@ REGRA DE RODAPÉ (#1000): Os resumos abaixo são apenas ponteiros L0 (<= 256 byt
 - **Catálogo completo (`16` armadilhas — RNG, exportador Godot, oráculo, seed, tooling):** [gotchas/README.md](.ai/gotchas/README.md).
 
 ## Sessões (`sessions/`)
+- [2026-12-04 · Redução segura de SLOC](sessions/2026-12-04-01-compact-reducao-sloc.md) — 311 SLOC a menos (3,27%); meta de 50% ficou a 4.441 linhas. Portão verde.
 - [2026-12-03-01-compact-lotes1-3-e-roteamento.md](sessions/2026-12-03-01-compact-lotes1-3-e-roteamento.md) — Lotes 1–3 (`e3840d4`..`5ff8771`) + roteamento 3 baldes (`bff31c4`): ETag/If-Match, degradação UI, `vfx_capture_frames`, `117/117` + `2/2`.
 - [2026-12-01-01-compact-ux-pre-piloto-impacto.md](sessions/2026-12-01-01-compact-ux-pre-piloto-impacto.md) — UX pré-Marco 2 (`fab1933`/`0c91070`): auto-abrir variante, rótulos topo, CSS comparador, `numero3d`/`frames`, `115/115` + `2/2`.
 - [2026-11-29-01-compact-marco-projetil.md](sessions/2026-11-29-01-compact-marco-projetil.md) — Marco 3 (`349d2ad`): preset projétil 96q, comparador 12/8, fix `SHADER_TRAIL` Godot 4.7.2, `115/115` + `2/2`.

@@ -23,10 +23,6 @@ static float interp4(const float r[16], const float delta[4])
 
 static float noise4(const float in[4])
 {
-    static const float ox[16] = {0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1};
-    static const float oy[16] = {0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1};
-    static const float oz[16] = {0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1};
-    static const float ow[16] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1};
     int k;
     float t, s = in[0] * -0.1666667f + in[1] * -0.1666667f + in[2] * -0.1666667f + in[3] * -0.5f;
     float c0 = in[0] + s, c1 = in[1] + s, c2 = in[2] + s;
@@ -34,15 +30,17 @@ static float noise4(const float in[4])
     float b0 = FLR(c0, k, t), b1 = FLR(c1, k, t), b2 = FLR(c2, k, t), b3 = FLR(c3, k, t);
     float delta[4] = {c0 - b0, c1 - b1, c2 - b2, c3 - b3}, r[16];
     for (int c = 0; c < 16; c++) {
-        float x = b0 + ox[c], y = b1 + oy[c], z = b2 + oz[c], w = b3 + ow[c];
+        float ox = (float)(c & 1), oy = (float)((c >> 1) & 1);
+        float oz = (float)((c >> 2) & 1), ow = (float)((c >> 3) & 1);
+        float x = b0 + ox, y = b1 + oy, z = b2 + oz, w = b3 + ow;
         float q0 = FRC(x * 0.143081f + y * 0.001724f + z * 0.280166f + w * 0.262771f, k, t);
         float q1 = FRC(x * 0.645401f + y * -0.047791f + z * -0.146698f + w * 0.595016f, k, t);
         float q2 = FRC(x * -0.499665f + y * -0.095734f + z * 0.425674f + w * -0.207367f, k, t);
         float q3 = FRC(x * -0.013596f + y * -0.848588f + z * 0.423736f + w * 0.17044f, k, t);
         float r0 = (q0 * q1) * 2365.952041f, r1 = (q1 * q2) * 2365.952041f;
         float r2 = (q2 * q3) * 2365.952041f, r3 = (q3 * q0) * 2365.952041f;
-        r[c] = (delta[0] - ox[c]) * G1(r0) + (delta[1] - oy[c]) * G1(r1) +
-               (delta[2] - oz[c]) * G1(r2) + (delta[3] - ow[c]) * G1(r3);
+        r[c] = (delta[0] - ox) * G1(r0) + (delta[1] - oy) * G1(r1) +
+               (delta[2] - oz) * G1(r2) + (delta[3] - ow) * G1(r3);
     }
     return interp4(r, delta);
 }

@@ -66,6 +66,26 @@ var GodotExportTscn = (function () {
     return [r, g, b, a];
   }
 
+  function gradienteSub(doc, paradas) {
+    var offsets = [], cores = [];
+    paradas.forEach(function (p) {
+      offsets.push(p[0]);
+      var rgba = hexParaRgba(p[1]);
+      cores.push(rgba[0], rgba[1], rgba[2], rgba[3]);
+    });
+    return doc.sub("Gradient", [
+      "offsets = " + packedFloat(offsets),
+      "colors = " + packedColor(cores),
+    ]);
+  }
+
+  function gradienteTextura1dSub(doc, paradas, hdr) {
+    if (!Array.isArray(paradas) || paradas.length === 0) throw new Error("color_ramp vazio na exportação");
+    var linhas = ["gradient = " + gradienteSub(doc, paradas)];
+    if (hdr && paradas.some(function (p) { return Array.isArray(p[1]); })) linhas.push("use_hdr = true");
+    return doc.sub("GradientTexture1D", linhas);
+  }
+
   function blocoExt(e) {
     return '[ext_resource type="' + e.tipo + '" path=' + texto(e.path) + ' id="' + e.id + '"]';
   }
@@ -80,6 +100,17 @@ var GodotExportTscn = (function () {
     if (n.pai !== undefined) cab += " parent=" + texto(n.pai);
     cab += "]";
     return n.linhas.length ? cab + "\n" + n.linhas.join("\n") : cab;
+  }
+
+  function particulas3d(camada, seedRaiz, linhas, refs) {
+    var semente = camada.seed !== undefined ? camada.seed : seedRaiz;
+    if (semente !== undefined) {
+      linhas.push("seed = " + inteiro(semente));
+      linhas.push("use_fixed_seed = true");
+    }
+    linhas.push("process_material = " + refs.processo);
+    linhas.push("draw_pass_1 = " + refs.malha);
+    this.no(camada.name, "GPUParticles3D", camada.pai || ".", linhas);
   }
 
   function criarDoc() {
@@ -102,13 +133,12 @@ var GodotExportTscn = (function () {
       no: function (nome, tipo, pai, linhas) {
         nos.push({ nome: nome, tipo: tipo, pai: pai, linhas: linhas });
       },
+      particulas3d: particulas3d,
       serializar: function () {
         var passos = exts.length + subs.length + 1;
         var blocos = ["[gd_scene load_steps=" + passos + " format=3]"];
         if (exts.length) blocos.push(exts.map(blocoExt).join("\n"));
-        subs.forEach(function (s) { blocos.push(blocoSub(s)); });
-        nos.forEach(function (n) { blocos.push(blocoNo(n)); });
-        return blocos.join("\n\n") + "\n";
+        return blocos.concat(subs.map(blocoSub), nos.map(blocoNo)).join("\n\n") + "\n";
       },
     };
   }
@@ -162,6 +192,8 @@ var GodotExportTscn = (function () {
     packedFloat: packedFloat,
     packedColor: packedColor,
     hexParaRgba: hexParaRgba,
+    gradienteSub: gradienteSub,
+    gradienteTextura1dSub: gradienteTextura1dSub,
     caminhoRes: caminhoRes,
     curvaSub: curvaSub,
     criarDoc: criarDoc,

@@ -57,6 +57,11 @@ function sincronizarGradiente(ed) {
   ed.apagar.disabled = ed.p.length <= 1;
 }
 
+function atualizarGradiente(ed) {
+  sincronizarGradiente(ed);
+  desenharGradiente(ed);
+}
+
 function lerPonteiroGradiente(ed, e) {
   var r = ed.cv.getBoundingClientRect(), t = (e.clientX - r.left) / r.width;
   var perto = -1;
@@ -81,8 +86,7 @@ function comecarArrastoGradiente(ed, e) {
   ed.sel = ed.i = m.perto;
   ed.id = e.pointerId;
   ed.cv.setPointerCapture(e.pointerId);
-  sincronizarGradiente(ed);
-  desenharGradiente(ed);
+  atualizarGradiente(ed);
 }
 
 function arrastarGradiente(ed, e) {
@@ -98,16 +102,14 @@ function apagarParadaGradiente(ed, i) {
   ed.i = -1;
   ed.p = p;
   if (i < ed.sel) ed.sel--; else ed.sel = Math.min(ed.sel, ed.p.length - 1);
-  sincronizarGradiente(ed);
-  desenharGradiente(ed);
+  atualizarGradiente(ed);
   ed.aoMudar(ed.p);
 }
 
 function gravarCorGradiente(ed, cor) {
   ed.i = -1;
   ed.p = ed.p.map(function (p, i) { return i === ed.sel ? [p[0], cor] : p; });
-  sincronizarGradiente(ed);
-  desenharGradiente(ed);
+  atualizarGradiente(ed);
   ed.aoMudar(ed.p);
 }
 
@@ -139,8 +141,7 @@ function ligarPonteiroGradiente(ed) {
   ed.cv.onpointercancel = function (e) {
     if (ed.i < 0 || e.pointerId !== ed.id) return;
     ed.i = -1; ed.p = ed.antes; ed.sel = ed.selAntes;
-    sincronizarGradiente(ed);
-    desenharGradiente(ed);
+    atualizarGradiente(ed);
   };
   ed.cv.oncontextmenu = function (e) { e.preventDefault(); apagarParadaGradiente(ed, lerPonteiroGradiente(ed, e).perto); };
 }
@@ -194,8 +195,7 @@ function montarGradiente(paradas, aoMudar) {
   if (hdr) controles.push(ed.intensidade = montarIntensidadeGradiente(ed));
   controles.push(ed.apagar);
   raiz.append(...controles);
-  sincronizarGradiente(ed);
-  desenharGradiente(ed);
+  atualizarGradiente(ed);
   return raiz;
 }
 
