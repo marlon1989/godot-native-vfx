@@ -407,27 +407,37 @@ test("captura atrasada não substitui tira de pedido mais recente na mesma posi�
   assert.deepEqual(tiras(h), atual);
 });
 
-test("captura e exportação com resposta atrasada não agem sobre outro arquivo", async (t) => {
-  const h = comComparador(t, projetilTeste("a"));
-  const captura = h.figuras[0].botoes[0].onclick(), pedido = h.pedidos.shift();
-  const exportado = h.el("exportarImpacto").onclick(), exportacao = h.pedidos.shift();
-  assert.equal(pedido?.url, "/vfx/a.json");
-  assert.equal(exportacao?.url, "/vfx/a.json");
-  let corpo;
-  pedido.ok({ ok: true, text: () => new Promise((ok) => { corpo = ok; }) });
-  await esperar();
-  await abrirEfeito(h, projetilTeste("b"));
-  await capturar(h, 0);
-  assert.deepEqual(h.capturas.pop(), [8, 0]);
-  const atual = tiras(h);
-  corpo(JSON.stringify(projetilTeste("a")));
-  exportacao.rejeitar(new Error("offline"));
-  await Promise.all([captura, exportado]);
-  conferirSemCaptura(h);
-  assert.deepEqual(h.downloads, []);
-  assert.deepEqual(tiras(h), atual);
-  assert.equal(h.el("erroTexto").textContent, "");
-});
+for (const primeira of ["captura", "exportação"]) {
+  for (const offline of [false, true]) {
+    test(`respostas atrasadas preservam o efeito ativo (${primeira} primeiro, offline ${offline})`, async (t) => {
+      const h = comComparador(t, projetilTeste("a"));
+      const captura = h.figuras[0].botoes[0].onclick(), pedido = h.pedidos.shift();
+      const exportado = h.el("exportarImpacto").onclick(), exportacao = h.pedidos.shift();
+      assert.equal(pedido?.url, "/vfx/a.json");
+      assert.equal(exportacao?.url, "/vfx/a.json");
+      let corpo;
+      pedido.ok({ ok: true, text: () => new Promise((ok) => { corpo = ok; }) });
+      await esperar();
+      await abrirEfeito(h, projetilTeste("b"));
+      await capturar(h, 0);
+      assert.deepEqual(h.capturas.pop(), [8, 0]);
+      const atual = tiras(h), texto = JSON.stringify(projetilTeste("a"));
+      const resolver = [() => corpo(texto), () => offline ? exportacao.rejeitar(new Error("offline")) :
+        exportacao.ok(resposta(texto))];
+      if (primeira === "exportação") resolver.reverse();
+      for (const entregar of resolver) {
+        entregar();
+        await esperar();
+      }
+      await Promise.all([captura, exportado]);
+      conferirSemCaptura(h);
+      assert.equal(h.ctx.ARQUIVO, "b.json");
+      assert.deepEqual(h.downloads, []);
+      assert.deepEqual(tiras(h), atual);
+      assert.equal(h.el("erroTexto").textContent, "");
+    });
+  }
+}
 
 test("edição local ou remoção durante confirmação em disco cancela captura e exportação", async (t) => {
   const h = comComparador(t, projetilTeste("a"));

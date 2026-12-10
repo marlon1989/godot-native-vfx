@@ -11,7 +11,6 @@ import queue
 import re
 import tempfile
 import threading
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -73,9 +72,9 @@ class Watcher:
         self.seen = now
         return changed
 
-    def run(self, interval=0.25):
-        while True:
-            time.sleep(interval)
+    def run(self, interval=0.25, *, stop=None):
+        stop = stop if stop is not None else threading.Event()
+        while not stop.wait(interval):
             for name in self.poll():
                 for q in list(self.listeners):
                     q.put(name)

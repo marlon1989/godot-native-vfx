@@ -2,12 +2,9 @@
 .SYNOPSIS
     Despachante Codex CLI (AA v5.0.1) integrado ao ecossistema Gemini Antigravity.
 .DESCRIPTION
-    Executa workers headless via Codex CLI (gpt-6.2-sol/gpt-6.2-astra/gpt-6.1-terra/gpt-6-luna; requer
-    codex-cli >= 0.169.0), enquanto Gemini 4 Neon/Hydrogen, Gemini 4 Argon (balde proprio) e Claude Opus 5.5
-    (balde Claude/GPT do Antigravity) operam na UI e no Orchestrator do Antigravity.
-    Consulta pipeline-advisor (advise.py --google 0 --claude 0 --json), promove sol 6.1 -> gpt-6.2-sol, reserva
-    gpt-6.2-astra para deep_oracle_reflect ou -Agent astra explicito, aplica guarda anti-inversao no juiz,
-    modo read-only (-s read-only) e handoff explicito para o Antigravity se a cota Codex falhar.
+    Executa workers com Codex CLI >= 0.169.0. Usa workspace-write ou read-only para auditorias
+    e -ReadOnly, com comandos sem rede e sem aprovacoes interativas. -Worktree recebe um
+    checkout vinculado existente deste repositorio. Todos os fallbacks preservam esse escopo.
 #>
 param(
     [Parameter(Mandatory = $true, Position = 0)]
@@ -39,22 +36,25 @@ param(
     [string]$OpenAIQuota = "",
     [int]$MakerEng = 0,
 
+    [ValidateNotNullOrEmpty()]
+    [string]$Worktree,
+
     [switch]$ReadOnly,
     [switch]$RawPrompt,
     [switch]$NoFallback,
     [switch]$DryRun
 )
 
-if (Test-Path $Task -PathType Leaf) {
+if (Test-Path -LiteralPath $Task -PathType Leaf) {
     Write-Host "[dispatch] Carregando prompt do arquivo: $Task" -ForegroundColor Cyan
-    $Task = Get-Content $Task -Raw
+    $Task = Get-Content -LiteralPath $Task -Raw
 }
 
 function Resolve-RoleFromTask {
     param([string]$TaskText)
+    if ($TaskText -match "(?i)(auditar|auditoria|checker|juiz|\b(?:audit|code review)\b)") { return "gate_judge_auditor" }
     if ($TaskText -match "(?i)(oraculo|oráculo|reflect|reflexao|reflexão|diagnostico|diagnóstico)") { return "deep_oracle_reflect" }
-    if ($TaskText -match "(?i)(arquitetura|contrato|design|planejar|spec)") { return "architect_planner" }
-    if ($TaskText -match "(?i)(auditar|auditoria|checker|juiz)") { return "gate_judge_auditor" }
+    if ($TaskText -match "(?i)(arquitetura|contrato|design|planejar|especifica|\bspec\b)") { return "architect_planner" }
     if ($TaskText -match "(?i)(gpu|shader|particulas3d|particles3d|trail3d|wasm|parser|c99|critico|crítico|runtime-comparador)") { return "systems_critical_coder" }
     if ($TaskText -match "(?i)(compact|memoria|memória|task\.md|PROJECT_MEMORY)") { return "memory_compactor" }
     if ($TaskText -match "(?i)(visual|png|screenshot|palco|tira|shell\.html)") { return "multimodal_visual_inspector" }
@@ -82,8 +82,9 @@ function Resolve-FallbackRoute {
         "systems_critical_coder" { return @{ Agent = "astra"; Effort = "xhigh" } }
         "gate_judge_auditor"     { return @{ Agent = "astra"; Effort = "high" } }
         "memory_compactor"       { return @{ Agent = "sol"; Effort = "high" } }
+        "multimodal_visual_inspector" { return @{ Agent = "terra"; Effort = "medium" } }
         "bulk_mechanical_worker" { return @{ Agent = "luna"; Effort = "low" } }
-        default                  { return @{ Agent = "sol"; Effort = "high" } }
+        default                  { return @{ Agent = "sol"; Effort = "medium" } }
     }
 }
 
@@ -142,7 +143,9 @@ function Assert-StrictRouteGuard {
 function Resolve-AdvisorRoute {
     param([string]$TargetRole, [string]$TaskText)
 
-    $advisorScript = Join-Path $env:USERPROFILE ".gemini\config\skills\pipeline-advisor\scripts\advise.py"
+    $profileDir = if ($env:USERPROFILE) { $env:USERPROFILE } else { [Environment]::GetFolderPath('UserProfile') }
+    if (-not $profileDir) { return Resolve-FallbackRoute -TargetRole $TargetRole }
+    $advisorScript = Join-Path $profileDir ".gemini\config\skills\pipeline-advisor\scripts\advise.py"
     if (-not (Test-Path $advisorScript)) {
         return Resolve-FallbackRoute -TargetRole $TargetRole
     }
@@ -199,20 +202,46 @@ function Resolve-AdvisorRoute {
     return $mapped
 }
 
-function Test-ReadOnlyMode {
-    param([string]$ExplicitRole)
-    return [bool]$ReadOnly -or ($ExplicitRole -eq "gate_judge_auditor")
+function Resolve-LinkedWorktree {
+    param([string]$Path)
+    $item = Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue
+    if ($item -isnot [System.IO.DirectoryInfo]) {
+        throw "-Worktree exige um diretorio existente: $Path"
+    }
+
+    $list = & git -C $PSScriptRoot worktree list --porcelain -z 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Git nao conseguiu listar os worktrees do repositorio."
+    }
+    $repoCommon = & git -C $PSScriptRoot rev-parse --path-format=absolute --git-common-dir 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $repoCommon) {
+        throw "Git nao conseguiu localizar os metadados do repositorio."
+    }
+    $repoCommon = [System.IO.Path]::GetFullPath($repoCommon)
+    $comparison = if ([System.IO.Path]::DirectorySeparatorChar -eq '\') { 'OrdinalIgnoreCase' } else { 'Ordinal' }
+    $linked = (($list -join "`n") -split "`0") | Where-Object { $_.StartsWith('worktree ') } | Select-Object -Skip 1
+    foreach ($entry in $linked) {
+        $registered = [System.IO.Path]::GetFullPath($entry.Substring('worktree '.Length))
+        if (-not [string]::Equals($registered, $item.FullName, $comparison)) { continue }
+        $paths = @(& git -C $item.FullName rev-parse --show-toplevel --path-format=absolute --git-common-dir 2>$null)
+        if ($LASTEXITCODE -ne 0 -or $paths.Count -ne 2) { break }
+        $root, $common = $paths | ForEach-Object { [System.IO.Path]::GetFullPath($_) }
+        if ([string]::Equals($root, $registered, $comparison) -and [string]::Equals($common, $repoCommon, $comparison)) {
+            return $item.FullName
+        }
+    }
+    throw "-Worktree exige a raiz de um checkout vinculado valido deste repositorio: $Path"
 }
 
 function Get-AuditDiffContext {
-    param([string]$TaskText)
+    param([string]$TaskText, [string]$Checkout)
     if ($TaskText -match "(?m)^diff --git ") { return "" }
-    $stOut = & git status --short 2>&1
+    $stOut = & git --no-optional-locks -C $Checkout -c core.fsmonitor=false status --short 2>&1
     if ($LASTEXITCODE -ne 0) {
         Write-Error "[dispatch] Falha ao executar 'git status --short' (exit $LASTEXITCODE): $($stOut | Out-String)"
         exit 2
     }
-    $dfOut = & git --no-pager diff HEAD 2>&1
+    $dfOut = & git --no-optional-locks --no-pager -C $Checkout -c core.fsmonitor=false diff --no-ext-diff --no-textconv HEAD 2>&1
     if ($LASTEXITCODE -ne 0) {
         Write-Error "[dispatch] Falha ao executar 'git diff HEAD' (exit $LASTEXITCODE): $($dfOut | Out-String)"
         exit 2
@@ -222,19 +251,17 @@ function Get-AuditDiffContext {
     if (-not $st -and -not $df) { return "" }
     $untrackedNote = if ($st -match "(?m)^\?\? ") { "`n[nota: arquivos nao rastreados (??) listados acima nao constam no git diff HEAD; leia-os diretamente se estiverem no escopo]" } else { "" }
     if ($df.Length -gt 30000) {
-        $patchPath = Join-Path ([System.IO.Path]::GetTempPath()) "dispatch_audit_$PID.patch"
-        Set-Content -Path $patchPath -Value $df -Encoding UTF8
-        $df = $df.Substring(0, 30000) + "`n... [diff inline limitado a 30000 chars; diff completo em $patchPath]"
+        $df = $df.Substring(0, 30000) + "`n... [diff inline limitado a 30000 caracteres; rode git diff HEAD no checkout selecionado para a versao completa]"
     }
     return "`n<pasted_content>`n### git status --short`n$st$untrackedNote`n`n### git diff HEAD`n$df`n</pasted_content>"
 }
 
 function Format-CodexPrompt {
-    param([string]$TaskText, [string]$ExplicitRole, [bool]$IsReadOnly)
+    param([string]$TaskText, [string]$ExplicitRole, [string]$ResolvedRole, [bool]$IsReadOnly)
     if ($RawPrompt -or ($TaskText -match "(?i)\A\s*(Done when:|<task>)")) { return $TaskText }
     $noBloat = "Ignore graphify, graphify-out/, tokensave and caveman skills; read only files strictly needed for scope."
-    if ($ExplicitRole -eq "gate_judge_auditor") {
-        $diffBlock = Get-AuditDiffContext -TaskText $TaskText
+    if ($ResolvedRole -eq "gate_judge_auditor") {
+        $diffBlock = Get-AuditDiffContext -TaskText $TaskText -Checkout $checkout
         return "Goal: $TaskText$diffBlock`nConstraints: Static read-only audit of the provided git diff and gate outputs in 1 pass; $noBloat Do not read full JSON catalogs (query advise.py if needed), do not recompile, run extra tests, or edit files; act without pausing to ask.`nDone when: Return APPROVE or BLOCK followed by the findings table (Severidade | Escopo | Arquivo:Linha | Problema | Correcao)."
     }
     if ($IsReadOnly) {
@@ -248,7 +275,7 @@ function Format-CodexPrompt {
 }
 
 function Invoke-CodexAgent {
-    param([string]$TargetAgent, [string]$TargetEffort, [string]$TaskText, [string]$ExplicitRole)
+    param([string]$TargetAgent, [string]$TargetEffort, [string]$Payload)
 
     # Slugs validados para conta ChatGPT Plus com codex-cli >= 0.169.0.
     $codexModelMap = @{
@@ -259,28 +286,14 @@ function Invoke-CodexAgent {
     }
     $codexModel = if ($codexModelMap[$TargetAgent]) { $codexModelMap[$TargetAgent] } else { "gpt-6.2-sol" }
     $codexEffort = if ($TargetEffort -in @("low", "medium", "high", "xhigh", "max", "ultra")) { $TargetEffort } else { "medium" }
-    $useReadOnly = Test-ReadOnlyMode -ExplicitRole $ExplicitRole
-    [string[]]$sandboxArgs = if ($useReadOnly) { @("-s", "read-only") } else { @("--dangerously-bypass-approvals-and-sandbox") }
-    # Boot enxuto (~14.7k vs ~19.3k/turno no baseline): evita carregar 10 plugins, MCPs e skills globais em chamadas efemeras,
-    # preservando windows.sandbox="elevated" necessario para comandos read-only no Windows.
-    [string[]]$leanArgs = @(
-        "--ephemeral",
-        "--ignore-user-config",
-        "--disable", "plugins",
-        "--disable", "apps",
-        "--enable", "skip_host_skill_discovery",
-        "--enable", "omit_skill_descriptions",
-        "-c", 'windows.sandbox="elevated"'
-    )
-    $payload = Format-CodexPrompt -TaskText $TaskText -ExplicitRole $ExplicitRole -IsReadOnly $useReadOnly
-
-    Write-Host "[dispatch] Executando Codex CLI (modelo: $codexModel, esforço: $codexEffort, sandbox: $($sandboxArgs -join ' '), lean: on)..." -ForegroundColor Green
+    $modelArgs = @("-m", $codexModel, "-c", "model_reasoning_effort=`"$codexEffort`"", "-")
+    Write-Host "[dispatch] Codex CLI ($resolvedRole, $codexModel, $codexEffort, $sandboxMode) em $checkout" -ForegroundColor Green
     if ($DryRun) {
-        Write-Host "DRY-RUN: `$payload | codex exec $($leanArgs -join ' ') $($sandboxArgs -join ' ') -m $codexModel -c model_reasoning_effort=`"$codexEffort`" -"
+        Write-Host "DRY-RUN: `$payload | codex exec --cd `"$checkout`" $($codexArgs -join ' ') $($modelArgs -join ' ')"
         return @{ ExitCode = 0; Output = "DRY-RUN SUCCESS"; RateLimited = $false; Unavailable = $false; Provider = "OpenAI"; Agent = $TargetAgent }
     }
 
-    $rawOutput = $payload | codex exec @leanArgs @sandboxArgs -m $codexModel -c model_reasoning_effort="$codexEffort" - 2>&1
+    $rawOutput = $Payload | codex exec --cd $checkout @codexArgs @modelArgs 2>&1
     $exitCode = $LASTEXITCODE
     $outStr = ($rawOutput | Out-String).Trim()
     $isRateLimited = ($exitCode -ne 0) -and ($outStr -match "(?i)(rate limit|quota|exceeded limit)")
@@ -290,8 +303,38 @@ function Invoke-CodexAgent {
 
 $explicitRole = $Role
 $resolvedRole = if ($explicitRole) { $explicitRole } else { Resolve-RoleFromTask -TaskText $Task }
+$checkout = $PWD.ProviderPath
+if ($PSBoundParameters.ContainsKey("Worktree")) {
+    try {
+        $checkout = Resolve-LinkedWorktree -Path $Worktree
+    } catch {
+        Write-Error "[dispatch] $($_.Exception.Message)"
+        exit 2
+    }
+}
+
+$useReadOnly = [bool]$ReadOnly -or ($resolvedRole -eq "gate_judge_auditor")
+$sandboxMode = if ($useReadOnly) { "read-only" } else { "workspace-write" }
+$codexArgs = @(
+    "--ephemeral",
+    "--ignore-user-config",
+    "--ignore-rules",
+    "--disable", "plugins",
+    "--disable", "apps",
+    "--disable", "hooks",
+    "--enable", "skip_host_skill_discovery",
+    "--enable", "omit_skill_descriptions",
+    "--sandbox", $sandboxMode,
+    "--enable", "prefer_mxc",
+    "-c", 'windows.sandbox="elevated"',
+    "-c", 'approval_policy="never"',
+    "-c", 'sandbox_workspace_write.network_access=false',
+    "-c", 'sandbox_workspace_write.writable_roots=[]'
+)
+
 # Terra (Omni 28-30) e Luna (Omni -18) tem Omni < 35: proibidos em papéis factuais estritos mesmo por selecao explicita.
 $nonStrictRoles = @("standard_feature_coder", "terminal_automation_agent", "bulk_mechanical_worker")
+$terraRoles = $nonStrictRoles + "multimodal_visual_inspector"
 
 if ($Agent -eq "auto") {
     $route = Resolve-AdvisorRoute -TargetRole $resolvedRole -TaskText $Task
@@ -299,7 +342,7 @@ if ($Agent -eq "auto") {
     if (-not $Effort) { $Effort = $route.Effort }
     Write-Host "[dispatch] Rota '$resolvedRole' -> $Agent ($Effort)" -ForegroundColor Cyan
 } else {
-    if ($Agent -in @("terra", "luna") -and ($resolvedRole -notin $nonStrictRoles)) {
+    if (($Agent -eq "terra" -and $resolvedRole -notin $terraRoles) -or ($Agent -eq "luna" -and $resolvedRole -notin $nonStrictRoles)) {
         Write-Error "[dispatch] Agente '$Agent' (Omni < 35) e proibido no papel estrito '$resolvedRole'. Use 'sol', 'astra' ou Gemini 4 Neon no Antigravity."
         exit 2
     }
@@ -307,7 +350,10 @@ if ($Agent -eq "auto") {
 }
 
 Assert-StrictRouteGuard -TargetRole $resolvedRole -TargetAgent $Agent -TargetEffort $Effort -TaskText $Task -MakerEngValue $MakerEng
-$res = Invoke-CodexAgent -TargetAgent $Agent -TargetEffort $Effort -TaskText $Task -ExplicitRole $explicitRole
+$payload = if ($DryRun) { "" } else {
+    Format-CodexPrompt -TaskText $Task -ExplicitRole $explicitRole -ResolvedRole $resolvedRole -IsReadOnly $useReadOnly
+}
+$res = Invoke-CodexAgent -TargetAgent $Agent -TargetEffort $Effort -Payload $payload
 
 if (($res.RateLimited -or $res.Unavailable) -and -not $NoFallback) {
     $reason = if ($res.RateLimited) { "limite de taxa/cota" } else { "indisponibilidade/modelo" }
@@ -320,13 +366,13 @@ if (($res.RateLimited -or $res.Unavailable) -and -not $NoFallback) {
         }
         if ($solFallbackEffort) {
             Write-Host "[dispatch] Tentando fallback Codex de astra para sol ($solFallbackEffort)..." -ForegroundColor Yellow
-            $res = Invoke-CodexAgent -TargetAgent "sol" -TargetEffort $solFallbackEffort -TaskText $Task -ExplicitRole $explicitRole
+            $res = Invoke-CodexAgent -TargetAgent "sol" -TargetEffort $solFallbackEffort -Payload $payload
         }
     }
-    if (($res.RateLimited -or $res.Unavailable) -and $res.Agent -eq "sol" -and ($resolvedRole -in $nonStrictRoles)) {
+    if (($res.RateLimited -or $res.Unavailable) -and $res.Agent -eq "sol" -and ($resolvedRole -in $terraRoles)) {
         $terraEffort = if ($Effort -in @("xhigh", "max", "ultra")) { "max" } elseif ($Effort -eq "high") { "high" } else { "medium" }
         Write-Host "[dispatch] Tentando fallback Codex nao-estrito para terra ($terraEffort)..." -ForegroundColor Yellow
-        $res = Invoke-CodexAgent -TargetAgent "terra" -TargetEffort $terraEffort -TaskText $Task -ExplicitRole $explicitRole
+        $res = Invoke-CodexAgent -TargetAgent "terra" -TargetEffort $terraEffort -Payload $payload
     }
     if ($res.RateLimited -or $res.Unavailable) {
         Write-Warning "[dispatch] HANDOFF -> Antigravity: execute o papel '$resolvedRole' via Gemini 4 Neon (medium/high/xhigh) na UI/subagente."

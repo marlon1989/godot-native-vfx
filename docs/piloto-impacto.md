@@ -61,6 +61,32 @@ Depois da correção, o artista afetado repete em ambiente limpo.
 
 ## Validação técnica
 
+### Cenário automatizado
+
+Execute a partir da raiz com o build web atualizado, Python com `playwright`
+e `Pillow`, Chromium do Playwright e Godot 4.7.2 oficial com GPU Forward+.
+Instale o Chromium com `python -m playwright install chromium` se necessário.
+
+```powershell
+cmake --workflow --preset web
+python -m tools.piloto_impacto --godot 'C:\caminho\Godot_v4.7.2-stable_win64_console.exe'
+```
+
+O servidor usa uma porta local livre e uma pasta descartável de efeitos.
+O Chromium salva `piloto_a`, cria `piloto_b` pelo botão **Criar variante**,
+altera o azul do clarão e captura as duas tiras. O teste confere câmera,
+seed, duração, legendas e diferença de pixels. Em seguida, valida o ID, a
+cor editada e os recursos de `piloto_b.zip`, importa a cena em um projeto
+limpo e mede dois disparos separados por um retorno ao fundo no Godot.
+
+O comando imprime a pasta de evidências e aceita `--saida` para escolher
+um diretório novo. Confira `comparador.png`, `tiras.json`, as capturas
+`godot-*.png`, os logs e `resultado.json`. Em caso de falha, as evidências já
+geradas ficam disponíveis. A coleta com artistas continua seguindo a seção
+**Coleta**.
+
+### Validação manual registrada
+
 Em 2026-11-27, com `bfd7b64` e dados descartáveis, o Chromium reabriu
 `pf_a` e `pf_b` e gerou duas tiras distintas. A criação duplicada de
 `pf_a` retornou HTTP 412 e preservou os bytes do arquivo. O ZIP

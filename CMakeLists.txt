@@ -1,16 +1,29 @@
 cmake_minimum_required(VERSION 3.25)
+
+if(CMAKE_HOST_WIN32 AND NOT DEFINED CMAKE_C_COMPILER AND NOT DEFINED CMAKE_TOOLCHAIN_FILE
+        AND "$ENV{CC}" STREQUAL "" AND "$ENV{CMAKE_TOOLCHAIN_FILE}" STREQUAL ""
+        AND EXISTS "C:/raylib/w64devkit/bin/gcc.exe")
+    set(CMAKE_C_COMPILER "C:/raylib/w64devkit/bin/gcc.exe" CACHE FILEPATH "Compilador C do desktop")
+endif()
 project(godot_vfx C)
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-set(RAYLIB_SOURCE_DIR "C:/raylib/raylib" CACHE PATH "Fonte do raylib 6.2")
+set(vfx_raylib_default "$ENV{VFX_RAYLIB_SOURCE_DIR}")
+if(vfx_raylib_default STREQUAL "" AND CMAKE_HOST_WIN32)
+    set(vfx_raylib_default "C:/raylib/raylib")
+endif()
+set(RAYLIB_SOURCE_DIR "${vfx_raylib_default}" CACHE PATH "Fonte do raylib 6.2")
+if(RAYLIB_SOURCE_DIR STREQUAL "" OR NOT EXISTS "${RAYLIB_SOURCE_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR "Informe a pasta de fontes do raylib em VFX_RAYLIB_SOURCE_DIR ou -DRAYLIB_SOURCE_DIR=...")
+endif()
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 if(EMSCRIPTEN)
     set(PLATFORM "Web" CACHE STRING "" FORCE)
     set(OPENGL_VERSION "ES 3.0" CACHE STRING "" FORCE)
 endif()
-add_subdirectory(${RAYLIB_SOURCE_DIR} raylib EXCLUDE_FROM_ALL)
+add_subdirectory("${RAYLIB_SOURCE_DIR}" raylib EXCLUDE_FROM_ALL)
 
 set(VFX_WARNINGS -Wall -Wextra -Werror)
 
@@ -121,6 +134,10 @@ add_test(NAME serve_watcher COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/te
 add_test(NAME check_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_check_rules.py)
 add_test(NAME repository_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/check_rules.py)
 add_test(NAME exports COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_exports.py)
+add_test(NAME piloto_impacto_zip COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_piloto_impacto.py
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_test(NAME verify_stop COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p test_verify_stop.py
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME git_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_git_check.py)
 add_test(NAME comparar_aoe COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_comparar_aoe.py)
 add_test(NAME comparar_projectile COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_comparar_projectile.py)
