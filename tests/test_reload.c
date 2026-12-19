@@ -66,10 +66,16 @@ static int tem_camadas(const char *path)
     return rc == 0 && efeito.layer_count > 0;
 }
 
+static int cmp_path(const void *a, const void *b)
+{
+    return strcmp(*(const char *const *)a, *(const char *const *)b);
+}
+
 static int add_dir(const char *dir, const char *prefix)
 {
     FilePathList files = LoadDirectoryFilesEx(dir, ".json", false);
     int com = 0;
+    qsort(files.paths, files.count, sizeof(char *), cmp_path);
     for (unsigned i = 0; i < files.count && n_efeitos < MAX_EFEITOS; i++) {
         if (strncmp(GetFileName(files.paths[i]), prefix, strlen(prefix)) != 0) continue;
         size_t len = strlen(files.paths[i]) + 1;

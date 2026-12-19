@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  desktop-and-web:
+    name: Desktop + Web (Ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Instalar dependencias de sistema (CMake, Ninja, X11/OpenGL, Xvfb)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build \
+            libasound2-dev \
+            libx11-dev \
+            libxrandr-dev \
+            libxi-dev \
+            libgl1-mesa-dev \
+            libglu1-mesa-dev \
+            libxcursor-dev \
+            libxinerama-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libgl1-mesa-dri \
+            xvfb
+
+      - name: Configurar Python, Pillow e NumPy
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip pillow numpy
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Configurar Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: "latest"
+
+      - name: Verificar espacos e conflitos no git
+        run: git diff --check HEAD
+
+      - name: Configure e build desktop (clone limpo com FetchContent)
+        run: |
+          cmake --preset desktop
+          cmake --build --preset desktop
+
+      - name: Testes desktop portaveis (obrigatorios)
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          VFX_ALLOW_GL_SKIP: "1"
+        run: xvfb-run -a ctest --preset desktop --exclude-regex "^(baseline6g|linear_post|material3d)$"
+
+      # Estes 3 testes dependem de GPU real / baseline binaria Windows (llvmpipe diverge em ±1 RGB e NaN/+Inf em blend):
+      # continuam obrigatorios em tools/verify.ps1 local; aqui rodam como diagnostico visivel.
+      - name: Testes desktop de precisao GPU/baseline (informativo em llvmpipe)
+        continue-on-error: true
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          VFX_ALLOW_GL_SKIP: "1"
+        run: xvfb-run -a ctest --preset desktop --tests-regex "^(baseline6g|linear_post|material3d)$"
+
+      - name: Exibir detalhes dos testes que falharam (desktop)
+        if: failure()
+        run: |
+          if [ -f build/desktop/Testing/Temporary/LastTest.log ]; then
+            tail -n 200 build/desktop/Testing/Temporary/LastTest.log
+          fi
+
+      - name: Build e testes web (WASM + paridade)
+        run: cmake --workflow --preset web
