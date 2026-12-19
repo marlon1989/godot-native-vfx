@@ -11,19 +11,34 @@ set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
 set(vfx_raylib_default "$ENV{VFX_RAYLIB_SOURCE_DIR}")
-if(vfx_raylib_default STREQUAL "" AND CMAKE_HOST_WIN32)
+if(vfx_raylib_default STREQUAL "" AND CMAKE_HOST_WIN32 AND EXISTS "C:/raylib/raylib/CMakeLists.txt")
     set(vfx_raylib_default "C:/raylib/raylib")
 endif()
-set(RAYLIB_SOURCE_DIR "${vfx_raylib_default}" CACHE PATH "Fonte do raylib 6.2")
-if(RAYLIB_SOURCE_DIR STREQUAL "" OR NOT EXISTS "${RAYLIB_SOURCE_DIR}/CMakeLists.txt")
-    message(FATAL_ERROR "Informe a pasta de fontes do raylib em VFX_RAYLIB_SOURCE_DIR ou -DRAYLIB_SOURCE_DIR=...")
-endif()
+set(RAYLIB_SOURCE_DIR "${vfx_raylib_default}" CACHE PATH "Pasta local opcional com fontes do raylib 6.2")
+option(VFX_FETCH_RAYLIB "Baixar raylib 6.2 via FetchContent quando RAYLIB_SOURCE_DIR nao estiver definido" ON)
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
 if(EMSCRIPTEN)
     set(PLATFORM "Web" CACHE STRING "" FORCE)
     set(OPENGL_VERSION "ES 3.0" CACHE STRING "" FORCE)
 endif()
-add_subdirectory("${RAYLIB_SOURCE_DIR}" raylib EXCLUDE_FROM_ALL)
+if(NOT RAYLIB_SOURCE_DIR STREQUAL "")
+    if(NOT EXISTS "${RAYLIB_SOURCE_DIR}/CMakeLists.txt")
+        message(FATAL_ERROR "RAYLIB_SOURCE_DIR invalido: '${RAYLIB_SOURCE_DIR}' nao contem CMakeLists.txt")
+    endif()
+    add_subdirectory("${RAYLIB_SOURCE_DIR}" raylib EXCLUDE_FROM_ALL)
+elseif(VFX_FETCH_RAYLIB)
+    include(FetchContent)
+    FetchContent_Declare(
+        raylib
+        URL "https://github.com/raysan5/raylib/archive/02566453880e06bec97f5b8160fa6fe1e98397ca.tar.gz"
+        URL_HASH "SHA256=46d2b8ab1960480d197d84e6d01620c1d920603c2970169c8964d5e6f7a1085a"
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
+    FetchContent_MakeAvailable(raylib)
+else()
+    message(FATAL_ERROR "Informe VFX_RAYLIB_SOURCE_DIR, -DRAYLIB_SOURCE_DIR=... ou habilite VFX_FETCH_RAYLIB=ON")
+endif()
 
 set(VFX_WARNINGS -Wall -Wextra -Werror)
 

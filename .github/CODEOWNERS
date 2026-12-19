@@ -1,0 +1,13 @@
+# Protege configuracoes de CI, regras e testes contra alteracoes sem revisao.
+
+/.github/ @marlon1989
+/.codex/hooks.json @marlon1989
+/.vfx-check-waivers @marlon1989
+/.vfx-comment-baseline.json @marlon1989
+/CMakeLists.txt @marlon1989
+/CMakePresets.json @marlon1989
+/cmake/ @marlon1989
+/tests/ @marlon1989
+/tools/verify.ps1 @marlon1989
+/tools/verify_stop.py @marlon1989
+/tools/check_rules.py @marlon1989
