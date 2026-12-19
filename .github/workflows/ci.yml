@@ -22,9 +22,39 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
 
+      - name: Verificar espacos e conflitos no git
+        run: git diff --check HEAD
+
+      - name: Detectar mudancas de codigo
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE="origin/${{ github.base_ref }}"
+          CHANGED="$(git diff --name-only "$BASE"...HEAD)"
+          if [ -z "$CHANGED" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Arquivos alterados:"
+          echo "$CHANGED"
+          CODE=false
+          while IFS= read -r f; do
+            case "$f" in
+              *.md|LICENSE|.ai/*|benchmarks_modelos.json) ;;
+              *) CODE=true ;;
+            esac
+          done <<< "$CHANGED"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "Executar build e testes completos: $CODE"
+
       - name: Instalar dependencias de sistema (CMake, Ninja, X11/OpenGL, Xvfb)
+        if: steps.changes.outputs.code == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -42,31 +72,53 @@ jobs:
             libgl1-mesa-dri \
             xvfb
 
-      - name: Configurar Python, Pillow e NumPy
+      - name: Configurar Python
+        if: steps.changes.outputs.code == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install --upgrade pip pillow numpy
+
+      - name: Cache pip (pillow, numpy)
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py312-pillow-numpy
+
+      - name: Instalar Pillow e NumPy
+        if: steps.changes.outputs.code == 'true'
+        run: python -m pip install pillow numpy
 
       - name: Configurar Node.js
+        if: steps.changes.outputs.code == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Configurar Emscripten SDK
+      - name: Configurar Emscripten SDK (com cache)
+        if: steps.changes.outputs.code == 'true'
         uses: mymindstorm/setup-emsdk@v14
         with:
           version: "latest"
+          actions-cache-folder: emsdk-cache
 
-      - name: Verificar espacos e conflitos no git
-        run: git diff --check HEAD
+      - name: Cache fontes do raylib (FetchContent)
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/desktop/_deps/raylib-src
+            build/web/_deps/raylib-src
+          key: raylib-src-${{ hashFiles('CMakeLists.txt') }}
 
       - name: Configure e build desktop (clone limpo com FetchContent)
+        if: steps.changes.outputs.code == 'true'
         run: |
           cmake --preset desktop
           cmake --build --preset desktop
 
       - name: Testes desktop portaveis (obrigatorios)
+        if: steps.changes.outputs.code == 'true'
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           VFX_ALLOW_GL_SKIP: "1"
@@ -75,6 +127,7 @@ jobs:
       # Estes 3 testes dependem de GPU real / baseline binaria Windows (llvmpipe diverge em ±1 RGB e NaN/+Inf em blend):
       # continuam obrigatorios em tools/verify.ps1 local; aqui rodam como diagnostico visivel.
       - name: Testes desktop de precisao GPU/baseline (informativo em llvmpipe)
+        if: steps.changes.outputs.code == 'true'
         continue-on-error: true
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -82,11 +135,12 @@ jobs:
         run: xvfb-run -a ctest --preset desktop --tests-regex "^(baseline6g|linear_post|material3d)$"
 
       - name: Exibir detalhes dos testes que falharam (desktop)
-        if: failure()
+        if: failure() && steps.changes.outputs.code == 'true'
         run: |
           if [ -f build/desktop/Testing/Temporary/LastTest.log ]; then
             tail -n 200 build/desktop/Testing/Temporary/LastTest.log
           fi
 
       - name: Build e testes web (WASM + paridade)
+        if: steps.changes.outputs.code == 'true'
         run: cmake --workflow --preset web
