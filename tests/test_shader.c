@@ -72,7 +72,7 @@ static int test_broken_keeps_previous(void)
     ok = ok && ck(vfx_load_shader("solido", BROKEN) == 0, "fonte quebrado ainda é guardado");
     ok = ok && same_rgb(center_pixel(sprite), (Color){51, 102, 153, 255}, "shader anterior continua");
     const char *e = vfx_last_error();
-    ok = ok && ck(strstr(e, "solido.fs") && (strstr(e, "0:6:") || strstr(e, "0(6)")), "erro cita arquivo e linha");
+    ok = ok && ck(strstr(e, "solido.fs") && (strstr(e, "0:6:") || strstr(e, "0:6(") || strstr(e, "0(6)")), "erro cita arquivo e linha");
     if (!ok) printf("  erro: \"%s\"\n", vfx_last_error());
     ok = ok && ck(vfx_load_shader("solido", SOLID) == 0, "consertar");
     ok = ok && same_rgb(center_pixel(sprite), (Color){51, 102, 153, 255}, "volta a desenhar");

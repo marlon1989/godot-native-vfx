@@ -61,11 +61,25 @@ jobs:
       - name: Verificar espacos e conflitos no git
         run: git diff --check HEAD
 
-      - name: Build e testes desktop (clone limpo com FetchContent)
+      - name: Configure e build desktop (clone limpo com FetchContent)
+        run: |
+          cmake --preset desktop
+          cmake --build --preset desktop
+
+      - name: Testes desktop portaveis (obrigatorios)
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           VFX_ALLOW_GL_SKIP: "1"
-        run: xvfb-run -a cmake --workflow --preset desktop
+        run: xvfb-run -a ctest --preset desktop --exclude-regex "^(baseline6g|linear_post|material3d)$"
+
+      # Estes 3 testes dependem de GPU real / baseline binaria Windows (llvmpipe diverge em ±1 RGB e NaN/+Inf em blend):
+      # continuam obrigatorios em tools/verify.ps1 local; aqui rodam como diagnostico visivel.
+      - name: Testes desktop de precisao GPU/baseline (informativo em llvmpipe)
+        continue-on-error: true
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          VFX_ALLOW_GL_SKIP: "1"
+        run: xvfb-run -a ctest --preset desktop --tests-regex "^(baseline6g|linear_post|material3d)$"
 
       - name: Exibir detalhes dos testes que falharam (desktop)
         if: failure()

@@ -5,11 +5,11 @@
 .gitattributes text eol=lf
 # Fixtures e oráculos são comparados byte a byte: LF em qualquer checkout (core.autocrlf não converte).
 tests/fixtures/** text eol=lf
-# PNG nunca passa por conversão de fim de linha nem por diff de texto.
-*.png binary
 # Código de terceiros e assets do curso: mantidos como vieram (LF), para não gerar ruído de diff.
 third_party/** text eol=lf
 sprites/** text eol=lf
+# PNG nunca passa por conversão de fim de linha nem por diff de texto (fica depois de sprites/** para não ser sobrescrito).
+*.png binary
 # Arquivos que o editor do Godot escreve em LF.
 *.gd text eol=lf
 *.tscn text eol=lf
