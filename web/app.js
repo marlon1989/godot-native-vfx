@@ -284,6 +284,10 @@ async function restaurarNovo(antes, minha) {
 
 function montarImportar() {
   var seletor = document.getElementById("importar");
+  if (Module.FS.analyzePath && !Module.FS.analyzePath("/sprites/demo/Prefabs").exists) {
+    seletor.hidden = true;
+    return;
+  }
   var caminhos = Module.FS.readdir("/sprites/demo/Prefabs").filter(terminaCom(".tscn"))
     .map(function (a) { return "/sprites/demo/Prefabs/" + a; });
   caminhos.push("/sprites/demo/Scenes/VFX_Sparks.tscn");

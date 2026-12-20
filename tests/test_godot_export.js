@@ -146,6 +146,14 @@ function conferirMaterialEstrelas(c0) {
   perto(pico[1], 1.0, 1e-3);
 }
 
+test("prewarm em quadros equivale a preprocess em segundos", () => {
+  const efeito = efeitoCompleto();
+  Object.assign(efeito.layers[0], { one_shot: false, prewarm: 45 });
+  const cena = GodotExport.exportarTscn(efeito);
+  assert.match(cena, /preprocess = 0\.75/);
+  assert.equal(GodotImport.importarTscn(cena, efeito.id).layers[0].prewarm, 45);
+});
+
 test("round-trip preserva propriedades 3D, camera, glow e chao", () => {
   const orig = efeitoCompleto();
   const tscn = GodotExport.exportarTscn(orig);
@@ -264,6 +272,7 @@ test("vfx/fogos_artificio_3d.json exporta e faz round-trip completo", () => {
   const tscn = GodotExport.exportarTscn(orig);
   const reimp = GodotImport.importarTscn(tscn, orig.id);
 
+  assert.deepEqual(reimp.layers.map(c => c.material.texture), orig.layers.map(c => c.material.texture));
   assert.equal(reimp.layers.length, 4);
   assert.deepEqual(reimp.layers.map((c) => [c.name, c.start]), [
     ["Foguete", 0],
@@ -399,8 +408,8 @@ test("GodotExportZip gera .zip deterministico com .tscn e assets reais", () => {
   assert.equal(pkg.nome, "fogos_artificio_3d.zip");
   assert.deepEqual(lerNomesZip(pkg.bytes), [
     "fogos_artificio_3d.tscn",
-    "Textures/Circle02.png",
-    "Textures/Flare01.png",
+    "presets/orb.png",
+    "presets/flare.png",
   ]);
 
   assert.throws(() => GodotExportZip.empacotarGodot(fogos, () => null), /asset ausente/);

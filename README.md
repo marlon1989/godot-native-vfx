@@ -14,12 +14,17 @@ A 2D/3D VFX editor built with **C99 + raylib 6.2** (OpenGL 3.3 desktop and WebGL
 
 ## Included effects (`vfx/`)
 
-- `fogos_artificio_3d.json` (default in the web demo)
+- `fogos_artificio_3d.json` — firework launch and burst (default in the web demo)
+- `impacto_brilho_3d.json` — one-shot flash, shockwave and embers
+- `cura_verde_3d.json` — looping green healing halo and rising sparks
+- `escudo_energia_3d.json` — looping cyan shield with a pulsing rim
 - `fogos_artificio.json`
 - `projetil.json`
 - `impacto.json`
 - `aura.json`
-- `teste.json`
+- `teste.json` (local test fixture)
+
+The healing and shield emitters start with particles already in flight. Set `prewarm` on a `particles3d` layer to simulate 0–120 frames before its first visible frame (default 0). Godot export converts frames to seconds at 60 fps using `GPUParticles3D.preprocess`.
 
 ## Requirements
 
@@ -84,4 +89,5 @@ pwsh -NoProfile -File tools/verify.ps1
 - This project is licensed under the [MIT License](LICENSE).
 - `third_party/cJSON/` — MIT License (see [`third_party/cJSON/LICENSE`](third_party/cJSON/LICENSE)).
 - `sprites/demo/GPUTrail-main/` — MIT License, Copyright (c) 2023 celyk (see [`sprites/demo/GPUTrail-main/LICENSE`](sprites/demo/GPUTrail-main/LICENSE)).
-- Other sample assets in `sprites/demo/` are kept as test/reference fixtures; review each asset's original license before commercial redistribution.
+- The 3D presets use original MIT-licensed masks in [`sprites/presets/`](sprites/presets/). Regenerate them with `python tools/generate_preset_masks.py`.
+- The repository contains no verified redistribution license for `sprites/demo/Textures/`. The public demo excludes the entire `sprites/demo/` fixture tree. The local web build retains these files for prefab import and parity tests. Verify the original terms before sharing assets from imported fixtures.

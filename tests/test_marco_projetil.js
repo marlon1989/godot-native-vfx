@@ -11,8 +11,8 @@ const { carregarScripts, esperar, resposta, harness } = require("./vm_harness.js
 
 const SHELL = fs.readFileSync(path.join(__dirname, "../web/shell.html"), "utf8");
 const CAMERA = { position: [2.4, 2.6, 8], target: [2.4, 0, 0], fov: 50 };
-const PARTICULA = "demo/Textures/Texture04.png";
-const FEIXE = "demo/Textures/Beam01.png";
+const PARTICULA = "presets/flare.png";
+const FEIXE = "presets/beam.png";
 const lerAsset = (nome) => fs.readFileSync(path.join(__dirname, "../sprites", nome));
 const projetilTeste = (id) => ({ ...presetImpacto(id), duration: 96, camera: structuredClone(CAMERA) });
 
@@ -75,9 +75,9 @@ test("ZIP jogável do projétil preserva identidade, assets, hierarquia e tempos
   assert.match(cena, /\[node name="Mover" type="Node3D" parent="\."\]/);
   assert.match(cena, /velocity = Vector3\(6, 0, 0\)/);
   assert.deepEqual(pacote.entradas.map((e) => e.nome).sort(),
-    ["Textures/Beam01.png", "Textures/Texture04.png", "base.tscn"]);
-  for (const arquivo of ["Beam01.png", "Texture04.png"]) {
-    assert.ok(cena.includes('path="res://vfx/proj/base/Textures/' + arquivo + '"'));
+    ["base.tscn", "presets/beam.png", "presets/flare.png"]);
+  for (const arquivo of ["beam.png", "flare.png"]) {
+    assert.ok(cena.includes('path="res://vfx/proj/base/presets/' + arquivo + '"'));
   }
   conferirCamadasExportadas(cena, ef.layers);
   const zip = empacotarGodot(ef, lerAsset, opcoes);

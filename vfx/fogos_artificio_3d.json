@@ -12,7 +12,7 @@
     "enabled": true,
     "threshold": 0.5,
     "scale": 1.5,
-    "intensity": 0.15,
+    "intensity": 0.21,
     "levels": [0, 0.3, 0.2, 0.1, 0, 0.13, 0.25],
     "blend": 0
   },
@@ -41,11 +41,11 @@
         "max": 8.4
       },
       "scale": {
-        "min": 0.22,
-        "max": 0.32,
+        "min": 0.18,
+        "max": 0.28,
         "curve": [[0, 1], [0.7, 0.7], [1, 0]]
       },
-      "color": [4.5, 3.2, 1.2, 1],
+      "color": [3.75, 2.85, 1.1, 1],
       "color_ramp": [[0, "#ffffffff"], [0.5, "#ffaa33ff"], [1, "#ff330000"]],
       "draw": {
         "mesh": "quad",
@@ -56,7 +56,7 @@
         "billboard": "particles",
         "cull": "disabled",
         "priority": 0,
-        "texture": "demo/Textures/Circle02.png",
+        "texture": "presets/orb.png",
         "vertex_srgb": true
       }
     },
@@ -84,11 +84,11 @@
         "max": 0
       },
       "scale": {
-        "min": 2.8,
-        "max": 2.8,
+        "min": 2.1,
+        "max": 2.1,
         "curve": [[0, 0.3], [0.25, 1], [1, 0]]
       },
-      "color": [4.5, 3.4, 1.5, 1],
+      "color": [3.1, 2.48, 1.43, 1],
       "alpha_curve": [[0, 1], [0.4, 0.8], [1, 0]],
       "draw": {
         "mesh": "quad",
@@ -99,7 +99,7 @@
         "billboard": "particles",
         "cull": "disabled",
         "priority": 1,
-        "texture": "demo/Textures/Flare01.png",
+        "texture": "presets/flare.png",
         "vertex_srgb": true
       }
     },
@@ -133,11 +133,11 @@
       },
       "scale": {
         "min": 0.28,
-        "max": 0.52,
+        "max": 0.50,
         "curve": [[0, 0.7], [0.3, 1], [1, 0]]
       },
-      "color": [4.2, 2.5, 0.7, 1],
-      "color_ramp": [[0, "#fff8d0ff"], [0.45, "#ff9922ff"], [1, "#ff220000"]],
+      "color": [4.0, 2.18, 0.7, 1],
+      "color_ramp": [[0, "#fff8d0ff"], [0.45, "#ff9922ef"], [0.7, "#ff550029"], [1, "#ff220000"]],
       "draw": {
         "mesh": "quad",
         "size": [1, 1]
@@ -147,7 +147,7 @@
         "billboard": "particles",
         "cull": "disabled",
         "priority": 0,
-        "texture": "demo/Textures/Circle02.png",
+        "texture": "presets/orb.png",
         "vertex_srgb": true
       }
     },
@@ -184,7 +184,7 @@
         "max": 0.44,
         "curve": [[0, 0.8], [0.35, 1], [1, 0]]
       },
-      "color": [1.4, 3.6, 4.5, 1],
+      "color": [1.55, 3.5, 4.5, 1],
       "color_ramp": [[0, "#ccffffff"], [0.5, "#66aaffff"], [1, "#ff22ee00"]],
       "draw": {
         "mesh": "quad",
@@ -195,7 +195,7 @@
         "billboard": "particles",
         "cull": "disabled",
         "priority": 0,
-        "texture": "demo/Textures/Circle02.png",
+        "texture": "presets/orb.png",
         "vertex_srgb": true
       }
     }

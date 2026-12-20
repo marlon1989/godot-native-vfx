@@ -27,9 +27,9 @@ test("pacote jogável mantém assets relativos ao ZIP e resolve destino aninhado
   const opcoes = opcoesImpacto("vfx/impactos/base");
   const pacote = prepararGodot(ef, ler, opcoes);
   const cena = Buffer.from(pacote.entradas[0].dados).toString();
-  assert.match(cena, /res:\/\/vfx\/impactos\/base\/Textures\/Texture04\.png/);
+  assert.match(cena, /res:\/\/vfx\/impactos\/base\/presets\/flare\.png/);
   assert.doesNotMatch(cena, /Camera3D|WorldEnvironment|GPUParticlesCollisionBox3D/);
-  assert.equal(pacote.entradas[1].nome, "Textures/Texture04.png");
+  assert.equal(pacote.entradas[1].nome, "presets/flare.png");
   assert.equal(empacotarGodot(ef, ler, opcoes).nome, "base.zip");
   assert.throws(() => prepararGodot(ef, () => null, opcoes), /asset ausente/);
   assert.throws(() => opcoesImpacto("vfx/../base"), /pasta relativa/);

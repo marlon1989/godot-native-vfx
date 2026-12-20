@@ -67,12 +67,16 @@ if(EMSCRIPTEN)
         list(FILTER raylib_opts EXCLUDE REGEX "EXPORTED_RUNTIME_METHODS")
         set_property(TARGET raylib PROPERTY INTERFACE_LINK_OPTIONS ${raylib_opts})
     endif()
-    set_target_properties(vfx PROPERTIES OUTPUT_NAME index SUFFIX ".html")
-    target_link_options(vfx PRIVATE
+    add_executable(vfx_demo src/main.c)
+    target_link_libraries(vfx_demo PRIVATE stage vfxcore)
+    target_compile_options(vfx_demo PRIVATE ${VFX_WARNINGS})
+    set_target_properties(vfx_demo PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/public")
+    set_target_properties(vfx vfx_demo PROPERTIES OUTPUT_NAME index SUFFIX ".html")
+    add_library(web_options INTERFACE)
+    target_link_libraries(vfx PRIVATE web_options)
+    target_link_libraries(vfx_demo PRIVATE web_options)
+    target_link_options(web_options INTERFACE
         --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html
-        --preload-file ${CMAKE_SOURCE_DIR}/sprites@/sprites
-        --exclude-file "*/.godot*"
-        "SHELL:--exclude-file */sprites/testes"
         "-sEXPORTED_FUNCTIONS=_main,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_pause,_vfx_seek,_vfx_frame,_vfx_set_param,_vfx_set_uniform,_vfx_load_shader,_vfx_shader_missing,_vfx_shader_uniforms_json,_vfx_schema_json,_vfx_capture_strip,_vfx_capture_frames,_vfx_strip_png,_stage_set_background,_stage_set_target,_vfx_view_camera_pos,_vfx_view_camera_target,_vfx_view_camera_reset"
         "-sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString,HEAPU8,FS"
         -sALLOW_MEMORY_GROWTH=1)
@@ -91,7 +95,18 @@ if(EMSCRIPTEN)
             file(REMOVE ${js})
         endif()
     endforeach()
-    set_property(TARGET vfx APPEND PROPERTY LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html)
+    target_link_options(vfx PRIVATE --preload-file ${CMAKE_SOURCE_DIR}/sprites@/sprites
+        --exclude-file "*/.godot*" "SHELL:--exclude-file */sprites/testes")
+    file(GLOB PRESET_MASKS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/sprites/presets/*.png)
+    set(DEMO_ASSETS ${PRESET_MASKS})
+    foreach(sprite fx_teste manequim teste)
+        list(APPEND DEMO_ASSETS ${CMAKE_SOURCE_DIR}/sprites/${sprite}.png)
+    endforeach()
+    foreach(asset IN LISTS DEMO_ASSETS)
+        file(RELATIVE_PATH rel "${CMAKE_SOURCE_DIR}" "${asset}")
+        target_link_options(vfx_demo PRIVATE "SHELL:--preload-file \"${asset}@/${rel}\"")
+    endforeach()
+    set_property(TARGET vfx vfx_demo APPEND PROPERTY LINK_DEPENDS ${CMAKE_SOURCE_DIR}/web/shell.html ${DEMO_ASSETS})
     # Paridade desktop × wasm: o parse_check do preset desktop é o oráculo (o portão roda desktop antes de web).
     enable_testing()
     find_program(NODE_EXECUTABLE node REQUIRED)

@@ -30,6 +30,7 @@ var GodotImport = (function () {
   }
 
   function caminho(res, r) {
+    if (res.startsWith("res://presets/")) return res.slice(6);
     var mapa = r && r.ler ? r.ler.importados : null;
     if (mapa) {
       if (mapa[res]) return "demo/" + mapa[res].replace("res://", "");
@@ -259,6 +260,7 @@ var GodotImport = (function () {
       draw: desenho(p.draw_pass_1, r),
       material: material(p.material_override, r),
     };
+    if (p.preprocess) c.prewarm = quadros(p.preprocess);
     return Object.assign(c, movimento(pm, r, Boolean(p.process_material)));
   }
 

@@ -120,7 +120,7 @@ typedef struct { int on; float bounce, friction; } VfxCollision;
 
 typedef struct {
     float transform[12];
-    int amount, life;
+    int amount, life, prewarm;
     float life_random, explosiveness, randomness;
     unsigned char one_shot, local_coords, align_y, vertex_srgb;
     unsigned char has_seed, billboard, blend, cull;

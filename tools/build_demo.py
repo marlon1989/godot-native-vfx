@@ -46,15 +46,15 @@ SHIM_JS = """(function () {
 
 
 def copiar_web(origem: Path, destino: Path) -> None:
-    if not (origem / "index.html").is_file() or not (origem / "index.wasm").is_file():
-        raise FileNotFoundError(f"Build web ausente em {origem}. Rode: cmake --workflow --preset web")
+    publico = origem / "public"
+    arquivos = [publico / ("index." + ext) for ext in ("html", "js", "wasm", "data")]
+    if not all(p.is_file() for p in arquivos):
+        raise FileNotFoundError(f"Build público ausente em {publico}. Rode: cmake --workflow --preset web")
     if destino.exists():
         shutil.rmtree(destino)
     destino.mkdir(parents=True, exist_ok=True)
-    for nome in ("index.html", "index.js", "index.wasm", "index.data"):
-        arq = origem / nome
-        if arq.is_file():
-            shutil.copy2(arq, destino / nome)
+    for arq in arquivos:
+        shutil.copy2(arq, destino / arq.name)
     for js in sorted(origem.glob("*.js")):
         if js.name != "index.js":
             shutil.copy2(js, destino / js.name)

@@ -58,7 +58,7 @@ def checar_parse(arquivos: list[Path]) -> None:
 def esperar_efeito(page, nome: str, info: dict) -> None:
     page.select_option("#efeitos", nome)
     page.wait_for_function(
-        "([n, id]) => typeof ARQUIVO !== 'undefined' && ARQUIVO === n && typeof efeito !== 'undefined' && efeito && efeito.id === id",
+        "([n, id]) => aberturasEmVoo === 0 && !emAbertura && ARQUIVO === n && efeito && efeito.id === id",
         arg=[nome, info["id"]],
         timeout=15000,
     )
@@ -92,7 +92,9 @@ def frames_alvo(duracao: int) -> list[int]:
 def validar_preset(page, nome: str, out_dir: Path) -> None:
     info = json.loads((ROOT / "vfx" / nome).read_text(encoding="utf-8"))
     esperar_efeito(page, nome, info)
-    frames = frames_alvo(max(2, int(info.get("duration", 30))))
+    duracao = int(info.get("duration", 30))
+    bordas = {0, duracao - 1} if nome in {"cura_verde_3d.json", "escudo_energia_3d.json"} else set()
+    frames = sorted(bordas.union(frames_alvo(max(2, duracao))))
     melhor_c, melhor_f, melhor_png = -1.0, frames[0], b""
     for f in frames:
         page.evaluate(
@@ -100,6 +102,8 @@ def validar_preset(page, nome: str, out_dir: Path) -> None:
         )
         png = page.locator("#canvas").screenshot()
         c = metrica_contraste(png)
+        if f in bordas and c < MIN_CONTRASTE_PICO:
+            raise RuntimeError(f"Loop sem contraste em {nome}, quadro {f}: {c:.2%}")
         if c > melhor_c:
             melhor_c, melhor_f, melhor_png = c, f, png
     if melhor_c < MIN_CONTRASTE_PICO:
@@ -122,7 +126,9 @@ def validar_no_browser(url: str, nomes: list[str], out_dir: Path) -> None:
             page.on("pageerror", lambda err: erros.append(f"pageerror: {err}"))
             page.on("console", lambda msg: erros.append(f"console.error: {msg.text}") if msg.type == "error" else None)
             page.goto(url, wait_until="domcontentloaded", timeout=30000)
-            page.wait_for_function("() => document.querySelectorAll('#efeitos option').length > 0", timeout=30000)
+            page.wait_for_function("() => typeof efeito !== 'undefined' && efeito && !aberturasEmVoo && ARQUIVO", timeout=30000)
+            if page.evaluate("() => Module.FS.analyzePath('/sprites/demo').exists"):
+                raise RuntimeError("A demo pública contém recursos locais de referência")
             for nome in nomes:
                 validar_preset(page, nome, out_dir)
     if erros:
