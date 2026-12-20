@@ -205,6 +205,7 @@ var GodotExport = (function () {
     var linhas = [];
     TR.addLinhasParticula(linhas, c, matRef, { amount: 8 });
     if (c.one_shot === true) linhas.push("one_shot = true");
+    if (c.prewarm) linhas.push("preprocess = " + T.num(c.prewarm / FPS));
     if (c.explosiveness) linhas.push("explosiveness = " + T.num(c.explosiveness));
     if (c.randomness) linhas.push("randomness = " + T.num(c.randomness));
     if (c.local_coords === true) linhas.push("local_coords = true");

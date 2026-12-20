@@ -173,7 +173,7 @@ function simularParticulas3d(c, seed, indice) {
   var f = Math.fround, quantidade = c.amount ?? 8, variacao = f(c.life_random || 0);
   var sortear = sorteioDeVida(c.seed ?? seed, c.seed === undefined ? indice : 0, 12);
   var idades = new Float32Array(quantidade), vidas = new Float32Array(quantidade);
-  return function (decorrido) {
+  function passo(decorrido) {
     var vivas = false;
     for (var slot = 0; slot < quantidade; slot++) {
       var idade = idadeAoNascer3d(c, slot, decorrido, quantidade);
@@ -185,8 +185,11 @@ function simularParticulas3d(c, seed, indice) {
       }
       if (idades[slot] < vidas[slot]) vivas = true;
     }
-    return vivas && (!c.start || decorrido > 0);
-  };
+    return vivas;
+  }
+  var aquecimento = c.prewarm || 0;
+  for (var q = 0; q < aquecimento; q++) passo(q);
+  return (q) => passo(q + aquecimento) && (!c.start || q > 0 || aquecimento > 0);
 }
 
 function quadroDeParticulas(inicio, fim, passo, simular) {

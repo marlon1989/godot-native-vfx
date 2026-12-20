@@ -51,6 +51,19 @@ static void test_emissao_espacada(void)
     check(sim0()->p[2].age == 10.0f && sim0()->p[3].age == 0.0f, "espaçada: idades 10 e 0 (quadros 20 e 30)");
 }
 
+static void test_prewarm(void)
+{
+    if (!load(1, "", "{\"type\":\"particles3d\",\"amount\":4,\"life\":40,\"start\":3,\"prewarm\":30}")) return;
+    vfx_seek(2);
+    check(sim0()->count == 0, "prewarm respeita start");
+    vfx_seek(3);
+    check(sim0()->count == 4 && sim0()->p[0].age == 30, "emissor cheio no primeiro quadro");
+    vfx_seek(4);
+    check(sim0()->p[0].age == 31, "prewarm aplicado uma vez");
+    vfx_seek(3);
+    check(sim0()->count == 4 && sim0()->p[0].age == 30, "prewarm ao retroceder");
+}
+
 static void test_one_shot(void)
 {
     if (!load(1, "", "{\"type\":\"particles3d\",\"amount\":1,\"life\":10,\"one_shot\":true}")) return;
@@ -416,6 +429,7 @@ int main(void)
     test_explosao();
     test_emissao_espacada();
     test_one_shot();
+    test_prewarm();
     test_determinismo();
     test_formas();
     test_transform_emissao();

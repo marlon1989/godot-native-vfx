@@ -26,6 +26,7 @@
       "life": 52,
       "life_random": 0.1,
       "one_shot": false,
+      "prewarm": 52,
       "explosiveness": 0,
       "randomness": 0,
       "local_coords": false,
@@ -44,7 +45,7 @@
         "billboard": "particles",
         "cull": "disabled",
         "priority": 0,
-        "texture": "demo/Textures/Circle01.png",
+        "texture": "presets/ring.png",
         "vertex_srgb": true
       }
     },
@@ -57,6 +58,7 @@
       "life": 56,
       "life_random": 0.2,
       "one_shot": false,
+      "prewarm": 56,
       "explosiveness": 0,
       "randomness": 0.2,
       "local_coords": false,
@@ -76,7 +78,7 @@
         "billboard": "particles",
         "cull": "disabled",
         "priority": 1,
-        "texture": "demo/Textures/Flare02.png",
+        "texture": "presets/orb.png",
         "vertex_srgb": true
       }
     },
@@ -89,6 +91,7 @@
       "life": 48,
       "life_random": 0.15,
       "one_shot": false,
+      "prewarm": 48,
       "explosiveness": 0,
       "randomness": 0.15,
       "local_coords": false,
@@ -107,7 +110,7 @@
         "billboard": "particles",
         "cull": "disabled",
         "priority": 2,
-        "texture": "demo/Textures/Flare01.png",
+        "texture": "presets/flare.png",
         "vertex_srgb": true
       }
     }

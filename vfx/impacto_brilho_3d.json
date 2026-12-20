@@ -44,7 +44,7 @@
         "billboard": "particles",
         "cull": "disabled",
         "priority": 2,
-        "texture": "demo/Textures/Flare01.png",
+        "texture": "presets/flare.png",
         "vertex_srgb": true
       }
     },
@@ -75,7 +75,7 @@
         "billboard": "particles",
         "cull": "disabled",
         "priority": 1,
-        "texture": "demo/Textures/Circle01.png",
+        "texture": "presets/ring.png",
         "vertex_srgb": true
       }
     },
@@ -107,7 +107,7 @@
         "billboard": "particles",
         "cull": "disabled",
         "priority": 0,
-        "texture": "demo/Textures/Flare02.png",
+        "texture": "presets/orb.png",
         "vertex_srgb": true
       }
     },
@@ -138,7 +138,7 @@
         "billboard": "particles",
         "cull": "disabled",
         "priority": 0,
-        "texture": "demo/Textures/Flare01.png",
+        "texture": "presets/flare.png",
         "vertex_srgb": true
       }
     }

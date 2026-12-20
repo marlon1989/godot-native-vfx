@@ -281,10 +281,10 @@ const float *vfx_layer_velocity(const VfxEffect *e, const VfxLayer *l)
     return l->follow ? e->velocity : PARADO;
 }
 
-void vfx_p3d_step(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame)
+static void simulate_frame(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame)
 {
     const VfxParticles3d *c = &l->as.particles3d;
-    int elapsed = frame - l->start;
+    int elapsed = frame - l->start + c->prewarm;
     EmissionFrame emission_frame;
     emission_frame.time = (float)frame * DT;
     vfx_p3d_origin(c->transform, vfx_layer_velocity(e, l), frame, emission_frame.org);
@@ -292,4 +292,10 @@ void vfx_p3d_step(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame)
     if (elapsed > 0) advance(s, e, l, &emission_frame);
     for (int i = 0; i < c->amount; i++)
         if (emission_frame.birth_age[i] >= 0.0f) spawn(s, c, &emission_frame, i);
+}
+
+void vfx_p3d_step(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame)
+{
+    int first = frame == l->start ? frame - l->as.particles3d.prewarm : frame;
+    for (int f = first; f <= frame; f++) simulate_frame(s, e, l, f);
 }

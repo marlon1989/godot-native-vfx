@@ -162,6 +162,7 @@ static int parse_emitter(const Where *w, VfxParticles3d *p)
     const Campo k = {w, w->obj, NULL};
     int os = p->one_shot, lc = p->local_coords, ay = p->align_y;
     int r = int_in(&k, "amount", (Faixa){1, VFX_MAX_PARTICLES, 1}, &p->amount) ||
+           int_in(&k, "prewarm", (Faixa){0, 120, 0}, &p->prewarm) ||
            num_in(&k, "life_random", R01, &p->life_random) ||
            num_in(&k, "explosiveness", R01, &p->explosiveness) ||
            num_in(&k, "randomness", R01, &p->randomness) ||
