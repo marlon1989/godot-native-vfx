@@ -1,0 +1,108 @@
+name: Demo Pages
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+    paths:
+      - "src/**"
+      - "web/**"
+      - "shaders/**"
+      - "vfx/**"
+      - "sprites/**"
+      - "CMakeLists.txt"
+      - "cmake/**"
+      - "tools/build_demo.py"
+      - "tools/check_demo.py"
+      - ".github/workflows/demo-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-check:
+    name: Build e smoke test da demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Instalar Ninja
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache pip (demo)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py312-pillow-playwright
+
+      - name: Instalar Pillow e Playwright
+        run: |
+          python -m pip install pillow playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Configurar Emscripten SDK (com cache)
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: "latest"
+          actions-cache-folder: emsdk-cache
+
+      - name: Cache fontes do raylib (FetchContent)
+        uses: actions/cache@v4
+        with:
+          path: build/web/_deps/raylib-src
+          key: raylib-src-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Build web (WASM)
+        run: |
+          cmake --preset web
+          cmake --build --preset web
+
+      - name: Gerar bundle estatico da demo
+        run: python tools/build_demo.py build/demo
+
+      - name: Smoke test headless da demo
+        run: python tools/check_demo.py build/demo build/demo_check.png
+
+      - name: Anexar screenshot da demo
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-screenshot
+          path: build/demo_check.png
+          if-no-files-found: ignore
+
+      - name: Enviar artifact para GitHub Pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/demo
+
+  deploy:
+    name: Publicar no GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: build-and-check
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
