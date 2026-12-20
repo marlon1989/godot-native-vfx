@@ -15,8 +15,10 @@ static RenderTexture2D scene, shown, final_rt;
 static char *efeitos[MAX_EFEITOS];
 static int n_efeitos;
 static int com_camadas[MAX_EFEITOS];
+static int duracoes[MAX_EFEITOS];
 static int ok = 1;
 static int resets;
+static int resets_esperados;
 
 static void check(int cond, const char *what, const char *efeito)
 {
@@ -55,7 +57,7 @@ static int load(const char *path)
     return rc == 0;
 }
 
-static int tem_camadas(const char *path)
+static int tem_camadas(const char *path, int *dur)
 {
     static VfxEffect efeito;
     char err[VFX_ERR_LEN] = "arquivo não lê";
@@ -63,6 +65,7 @@ static int tem_camadas(const char *path)
     int rc = text ? vfx_parse(text, &efeito, err, sizeof err) : -1;
     UnloadFileText(text);
     check(rc == 0, err, path);
+    if (dur) *dur = rc == 0 ? efeito.duration : 0;
     return rc == 0 && efeito.layer_count > 0;
 }
 
@@ -81,7 +84,7 @@ static int add_dir(const char *dir, const char *prefix)
         size_t len = strlen(files.paths[i]) + 1;
         efeitos[n_efeitos] = malloc(len);
         memcpy(efeitos[n_efeitos], files.paths[i], len);
-        com_camadas[n_efeitos] = tem_camadas(files.paths[i]);
+        com_camadas[n_efeitos] = tem_camadas(files.paths[i], &duracoes[n_efeitos]);
         com += com_camadas[n_efeitos++];
     }
     UnloadDirectoryFiles(files);
@@ -199,6 +202,7 @@ static void check_efeito(int i, int m)
     Recarga r = {0};
     Image h2 = historia_recarga(a, b, m, &r), h1_q0 = {0};
     int reset = r.antes > 0 && r.frame == 0 && m == M_RESET;
+    if (m == M_RESET && r.antes >= duracoes[i]) resets_esperados++;
     Image h1 = historia_limpa(b, r.frame, reset ? &h1_q0 : NULL);
     Image sem_camadas = historia_sem_camadas(b, r.frame);
     int n = diff_pixels(h2, h1, b);
@@ -301,8 +305,9 @@ static void run_corpus(int modo)
 static void check_resets(void)
 {
     char msg[128];
-    snprintf(msg, sizeof msg, "%d B com reset em M_RESET, esperado 2 (projetil e curto)", resets);
-    check(resets == 2, msg, "corpus");
+    snprintf(msg, sizeof msg, "%d B com reset em M_RESET, esperado %d (pares com r.antes >= duration)",
+             resets, resets_esperados);
+    check(resets == resets_esperados && resets_esperados >= 2, msg, "corpus");
     check_frame_zerado(M_RESET);
     check_frame_mantido();
 }

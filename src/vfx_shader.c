@@ -457,6 +457,7 @@ static void draw_quad(const Slot *s, Texture2D tex, Rectangle src, Rectangle dst
 void vfx_shader_draw(const VfxShader *l, int elapsed, Texture2D quad, Vector2 size)
 {
     const Slot *s = ready(l, elapsed);
+    if (!quad.id) quad = (Texture2D){.id = rlGetTextureIdDefault(), .width = 1, .height = 1};
     if (s) draw_quad(s, quad, (Rectangle){0, 0, (float)quad.width, (float)quad.height}, (Rectangle){0, 0, size.x, size.y});
 }
 

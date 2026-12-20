@@ -80,12 +80,18 @@ jobs:
       - name: Smoke test headless da demo
         run: python tools/check_demo.py build/demo build/demo_check.png
 
-      - name: Anexar screenshot da demo
+      # parse_check ja roda em todos os vfx/*.json no job desktop do ci.yml.
+      - name: Validar presets 3D lineares (render + export Godot)
+        run: python tools/check_presets.py --skip-parse-check
+
+      - name: Anexar screenshots da demo e dos presets
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: demo-screenshot
-          path: build/demo_check.png
+          path: |
+            build/demo_check.png
+            build/presets/*.png
           if-no-files-found: ignore
 
       - name: Enviar artifact para GitHub Pages

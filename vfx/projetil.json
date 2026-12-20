@@ -1,8 +1,17 @@
 {
   "id": "projetil",
-  "duration": 10,
+  "duration": 40,
   "seed": 3003,
   "layers": [
+    {
+      "type": "trail",
+      "start": 0,
+      "width": 48,
+      "duration": 36,
+      "velocity": {"x": 540, "y": 0},
+      "gravity": 0,
+      "gradient": [[0,"#ffb34788"],[0.5,"#ff702450"],[1,"#ff3a0000"]]
+    },
     {
       "type": "trail",
       "start": 0,
