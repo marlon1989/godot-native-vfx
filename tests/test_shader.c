@@ -48,6 +48,7 @@ static int test_uniforms(void)
     int ok = ck(vfx_load_shader("solido", SOLID) == 0, "carregar solido");
     ok = ok && load_effect("solido", "{\"u_c\":[0.2,0.4,0.6]}");
     ok = ok && same_rgb(center_pixel(sprite), (Color){51, 102, 153, 255}, "uniform do JSON");
+    ok = ok && same_rgb(center_pixel((Texture2D){0}), (Color){51, 102, 153, 255}, "shader sem sprite no palco");
     vfx_set_uniform(0, "u_c", v, 5);
     ok = ok && ck(vfx_last_error()[0] != '\0', "n = 5 deveria ser recusado");
     vfx_set_uniform(0, "1x", v, 3);
