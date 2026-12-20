@@ -1,78 +1,87 @@
 # godot-native-vfx
 
-Editor de VFX 2D/3D em **C99 + raylib 6.2** (desktop OpenGL 3.3 e web WebGL2 via WebAssembly) com **exportação 100% nativa para Godot 4** (`.tscn`, `GDScript`, `.gdshader`, `RibbonTrailMesh`) — **sem exigir .NET** — e **importação de prefabs `.tscn`** de volta para o editor.
+A 2D/3D VFX editor built with **C99 + raylib 6.2** (OpenGL 3.3 desktop and WebGL2 via WebAssembly) featuring **100% native Godot 4 export** (`.tscn`, `GDScript`, `.gdshader`, `RibbonTrailMesh`) — **no .NET required** — and **`.tscn` prefab import** back into the editor.
 
-## O que o projeto faz
+**[Try the live web demo](https://marlon1989.github.io/godot-native-vfx/)**
 
-- **Simulação determinística** por `seed` e `frame`, com paridade verificada entre o binário desktop e o build WebAssembly.
-- **Pipeline HDR linear** (`R16G16B16A16`) com glow e pós-processamento comparados contra capturas do Godot 4.7.2.
-- **Exportação nativa para Godot 4:** gera um `.zip` pronto com cena `.tscn`, scripts `GDScript`, shaders `.gdshader` e trilhas (`RibbonTrailMesh`), sem runtime C#.
-- **Importação do Godot:** lê cenas e prefabs `.tscn` para editar e comparar no navegador.
-- **Edição ao vivo no navegador:** servidor local leve em Python stdlib com salvamento seguro (`ETag`/`If-Match`) e recarga automática.
+## Key features
 
-## Efeitos incluídos (`vfx/`)
+- **Deterministic simulation** driven by `seed` and `frame`, with verified parity between the native desktop binary and the WebAssembly build.
+- **Linear HDR pipeline** (`R16G16B16A16`) with glow and post-processing validated against Godot 4.7.2 captures.
+- **Native Godot 4 export:** generates a ready-to-use `.zip` containing a `.tscn` scene, `GDScript` helpers, `.gdshader` shaders, and trails (`RibbonTrailMesh`), with no C# runtime.
+- **Godot import:** loads `.tscn` scenes and prefabs for editing and comparison in the browser.
+- **Live browser editing:** lightweight Python stdlib local server with safe saves (`ETag`/`If-Match`) and auto-reload via SSE.
 
-- `impacto.json`
-- `projetil.json`
-- `aura.json`
+## Included effects (`vfx/`)
+
+- `fogos_artificio_3d.json` (default in the web demo)
 - `fogos_artificio.json`
-- `fogos_artificio_3d.json`
+- `projetil.json`
+- `impacto.json`
+- `aura.json`
 - `teste.json`
 
-## Requisitos
+## Requirements
 
-- **CMake** 3.25+ e **Ninja**
-- Compilador C99 (GCC ou Clang)
-- **Python** 3.12+ com `pillow` e `numpy` (para o servidor local e os comparadores de paridade)
-- **Node.js** 22+ (para os testes JS e paridade WASM)
-- **Emscripten SDK** (`EMSDK`), para compilar o alvo web
-- **Opcional:** `VFX_RAYLIB_SOURCE_DIR` apontando para uma cópia local do raylib 6.2. Se não for informado, o CMake baixa e verifica o **raylib 6.2** automaticamente via `FetchContent`.
+- **CMake** 3.25+ and **Ninja**
+- C99 compiler (GCC or Clang)
+- **Python** 3.12+ with `pillow` and `numpy` (for the local server and parity comparators)
+- **Node.js** 22+ (for JS tests and WASM parity)
+- **Emscripten SDK** (`EMSDK`), to build the web target
+- **Optional:** `VFX_RAYLIB_SOURCE_DIR` pointing to a local raylib 6.2 checkout. When unset, CMake downloads and verifies **raylib 6.2** automatically via `FetchContent`.
 
-## Como compilar e rodar
+## Build and run
 
-### Desktop (build + testes)
+### Desktop (build + tests)
 
 ```bash
 cmake --workflow --preset desktop
 ```
 
-### Web (WebAssembly + paridade desktop × WASM)
+### Web (WebAssembly + desktop × WASM parity)
 
 ```bash
 cmake --workflow --preset web
 python server/serve.py --port 8765
 ```
 
-Abra `http://localhost:8765` no navegador.
+Open `http://localhost:8765` in your browser.
 
-### Portão completo (Windows / PowerShell)
+### Static web demo (GitHub Pages)
+
+```bash
+python tools/build_demo.py
+python tools/check_demo.py
+```
+
+`build_demo.py` produces a self-contained static bundle in `build/demo/` (no Python backend required). `check_demo.py` runs a headless Chromium smoke check and writes a screenshot to `build/demo_check.png`.
+
+### Full local gate (Windows / PowerShell)
 
 ```powershell
 pwsh -NoProfile -File tools/verify.ps1
 ```
 
-## Estrutura principal
+## Project layout
 
-| Pasta | Conteúdo |
+| Path | Description |
 | --- | --- |
-| `src/` | Núcleo C99 (partículas 2D/3D, trilhas, glow HDR, shaders GLSL, JSON, câmera) |
-| `web/` | Editor web em JS, painéis, timeline, importador e exportador Godot |
-| `server/` | Servidor HTTP local com salvamento (`ETag`/`If-Match`) e SSE |
-| `shaders/` | Shaders GLSL de efeito (`aura`, `aberracao`, `onda_choque`, `godot_scroll`, `godot_dissolve`) |
-| `vfx/` | Efeitos de exemplo em JSON |
-| `tests/` | Testes C, JS e Python, fixtures e comparadores contra o Godot 4.7.2 |
-| `tools/` | Scripts de verificação (`verify.ps1`, `check_rules.py`, `verify_stop.py`) e probes do Godot |
+| `src/` | C99 core (2D/3D particles, trails, HDR glow, GLSL shaders, JSON, camera) |
+| `web/` | Web editor JS, inspector panels, timeline, Godot importer and exporter |
+| `server/` | Local HTTP server with `ETag`/`If-Match` saves and SSE reload |
+| `shaders/` | GLSL effect shaders (`aura`, `aberracao`, `onda_choque`, `godot_scroll`, `godot_dissolve`) |
+| `vfx/` | Sample JSON effects |
+| `tests/` | C, JS, and Python tests, fixtures, and Godot 4.7.2 comparators |
+| `tools/` | Verification scripts (`verify.ps1`, `check_rules.py`, `verify_stop.py`), demo tools, and Godot probes |
 
-## Integração Contínua
+## Continuous Integration
 
-O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) compila e testa em clone limpo no Ubuntu:
-- Baixa o raylib 6.2 via `FetchContent` com verificação `SHA256`.
-- Executa os testes desktop portáveis e a paridade web (`wasm_paridade`, `wasm_estresse`).
-- Executa `baseline6g`, `linear_post` e `material3d` como diagnóstico informativo sob Mesa `llvmpipe` (eles seguem obrigatórios no portão local com GPU real).
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) builds and tests a clean Ubuntu clone (fetching raylib 6.2 via `FetchContent` with `SHA256` verification), runs portable desktop tests and web parity (`wasm_paridade`, `wasm_estresse`), and skips heavy builds on docs-only PRs. The 3 GPU/baseline tests (`baseline6g`, `linear_post`, `material3d`) run as informational diagnostics under Mesa `llvmpipe` and remain mandatory in local `tools/verify.ps1`.
+- [`.github/workflows/demo-pages.yml`](.github/workflows/demo-pages.yml) builds the static demo, runs the headless browser smoke check with a screenshot artifact on PRs, and deploys to GitHub Pages on pushes to `master`.
 
-## Licenças e créditos
+## License and credits
 
-- O código deste repositório é distribuído sob a licença [MIT](LICENSE).
-- `third_party/cJSON/` — licença MIT (veja [`third_party/cJSON/LICENSE`](third_party/cJSON/LICENSE)).
-- `sprites/demo/GPUTrail-main/` — licença MIT, Copyright (c) 2023 celyk (veja [`sprites/demo/GPUTrail-main/LICENSE`](sprites/demo/GPUTrail-main/LICENSE)).
-- Os demais assets de exemplo em `sprites/demo/` são mantidos apenas como referência/teste; revise a licença original de cada asset antes de redistribuir em projetos comerciais.
+- This project is licensed under the [MIT License](LICENSE).
+- `third_party/cJSON/` — MIT License (see [`third_party/cJSON/LICENSE`](third_party/cJSON/LICENSE)).
+- `sprites/demo/GPUTrail-main/` — MIT License, Copyright (c) 2023 celyk (see [`sprites/demo/GPUTrail-main/LICENSE`](sprites/demo/GPUTrail-main/LICENSE)).
+- Other sample assets in `sprites/demo/` are kept as test/reference fixtures; review each asset's original license before commercial redistribution.

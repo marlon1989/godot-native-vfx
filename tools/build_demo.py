@@ -8,6 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WEB_BUILD = ROOT / "build" / "web"
 DEMO_DIR = ROOT / "build" / "demo"
+DEMO_DEFAULT = "fogos_artificio_3d.json"
+DEMO_OMIT = {"teste.json"}
 
 SHIM_JS = """(function () {
   var origFetch = window.fetch.bind(window);
@@ -58,13 +60,17 @@ def copiar_web(origem: Path, destino: Path) -> None:
             shutil.copy2(js, destino / js.name)
 
 
-def copiar_listagem(origem: Path, destino: Path, padrao: str) -> int:
+def copiar_listagem(origem: Path, destino: Path, padrao: str, omit=None, primeiro=None) -> int:
     destino.mkdir(parents=True, exist_ok=True)
     nomes = []
+    ignorar = set(omit or ())
     for arq in sorted(origem.glob(padrao)):
-        if arq.is_file():
+        if arq.is_file() and arq.name not in ignorar:
             shutil.copy2(arq, destino / arq.name)
             nomes.append(arq.name)
+    if primeiro in nomes:
+        nomes.remove(primeiro)
+        nomes.insert(0, primeiro)
     (destino / "index.json").write_text(json.dumps(nomes, indent=2) + "\n", encoding="utf-8")
     return len(nomes)
 
@@ -82,7 +88,7 @@ def injetar_shim(destino: Path) -> None:
 def main() -> int:
     destino = Path(sys.argv[1]) if len(sys.argv) > 1 else DEMO_DIR
     copiar_web(WEB_BUILD, destino)
-    n_vfx = copiar_listagem(ROOT / "vfx", destino / "vfx", "*.json")
+    n_vfx = copiar_listagem(ROOT / "vfx", destino / "vfx", "*.json", omit=DEMO_OMIT, primeiro=DEMO_DEFAULT)
     n_sh = copiar_listagem(ROOT / "shaders", destino / "shaders", "*.fs")
     injetar_shim(destino)
     print(f"Demo estatica gerada em {destino} ({n_vfx} efeitos, {n_sh} shaders)")
