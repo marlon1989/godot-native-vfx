@@ -281,20 +281,68 @@ def heal_sprites():
     save_hdr("heal_ray", light*fade)
 
 
-def fire():
-    x, y = grid(512)
+def fire_warp(x, y):
+    # Fold progressively smaller eddies into the previous flow field.
+    u, v = x, y
+    for k in (5, 11, 23, 47, 97):
+        dx = np.sin(k*v + 1.2)*np.cos(k*u*0.71)
+        dy = np.cos(k*u - 0.4)*np.sin(k*v*0.81 + 1.6)
+        u, v = u + dy/k, v - dx/k
+    return u - x, v - y
+
+
+def fire_wake():
+    # Keep the nose at the emitter. Wrap the front around it and open the back.
+    x, y = grid(1024)
+    x *= 2.5
+    dx, dy = fire_warp(0.67*x, y)
+    tail = np.clip(-x/2.4, 0, 1)
+    v = y + (0.12 + 0.91*tail)*dy
+    d = np.hypot(np.maximum(x, 0), v) - 0.56 + 0.42*tail**1.38
+    wave = 0.5 + 0.5*np.cos(7*x + 2*y + 8*dx)
+    thickness = 0.009 + 0.019*wave
+    front = stroke(d, thickness)*wave + 0.26*stroke(d, 0.11)
+    threads = stroke(d - 0.12 + 0.25*dx, 0.009)*wave**2
+    threads += stroke(d + 0.087 + 0.37*dx, 0.016)*(1 - wave)**2
+    plume = stroke(v + 0.25*dy, 0.26)*stroke(x + 0.85, 0.83)
+    fade = np.clip((0.98 - abs(y))*8, 0, 1)*(1 - tail)**1.42
+    save_hdr("fire_wake", downsample((0.66*front + 0.78*threads + 0.18*plume)*fade))
+
+
+def fire_core():
+    x, y = grid(1024)
     r, a = np.hypot(x, y), np.arctan2(y, x)
-    spin = a + 2.8*r
-    edge = r - 0.56 - 0.05*np.sin(5*spin) - 0.028*np.sin(9*spin + 1.4)
-    core = np.clip(-edge*9, 0, 1) * (0.38 + 0.62*stroke(r, 0.38))
-    curls = stroke(edge, 0.048) + 0.5*stroke(edge - 0.12, 0.022)*np.sin(3*spin)**4
-    save("fire_core", core + 0.76*curls + 0.14*stroke(edge, 0.18))
-    # A tapering tongue with a kink near the tip, pointing left along the wake.
-    t = np.clip((x + 0.95)/1.54, 0, 1)
-    width = 0.65*np.sqrt(1 - t*t)*t
-    d = y + 0.17*np.sin(7*t)*np.cos(2*t)
-    flame = np.clip((width - abs(d))*40, 0, 1)
-    save("flame", flame*(0.24 + 0.76*stroke(d, 0.16)))
+    twist = a + 3.8*r
+    dx, dy = fire_warp(r*np.cos(twist), r*np.sin(twist))
+    d = r - 0.47 + 0.38*dx + 0.042*np.sin(4*twist + 4*dy)
+    fade = np.clip((0.96 - r)*6, 0, 1)
+    core = np.clip(-d*11, 0, 1)*(0.18 + 0.82*stroke(r, 0.29))
+    arcs = stroke(d, 0.021) + 0.29*stroke(d, 0.077)
+    arcs += 0.5*stroke(d + 0.13, 0.012)*np.sin(3*twist)**4
+    save("fire_core", downsample((core + 0.73*arcs)*fade))
+    save("fire_back", downsample(np.clip((0.2 - d)*12, 0, 1)*fade))
+
+    # Detached filaments rotate independently around the hot core.
+    wave = 0.5 + 0.5*np.cos(5*twist + 0.9*np.sin(3*twist) + 5*dx)
+    edge = r - 0.64 + 0.36*dy + 0.12*wave
+    sheet = stroke(edge, 0.025 + 0.09*wave)*(0.12 + 0.46*wave)
+    curls = stroke(edge - 0.065, 0.012) + 0.54*stroke(edge - 0.136, 0.008)
+    save("fire_corona", downsample((sheet + curls*wave**2)*fade))
+
+
+def fire_trail():
+    # Stretch the eddies along the wake and split the tip into fading tongues.
+    x, y = grid(512)
+    dx, dy = fire_warp(x, 1.45*y)
+    t = np.clip((x + 0.92 + 0.65*dx)/1.59, 0, 1)
+    width = 0.58*np.sqrt(1 - t*t)*t
+    d = y + 1.1*dy + 0.15*np.sin(6*t + 2*dx)
+    edge = abs(d) - width
+    body = 0.67*stroke(d, 0.028 + 0.6*width) + 0.68*stroke(edge, 0.024)
+    flare = body*t**0.48*np.clip((1 - t)*2.3, 0, 1)
+    save_hdr("flame", flare*np.clip((0.97 - np.maximum(abs(x), abs(y)))*6, 0, 1))
+    smoke = np.clip((0.83 - np.hypot(x + dx, y + dy))*2, 0, 1)
+    save("fire_smoke", smoke**1.5*np.clip((0.97 - np.hypot(x, y))*4, 0, 1))
 
 
 def sword_taper(a, start, end):
@@ -520,7 +568,9 @@ def main():
     shield()
     heal_ground()
     heal_sprites()
-    fire()
+    fire_core()
+    fire_wake()
+    fire_trail()
     sword()
     frost()
     portal()

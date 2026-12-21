@@ -24,7 +24,7 @@ Preview settings stay local to the editor. The 2D coordinate system, quick strip
 - `impacto_brilho_3d.json` — golden flash with radial streaks, a widening shockwave and a cooling impact mark
 - `cura_verde_3d.json` — a pulsing healing cross above a flower with counter-rotating arcs, rising leaves and gold sparks
 - `escudo_energia_3d.json` — looping cyan shield with a translucent backing, pulsing rim, independent crest and a procedural hex grid with per-cell highlights and traveling waves
-- `bola_de_fogo_3d.json` — fireball traveling along +X at 10 units/s with a rotating core, trailing flames and embers
+- `bola_de_fogo_3d.json` — fireball with a counter-rotating core and corona, a curved flame front and a trail of smoke, sparks and embers
 - `corte_de_espada_3d.json` — rising sword slash with a traveling glint, blue afterimages and a shower of golden sparks
 - `explosao_de_gelo_3d.json` — a burst of 3D crystals that fracture from the center outward, leaving falling shards and snow
 - `portal_arcano_3d.json` — two-second loop with a golden seal, counter-rotating violet spirals and drifting sparks
@@ -45,7 +45,13 @@ For a seamless particle loop in the editor, use a stationary emitter with no tur
 - `Turns` sets the number of rotations per particle lifetime (−2 to 2, clockwise positive). The portal seal rotates a quarter turn in 120 frames. Its eight identical sectors line up again at the loop boundary.
 - `Reveal` sets the fraction of the lifetime spent revealing the mask from left to right (0 to 1). Zero shows the entire mask immediately. The sword's leading edge takes about six frames to appear.
 
-The fireball's core uses local coordinates to follow `motion.velocity`. Flames and embers stay in world space after emission. Exported scenes store the editor duration in frames and seed in the root metadata (`vfx_duration`, `vfx_seed`) so the editor can restore timing, motion and emitter attachment on reimport.
+### Fireball
+
+The 72-frame shot travels along +X at 10 units/s. The core and corona spin in opposite directions for 44 frames. Keep the scale curve and `Turns` of `Manto` in sync with `Nucleo` to preserve the red outline on bright backgrounds. The curved front (`Frente`) lies in the XY plane so it stays aligned with the flight path as the camera orbits.
+
+The head uses local coordinates to follow `motion.velocity`. The flame emitter starts at frame 5. Once emitted, flames, smoke, sparks and embers move independently in world space. Their colors and opacity change with particle age. The [mask generator](tools/generate_preset_masks.py) produces the six fire textures. The preset also shares the spark and streak textures with the fireworks.
+
+Exported scenes store the editor duration in frames and seed in the root metadata (`vfx_duration`, `vfx_seed`) so the editor can restore timing, motion and emitter attachment on reimport.
 
 ### Sword slash
 

@@ -114,6 +114,35 @@ test("impacto preserva o contraste, as curvas e a dissipação antes do próximo
   assert.ok(porNome.OndaChoque.life < porNome.Brasas.life);
 });
 
+test("bola de fogo mantém o núcleo em voo e deixa o rastro no espaço global", () => {
+  const e = require("../vfx/bola_de_fogo_3d.json");
+  const r = importarTscn(exportarTscn(e), e.id);
+  const p = conferirDisparo(e, r);
+  assert.equal(r.duration, 72);
+  assert.deepEqual(r.motion.velocity, [10, 0, 0]);
+  for (const c of r.layers) {
+    assert.equal(c.follow, true, c.name);
+    assert.deepEqual(c.transform, p.Nucleo.transform, c.name);
+  }
+  for (const c of [p.Nucleo, p.Manto, p.Coroa, p.Incandescencia, p.Frente]) {
+    assert.equal(c.local_coords, true, c.name);
+    assert.equal(c.life, p.Nucleo.life, c.name);
+    assert.equal(c.start, 0, c.name);
+  }
+  assert.equal(p.Manto.material.blend, "mix");
+  assert.ok(p.Manto.material.priority < p.Nucleo.material.priority);
+  assert.deepEqual(p.Manto.scale, p.Nucleo.scale);
+  assert.equal(p.Manto.material.uniforms.Turns, p.Nucleo.material.uniforms.Turns);
+  assert.ok(p.Coroa.material.uniforms.Turns * p.Nucleo.material.uniforms.Turns < 0);
+  assert.equal(p.Frente.material.billboard, "none");
+  assert.equal(p.Chamas.start, 5);
+  for (const c of [p.Chamas, p.Fumaca, p.Fagulhas, p.Brasas]) {
+    assert.equal(c.local_coords, false, c.name);
+    assert.deepEqual(c.direction, [-1, 0, 0], c.name);
+    assert.ok(c.gravity[1] > 0, c.name);
+  }
+});
+
 test("corte mantém o reflexo no plano da lâmina e as fagulhas na direção do movimento", () => {
   const e = require("../vfx/corte_de_espada_3d.json");
   const r = importarTscn(exportarTscn(e), e.id);
