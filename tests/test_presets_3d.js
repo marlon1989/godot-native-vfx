@@ -6,8 +6,9 @@ const { prepararGodot } = require("../web/godot_export_zip.js");
 const { importarTscn, classificarShader } = require("../web/godot_import.js");
 const { gerarGdshader } = require("../web/godot_export_shader.js");
 const { exportarTscn } = require("../web/godot_export.js");
+const { curvaEm } = require("../web/curva.js");
 
-for (const nome of ["cura_verde", "bola_de_fogo", "corte_de_espada", "explosao_de_gelo", "portal_arcano"]) {
+for (const nome of ["impacto_brilho", "cura_verde", "bola_de_fogo", "corte_de_espada", "explosao_de_gelo", "portal_arcano"]) {
   test(nome + " empacota as máscaras e preserva a animação ao reimportar", () => {
     const e = require("../vfx/" + nome + "_3d.json");
     const ler = rel => fs.readFileSync(path.join(__dirname, "../sprites", rel));
@@ -34,6 +35,40 @@ for (const nome of ["cura_verde", "bola_de_fogo", "corte_de_espada", "explosao_d
     });
   });
 }
+
+function conferirCurva(nome, original, reimportada) {
+  for (const [t] of [...original, ...reimportada]) {
+    const erro = Math.abs(curvaEm(original, t) - curvaEm(reimportada, t));
+    assert.ok(erro <= 1 / 255, nome + " em " + t + ", erro " + erro);
+  }
+}
+
+test("impacto preserva o contraste, as curvas e a dissipação antes do próximo disparo", () => {
+  const e = require("../vfx/impacto_brilho_3d.json");
+  const r = importarTscn(exportarTscn(e), e.id);
+  const porNome = Object.fromEntries(r.layers.map(c => [c.name, c]));
+  assert.equal(r.duration, 60);
+  assert.equal(porNome.MarcaEscura.material.blend, "mix");
+  assert.equal(porNome.MarcaQuente.material.blend, "add");
+  assert.ok(porNome.MarcaEscura.material.priority < porNome.MarcaQuente.material.priority);
+  assert.ok(porNome.Clarao.life < porNome.OndaChoque.life);
+  assert.ok(porNome.OndaChoque.life < porNome.Brasas.life);
+  for (const c of e.layers) {
+    const l = porNome[c.name];
+    assert.equal(l.one_shot, true, c.name);
+    const ultimaEmissao = Math.ceil(l.life * (1 - l.explosiveness));
+    assert.ok(l.start + ultimaEmissao + l.life < r.duration, c.name);
+    assert.deepEqual(l.draw, c.draw);
+    assert.deepEqual([l.scale.min, l.scale.max], [c.scale.min, c.scale.max]);
+    assert.deepEqual(l.gravity, c.gravity);
+    if (c.speed) assert.deepEqual(l.speed, c.speed);
+    if (c.damping) assert.deepEqual(l.damping, c.damping);
+    assert.deepEqual(l.color, c.color);
+    assert.deepEqual(l.color_ramp, c.color_ramp);
+    conferirCurva(c.name, c.scale.curve, l.scale.curve);
+    if (c.alpha_curve) conferirCurva(c.name, c.alpha_curve, l.alpha_curve);
+  }
+});
 
 for (const nome of ["cura_verde", "portal_arcano"]) {
   test(nome + " fecha o ciclo dos emissores e das máscaras rotativas", () => {

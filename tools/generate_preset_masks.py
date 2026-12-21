@@ -71,6 +71,68 @@ def downsample(power):
     return power.reshape(512, 2, 512, 2).mean(axis=(1, 3))
 
 
+def impact_rays(r, a):
+    # Alternate long blades and short splinters. Leave space between the rays.
+    lengths = np.array([0.61, 0.39, 0.83, 0.51, 0.68, 0.44, 0.99, 0.35,
+                        0.72, 0.52, 0.64, 0.34, 0.87, 0.48, 0.99, 0.41])
+    step = 2*np.pi / len(lengths)
+    sector = np.rint(a / step).astype(int)
+    index = sector % len(lengths)
+    angle = a - sector*step + 0.078*np.sin(5*index + 1.3)
+    t = r / lengths[index]
+    taper = np.clip(1 - t, 0, 1)
+    d = r*np.sin(angle)
+    width = 0.001 + 0.032*taper**2
+    blade = stroke(d, width) + 0.17*stroke(d, 3*width)
+    sliver = stroke(d - 0.075*r, 0.0035)*stroke(t - 0.53, 0.14)
+    edge = np.clip((step/2 - abs(a - sector*step))*22, 0, 1)
+    save_hdr("impact_rays", downsample((blade*taper**1.38 + 0.51*sliver)*edge))
+
+
+def impact_streaks(r, a):
+    # Each sector carries a detached spark with a longer inward tail.
+    count = 57
+    step = 2*np.pi / count
+    sector = np.rint(a / step).astype(int)
+    angle, radius, length, width = np.random.default_rng(4201).uniform(size=(4, count))[:, sector % count]
+    d = a - sector*step + (angle - 0.5)*step*0.64
+    along = r - (0.45 + 0.45*radius)
+    tail = stroke(along, np.where(along > 0, 0.012, 0.018 + 0.11*length**3))
+    cross = stroke(r*d, 0.002 + 0.004*width**2)
+    save_hdr("impact_streaks", downsample(tail*cross*(0.23 + 0.77*length)))
+
+
+def impact_wave(r, a):
+    # A narrow front, a softer wake and intermittent arcs on either side.
+    d = r - 0.79
+    band = 0.5 + 0.5*np.sin(5*a + 1.3*np.sin(3*a) + 0.4*np.sin(11*a))
+    front = stroke(d, 0.008 + 0.009*band)*(0.21 + 0.79*band)
+    wake = stroke(d, np.where(d > 0, 0.021, 0.094))*(0.034 + 0.16*band**2)
+    arcs = stroke(d + 0.074 - 0.03*band, 0.008)*(1 - band)**3
+    arcs += stroke(d - 0.041, 0.005)*band**4
+    save_hdr("impact_wave", downsample(front + wake + 0.56*arcs))
+
+
+def impact():
+    x, y = grid(1024)
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    impact_rays(r, a)
+    impact_streaks(r, a)
+    impact_wave(r, a)
+
+    # The same torn edge bounds both the hot mark and its dark backing.
+    warp = 0.065*np.sin(15*x + 9*y) + 0.052*np.cos(18*y - 6*x)
+    for k in (24, 49, 103):
+        warp += 1.55/k*np.sin(k*x - 13*warp)*np.cos(k*y + 23*warp)
+    tip = (0.5 + 0.5*np.cos(11*a + 1.4*np.sin(5*a) + 1.8*warp))**6
+    d = r - 0.36 - warp - 0.2*tip - 0.05*np.cos(7*a)
+    ash = np.clip((0.21 - d)*3, 0, 1)
+    save("impact_ash", downsample(ash**2*(3 - 2*ash)))
+    core = stroke(r, 0.18) + 0.54*tip*stroke(r, 0.46)
+    rim = 0.55*stroke(d, 0.016) + 0.17*stroke(d, 0.065)
+    save_hdr("impact_mark", downsample(core*np.clip(-d*7, 0, 1) + rim*stroke(r, 0.51)))
+
+
 def shield_grid(x, y, edge):
     u, v = x / 0.16, y / 0.16
     lattice = np.full_like(x, 2)
@@ -256,6 +318,7 @@ def main():
     save("beam", stroke(y, 0.38))
     flare_hdr()
     spark_hdr()
+    impact()
     shield()
     heal_ground()
     heal_sprites()

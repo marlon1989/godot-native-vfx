@@ -21,7 +21,7 @@ Preview settings stay local to the editor. The 2D coordinate system, quick strip
 ## Included effects (`vfx/`)
 
 - `fogos_artificio_3d.json` — firework launch and burst (default in the web demo)
-- `impacto_brilho_3d.json` — one-shot flash, shockwave and embers
+- `impacto_brilho_3d.json` — golden flash with radial streaks, a widening shockwave and a cooling impact mark
 - `cura_verde_3d.json` — a pulsing healing cross above a flower with counter-rotating arcs, rising leaves and gold sparks
 - `escudo_energia_3d.json` — looping cyan shield with a translucent backing, pulsing rim, independent crest and a procedural hex grid with per-cell highlights and traveling waves
 - `bola_de_fogo_3d.json` — fireball traveling along +X at 10 units/s with a rotating core, trailing flames and embers
@@ -46,6 +46,12 @@ For a seamless particle loop in the editor, use a stationary emitter with no tur
 - `Reveal` sets the fraction of the lifetime spent revealing the mask from left to right (0 to 1). Zero shows the entire mask immediately. The sword's leading edge takes about six frames to appear.
 
 The fireball's core uses local coordinates to follow `motion.velocity`. Flames and embers stay in world space after emission. Exported scenes store the editor duration in frames and seed in the root metadata (`vfx_duration`, `vfx_seed`) so the editor can restore timing, motion and emitter attachment on reimport.
+
+### Golden impact
+
+The 60-frame impact uses the timing and layer contrast of the course's `vfx_Projectile01_Impact` as a reference. The flash peaks at frame 2. By frame 7 the rays and streaks extend beyond the wave. The hot mark cools against a dark backing while the last embers rise. All layers fade before the next shot.
+
+To adjust the mark, keep `MarcaEscura` behind `MarcaQuente` and scale both together. Their shared outline faces the camera. The seven textures come from [generate_preset_masks.py](tools/generate_preset_masks.py). The editor and Godot use the same masks and lifetime curves. Individual sparks and embers can land in different places.
 
 ### Green healing loop
 
