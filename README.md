@@ -17,7 +17,7 @@ A 2D/3D VFX editor built with **C99 + raylib 6.2** (OpenGL 3.3 desktop and WebGL
 - `fogos_artificio_3d.json` — firework launch and burst (default in the web demo)
 - `impacto_brilho_3d.json` — one-shot flash, shockwave and embers
 - `cura_verde_3d.json` — looping green healing halo and rising sparks
-- `escudo_energia_3d.json` — looping cyan shield with a pulsing rim
+- `escudo_energia_3d.json` — looping cyan shield with a translucent backing, pulsing rim, independent crest and a wave of light across the hexagonal grid
 - `fogos_artificio.json`
 - `projetil.json`
 - `impacto.json`
@@ -25,6 +25,8 @@ A 2D/3D VFX editor built with **C99 + raylib 6.2** (OpenGL 3.3 desktop and WebGL
 - `teste.json` (local test fixture)
 
 The healing and shield emitters start with particles already in flight. Set `prewarm` on a `particles3d` layer to simulate 0–120 frames before its first visible frame (default 0). Godot export converts frames to seconds at 60 fps using `GPUParticles3D.preprocess`.
+
+For a seamless particle loop in the editor, use a stationary emitter with no turbulence, `start: 0`, no `end`, and `one_shot: false`. Set `prewarm` to one full `life` and choose a duration divisible by that lifetime. The editor repeats the emission sequence so the last frame flows into frame zero even when seeking. The shield uses two 45-frame spark cycles in 90 frames. Godot keeps emitting continuously and individual spark positions can differ.
 
 ## Requirements
 

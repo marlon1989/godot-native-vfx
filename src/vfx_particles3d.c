@@ -267,7 +267,7 @@ static float birth_age(const VfxParticles3d *c, int i, int elapsed)
 void vfx_p3d_reset(VfxSim3d *s, unsigned int effect_seed, int layer)
 {
     s->count = 0;
-    s->rng = vfx_layer_seed(effect_seed, layer);
+    s->initial_rng = s->rng = vfx_layer_seed(effect_seed, layer);
 }
 
 void vfx_p3d_origin(const float *transform, const float *velocity, int frame, float *out)
@@ -281,14 +281,25 @@ const float *vfx_layer_velocity(const VfxEffect *e, const VfxLayer *l)
     return l->follow ? e->velocity : PARADO;
 }
 
+static int periodic_emission(const VfxEffect *e, const VfxLayer *l)
+{
+    const VfxParticles3d *c = &l->as.particles3d;
+    const float *v = vfx_layer_velocity(e, l);
+    return !l->start && !l->end && !c->one_shot && !c->turbulence.on &&
+           c->prewarm == c->life && e->duration % c->life == 0 &&
+           v[0] == 0 && v[1] == 0 && v[2] == 0;
+}
+
 static void simulate_frame(VfxSim3d *s, const VfxEffect *e, const VfxLayer *l, int frame)
 {
     const VfxParticles3d *c = &l->as.particles3d;
     int elapsed = frame - l->start + c->prewarm;
+    int phase = periodic_emission(e, l) ? elapsed % e->duration : elapsed;
+    if (phase == 0) s->rng = s->initial_rng;
     EmissionFrame emission_frame;
     emission_frame.time = (float)frame * DT;
     vfx_p3d_origin(c->transform, vfx_layer_velocity(e, l), frame, emission_frame.org);
-    for (int i = 0; i < c->amount; i++) emission_frame.birth_age[i] = birth_age(c, i, elapsed);
+    for (int i = 0; i < c->amount; i++) emission_frame.birth_age[i] = birth_age(c, i, phase);
     if (elapsed > 0) advance(s, e, l, &emission_frame);
     for (int i = 0; i < c->amount; i++)
         if (emission_frame.birth_age[i] >= 0.0f) spawn(s, c, &emission_frame, i);

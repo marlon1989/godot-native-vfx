@@ -19,7 +19,7 @@ typedef struct {
 typedef struct {
     VfxP3d p[VFX_MAX_PARTICLES];
     int count;
-    unsigned int rng;
+    unsigned int rng, initial_rng;
 } VfxSim3d;
 
 void vfx_p3d_reset(VfxSim3d *s, unsigned int effect_seed, int layer);
