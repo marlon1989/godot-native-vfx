@@ -221,6 +221,7 @@ async function iniciar() {
   texturas3d = descobrirTexturas3d(Module.FS);
   shaders = (await buscarJson("/shaders/")).map(function (a) { return a.slice(0, -3); });
   ligarControles();
+  if (typeof ligarPrevia === "function") ligarPrevia();
   montarImportar();
   acompanharQuadro();
   var nomes = await listarEfeitos();

@@ -366,7 +366,12 @@ void vfx_draw(Texture2D target, int width, int height)
 
 void vfx_post_draw(RenderTexture2D scene, RenderTexture2D out)
 {
-    vfx_screen_draw(has_effect ? &effect : NULL, frame, scene, out);
+    vfx_post_draw_scaled(scene, out, 1.0f);
+}
+
+void vfx_post_draw_scaled(RenderTexture2D scene, RenderTexture2D out, float zoom)
+{
+    vfx_screen_draw(has_effect ? &effect : NULL, frame, (VfxScreenPass){scene, out, zoom});
 }
 
 static void paste(Image *strip, const Image *img, int x0)

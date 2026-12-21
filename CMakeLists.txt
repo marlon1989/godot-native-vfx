@@ -77,7 +77,7 @@ if(EMSCRIPTEN)
     target_link_libraries(vfx_demo PRIVATE web_options)
     target_link_options(web_options INTERFACE
         --shell-file ${CMAKE_SOURCE_DIR}/web/shell.html
-        "-sEXPORTED_FUNCTIONS=_main,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_pause,_vfx_seek,_vfx_frame,_vfx_set_param,_vfx_set_uniform,_vfx_load_shader,_vfx_shader_missing,_vfx_shader_uniforms_json,_vfx_schema_json,_vfx_capture_strip,_vfx_capture_frames,_vfx_strip_png,_stage_set_background,_stage_set_target,_vfx_view_camera_pos,_vfx_view_camera_target,_vfx_view_camera_reset"
+        "-sEXPORTED_FUNCTIONS=_main,_vfx_preview_size,_vfx_load_json,_vfx_last_error,_vfx_play,_vfx_pause,_vfx_seek,_vfx_frame,_vfx_set_param,_vfx_set_uniform,_vfx_load_shader,_vfx_shader_missing,_vfx_shader_uniforms_json,_vfx_schema_json,_vfx_capture_strip,_vfx_capture_frames,_vfx_strip_png,_stage_set_background,_stage_set_target,_vfx_view_camera_pos,_vfx_view_camera_target,_vfx_view_camera_reset"
         "-sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString,HEAPU8,FS"
         -sALLOW_MEMORY_GROWTH=1)
     # Todo web/*.js vai para o build; tests/test_exports.py exige que o shell.html carregue cada um.

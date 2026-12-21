@@ -219,6 +219,7 @@ void vfx_view_camera_target(float x, float y, float z);
 void vfx_view_camera_reset(void);
 void vfx_draw(Texture2D target, int width, int height);
 void vfx_post_draw(RenderTexture2D scene, RenderTexture2D out);
+void vfx_post_draw_scaled(RenderTexture2D scene, RenderTexture2D out, float zoom);
 void vfx_present(RenderTexture2D fx);
 typedef struct {
     Texture2D target;

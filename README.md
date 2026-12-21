@@ -12,6 +12,12 @@ A 2D/3D VFX editor built with **C99 + raylib 6.2** (OpenGL 3.3 desktop and WebGL
 - **Godot import:** loads `.tscn` scenes and prefabs for editing and comparison in the browser.
 - **Live browser editing:** lightweight Python stdlib local server with safe saves (`ETag`/`If-Match`) and auto-reload via SSE.
 
+## Preview quality
+
+The desktop and web previews default to 1280 × 720. In the web editor, **prévia** also offers 360p, 1080p and an automatic mode that follows the canvas size and device pixel ratio within those limits. **720p · SSAA 2×2** renders at 2560 × 1440 and averages four samples per output pixel. It uses more GPU memory. **Pixel art** keeps sharp nearest-neighbor scaling for 2D effects at 360p.
+
+Preview settings stay local to the editor. The 2D coordinate system, quick strips and comparison captures remain at 640 × 360. Glow uses the preset's original level weights at the active resolution, so its apparent radius can change with resolution. Use **Econômica** to compare with the 360p Godot reference captures.
+
 ## Included effects (`vfx/`)
 
 - `fogos_artificio_3d.json` — firework launch and burst (default in the web demo)

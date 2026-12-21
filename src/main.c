@@ -8,11 +8,53 @@
 #include <emscripten.h>
 #endif
 
-#define WIDTH 640
-#define HEIGHT 360
+#define BASE_W 640
+#define BASE_H 360
+#define HD 80
 
 static RenderTexture2D scene;
 static RenderTexture2D shown;
+static int requested = HD, samples = 1;
+
+#if defined(__EMSCRIPTEN__)
+void vfx_preview_size(int units, int ssaa)
+{
+    if (units < 40 || units > 120) return;
+    requested = units;
+    samples = ssaa && units == HD ? 2 : 1;
+}
+#endif
+
+static int resize_targets(int w, int h)
+{
+    RenderTexture2D hdr = LoadRenderTextureEx(w, h, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16);
+    RenderTexture2D out = LoadRenderTexture(w, h);
+    if (!hdr.id || !out.id || !rlFramebufferComplete(hdr.id) || !rlFramebufferComplete(out.id)) {
+        if (hdr.id) UnloadRenderTexture(hdr);
+        if (out.id) UnloadRenderTexture(out);
+        return 0;
+    }
+    SetTextureFilter(out.texture, TEXTURE_FILTER_BILINEAR);
+    if (scene.id) UnloadRenderTexture(scene);
+    if (shown.id) UnloadRenderTexture(shown);
+    scene = hdr;
+    shown = out;
+    return 1;
+}
+
+static int prepare_preview(void)
+{
+    int w = requested * 16, h = requested * 9;
+    if (scene.texture.width != w * samples && !resize_targets(w * samples, h * samples)) {
+        TraceLog(LOG_WARNING, "preview: framebuffer %dx%d indisponivel", w * samples, h * samples);
+        requested = 40;
+        samples = 1;
+        if (!scene.id && !resize_targets(BASE_W, BASE_H)) return 0;
+        return 1;
+    }
+    if (GetScreenWidth() != w || GetScreenHeight() != h) SetWindowSize(w, h);
+    return 1;
+}
 
 #if !defined(__EMSCRIPTEN__)
 static long long last_json_time = 0;
@@ -78,16 +120,21 @@ static void frame(void)
     reload_shaders_if_changed();
     if (IsKeyPressed(KEY_T)) stage_set_target((stage_get_target() + 1) % 3);
 #endif
+    if (!prepare_preview()) return;
     Texture2D target = stage_get_target_texture();
-    int w = scene.texture.width, h = scene.texture.height;
+    float zoom = (float)scene.texture.width / BASE_W;
     BeginTextureMode(scene);
-    stage_draw(target, w, h);
-    vfx_draw(target, w, h);
+    BeginMode2D((Camera2D){.zoom = zoom});
+    stage_draw(target, BASE_W, BASE_H);
+    vfx_draw(target, BASE_W, BASE_H);
+    EndMode2D();
     EndTextureMode();
-    vfx_post_draw(scene, shown);
+    vfx_post_draw_scaled(scene, shown, zoom);
     BeginDrawing();
     ClearBackground(BLACK);
+    BeginMode2D((Camera2D){.zoom = (float)GetScreenWidth() / shown.texture.width});
     vfx_present(shown);
+    EndMode2D();
 #if !defined(__EMSCRIPTEN__)
     draw_error();
 #endif
@@ -97,10 +144,7 @@ static void frame(void)
 
 int main(void)
 {
-    InitWindow(WIDTH, HEIGHT, "godot-vfx");
-    scene = LoadRenderTextureEx(WIDTH, HEIGHT, PIXELFORMAT_UNCOMPRESSED_R16G16B16A16);
-    if (!rlFramebufferComplete(scene.id)) TraceLog(LOG_ERROR, "cena: framebuffer R16G16B16A16 incompleto");
-    shown = LoadRenderTexture(WIDTH, HEIGHT);
+    InitWindow(HD * 16, HD * 9, "godot-vfx");
     vfx_play(1);
 #if defined(__EMSCRIPTEN__)
     emscripten_set_main_loop(frame, 60, 1);

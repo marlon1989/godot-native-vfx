@@ -159,6 +159,35 @@ static int test_parser(void)
 static const char *SHAKE_ONLY = "{\"id\":\"v\",\"duration\":30,\"seed\":1,\"layers\":["
                                 "{\"type\":\"screen\",\"amplitude\":10,\"decay\":1}]}";
 
+static int test_preview_scale(void)
+{
+    int dx, dy;
+    expected_shake(estado(1, 0, 0), 10, &dx, &dy);
+    int ok = ck(vfx_load_json(SHAKE_ONLY) == 0, "shake da previa");
+    vfx_seek(0);
+    RenderTexture2D scene = LoadRenderTexture(2 * WIDTH, 2 * HEIGHT);
+    RenderTexture2D out = LoadRenderTexture(2 * WIDTH, 2 * HEIGHT);
+    BeginTextureMode(scene);
+    BeginMode2D((Camera2D){.zoom = 2});
+    stage_draw(sprite, WIDTH, HEIGHT);
+    vfx_draw(sprite, WIDTH, HEIGHT);
+    EndMode2D();
+    EndTextureMode();
+    vfx_post_draw_scaled(scene, out, 2);
+    Image img = LoadImageFromTexture(out.texture);
+    int x = 2 * (SPRITE_X + dx), y = 2 * HEIGHT - 1 - 2 * (SPRITE_Y + dy);
+    ok &= same_rgb(GetImageColor(img, x, y), LARANJA, "sprite com shake em 720p");
+    ok &= same_rgb(GetImageColor(img, x - 1, y), DARK, "limite esquerdo em 720p");
+    int bytes = vfx_capture_frames("0", 1);
+    Image strip = LoadImageFromMemory(".png", vfx_strip_png(), bytes);
+    ok &= ck(strip.width == WIDTH && strip.height == HEIGHT, "tira independente da previa");
+    UnloadImage(strip);
+    UnloadImage(img);
+    UnloadRenderTexture(scene);
+    UnloadRenderTexture(out);
+    return ok;
+}
+
 static int test_shake_draw_and_live(void)
 {
     int ok = ck(vfx_load_json(SHAKE_ONLY) == 0, "carregar shake");
@@ -421,6 +450,7 @@ int main(void)
     ok &= test_zero_amplitude();
     ok &= test_decay();
     ok &= test_parser();
+    ok &= test_preview_scale();
     ok &= test_shake_draw_and_live();
     ok &= test_post_color();
     ok &= test_chain_order();

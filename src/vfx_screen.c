@@ -163,8 +163,9 @@ static void compose(RenderTexture2D src, RenderTexture2D out, Vector2 off, int l
     EndTextureMode();
 }
 
-void vfx_screen_draw(const VfxEffect *e, int frame, RenderTexture2D scene, RenderTexture2D out)
+void vfx_screen_draw(const VfxEffect *e, int frame, VfxScreenPass pass)
 {
+    RenderTexture2D scene = pass.scene;
     int linear = e && e->linear;
     ensure_pingpong(scene.texture.width, scene.texture.height, linear);
     int k = 0;
@@ -174,7 +175,8 @@ void vfx_screen_draw(const VfxEffect *e, int frame, RenderTexture2D scene, Rende
         k ^= 1;
     }
     src = chain(e, frame, src, &k);
-    compose(src, out, total_shake(e, frame), linear);
+    Vector2 off = total_shake(e, frame);
+    compose(src, pass.out, (Vector2){roundf(off.x * pass.zoom), roundf(off.y * pass.zoom)}, linear);
 }
 
 void vfx_present(RenderTexture2D fx)

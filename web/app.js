@@ -119,6 +119,7 @@ async function aplicar(completo, opcoes, trocaDeEfeito) {
   if (minha !== geracao) return false;
   var rc = Module.ccall("vfx_load_json", "number", ["string"], [serializar(efeito)]);
   if (!rc) reaplicarCameraOrbita(trocaDeEfeito);
+  if (!rc && typeof atualizarPrevia === "function") atualizarPrevia();
   if (!rc && completo && typeof reinstalarPendentes === "function") reinstalarPendentes();
   if (rc) {
     mostrar(erroDoRuntime());

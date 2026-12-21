@@ -11,7 +11,8 @@
            grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto minmax(0, 1fr) 250px; }
     #palco { grid-column: 1; grid-row: 2; min-width: 0; min-height: 0; padding: 8px; box-sizing: border-box; container-type: size;
              display: flex; align-items: center; justify-content: center; }
-    canvas { image-rendering: pixelated; width: min(100%, calc(100cqh * 16 / 9)); height: auto; }
+    #canvas { image-rendering: auto; width: min(100%, calc(100cqh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; }
+    #canvas.pixel { image-rendering: pixelated; }
     canvas.orbita { cursor: grab; touch-action: none; }
     #erro { grid-column: 1 / -1; grid-row: 1; padding: 6px 10px; background: #b00020; color: #fff;
             font: 14px monospace; display: none; max-height: 20vh; overflow: auto; overflow-wrap: anywhere; }
@@ -104,6 +105,14 @@
         <label>alvo <select id="alvo"><option>nenhum</option><option>manequim</option><option>caixa teste</option></select></label>
         <label>câmera <select id="cameraModo"><option value="fixa">fixa</option><option value="orbita">360°</option></select></label>
         <button id="resetarCamera" title="Resetar câmera (R)" hidden>Resetar</button>
+        <label>prévia <select id="qualidade">
+          <option value="auto">Automática</option>
+          <option value="360">Econômica · 360p</option>
+          <option value="720" selected>Padrão · 720p</option>
+          <option value="1080">Alta · 1080p</option>
+          <option value="ssaa">720p · SSAA 2×2</option>
+          <option value="pixel" id="pixel2d">Pixel art · 360p</option>
+        </select></label>
         <button id="capturar">Tira rápida</button>
         <select id="importar"></select>
         <button id="exportar">Exportar cena</button>
@@ -159,6 +168,7 @@
   <script src="historico.js"></script>
   <script src="fila.js"></script>
   <script src="camera_orbita.js"></script>
+  <script src="previa.js"></script>
   <script src="abertura.js"></script>
   <script src="app.js"></script>
   <script src="marco_comparacao.js"></script>
