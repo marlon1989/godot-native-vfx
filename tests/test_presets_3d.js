@@ -23,7 +23,8 @@ for (const nome of ["fogos_artificio", "impacto_brilho", "cura_verde", "bola_de_
     assert.deepEqual(r.layers.map(c => c.name), e.layers.map(c => c.name));
     e.layers.forEach((c, i) => {
       const m = c.material, l = r.layers[i];
-      const arq = m.texture || m.uniforms.PhaseMask;
+      const arq = m.texture || m.uniforms.PhaseMask || m.uniforms.IceTex;
+      if (c.draw.mesh !== "quad") assert.ok(pacote.entradas.some(a => a.nome === c.draw.mesh), c.draw.mesh);
       assert.ok(pacote.entradas.some(a => a.nome === arq), arq);
       assert.equal(l.material.texture, m.texture);
       assert.equal(l.material.shader, m.shader);
@@ -139,6 +140,47 @@ test("corte mantém o reflexo no plano da lâmina e as fagulhas na direção do 
     assert.equal(c.material.billboard, "none", c.name);
     assert.ok(c.gravity[1] < 0 && c.speed.min > 0, c.name);
   }
+});
+
+test("gelo preserva a malha, a fratura e a queda dos fragmentos depois do clarão", () => {
+  const e = require("../vfx/explosao_de_gelo_3d.json");
+  const r = importarTscn(exportarTscn(e), e.id);
+  const p = conferirDisparo(e, r);
+  assert.equal(r.duration, 60);
+  const c = p.Cristais;
+  assert.equal(c.draw.mesh, "presets/ice_burst.obj");
+  assert.equal(c.material.shader, "godot_ice");
+  assert.equal(c.material.cull, "back");
+  assert.equal(c.material.blend, "mix");
+  assert.equal(c.material.billboard, "none");
+  assert.ok(p.Nevoa.material.priority < c.material.priority);
+  assert.ok(c.material.priority < p.Estilhacos.material.priority);
+  const fratura = c.start + c.life * c.material.uniforms.BreakStart;
+  assert.ok(p.Estilhacos.start < fratura && fratura < p.OndaFria.life);
+  assert.ok(p.OndaFria.life < c.life && c.life < p.Estilhacos.life);
+  assert.equal(p.Agulhas.align_y, true);
+  assert.ok(p.Agulhas.speed.min > p.Estilhacos.speed.max);
+  assert.ok(p.Estilhacos.gravity[1] < p.Neve.gravity[1] && p.Neve.gravity[1] < 0);
+});
+
+test("gelo usa a mesma fratura por idade no GLSL e no Godot", () => {
+  const e = structuredClone(require("../vfx/explosao_de_gelo_3d.json"));
+  const m = e.layers.find(c => c.name === "Cristais").material;
+  const gd = gerarGdshader(m);
+  const gl = fs.readFileSync(path.join(__dirname, "../shaders/godot_ice.fs"), "utf8");
+  const fn = gl.slice(gl.indexOf("vec4 iceFacet"), gl.indexOf("void main")).trim();
+  assert.ok(fn.length > 0 && gd.replaceAll("\r", "").includes(fn.replaceAll("\r", "")));
+  assert.match(gd, /ice_phase = INSTANCE_CUSTOM\.y/);
+  assert.doesNotMatch(gd, /\bTIME\b/);
+  assert.throws(() => classificarShader(gd.replaceAll("iceFacet", "outra"), "outra"), /incompatível/);
+  const { IceTex } = m.uniforms;
+  m.uniforms = { IceTex };
+  const r = importarTscn(exportarTscn(e), e.id);
+  assert.deepEqual(r.layers.find(c => c.name === "Cristais").material.uniforms, { IceTex, BreakStart: 0, EdgeGlow: 0 });
+  m.uniforms.EdgeGlow = [1, 2];
+  assert.throws(() => exportarTscn(e), /uniform de gelo/);
+  m.uniforms = {};
+  assert.throws(() => exportarTscn(e), /IceTex/);
 });
 
 for (const nome of ["cura_verde", "portal_arcano"]) {

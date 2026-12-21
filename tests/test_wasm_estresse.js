@@ -32,6 +32,10 @@ const EXPECTED_UNIFORMS = {
     { name: "u_color", type: "color" },
   ],
   godot_dissolve: [],
+  godot_ice: [
+    { name: "BreakStart", type: "float", min: 0, max: 1 },
+    { name: "EdgeGlow", type: "float", min: 0, max: 2 },
+  ],
   godot_phase_mask: [
     { name: "Turns", type: "float", min: -2, max: 2 },
     { name: "Reveal", type: "float", min: 0, max: 1 },

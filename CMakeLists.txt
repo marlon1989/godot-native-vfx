@@ -97,8 +97,9 @@ if(EMSCRIPTEN)
     endforeach()
     target_link_options(vfx PRIVATE --preload-file ${CMAKE_SOURCE_DIR}/sprites@/sprites
         --exclude-file "*/.godot*" "SHELL:--exclude-file */sprites/testes")
-    file(GLOB PRESET_MASKS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/sprites/presets/*.png)
-    set(DEMO_ASSETS ${PRESET_MASKS})
+    file(GLOB DEMO_ASSETS CONFIGURE_DEPENDS
+        ${CMAKE_SOURCE_DIR}/sprites/presets/*.png
+        ${CMAKE_SOURCE_DIR}/sprites/presets/*.obj)
     foreach(sprite fx_teste manequim teste)
         list(APPEND DEMO_ASSETS ${CMAKE_SOURCE_DIR}/sprites/${sprite}.png)
     endforeach()

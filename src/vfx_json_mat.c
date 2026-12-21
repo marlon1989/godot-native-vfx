@@ -110,10 +110,16 @@ static int typed_uniforms(const Where *w, VfxParticles3d *p)
     static const char *const shield[] = {
         "GridScroll", "GridIntensity", "CellIntensity", "HitX", "HitY", "WaveWidth", "WaveSpeed", "WaveIntensity"
     };
+    static const char *const ice[] = {"BreakStart", "EdgeGlow"};
     static const char *const mask[] = {"Turns", "Reveal"};
     if (strcmp(p->shader.shader, "godot_shield") == 0) {
         if (p->sampler_count) return bad_field(w, "material.uniforms");
         return scalar_uniforms(w, &p->shader, shield, sizeof shield / sizeof shield[0]);
+    }
+    if (strcmp(p->shader.shader, "godot_ice") == 0) {
+        if (p->sampler_count != 1 || strcmp(p->samplers[0].name, "IceTex") || !p->samplers[0].path[0])
+            return bad_field(w, "material.uniforms.IceTex");
+        return scalar_uniforms(w, &p->shader, ice, sizeof ice / sizeof ice[0]);
     }
     if (strcmp(p->shader.shader, "godot_phase_mask") == 0) {
         if (p->sampler_count != 1 || strcmp(p->samplers[0].name, "PhaseMask") || !p->samplers[0].path[0])

@@ -364,25 +364,119 @@ def sword_chip():
     save_hdr("slash_chip", (chip + halo)*np.clip((0.96 - np.maximum(abs(x), abs(y)))*8, 0, 1))
 
 
-def crystal(x, y):
-    """Two long facets, a beveled tip and a sharp central ridge."""
-    width = np.minimum((0.94 - y)*0.58, (y + 0.36)*0.22)
-    edge = width - abs(x)
-    facet = np.where(x > 0, 0.14, 0.54) + 0.18*y
-    facet = np.where(y > 0.58 - 0.6*x, 0.78, facet)
-    return (edge > 0) * (facet + 0.55*stroke(x, 0.009) + 0.6*stroke(edge, 0.013))
+def ice_mesh():
+    """A ring of skewed, double-ended crystals and two shorter sprays off its plane."""
+    obj = ["o Ice"]
+    for tile in range(4):
+        for u, v in [(0.5, 0.04), (0.08, 0.7), (0.92, 0.7), (0.5, 0.96)]:
+            obj.append(f"vt {(tile + u)/4:.4f} {v:.2f}")
+    # Azimuth clockwise from +Y, tilt toward the viewer, length and shoulder radius.
+    axes = [(7, -8, 1, 0.124), (37, 19, 0.68, 0.076), (63, -17, 1.13, 0.115),
+            (91, 7, 0.7, 0.074), (115, 16, 0.98, 0.15), (139, -11, 0.65, 0.08),
+            (164, -15, 0.93, 0.117), (203, 10, 0.73, 0.106), (231, -20, 1.04, 0.153),
+            (258, 6, 0.72, 0.08), (286, 12, 1.04, 0.126), (312, -2, 0.62, 0.097),
+            (332, 16, 0.83, 0.115)]
+    for i in range(14):
+        axes.append((i*137 + 19, (-1)**i*(41 + (i*7 % 34)), 0.72 + 0.16*np.sin(i*5), 0.108))
+    for i, axis in enumerate(sorted(axes, key=lambda a: a[1])):
+        ice_spike(obj, i, axis)
+    (OUT / "ice_burst.obj").write_text("\n".join(obj) + "\n", encoding="ascii", newline="\n")
+
+
+def ice_spike(obj, index, axis):
+    azimuth, tilt, length, width = axis
+    a, b = np.radians([azimuth, tilt])
+    direction = np.array([np.sin(a)*np.cos(b), np.cos(a)*np.cos(b), np.sin(b)])
+    side = np.array([np.cos(a), -np.sin(a), 0])
+    up = np.cross(direction, side)
+    vertices = [np.zeros(3), length*direction]
+    for j in range(4):
+        t = index*2.4 + j*np.pi/2
+        rim = side*np.cos(t) + up*np.sin(t)
+        vertices.append(length*(0.6 + 0.135*np.cos(t))*direction + width*rim)
+    for x, y, z in vertices:
+        obj.append(f"v {x:.6f} {y:.6f} {z:.6f}")
+    base = 6*index + 1
+    for j in range(4):
+        uv = 4*((j + index) % 4) + 1
+        left, right = base + 2 + j, base + 2 + (j + 1) % 4
+        obj.append(f"f {base}/{uv} {right}/{uv+2} {left}/{uv+1}")
+        obj.append(f"f {base+1}/{uv+3} {left}/{uv+1} {right}/{uv+2}")
+
+
+def ice_faces():
+    """Four facets in linear RGB. The UV diamond follows the root, shoulders and tip of each spike."""
+    x, y = grid(512)
+    u, v = (x + 1)*2, (1 - y)/2
+    tile = u.astype(int)
+    x = (u % 1 - 0.5)/0.42
+    width = np.minimum((v - 0.04)/0.66, (0.96 - v)/0.26)
+    d = width - abs(x)
+    shades = np.array([[15, 49, 158], [38, 165, 241], [30, 77, 210], [67, 226, 244]])
+    caps = np.array([[82, 207, 248], [156, 240, 246], [96, 151, 248], [36, 113, 210]])
+    rgb = np.where((v > 0.7)[..., None], caps[tile], shades[tile])
+    refraction = v + 0.26*x
+    light = 0.62 + 0.35*v + 0.23*x + 0.1*(refraction > 0.56)
+    light += 0.15*stroke(refraction - 0.48, 0.015)
+    rim = stroke(d, 0.035) + 0.19*stroke(d, 0.15)
+    rim += 0.55*stroke(v - 0.7, 0.008) + 0.32*stroke(v - 0.94, 0.1)
+    rgb = rgb*light[..., None] + rim[..., None]*[156, 185, 245]
+    # The two oblique cuts give each chip its own release time in the alpha channel.
+    a = np.floor(9*v + 1.8*x)
+    b = np.floor(12*v - 1.5*x)
+    release = 0.13 + 0.74*v + 0.125*np.sin(a*13 + b*7 + tile*4)
+    linear = np.clip(rgb/255, 0, 1)**2.2
+    data = np.dstack([linear, np.clip(release, 0, 1)])
+    Image.fromarray(np.rint(255*data).astype(np.uint8)).save(OUT / "ice_burst.png")
+
+
+def ice_wave():
+    x, y = grid(1024)
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    # A broken front with smaller parallel arcs of varying length.
+    t = a*5/np.pi + 0.14*np.sin(3*a + 0.7) + 0.18*np.cos(5*a)
+    offset, reach, width = np.random.default_rng(3257).uniform(size=(3, 10))[:, np.floor(t).astype(int) % 10]
+    s = t % 1
+    taper = np.sin(np.pi*s)**(0.67 + 1.5*offset)
+    d = r - 0.81 - (offset - 0.5)*0.096 + s*0.042
+    crest = stroke(d, 0.002 + 0.009*taper*width)
+    wake = 0.23*stroke(d + 0.047 + s*0.047, 0.003) + 0.085*stroke(d, 0.033)
+    sliver = stroke(d - 0.026 - 0.026*s, 0.004)*taper**4
+    save_hdr("ice_wave", downsample(taper*((crest + wake)*reach + sliver*0.22)))
+
+
+def ice_mist():
+    x, y = grid(512)
+    r = np.hypot(x, y)
+    # Warp each octave using the preceding one to break up the grid.
+    u, v = x, y
+    w = np.zeros_like(x)
+    for k in (5, 11, 23, 47, 97):
+        u, v = u + 1.65/k*np.cos(k*v + 1.2), v - 1.3/k*np.sin(k*u + 0.7)
+        w += 5/k*np.sin(k*u + 3*k*v/5)*np.cos(k*v - k*u/3)
+    dust = np.clip(0.73 - r + 0.18*w, 0, 1)
+    save_hdr("ice_mist", dust**1.36*np.clip((0.96 - r)*7, 0, 1)**2)
+
+
+def ice_fragments():
+    x, y = np.meshgrid((np.arange(64) + 0.5)/32 - 1, (np.arange(128) + 0.5)/64 - 1)
+    edge = np.minimum((0.86 + y)*1.76, (0.91 - y)*0.58) - abs(x - 0.15*y)
+    face = 0.1 + 0.48*(x < 0.15*y) + 0.32*(y < -0.46 - 0.43*x)
+    power = face + 0.64*stroke(edge, 0.08) + 0.34*stroke(x - 0.15*y, 0.046)
+    save_hdr("ice_shard", power*np.clip(0.5 + edge*25, 0, 1))
+    x, y = grid(128)
+    cross = stroke(x, 0.032)*stroke(y, 0.4) + stroke(x, 0.35)*stroke(y, 0.032)
+    core = np.clip(1 - 6*abs(x) - 4*abs(y), 0, 1)
+    halo = 0.23*stroke(np.hypot(x, y), 0.26)
+    save_hdr("ice_glint", (cross + core + halo)*np.clip((0.97 - np.hypot(x, y))*6, 0, 1))
 
 
 def frost():
-    x, y = grid(1024)
-    save_hdr("ice_shard", downsample(crystal(0.35*x, y*0.78 + 0.28)))
-    burst = np.zeros_like(x)
-    lengths = [0.98, 0.65, 0.84, 0.53, 0.91, 0.7, 0.81, 0.6, 0.95, 0.57, 0.78, 0.72]
-    for i, length in enumerate(lengths):
-        a = i*np.pi/6 + 0.08*np.sin(i*4)
-        u, v = x*np.cos(a) + y*np.sin(a), x*np.sin(a) - y*np.cos(a)
-        burst = np.maximum(burst, crystal(u/length, v/length))
-    save_hdr("ice_burst", downsample(burst))
+    ice_mesh()
+    ice_faces()
+    ice_wave()
+    ice_mist()
+    ice_fragments()
 
 
 def portal():

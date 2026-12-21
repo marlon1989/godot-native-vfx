@@ -372,6 +372,23 @@ static void test_phase_mask(void)
                 "linha 2: campo \"layers[0].material.uniforms\" ausente ou inválido");
 }
 
+static void test_ice(void)
+{
+    VfxEffect e;
+    char err[VFX_ERR_LEN];
+    const char *json = "{\"id\":\"ice\",\"duration\":60,\"seed\":1,\"layers\":[{\"type\":\"particles3d\",\"life\":29,"
+                       "\"material\":{\"shader\":\"godot_ice\",\"uniforms\":{\"IceTex\":\"ice.png\",\"EdgeGlow\":1.4}}}]}";
+    check(!vfx_parse(json, &e, err, sizeof err), "gelo com BreakStart omitido");
+    const VfxParticles3d *p = &e.layers[0].as.particles3d;
+    check(p->sampler_count == 1 && !strcmp(p->samplers[0].path, "ice.png"), "textura de gelo");
+    check(p->shader.uniform_count == 2 && near(p->shader.uniforms[0].value[0], 0) &&
+          near(p->shader.uniforms[1].value[0], 1.4f), "fase inicial e intensidade da fratura");
+    check_layer("\"material\":{\"shader\":\"godot_ice\"}",
+                "linha 2: campo \"layers[0].material.uniforms.IceTex\" ausente ou inválido");
+    check_layer("\"material\":{\"shader\":\"godot_ice\",\"uniforms\":{\"IceTex\":\"ice.png\",\"EdgeGlow\":[1,2]}}",
+                "linha 2: campo \"layers[0].material.uniforms\" ausente ou inválido");
+}
+
 static void test_6d_erros(void)
 {
     check_layer("\"material\":{\"shader\":\"godot_scroll\",\"uniforms\":{\"MainTex\":\"demo/../x.png\"}}",
@@ -437,5 +454,6 @@ int main(void)
     test_6d_erros();
     test_shield();
     test_phase_mask();
+    test_ice();
     return ok ? 0 : 1;
 }

@@ -26,7 +26,7 @@ Preview settings stay local to the editor. The 2D coordinate system, quick strip
 - `escudo_energia_3d.json` — looping cyan shield with a translucent backing, pulsing rim, independent crest and a procedural hex grid with per-cell highlights and traveling waves
 - `bola_de_fogo_3d.json` — fireball traveling along +X at 10 units/s with a rotating core, trailing flames and embers
 - `corte_de_espada_3d.json` — rising sword slash with a traveling glint, blue afterimages and a shower of golden sparks
-- `explosao_de_gelo_3d.json` — one-shot ice burst with a faceted crystal cluster, expanding ring and falling shards
+- `explosao_de_gelo_3d.json` — a burst of 3D crystals that fracture from the center outward, leaving falling shards and snow
 - `portal_arcano_3d.json` — two-second loop with a golden seal, counter-rotating violet spirals and drifting sparks
 - `fogos_artificio.json`
 - `projetil.json`
@@ -52,6 +52,17 @@ The fireball's core uses local coordinates to follow `motion.velocity`. Flames a
 The 38-frame shot sweeps from lower left to upper right. The edge appears over six frames. A glint starts at frame 2 and travels along the edge as the blade turns. The blue filaments curl inward after the blade fades. Golden sparks and blue fragments follow their velocity as gravity pulls them down.
 
 The five arc masks share an inclined plane. Keep their transforms and quad sizes together, with local coordinates enabled and billboarding disabled. `Lamina`, `Rastro` and `Sombra` rotate at 3° per frame. When editing their lifetimes, set `Turns` to `life / 120` to keep the edge and its dark backing aligned. The [mask generator](tools/generate_preset_masks.py) also draws the blue fragment used by `Lascas`.
+
+### Ice burst
+
+The 60-frame burst starts with a flash and a broken circular wave. A highlight travels along 27 spikes as they grow. The crystal cluster breaks apart from the center toward the tips. The last snowflakes fade before the next shot.
+
+Keep billboarding off on `Cristais` so the mesh turns with the scene. The [generator](tools/generate_preset_masks.py) builds `ice_burst.obj` and the matching `ice_burst.png` atlas together. Its RGB channels store linear facet colors. Alpha sets the order in which pieces disappear, with lower values breaking first. Keep this texture in linear space when editing the Godot material.
+
+Both controls in [godot_ice.fs](shaders/godot_ice.fs) use normalized particle age (`u_phase` in the editor and `INSTANCE_CUSTOM.y` in Godot). Both default to zero.
+
+- `BreakStart` sets the fraction of the 29-frame crystal lifetime before the fracture starts. The preset uses 0.4. Zero starts the sweep immediately and one keeps the mesh intact until it fades.
+- `EdgeGlow` scales the moving highlight and the light along fresh breaks from 0 to 2 in linear HDR. The preset uses 1.42. Zero leaves only the facet colors.
 
 ### Fireworks
 
@@ -139,7 +150,7 @@ pwsh -NoProfile -File tools/verify.ps1
 | `src/` | C99 core (2D/3D particles, trails, HDR glow, GLSL shaders, JSON, camera) |
 | `web/` | Web editor JS, inspector panels, timeline, Godot importer and exporter |
 | `server/` | Local HTTP server with `ETag`/`If-Match` saves and SSE reload |
-| `shaders/` | GLSL effect shaders (`aura`, `aberracao`, `onda_choque`, `godot_scroll`, `godot_dissolve`, `godot_shield`) |
+| `shaders/` | GLSL effect shaders (`aura`, `aberracao`, `onda_choque`, `godot_scroll`, `godot_dissolve`, `godot_phase_mask`, `godot_shield`, `godot_ice`) |
 | `vfx/` | Sample JSON effects |
 | `tests/` | C, JS, and Python tests, fixtures, and Godot 4.7.2 comparators |
 | `tools/` | Verification scripts (`verify.ps1`, `check_rules.py`, `verify_stop.py`), demo tools, and Godot probes |
@@ -154,5 +165,5 @@ pwsh -NoProfile -File tools/verify.ps1
 - This project is licensed under the [MIT License](LICENSE).
 - `third_party/cJSON/` — MIT License (see [`third_party/cJSON/LICENSE`](third_party/cJSON/LICENSE)).
 - `sprites/demo/GPUTrail-main/` — MIT License, Copyright (c) 2023 celyk (see [`sprites/demo/GPUTrail-main/LICENSE`](sprites/demo/GPUTrail-main/LICENSE)).
-- The 3D presets use original MIT-licensed masks in [`sprites/presets/`](sprites/presets/). Regenerate them with `python tools/generate_preset_masks.py`.
+- The 3D presets use original MIT-licensed masks and a crystal mesh in [`sprites/presets/`](sprites/presets/). Regenerate them with `python tools/generate_preset_masks.py`.
 - The repository contains no verified redistribution license for `sprites/demo/Textures/`. The public demo excludes the entire `sprites/demo/` fixture tree. The local web build retains these files for prefab import and parity tests. Verify the original terms before sharing assets from imported fixtures.

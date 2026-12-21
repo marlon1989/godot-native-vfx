@@ -145,6 +145,31 @@ void fragment()
     ALPHA = COLOR.a * light.a;
 }`;
 
+  var CORPO_GELO = `varying float ice_phase;
+uniform sampler2D IceTex : filter_linear_mipmap, repeat_disable;
+uniform float BreakStart : hint_range(0, 1) = 0.0;
+uniform float EdgeGlow : hint_range(0, 2) = 0.0;`;
+
+  var FRAG_GELO = `vec4 iceFacet(vec2 uv, float phase)
+{
+    vec4 facet = texture(IceTex, uv);
+    float onset = clamp(BreakStart, 0.0, 1.0);
+    float t = max(phase - onset, 0.0) / max(1.0 - onset, 0.0001);
+    float d = facet.a - mix(-0.12, 1.12, t);
+    float coverage = smoothstep(-0.025, 0.025, d);
+    float edge = 1.0 - smoothstep(0.01, 0.105, abs(d));
+    float glint = 1.0 - smoothstep(0.0, 0.105, abs(uv.y + 2.7*phase - 1.16));
+    vec3 light = vec3(0.48, 0.91, 1.0) * clamp(EdgeGlow, 0.0, 2.0);
+    return vec4(facet.rgb + light * (edge + 0.24*glint), coverage);
+}
+
+void fragment()
+{
+    vec4 facet = iceFacet(UV, ice_phase);
+    ALBEDO = COLOR.rgb * facet.rgb;
+    ALPHA = COLOR.a * facet.a;
+}`;
+
   var CORPO_MASCARA = `varying float mask_phase;
 uniform sampler2D PhaseMask : filter_linear_mipmap, repeat_disable;
 uniform float Turns : hint_range(-2, 2) = 0.0;
@@ -177,6 +202,7 @@ void fragment()
   }
 
   var PORTADOS = {
+    godot_ice: { uniforms: CORPO_GELO, frag: FRAG_GELO, vertex: verticeComFase("ice_phase") },
     godot_phase_mask: { uniforms: CORPO_MASCARA, frag: FRAG_MASCARA, vertex: verticeComFase("mask_phase") },
     godot_shield: { uniforms: CORPO_ESCUDO, frag: FRAG_ESCUDO, vertex: verticeComFase("shield_phase") },
     godot_scroll: { uniforms: CORPO_SCROLL, frag: FRAG_SCROLL },
@@ -226,6 +252,15 @@ void fragment()
     throw new Error("valor de uniform não suportado na exportação: " + JSON.stringify(val));
   }
 
+  function validarTextura(u, textura, controles, nome) {
+    if (typeof u[textura] !== "string" || !u[textura].endsWith(".png")) throw new Error(textura + " exige PNG");
+    Object.keys(u).forEach(function (k) {
+      if (k !== textura && (!controles.includes(k) || !Number.isFinite(u[k]))) {
+        throw new Error("uniform de " + nome + " inválido: " + k);
+      }
+    });
+  }
+
   function materialShaderSub(doc, mat, caminhoRes) {
     var codigo = gerarGdshader(mat);
     var shRef = doc.sub("Shader", ["code = " + T.texto(codigo)]);
@@ -233,14 +268,8 @@ void fragment()
     if (mat.priority) linhas.push("render_priority = " + T.inteiro(mat.priority));
     linhas.push("shader = " + shRef);
     var u = mat.uniforms || {};
-    if (mat.shader === "godot_phase_mask") {
-      if (typeof u.PhaseMask !== "string" || !u.PhaseMask.endsWith(".png")) throw new Error("PhaseMask exige PNG");
-      Object.keys(u).forEach(function (k) {
-        if (k !== "PhaseMask" && (!(k === "Reveal" || k === "Turns") || !Number.isFinite(u[k]))) {
-          throw new Error("uniform de máscara inválido: " + k);
-        }
-      });
-    }
+    if (mat.shader === "godot_phase_mask") validarTextura(u, "PhaseMask", ["Reveal", "Turns"], "máscara");
+    if (mat.shader === "godot_ice") validarTextura(u, "IceTex", ["BreakStart", "EdgeGlow"], "gelo");
     Object.keys(u).sort().forEach(function (k) {
       if (u[k] === undefined || u[k] === null) return;
       if (mat.shader === "godot_shield" && (!CORPO_ESCUDO.includes("uniform float " + k + " :") || !Number.isFinite(u[k]))) {
