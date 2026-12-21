@@ -470,6 +470,8 @@ test("motion, end e follow geram Mover, GDScript unificado e preservam delays no
   assert.match(tscn, /ps\.visible = false/);
 
   const reimp = GodotImport.importarTscn(tscn, e.id);
+  assert.deepEqual(reimp.motion, e.motion);
+  assert.deepEqual(reimp.layers.map(l => [l.follow, l.end]), [[true, 30], [false, 12], [false, undefined]]);
   assert.deepEqual(reimp.layers.map((l) => [l.name, l.start]), [["Corpo", 0], ["Muzzle", 0], ["Impacto", 30]]);
 
   const soEnd = { id: "so_end", duration: 60, seed: 1, color_space: "linear", layers: [Object.assign(structuredClone(CAMADA_ANEL), { name: "Curto", end: 18 })] };

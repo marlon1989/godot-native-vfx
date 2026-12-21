@@ -24,15 +24,28 @@ Preview settings stay local to the editor. The 2D coordinate system, quick strip
 - `impacto_brilho_3d.json` — one-shot flash, shockwave and embers
 - `cura_verde_3d.json` — looping green healing halo and rising sparks
 - `escudo_energia_3d.json` — looping cyan shield with a translucent backing, pulsing rim, independent crest and a procedural hex grid with per-cell highlights and traveling waves
+- `bola_de_fogo_3d.json` — fireball traveling along +X at 10 units/s with a rotating core, trailing flames and embers
+- `corte_de_espada_3d.json` — one-shot sword arc with a left-to-right sweep, a delayed glint and a fading blue trail
+- `explosao_de_gelo_3d.json` — one-shot ice burst with a faceted crystal cluster, expanding ring and falling shards
+- `portal_arcano_3d.json` — two-second loop with a golden seal, counter-rotating violet spirals and drifting sparks
 - `fogos_artificio.json`
 - `projetil.json`
 - `impacto.json`
 - `aura.json`
 - `teste.json` (local test fixture)
 
-The healing and shield emitters start with particles already in flight. Set `prewarm` on a `particles3d` layer to simulate 0–120 frames before its first visible frame (default 0). Godot export converts frames to seconds at 60 fps using `GPUParticles3D.preprocess`.
+The healing, shield and portal emitters start with particles already in flight. Set `prewarm` on a `particles3d` layer to simulate 0–120 frames before its first visible frame (default 0). Godot export converts frames to seconds at 60 fps using `GPUParticles3D.preprocess`.
 
 For a seamless particle loop in the editor, use a stationary emitter with no turbulence, `start: 0`, no `end`, and `one_shot: false`. Set `prewarm` to one full `life` and choose a duration divisible by that lifetime. The editor repeats the emission sequence so the last frame flows into frame zero even when seeking. The shield uses two 45-frame spark cycles in 90 frames. Godot keeps emitting continuously and individual spark positions can differ.
+
+### Animated masks
+
+`godot_phase_mask` samples the alpha channel of a PNG in `material.uniforms.PhaseMask`. Use transparent edges for rotation. Particle age drives both controls, so scrubbing or restarting the effect also resets the animation. Both controls default to zero.
+
+- `Turns` sets the number of rotations per particle lifetime (−2 to 2, clockwise positive). The portal seal rotates a quarter turn in 120 frames. Its eight identical sectors line up again at the loop boundary.
+- `Reveal` sets the fraction of the lifetime spent revealing the mask from left to right (0 to 1). Zero shows the entire mask immediately. The sword's leading edge takes about six frames to appear.
+
+The fireball's core uses local coordinates to follow `motion.velocity`. Flames and embers stay in world space after emission. Exported scenes store the editor duration in frames and seed in the root metadata (`vfx_duration`, `vfx_seed`) so the editor can restore timing, motion and emitter attachment on reimport.
 
 ### Procedural energy shield
 

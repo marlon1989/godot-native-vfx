@@ -30,6 +30,7 @@ function controleUniform(i, camada, a) {
   }
   var spec = { min: a.min, max: a.max, step: (a.max - a.min) / 100 };
   var escudo = camada.shader === "godot_shield";
+  if (camada.shader === "godot_phase_mask" && a.name === "Turns") spec.step = 0.001;
   if (escudo && (a.name === "GridScroll" || a.name === "WaveSpeed")) spec.step = 1;
   var ler = function () {
     var v = (camada.uniforms || {})[a.name];

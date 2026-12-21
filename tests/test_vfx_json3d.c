@@ -355,6 +355,23 @@ static void test_shield(void)
                 "linha 2: campo \"layers[0].material.uniforms\" ausente ou inválido");
 }
 
+static void test_phase_mask(void)
+{
+    VfxEffect e;
+    char err[VFX_ERR_LEN];
+    const char *json = "{\"id\":\"m\",\"duration\":60,\"seed\":1,\"layers\":[{\"type\":\"particles3d\",\"life\":60,"
+                       "\"material\":{\"shader\":\"godot_phase_mask\",\"uniforms\":{\"PhaseMask\":\"m.png\",\"Turns\":-1}}}]}";
+    check(!vfx_parse(json, &e, err, sizeof err), "máscara com Reveal omitido");
+    const VfxParticles3d *p = &e.layers[0].as.particles3d;
+    check(p->sampler_count == 1 && !strcmp(p->samplers[0].path, "m.png"), "PNG da máscara");
+    check(p->shader.uniform_count == 2 && near(p->shader.uniforms[0].value[0], -1) &&
+          near(p->shader.uniforms[1].value[0], 0), "rotação negativa e revelação desativada");
+    check_layer("\"material\":{\"shader\":\"godot_phase_mask\"}",
+                "linha 2: campo \"layers[0].material.uniforms.PhaseMask\" ausente ou inválido");
+    check_layer("\"material\":{\"shader\":\"godot_phase_mask\",\"uniforms\":{\"PhaseMask\":\"m.png\",\"Turns\":[1,2]}}",
+                "linha 2: campo \"layers[0].material.uniforms\" ausente ou inválido");
+}
+
 static void test_6d_erros(void)
 {
     check_layer("\"material\":{\"shader\":\"godot_scroll\",\"uniforms\":{\"MainTex\":\"demo/../x.png\"}}",
@@ -419,5 +436,6 @@ int main(void)
     test_6d_scale_z();
     test_6d_erros();
     test_shield();
+    test_phase_mask();
     return ok ? 0 : 1;
 }

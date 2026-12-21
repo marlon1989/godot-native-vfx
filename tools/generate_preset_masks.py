@@ -116,6 +116,77 @@ def shield():
     shield_crest(x, y)
 
 
+def fire():
+    x, y = grid(512)
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    spin = a + 2.8*r
+    edge = r - 0.56 - 0.05*np.sin(5*spin) - 0.028*np.sin(9*spin + 1.4)
+    core = np.clip(-edge*9, 0, 1) * (0.38 + 0.62*stroke(r, 0.38))
+    curls = stroke(edge, 0.048) + 0.5*stroke(edge - 0.12, 0.022)*np.sin(3*spin)**4
+    save("fire_core", core + 0.76*curls + 0.14*stroke(edge, 0.18))
+    # A tapering tongue with a kink near the tip, pointing left along the wake.
+    t = np.clip((x + 0.95)/1.54, 0, 1)
+    width = 0.65*np.sqrt(1 - t*t)*t
+    d = y + 0.17*np.sin(7*t)*np.cos(2*t)
+    flame = np.clip((width - abs(d))*40, 0, 1)
+    save("flame", flame*(0.24 + 0.76*stroke(d, 0.16)))
+
+
+def sword():
+    x, y = grid(1024)
+    # Curved cutting edge and a broader, streaked afterimage on its inner side.
+    d = y + 0.47*x - 0.65*x*x + 0.24
+    taper = np.clip(1 - (x/0.89)**2, 0, 1)
+    w = 0.004 + 0.042*taper
+    edge = stroke(d, w) + 0.26*stroke(d, 2.3*w)
+    echo = stroke(d + 0.12*taper, 0.12*taper + 0.005)
+    echo += 0.55*stroke(d + 0.3*taper, 0.012) + 0.4*stroke(d - 0.07*taper, 0.009)
+    save("slash", downsample(edge*np.sqrt(taper)))
+    save("slash_echo", downsample(echo*taper))
+
+
+def crystal(x, y):
+    """Two long facets, a beveled tip and a sharp central ridge."""
+    width = np.minimum((0.94 - y)*0.58, (y + 0.36)*0.22)
+    edge = width - abs(x)
+    facet = np.where(x > 0, 0.14, 0.54) + 0.18*y
+    facet = np.where(y > 0.58 - 0.6*x, 0.78, facet)
+    return (edge > 0) * (facet + 0.55*stroke(x, 0.009) + 0.6*stroke(edge, 0.013))
+
+
+def frost():
+    x, y = grid(1024)
+    save_hdr("ice_shard", downsample(crystal(0.35*x, y*0.78 + 0.28)))
+    burst = np.zeros_like(x)
+    lengths = [0.98, 0.65, 0.84, 0.53, 0.91, 0.7, 0.81, 0.6, 0.95, 0.57, 0.78, 0.72]
+    for i, length in enumerate(lengths):
+        a = i*np.pi/6 + 0.08*np.sin(i*4)
+        u, v = x*np.cos(a) + y*np.sin(a), x*np.sin(a) - y*np.cos(a)
+        burst = np.maximum(burst, crystal(u/length, v/length))
+    save_hdr("ice_burst", downsample(burst))
+
+
+def portal():
+    x, y = grid(1024)
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    save("portal_depth", downsample(np.clip((0.711 - r)*60, 0, 1)))
+    # Eight keystones with three smaller engraved marks between each pair.
+    sector = (a + np.pi/8) % (np.pi/4) - np.pi/8
+    u, v = abs(r*np.sin(sector)), r*np.cos(sector) - 0.79
+    diamond = u + 0.53*abs(v)
+    rim = stroke(r - 0.7, 0.01) + 0.38*stroke(r - 0.725, 0.005)
+    rim += 0.62*stroke(r - 0.86, 0.006)*(u > 0.06)
+    gems = stroke(diamond - 0.052, 0.007) + np.clip((0.028 - diamond)*120, 0, 1)
+    marks = stroke(abs(u - 0.151) + abs(v + 0.013) - 0.036, 0.006)
+    marks += stroke(v - 0.014, 0.006)*(u > 0.196)*(u < 0.278)
+    save("portal_seal", downsample(rim + gems + 0.8*marks))
+    twist = a + 4.7*r + 0.11*np.sin(6*a + 13*r)
+    bands = 0.5 + 0.5*np.sin(5*twist)
+    streaks = bands**5 + 0.35*(0.5 + 0.5*np.cos(11*twist - 8*r))**12
+    vortex = stroke(r - 0.68, 0.08) + streaks*stroke(r - 0.54, 0.21)
+    save("portal_vortex", downsample(vortex*np.clip((0.77 - r)*13, 0, 1)))
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     x, y = grid(128)
@@ -129,6 +200,10 @@ def main():
     flare_hdr()
     spark_hdr()
     shield()
+    fire()
+    sword()
+    frost()
+    portal()
 
 
 if __name__ == "__main__":

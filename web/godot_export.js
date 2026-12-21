@@ -347,7 +347,10 @@ var GodotExport = (function () {
     }
     var doc = T.criarDoc(), vistos = {};
     var camadas = efeito.layers.map(function (c, i) { return validarCamada(c, i, vistos, Boolean(vel)); });
-    doc.no(efeito.id || "VfxEffect", "Node3D", undefined, linhasRaiz(doc, camadas, vel));
+    var raiz = linhasRaiz(doc, camadas, vel);
+    if (efeito.duration !== undefined) raiz.push("metadata/vfx_duration = " + T.inteiro(efeito.duration));
+    if (efeito.seed !== undefined) raiz.push("metadata/vfx_seed = " + T.inteiro(efeito.seed));
+    doc.no(efeito.id || "VfxEffect", "Node3D", undefined, raiz);
     if (vel) doc.no("Mover", "Node3D", ".", []);
     camadas.forEach(function (c) {
       if (c.type === "trail3d") TR.addTrilha(doc, c, efeito.seed, opcoes);

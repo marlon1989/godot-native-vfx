@@ -383,6 +383,21 @@ var GodotImport = (function () {
     return camadas;
   }
 
+  function restaurarExportacao(e, raiz, r) {
+    var p = raiz.props, duracao = p["metadata/vfx_duration"], seed = p["metadata/vfx_seed"];
+    if (!Number.isSafeInteger(duracao) || duracao < 1) return;
+    e.duration = duracao;
+    if (Number.isInteger(seed) && seed >= 0 && seed <= 4294967295) e.seed = seed;
+    var vel = p.velocity;
+    if (r.porCaminho.Mover && Array.isArray(vel) && vel.length === 3 && vel.every(Number.isFinite)) {
+      e.motion = { velocity: vel };
+    }
+    e.layers.forEach(function (c) {
+      if (e.motion) c.follow = !!r.porCaminho["Mover/" + c.name];
+      if (p.ends && Number.isFinite(p.ends[c.name])) c.end = quadros(p.ends[c.name]);
+    });
+  }
+
   function importarTscn(texto, id, ler, pilha) {
     var r = tscn.indexar(texto);
     r.ler = ler;
@@ -397,7 +412,7 @@ var GodotImport = (function () {
     if (vel) {
       e.motion = { velocity: vel };
       prefab.componer(e, raiz, r, importarTscn);
-    }
+    } else if (raiz) restaurarExportacao(e, raiz, r);
     var glow = glowMod.ambiente(r, subDe);
     if (glow) e.glow = glow;
     var cam = camera.daCena(r, mundoDaCamera);

@@ -145,13 +145,40 @@ void fragment()
     ALPHA = COLOR.a * light.a;
 }`;
 
-  function verticeEscudo(bb) {
-    var base = bb === "particles" ? VERTEX_BILLBOARD : "void vertex() {\n}";
-    return base.replace("void vertex() {", "void vertex() {\n\tshield_phase = INSTANCE_CUSTOM.y;");
+  var CORPO_MASCARA = `varying float mask_phase;
+uniform sampler2D PhaseMask : filter_linear_mipmap, repeat_disable;
+uniform float Turns : hint_range(-2, 2) = 0.0;
+uniform float Reveal : hint_range(0, 1) = 0.0;`;
+
+  var FRAG_MASCARA = `float phaseMaskAlpha(vec2 uv, float phase)
+{
+    float angle = 6.2831853 * clamp(Turns, -2.0, 2.0) * phase;
+    float c = cos(angle), s = sin(angle);
+    vec2 p = uv - vec2(0.5);
+    vec2 q = vec2(c*p.x + s*p.y, c*p.y - s*p.x) + vec2(0.5);
+    float alpha = texture(PhaseMask, clamp(q, vec2(0.0), vec2(1.0))).a;
+    float t = min(phase / max(Reveal, 0.0001), 1.0);
+    float head = mix(-0.06, 1.06, t);
+    float visiblePart = 1.0 - smoothstep(head - 0.06, head + 0.06, q.x);
+    return alpha * (Reveal > 0.0 ? visiblePart : 1.0);
+}
+
+void fragment()
+{
+    ALBEDO = COLOR.rgb;
+    ALPHA = COLOR.a * phaseMaskAlpha(UV, mask_phase);
+}`;
+
+  function verticeComFase(nome) {
+    return function (bb) {
+      var base = bb === "particles" ? VERTEX_BILLBOARD : "void vertex() {\n}";
+      return base.replace("void vertex() {", "void vertex() {\n\t" + nome + " = INSTANCE_CUSTOM.y;");
+    };
   }
 
   var PORTADOS = {
-    godot_shield: { uniforms: CORPO_ESCUDO, frag: FRAG_ESCUDO, vertex: verticeEscudo },
+    godot_phase_mask: { uniforms: CORPO_MASCARA, frag: FRAG_MASCARA, vertex: verticeComFase("mask_phase") },
+    godot_shield: { uniforms: CORPO_ESCUDO, frag: FRAG_ESCUDO, vertex: verticeComFase("shield_phase") },
     godot_scroll: { uniforms: CORPO_SCROLL, frag: FRAG_SCROLL },
     godot_dissolve: { uniforms: CORPO_DISSOLVE, frag: FRAG_DISSOLVE },
   };
@@ -206,6 +233,14 @@ void fragment()
     if (mat.priority) linhas.push("render_priority = " + T.inteiro(mat.priority));
     linhas.push("shader = " + shRef);
     var u = mat.uniforms || {};
+    if (mat.shader === "godot_phase_mask") {
+      if (typeof u.PhaseMask !== "string" || !u.PhaseMask.endsWith(".png")) throw new Error("PhaseMask exige PNG");
+      Object.keys(u).forEach(function (k) {
+        if (k !== "PhaseMask" && (!(k === "Reveal" || k === "Turns") || !Number.isFinite(u[k]))) {
+          throw new Error("uniform de máscara inválido: " + k);
+        }
+      });
+    }
     Object.keys(u).sort().forEach(function (k) {
       if (u[k] === undefined || u[k] === null) return;
       if (mat.shader === "godot_shield" && (!CORPO_ESCUDO.includes("uniform float " + k + " :") || !Number.isFinite(u[k]))) {

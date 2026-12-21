@@ -93,7 +93,8 @@ def validar_preset(page, nome: str, out_dir: Path) -> None:
     info = json.loads((ROOT / "vfx" / nome).read_text(encoding="utf-8"))
     esperar_efeito(page, nome, info)
     duracao = int(info.get("duration", 30))
-    bordas = {0, duracao - 1} if nome in {"cura_verde_3d.json", "escudo_energia_3d.json"} else set()
+    loops = {"cura_verde_3d.json", "escudo_energia_3d.json", "portal_arcano_3d.json"}
+    bordas = {0, duracao - 1} if nome in loops else set()
     frames = sorted(bordas.union(frames_alvo(max(2, duracao))))
     melhor_c, melhor_f, melhor_png = -1.0, frames[0], b""
     for f in frames:

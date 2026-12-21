@@ -85,15 +85,10 @@ static int parse_uniforms3d(const Where *w, const cJSON *o, VfxParticles3d *p)
     return 0;
 }
 
-static int shield_uniforms(const Where *w, VfxParticles3d *p)
+static int scalar_uniforms(const Where *w, VfxShader *s, const char *const *names, int count)
 {
-    static const char *const names[] = {
-        "GridScroll", "GridIntensity", "CellIntensity", "HitX", "HitY", "WaveWidth", "WaveSpeed", "WaveIntensity"
-    };
-    VfxShader *s = &p->shader;
-    VfxUniform values[sizeof names / sizeof names[0]] = {0};
-    int count = sizeof values / sizeof values[0];
-    if (p->sampler_count || count > VFX_MAX_UNIFORMS) return bad_field(w, "material.uniforms");
+    VfxUniform values[VFX_MAX_UNIFORMS] = {0};
+    if (count > VFX_MAX_UNIFORMS) return bad_field(w, "material.uniforms");
     for (int i = 0; i < s->uniform_count; i++) {
         const VfxUniform *u = &s->uniforms[i];
         int k = 0;
@@ -107,6 +102,24 @@ static int shield_uniforms(const Where *w, VfxParticles3d *p)
     }
     memcpy(s->uniforms, values, sizeof values);
     s->uniform_count = count;
+    return 0;
+}
+
+static int typed_uniforms(const Where *w, VfxParticles3d *p)
+{
+    static const char *const shield[] = {
+        "GridScroll", "GridIntensity", "CellIntensity", "HitX", "HitY", "WaveWidth", "WaveSpeed", "WaveIntensity"
+    };
+    static const char *const mask[] = {"Turns", "Reveal"};
+    if (strcmp(p->shader.shader, "godot_shield") == 0) {
+        if (p->sampler_count) return bad_field(w, "material.uniforms");
+        return scalar_uniforms(w, &p->shader, shield, sizeof shield / sizeof shield[0]);
+    }
+    if (strcmp(p->shader.shader, "godot_phase_mask") == 0) {
+        if (p->sampler_count != 1 || strcmp(p->samplers[0].name, "PhaseMask") || !p->samplers[0].path[0])
+            return bad_field(w, "material.uniforms.PhaseMask");
+        return scalar_uniforms(w, &p->shader, mask, sizeof mask / sizeof mask[0]);
+    }
     return 0;
 }
 
@@ -131,5 +144,5 @@ int parse_shader3d(const Where *w, VfxParticles3d *p)
         if (!cJSON_IsObject(u)) return bad_nested(w, "material", "uniforms");
         if (parse_uniforms3d(w, u, p)) return 1;
     }
-    return strcmp(p->shader.shader, "godot_shield") == 0 ? shield_uniforms(w, p) : 0;
+    return typed_uniforms(w, p);
 }
