@@ -1,0 +1,41 @@
+# Glossário
+
+- **Albedo** — cor base da superfície antes da resposta à luz (cap. 2).
+- **Alpha** — componente usada para representar opacidade ou cobertura (caps. 1 e 4).
+- **Anisotropia** — variação do reflexo conforme a direção sobre a superfície (cap. 2).
+- **Ashikhmin-Shirley** — modelo especular com parâmetros direcionais associados às tangentes (cap. 2).
+- **Billboard** — geometria orientada em função da câmera (cap. 1).
+- **Binormal** — segundo eixo tangencial da superfície, também chamado bitangente (cap. 1).
+- **Blinn-Phong** — realce calculado pelo alinhamento da normal com a direção intermediária entre luz e observador (cap. 2).
+- **CanvasItem** — domínio de shaders para desenho 2D em Godot (caps. 3 e 4).
+- **Clip space** — espaço homogêneo após projeção e antes da divisão por W (cap. 1).
+- **Densidade** — valor do meio que modula absorção ou contribuição ao longo de um raio (cap. 4).
+- **Espaço de mundo** — referencial comum aos objetos da cena (cap. 1).
+- **Espaço de objeto** — coordenadas locais da geometria (cap. 1).
+- **Espaço de vista** — coordenadas relativas à câmera (cap. 1).
+- **Espaço tangente** — referencial orientado ao longo da superfície (cap. 1).
+- **Fragmento** — candidato à contribuição de uma primitiva rasterizada na imagem (cap. 1).
+- **Fresnel ou rim** — no efeito estilizado, fator angular de realce para vistas rasantes (cap. 2).
+- **Hemispheric shading** — iluminação aproximada interpolando solo e céu pela orientação da normal (cap. 2).
+- **Interpolação linear** — combinação ponderada de extremos, como `mix` (cap. 1).
+- **Lambert** — resposta difusa proporcional ao cosseno positivo de incidência (cap. 2).
+- **Luminância** — medida ponderada do RGB usada para selecionar uma entrada de paleta (cap. 4).
+- **Matriz de modelo** — transformação que situa a geometria no mundo (cap. 1).
+- **Normal map** — textura que codifica perturbações das normais para simular relevo (cap. 2).
+- **PBR** — abordagem que parametriza materiais segundo propriedades físicas (cap. 2).
+- **Phong** — realce pelo alinhamento entre direção refletida e vista (cap. 2).
+- **Pivô** — ponto que permanece fixo durante uma escala ou rotação local (cap. 3).
+- **Pós-processamento** — transformação de uma imagem já renderizada (cap. 4).
+- **Quaternion** — representação com parte vetorial e escalar, usada na forma unitária para rotações (cap. 3).
+- **Ray marching** — percurso de um raio por amostras sucessivas (cap. 4).
+- **SDF** — campo de distância com sinal distinguindo interior e exterior. A distância a segmento sem raio é não negativa (caps. 3 e 4).
+- **ShaderInclude** — recurso Godot para compartilhar funções em código de shader (cap. 2).
+- **Smoothstep** — transição cúbica suavizada entre dois limites (caps. 2–4).
+- **sRGB** — codificação de cor com transferência não linear para os canais RGB (cap. 2).
+- **Stencil** — armazenamento de referências por amostra para condicionar desenhos seguintes (cap. 4).
+- **TBN** — base formada por tangente, binormal e normal (caps. 1 e 2).
+- **Transmitância** — fração de luz que atravessa um trecho do meio (cap. 4).
+- **Uniform** — parâmetro constante para as invocações de um desenho (cap. 1).
+- **UV** — par de coordenadas para localizar uma amostra em uma superfície (cap. 1).
+- **Varying** — dado passado entre estágios, normalmente interpolado até o fragmento (cap. 1).
+- **Vértice** — amostra da geometria com posição e atributos associados (caps. 1 e 3).

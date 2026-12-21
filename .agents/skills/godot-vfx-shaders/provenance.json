@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "book-to-skill",
+    "version": "2.2.0"
+  },
+  "generated_on": "2026-12-21",
+  "extraction_mode": "technical",
+  "total_sources": 1,
+  "sources": [
+    {
+      "filename": "The Godot Shaders Bible - 2026.pdf",
+      "sha256": "29b3eb2e875f90c1d6847a84d3266cf224d0c0369e4a46ae52dbc820b6931b75",
+      "format": "pdf",
+      "extraction_method": "pypdf"
+    }
+  ]
+}
