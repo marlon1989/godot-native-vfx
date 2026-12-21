@@ -83,6 +83,11 @@ function criarContexto() {
     Option: function (t, v) { return Object.assign(doc.createElement("option"), { textContent: t, value: v }); },
     setTimeout: () => 1, clearTimeout() {},
     Module: { FS: sistemaDeArquivos(), ccall(nome) {
+      if (nome === "vfx_shader_uniforms_json") return JSON.stringify([
+        { name: "WaveWidth", type: "float", min: 0, max: 0.06 },
+        { name: "GridScroll", type: "float", min: -4, max: 4 },
+      ]);
+      if (nome === "vfx_set_uniform") return;
       if (nome === "vfx_schema_json") return "{}";
       if (nome === "vfx_last_error") return "";
       assert.equal(nome, "vfx_load_json");
@@ -162,6 +167,21 @@ async function inserir(ctx, nome, x, y) {
   cv.onpointerup(evento);
   await ctx.filaDeEdicoes;
 }
+
+test("material de escudo edita apenas os uniforms 3D e respeita o período inteiro", async () => {
+  const material = { shader: "godot_shield", uniforms: { WaveWidth: 0.012, GridScroll: 1 } };
+  const ctx = await editor("particles3d", { material });
+  const width = controle(ctx, "WaveWidth").lastChild;
+  assert.equal(+width.value, 0.012);
+  width.value = 0.025;
+  width.onchange();
+  const scroll = controle(ctx, "GridScroll").lastChild;
+  scroll.value = -1.8;
+  scroll.onchange();
+  const salva = validar(ctx);
+  assert.deepEqual(salva.material.uniforms, { WaveWidth: 0.025, GridScroll: -2 });
+  assert.equal(salva.uniforms, undefined);
+});
 
 async function editarCampos(ctx, campos) {
   for (const [nome, valor] of Object.entries(campos)) await mudar(ctx, nome, valor);

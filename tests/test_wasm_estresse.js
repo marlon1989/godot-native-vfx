@@ -33,6 +33,16 @@ const EXPECTED_UNIFORMS = {
   ],
   godot_dissolve: [],
   godot_scroll: [],
+  godot_shield: [
+    { name: "GridScroll", type: "float", min: -4, max: 4 },
+    { name: "GridIntensity", type: "float", min: 0, max: 1 },
+    { name: "CellIntensity", type: "float", min: 0, max: 2 },
+    { name: "HitX", type: "float", min: -1, max: 1 },
+    { name: "HitY", type: "float", min: -1, max: 1 },
+    { name: "WaveWidth", type: "float", min: 0, max: 0.06 },
+    { name: "WaveSpeed", type: "float", min: 0, max: 6 },
+    { name: "WaveIntensity", type: "float", min: 0, max: 2 },
+  ],
   onda_choque: [
     { name: "u_intensity", type: "float", min: 0, max: 5 },
     { name: "u_radius", type: "float", min: 0, max: 1 },

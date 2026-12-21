@@ -23,7 +23,7 @@ Preview settings stay local to the editor. The 2D coordinate system, quick strip
 - `fogos_artificio_3d.json` — firework launch and burst (default in the web demo)
 - `impacto_brilho_3d.json` — one-shot flash, shockwave and embers
 - `cura_verde_3d.json` — looping green healing halo and rising sparks
-- `escudo_energia_3d.json` — looping cyan shield with a translucent backing, pulsing rim, independent crest and a wave of light across the hexagonal grid
+- `escudo_energia_3d.json` — looping cyan shield with a translucent backing, pulsing rim, independent crest and a procedural hex grid with per-cell highlights and traveling waves
 - `fogos_artificio.json`
 - `projetil.json`
 - `impacto.json`
@@ -33,6 +33,24 @@ Preview settings stay local to the editor. The 2D coordinate system, quick strip
 The healing and shield emitters start with particles already in flight. Set `prewarm` on a `particles3d` layer to simulate 0–120 frames before its first visible frame (default 0). Godot export converts frames to seconds at 60 fps using `GPUParticles3D.preprocess`.
 
 For a seamless particle loop in the editor, use a stationary emitter with no turbulence, `start: 0`, no `end`, and `one_shot: false`. Set `prewarm` to one full `life` and choose a duration divisible by that lifetime. The editor repeats the emission sequence so the last frame flows into frame zero even when seeking. The shield uses two 45-frame spark cycles in 90 frames. Godot keeps emitting continuously and individual spark positions can differ.
+
+### Procedural energy shield
+
+The `Brasao` particle uses `shaders/godot_shield.fs` and its exported Godot spatial equivalent. The outline and waves use distance to the fixed shield boundary. Only the hex lattice scrolls. The clock is normalized particle age (`u_phase` in the editor, `INSTANCE_CUSTOM.y` in Godot). One cycle is 90 frames at 60 fps in this preset. The two rates round to whole periods so the pattern meets itself at the loop boundary.
+
+Edit `layers[0].material.uniforms` or use the controls under `Brasao` in the web editor. Missing controls default to zero. Light gains multiply linear HDR color before glow.
+
+| Control | Preset | Range and units |
+| --- | --- | --- |
+| `GridScroll` | 1 | −4 to 4 vertical lattice repeats per cycle, positive moves up |
+| `GridIntensity` | 0.32 | 0–1 grid line gain |
+| `CellIntensity` | 0.55 | 0–2 gain of individual pulses and the selected cell |
+| `HitX`, `HitY` | 0, 0 | −1 to 1 in shield space, right and down positive. The origin sits behind the crest. Try (0.48, 0) with scroll stopped. The highlight fades at cell edges. |
+| `WaveWidth` | 0.012 | 0–0.06 Gaussian width in shield space, independent of travel distance |
+| `WaveSpeed` | 2 | 0–6 outward waves per cycle |
+| `WaveIntensity` | 0.44 | 0–2 wave gain |
+
+The quad spans 2.64 local units. Wave width, speed or gain set to zero disables the wave. The independent backing, crest and sparks keep their original textures. To compare the procedural pass alone, keep only `Brasao` and disable glow.
 
 ## Requirements
 
@@ -82,7 +100,7 @@ pwsh -NoProfile -File tools/verify.ps1
 | `src/` | C99 core (2D/3D particles, trails, HDR glow, GLSL shaders, JSON, camera) |
 | `web/` | Web editor JS, inspector panels, timeline, Godot importer and exporter |
 | `server/` | Local HTTP server with `ETag`/`If-Match` saves and SSE reload |
-| `shaders/` | GLSL effect shaders (`aura`, `aberracao`, `onda_choque`, `godot_scroll`, `godot_dissolve`) |
+| `shaders/` | GLSL effect shaders (`aura`, `aberracao`, `onda_choque`, `godot_scroll`, `godot_dissolve`, `godot_shield`) |
 | `vfx/` | Sample JSON effects |
 | `tests/` | C, JS, and Python tests, fixtures, and Godot 4.7.2 comparators |
 | `tools/` | Verification scripts (`verify.ps1`, `check_rules.py`, `verify_stop.py`), demo tools, and Godot probes |

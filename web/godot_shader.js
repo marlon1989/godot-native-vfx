@@ -1,6 +1,7 @@
 var GodotShader = (function () {
   var tscn = typeof module !== "undefined" ? require("./godot_tscn.js") : GodotTscn;
   var PORTADOS = {
+    godot_shield: ["CellIntensity", "GridIntensity", "GridScroll", "HitX", "HitY", "WaveIntensity", "WaveSpeed", "WaveWidth"],
     godot_scroll: ["MainTex", "Mask", "Speed"],
     godot_dissolve: ["DissolveAmount", "DissolveSpeed", "DissolveTex", "DissolveTiling", "MainTex"],
   };
@@ -59,6 +60,9 @@ var GodotShader = (function () {
     var u = uniformesDoCodigo(codigo), chave = u.nomes.slice().sort().join(","), shader = null;
     Object.keys(PORTADOS).forEach(function (s) { if (PORTADOS[s].join(",") === chave) shader = s; });
     if (!shader) throw new Error("shader " + nome + ": uniforms [" + u.nomes.join(", ") + "] não são de nenhum shader portado");
+    if (shader === "godot_shield" && !/vec4\s+shieldLight\s*\(/.test(codigo)) {
+      throw new Error("shader " + nome + ": assinatura de escudo incompatível");
+    }
     var modo = modoDoRender(codigo);
     return { shader: shader, blend: modo.blend, cull: modo.cull, billboard: billboardDoCodigo(codigo), defaults: u.padroes };
   }

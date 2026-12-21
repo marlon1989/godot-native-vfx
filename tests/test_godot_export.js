@@ -166,13 +166,15 @@ test("escudo mantém contraste, símbolo e onda da grade ao reimportar", () => {
   const faiscas = porNome.FaiscasCampo;
   assert.equal(faiscas.prewarm, faiscas.life);
   assert.equal(efeito.duration % faiscas.life, 0);
-  const grade = [porNome.GradeCentro, porNome.GradeMeio, porNome.GradeExterior];
-  assert.equal(new Set(grade.map(c => c.material.texture)).size, 3);
-  const picos = grade.map(c => {
-    perto(c.alpha_curve[0][1], c.alpha_curve.at(-1)[1]);
-    return c.alpha_curve.reduce((a, b) => a[1] > b[1] ? a : b)[0];
-  });
-  assert.ok(picos[0] < picos[1] && picos[1] < picos[2]);
+  const mat = porNome.Brasao.material;
+  assert.equal(mat.shader, "godot_shield");
+  assert.equal(mat.billboard, "particles");
+  assert.equal(mat.blend, "add");
+  assert.equal(mat.cull, "disabled");
+  assert.equal(mat.priority, 1);
+  assert.deepEqual(mat.uniforms, efeito.layers[0].material.uniforms);
+  assert.equal(porNome.Brasao.life, efeito.duration);
+  assert.equal(porNome.Brasao.prewarm, efeito.duration);
 });
 
 test("round-trip preserva propriedades 3D, camera, glow e chao", () => {

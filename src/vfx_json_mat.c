@@ -85,6 +85,31 @@ static int parse_uniforms3d(const Where *w, const cJSON *o, VfxParticles3d *p)
     return 0;
 }
 
+static int shield_uniforms(const Where *w, VfxParticles3d *p)
+{
+    static const char *const names[] = {
+        "GridScroll", "GridIntensity", "CellIntensity", "HitX", "HitY", "WaveWidth", "WaveSpeed", "WaveIntensity"
+    };
+    VfxShader *s = &p->shader;
+    VfxUniform values[sizeof names / sizeof names[0]] = {0};
+    int count = sizeof values / sizeof values[0];
+    if (p->sampler_count || count > VFX_MAX_UNIFORMS) return bad_field(w, "material.uniforms");
+    for (int i = 0; i < s->uniform_count; i++) {
+        const VfxUniform *u = &s->uniforms[i];
+        int k = 0;
+        while (k < count && strcmp(names[k], u->name)) k++;
+        if (k == count || values[k].count || u->count != 1) return bad_field(w, "material.uniforms");
+        values[k] = *u;
+    }
+    for (int i = 0; i < count; i++) {
+        strcpy(values[i].name, names[i]);
+        values[i].count = 1;
+    }
+    memcpy(s->uniforms, values, sizeof values);
+    s->uniform_count = count;
+    return 0;
+}
+
 int parse_shader3d(const Where *w, VfxParticles3d *p)
 {
     const cJSON *m = cJSON_GetObjectItemCaseSensitive(w->obj, "material");
@@ -102,7 +127,9 @@ int parse_shader3d(const Where *w, VfxParticles3d *p)
     if (!sh || cJSON_IsNull(sh)) return u && !cJSON_IsNull(u) ? bad_nested(w, "material", "uniforms") : 0;
     if (!cJSON_IsString(sh) || !vfx_is_ident(sh->valuestring)) return bad_nested(w, "material", "shader");
     strcpy(p->shader.shader, sh->valuestring);
-    if (!u || cJSON_IsNull(u)) return 0;
-    if (!cJSON_IsObject(u)) return bad_nested(w, "material", "uniforms");
-    return parse_uniforms3d(w, u, p);
+    if (u && !cJSON_IsNull(u)) {
+        if (!cJSON_IsObject(u)) return bad_nested(w, "material", "uniforms");
+        if (parse_uniforms3d(w, u, p)) return 1;
+    }
+    return strcmp(p->shader.shader, "godot_shield") == 0 ? shield_uniforms(w, p) : 0;
 }

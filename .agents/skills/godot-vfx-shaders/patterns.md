@@ -26,9 +26,9 @@ Calcule derivadas antes de desvios por fragmento. Teste raio 0,30 e meia largura
 
 **Quando usar.** Um emblema deve permanecer nítido enquanto a borda pulsa.
 
-**Como executar.** No [escudo](../../../vfx/escudo_energia_3d.json), isole `Brasao`, depois `PulsoBorda` e `FaiscasCampo`. O gerador usa o máximo de semiplanos para a silhueta e duas grades deslocadas para o padrão. Derive a borda do mesmo campo que limita o interior. Modifique a amplitude da borda sem alterar a escala da grade. Confira o alinhamento no começo e no fim do ciclo.
+**Como executar.** No [escudo](../../../vfx/escudo_energia_3d.json), isole `Brasao` sem glow. O [shader](../../../shaders/godot_shield.fs) mantém a borda fixa e desloca a grade. Confira `WaveWidth` em dois raios, zere `GridScroll` e varie `HitX` e `HitY`. Reative `Fundo`, `Simbolo` e `FaiscasCampo` antes de comparar o ciclo completo.
 
-**Custo.** Máscaras pré-calculadas usam menos operações por fragmento. Uma grade que se desloca por baixo de um contorno fixo pede duas coordenadas distintas. Use scroll somente se a máscara estiver no canal esperado. Fresnel angular requer normais adequadas.
+**Custo.** O fragmento calcula a distância à borda e ao hexágono mais próximo. A idade normalizada por partícula exige separar os desenhos quando `u_phase` está ativo. O preset usa uma única partícula nessa camada.
 
 ## Aura pulsante · Cura Verde 3D
 

@@ -94,7 +94,7 @@ function atalhosDirecao3d(camada) {
   return campo("direção rápida", caixa);
 }
 
-function campos3d(_i, camada, sec) {
+function campos3d(i, camada, sec) {
   if (camada.type === "particles3d") {
     sec.append(caixa3d(camada, "one_shot"),
       atalhosDirecao3d(camada),
@@ -102,6 +102,7 @@ function campos3d(_i, camada, sec) {
       ...vetor3d(camada, "gravity", [0, -9.8, 0], NUMERO_3D));
     emissao3d(camada, sec);
     material3d(camada, sec);
+    if (camada.material && camada.material.shader) controlesShader(i, camada.material, sec);
     sec.append(...vetor3d(camada, "color", [1, 1, 1, 1], NUMERO_3D),
       blocoAparencia3d(camada, "color_ramp", [[0, "#ffffff"], [1, "#ffffff"]]),
       blocoAparencia3d(camada, "alpha_curve", [[0, 1], [1, 1]]));

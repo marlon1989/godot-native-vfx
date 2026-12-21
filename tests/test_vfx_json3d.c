@@ -337,6 +337,24 @@ static void test_6d_scale_z(void)
     check(p->scale_z.has_curve && near(p->scale_z.curve[0], 3) && near(p->scale_z.curve[63], 0), "curve_xyz z em scale_z");
 }
 
+static void test_shield(void)
+{
+    VfxEffect e;
+    char err[VFX_ERR_LEN];
+    const char *json = "{\"id\":\"s\",\"duration\":90,\"seed\":1,\"layers\":[{\"type\":\"particles3d\",\"life\":90,"
+                       "\"material\":{\"shader\":\"godot_shield\",\"uniforms\":{\"GridScroll\":-2}}}]}";
+    check(!vfx_parse(json, &e, err, sizeof err), "escudo com parâmetros omitidos");
+    const VfxShader *s = &e.layers[0].as.particles3d.shader;
+    check(s->uniform_count == 8, "todos os controles do escudo");
+    for (int i = 0; i < s->uniform_count; i++) {
+        const VfxUniform *u = &s->uniforms[i];
+        float want = strcmp(u->name, "GridScroll") == 0 ? -2 : 0;
+        check(u->count == 1 && near(u->value[0], want), "controles omitidos começam zerados");
+    }
+    check_layer("\"material\":{\"shader\":\"godot_shield\",\"uniforms\":{\"HitX\":[1,2]}}",
+                "linha 2: campo \"layers[0].material.uniforms\" ausente ou inválido");
+}
+
 static void test_6d_erros(void)
 {
     check_layer("\"material\":{\"shader\":\"godot_scroll\",\"uniforms\":{\"MainTex\":\"demo/../x.png\"}}",
@@ -400,5 +418,6 @@ int main(void)
     test_6d_padroes();
     test_6d_scale_z();
     test_6d_erros();
+    test_shield();
     return ok ? 0 : 1;
 }

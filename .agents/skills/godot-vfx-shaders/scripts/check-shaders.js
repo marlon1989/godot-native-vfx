@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, "../../../..");
 const { gerarGdshader } = require(path.join(root, "web/godot_export_shader.js"));
 const { classificarShader } = require(path.join(root, "web/godot_shader.js"));
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
-const builtins = new Set(["u_time", "u_frame", "u_hdr", "colDiffuse"]);
+const builtins = new Set(["u_time", "u_frame", "u_phase", "u_hdr", "colDiffuse"]);
 const names = fs.readdirSync(path.join(root, "shaders")).filter(f => f.endsWith(".fs")).sort();
 const flags = process.argv.slice(2);
 assert(flags.every(f => f === "--compile"), "Uso: node check-shaders.js [--compile]");

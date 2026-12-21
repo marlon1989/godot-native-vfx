@@ -149,3 +149,26 @@ test("6D: os shaders que os prefabs referenciam são os portados e existem em sh
   assert.deepEqual([...nomes].sort(), ["godot_dissolve", "godot_scroll"]);
   for (const n of nomes) assert.ok(fs.existsSync(path.join(__dirname, "..", "shaders", n + ".fs")), "shaders/" + n + ".fs");
 });
+
+test("escudo compartilha a função de luz com GLSL e reinicia pela idade da partícula", () => {
+  const { gerarGdshader } = require("../web/godot_export_shader.js");
+  const shader = gerarGdshader({ shader: "godot_shield", billboard: "particles" });
+  const glsl = fs.readFileSync(path.join(__dirname, "../shaders/godot_shield.fs"), "utf8");
+  const corpo = glsl.slice(glsl.indexOf("float shieldEdge"), glsl.indexOf("void main")).trim();
+  assert.ok(corpo.length > 0 && shader.replace(/\r/g, "").includes(corpo.replace(/\r/g, "")));
+  assert.match(shader, /shield_phase = INSTANCE_CUSTOM\.y/);
+  assert.doesNotMatch(shader, /\bTIME\b/);
+  assert.throws(() => classificarShader(shader.replaceAll("shieldLight", "other"), "other"), /incompatível/);
+});
+
+test("escudo exporta parâmetros omitidos com valor zero e rejeita vetores", () => {
+  const { exportarTscn } = require("../web/godot_export.js");
+  const e = structuredClone(require("../vfx/escudo_energia_3d.json"));
+  const m = e.layers[0].material;
+  m.uniforms = { WaveWidth: 0.005 };
+  const u = importarTscn(exportarTscn(e), e.id).layers.find(c => c.name === "Brasao").material.uniforms;
+  assert.equal(u.WaveWidth, 0.005);
+  assert.equal(u.CellIntensity, 0);
+  m.uniforms.HitY = [1, 2];
+  assert.throws(() => exportarTscn(e), /uniform de escudo inválido/);
+});

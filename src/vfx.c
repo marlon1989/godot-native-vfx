@@ -168,6 +168,7 @@ int vfx_shader_missing(const char *name) { return vfx_shader_source(name) == NUL
 
 static VfxShader *shader_of(VfxLayer *l)
 {
+    if (l->type == VFX_LAYER_PARTICLES3D) return &l->as.particles3d.shader;
     if (l->type == VFX_LAYER_SHADER) return &l->as.shader;
     return l->type == VFX_LAYER_SCREEN ? &l->as.screen.post : NULL;
 }
@@ -203,6 +204,8 @@ void vfx_set_uniform(int layer, const char *name, const float *v, int n)
     const char *why = uniform_error(s, name, v, n);
     int i = 0;
     while (!why && i < s->uniform_count && strcmp(s->uniforms[i].name, name) != 0) i++;
+    if (!why && effect.layers[layer].type == VFX_LAYER_PARTICLES3D &&
+        (i == s->uniform_count || s->uniforms[i].count != n)) why = "parâmetro de material ausente ou incompatível";
     if (!why && i == VFX_MAX_UNIFORMS) why = "uniforms demais";
     if (why) {
         snprintf(last_error, sizeof last_error, "set_uniform(%d, \"%.60s\"): %s", layer, name, why);

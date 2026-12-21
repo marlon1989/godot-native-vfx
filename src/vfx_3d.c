@@ -152,11 +152,21 @@ static Matrix mesh_matrix(const VfxParticles3d *c, const VfxP3d *q, Camera3D cam
 
 typedef struct { Camera3D cam; int layer, frame, linear; } DrawCtx;
 
+static void particle_phase(Shader sh, int loc, const VfxP3d *p)
+{
+    if (loc < 0) return;
+    float phase = p->age / p->life;
+    rlDrawRenderBatchActive();
+    SetShaderValue(sh, loc, &phase, SHADER_UNIFORM_FLOAT);
+}
+
 static void draw_meshes(const VfxParticles3d *c, const VfxSim3d *s, const DrawCtx *ctx, Material *mat)
 {
     const Model *m = vfx_mat3d_model(c->mesh);
     if (!m) return;
+    int phase = c->shader.shader[0] ? GetShaderLocation(mat->shader, "u_phase") : -1;
     for (int i = 0; i < s->count; i++) {
+        particle_phase(mat->shader, phase, &s->p[i]);
         Matrix mt = mesh_matrix(c, &s->p[i], ctx->cam);
         mat->maps[MATERIAL_MAP_DIFFUSE].color = vertex_of(c, s->p[i].rgba, ctx->linear);
         for (int k = 0; k < m->meshCount; k++) DrawMesh(m->meshes[k], *mat, mt);
@@ -179,7 +189,11 @@ static void draw_layer(const VfxParticles3d *c, const VfxSim3d *s, const DrawCtx
     if (c->mesh[0]) {
         draw_meshes(c, s, ctx, &mat);
     } else {
-        for (int i = 0; i < s->count; i++) draw_particle(c, &s->p[i], ctx->cam, sp);
+        int phase = c->shader.shader[0] ? GetShaderLocation(mat.shader, "u_phase") : -1;
+        for (int i = 0; i < s->count; i++) {
+            particle_phase(mat.shader, phase, &s->p[i]);
+            draw_particle(c, &s->p[i], ctx->cam, sp);
+        }
     }
     EndBlendMode();
     vfx_mat3d_end();
