@@ -527,25 +527,134 @@ def frost():
     ice_fragments()
 
 
+def portal_mesh():
+    """Bend the aperture back along -Z while keeping planar UVs and a flat rim."""
+    obj = ["o Portal", "v 0 0 -0.2", "vt 0.5 0.5"]
+    sides = 48
+    for j, r in enumerate((0.12, 0.24, 0.36, 0.48, 0.56, 0.61, 0.65, 1)):
+        z = -0.2*max(0, 1 - (r/0.65)**2)**2
+        for a in np.arange(sides)*(2*np.pi/sides):
+            x, y = r*np.cos(a)/2, r*np.sin(a)/2
+            obj.append(f"v {x:.6f} {y:.6f} {z:.6f}")
+            obj.append(f"vt {0.5+x:.6f} {0.5+y:.6f}")
+        for i in range(sides):
+            u = 2 + j*sides + i
+            v = 2 + j*sides + (i+1) % sides
+            inner = u - sides if j else 1
+            obj.append(f"f {inner}/{inner} {u}/{u} {v}/{v}")
+            if j:
+                obj.append(f"f {inner}/{inner} {v}/{v} {v-sides}/{v-sides}")
+    (OUT / "portal.obj").write_text("\n".join(obj) + "\n", encoding="ascii", newline="\n")
+
+
+def portal_runes(r, a):
+    """Connect points numbered 1 to 9 on a 3x3 grid for each glyph."""
+    band = (r > 0.70) & (r < 0.80)
+    sector = a[band] % (np.pi/4)
+    radius = r[band]
+    runes = np.zeros_like(r)
+    points = {str(i+1): ((i%3 - 1)*0.022, (i//3 - 1)*0.028) for i in range(9)}
+    for i, paths in enumerate((
+        ("173", "485", "258"), ("24862", "28"), ("17", "75", "39"),
+        ("184", "286", "63"), ("159", "73", "48")
+    )):
+        angle = sector - np.pi/8 + (i-2)*0.118
+        x, y = radius*np.sin(angle), radius*np.cos(angle) - 0.75
+        glyph = np.zeros_like(x)
+        for path in paths:
+            for p, q in zip(path, path[1:]):
+                u, v = points[p]
+                dx, dy = points[q][0] - u, points[q][1] - v
+                xx, yy = x - u, y - v
+                h = np.clip((xx*dx + yy*dy)/(dx*dx + dy*dy), 0, 1)
+                glyph = np.maximum(glyph, stroke(np.hypot(xx - dx*h, yy - dy*h), 0.005))
+        runes[band] += glyph
+    return runes
+
+
+def portal_seal(r, a):
+    sector = (a + np.pi/8) % (np.pi/4) - np.pi/8
+    u, v = abs(r*np.sin(sector)), r*np.cos(sector) - 0.756
+    diamond = u + abs(v)*np.where(v > 0, 0.35, 0.58)
+    shadow = np.minimum(r - 0.822, diamond - 0.071)
+    save("portal_depth", downsample(np.clip(0.5 - shadow*90, 0, 1)))
+
+    rim = stroke(r - 0.692, 0.005) + 0.37*stroke(r - 0.706, 0.003)
+    rim += 0.75*stroke(r - 0.805, 0.005) + 0.28*stroke(r - 0.819, 0.003)
+    rim *= u > 0.078 - abs(v)*0.33
+    frame = stroke(diamond - 0.056, 0.0055) + 0.42*stroke(diamond - 0.038, 0.003)
+    wings = stroke(v - 0.15 + 0.95*u - 1.4*u**2, 0.005)*(u < 0.099)*(u > 0.035)
+    ticks = stroke(np.sin(64*a), 0.32)*stroke(r - 0.845, 0.01)*(u > 0.105)
+    arc = stroke(r - 0.865, 0.0035)*(u > 0.14)*(u < 0.287)
+    star = stroke(abs(sector) - np.pi/8, 0.007)*stroke(r - 0.863, 0.032)
+    star += stroke(abs(sector) - np.pi/8, 0.032)*stroke(r - 0.863, 0.007)
+    gold = rim + frame + wings + ticks*0.28 + arc*0.34 + 0.56*portal_runes(r, a)
+    save("portal_seal", downsample(gold + star))
+
+    cut = u + abs(v)*np.where(v > 0, 0.41, 0.62)
+    facets = np.clip((0.029 - cut)*330, 0, 1)*(0.18 + 0.82*(u < abs(v)*0.41))
+    halo = stroke(cut, 0.046)*0.25
+    rays = stroke(u, 0.004)*stroke(v, 0.155) + stroke(v, 0.004)*stroke(u, 0.044)
+    gems = (facets + halo + rays)*np.clip((0.988 - r)*25, 0, 1)
+    save("portal_gems", downsample(gems))
+
+
+def portal_stars():
+    """Short tangential streaks and points of light, drawn before the inward flight."""
+    rng = np.random.default_rng(8761)
+    x, y = grid(1024)
+    stars = np.zeros_like(x)
+    for i in range(128):
+        radius, angle = np.sqrt(rng.uniform(0.025, 0.77)), rng.uniform(0, 2*np.pi)
+        s, c = np.sin(angle), np.cos(angle)
+        u, v = radius*c, radius*s
+        left, top = int((u+1)*512)-48, int((v+1)*512)-48
+        box = np.s_[top:top+96, left:left+96]
+        dx, dy = x[box] - u, y[box] - v
+        p, q = dx*c + dy*s, dy*c - dx*s
+        w = rng.uniform(0.0028, 0.008)
+        if i < 7:
+            light = stroke(p, 0.003)*stroke(q, 0.035) + stroke(q, 0.003)*stroke(p, 0.038)
+            light += stroke(np.hypot(p, q), 0.011) + 0.17*stroke(np.hypot(p, q), 0.032)
+        else:
+            light = stroke(p - 0.3*q, w)*stroke(q, w*rng.uniform(1, 3))*rng.uniform(0.2, 1)
+        stars[box] += light
+    save("portal_stars", downsample(stars))
+
+
+def portal_vortex(r, a):
+    # Warp the two currents in opposite directions so both pull light inwards.
+    curl = a - 5.3*np.log(0.35 + r)
+    dx, dy = fire_warp(r*np.cos(curl), r*np.sin(curl))
+    twist = 3*curl + 5.8*dx + np.sin(2*curl + 5*r) + 0.29*np.sin(10*curl + 9*dy)
+    stream = 0.5 + 0.5*np.cos(twist)
+    dust = 0.5 + 0.5*np.sin(11*curl + 9*dy + 15*r)
+    cloud = (0.055 + 0.58*stream**4 + 0.27*dust**9)*stroke(r - 0.51, 0.19)
+    line = stroke(np.sin(twist/2), 0.069)*stroke(r - 0.44, 0.23)
+    halo = stroke(r - 0.61 + 0.16*dy, 0.04)
+    edge = stroke(r - 0.65 + 0.05*dx, 0.012)
+    fade = np.clip((0.69 - r)*29, 0, 1)*np.clip((r - 0.105)*8, 0, 1)
+    save("portal_vortex", downsample((cloud + 0.68*line + 0.48*halo + edge)*fade))
+
+    curl = a + 4.7*np.log(0.27 + r)
+    dx, dy = fire_warp(r*np.sin(curl), r*np.cos(curl))
+    wave = 2*curl + 4*dx + 0.48*np.cos(5*curl)
+    wisp = 0.5 + 0.5*np.cos(8*curl + 4.7*dy)
+    band = 0.5 + 0.5*np.cos(wave)
+    spiral = (0.18*band**3 + 0.72*band*wisp**14)*stroke(r - 0.43, 0.16)
+    surge = 0.5 + 0.5*np.sin(3*a + 13*dy)
+    rim = stroke(r - 0.647 + 0.009*np.sin(9*a + 8*dy), 0.005 + 0.01*surge)
+    jets = stroke(r - 0.61 + 0.033*np.sin(5*a + 4*r + dx), 0.006)*surge
+    save("portal_spiral", downsample((spiral + rim + jets)*fade))
+
+
 def portal():
+    portal_mesh()
+    portal_stars()
     x, y = grid(1024)
     r, a = np.hypot(x, y), np.arctan2(y, x)
-    save("portal_depth", downsample(np.clip((0.711 - r)*60, 0, 1)))
-    # Eight keystones with three smaller engraved marks between each pair.
-    sector = (a + np.pi/8) % (np.pi/4) - np.pi/8
-    u, v = abs(r*np.sin(sector)), r*np.cos(sector) - 0.79
-    diamond = u + 0.53*abs(v)
-    rim = stroke(r - 0.7, 0.01) + 0.38*stroke(r - 0.725, 0.005)
-    rim += 0.62*stroke(r - 0.86, 0.006)*(u > 0.06)
-    gems = stroke(diamond - 0.052, 0.007) + np.clip((0.028 - diamond)*120, 0, 1)
-    marks = stroke(abs(u - 0.151) + abs(v + 0.013) - 0.036, 0.006)
-    marks += stroke(v - 0.014, 0.006)*(u > 0.196)*(u < 0.278)
-    save("portal_seal", downsample(rim + gems + 0.8*marks))
-    twist = a + 4.7*r + 0.11*np.sin(6*a + 13*r)
-    bands = 0.5 + 0.5*np.sin(5*twist)
-    streaks = bands**5 + 0.35*(0.5 + 0.5*np.cos(11*twist - 8*r))**12
-    vortex = stroke(r - 0.68, 0.08) + streaks*stroke(r - 0.54, 0.21)
-    save("portal_vortex", downsample(vortex*np.clip((0.77 - r)*13, 0, 1)))
+    portal_seal(r, a)
+    portal_vortex(r, a)
 
 
 def main():

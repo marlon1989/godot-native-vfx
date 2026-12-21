@@ -27,7 +27,7 @@ Preview settings stay local to the editor. The 2D coordinate system, quick strip
 - `bola_de_fogo_3d.json` — fireball with a counter-rotating core and corona, a curved flame front and a trail of smoke, sparks and embers
 - `corte_de_espada_3d.json` — rising sword slash with a traveling glint, blue afterimages and a shower of golden sparks
 - `explosao_de_gelo_3d.json` — a burst of 3D crystals that fracture from the center outward, leaving falling shards and snow
-- `portal_arcano_3d.json` — two-second loop with a golden seal, counter-rotating violet spirals and drifting sparks
+- `portal_arcano_3d.json` — a gold runic seal with eight cyan gems around a recessed vortex that draws stars inward
 - `fogos_artificio.json`
 - `projetil.json`
 - `impacto.json`
@@ -44,6 +44,12 @@ For a seamless particle loop in the editor, use a stationary emitter with no tur
 
 - `Turns` sets the number of rotations per particle lifetime (−2 to 2, clockwise positive). The portal seal rotates a quarter turn in 120 frames. Its eight identical sectors line up again at the loop boundary.
 - `Reveal` sets the fraction of the lifetime spent revealing the mask from left to right (0 to 1). Zero shows the entire mask immediately. The sword's leading edge takes about six frames to appear.
+
+### Arcane portal
+
+The portal loops every 120 frames (two seconds). Its rim lies in the local XY plane, facing +Z. The center of `portal.obj` sits 1.1 units behind the rim at the preset's scale. Orbit the camera to see the depth. Only the drifting gold sparks face the camera.
+
+Keep `Abismo`, `Sigilo` and `Gemas` at the same scale and `Turns` (0.25) to align the dark backing, runes and gems. `Vortice` and `Espiral` make one full turn in opposite directions on the same curved surface. Every second, a new group of stars in `Travessia` starts moving along −Z. Each group shrinks and fades before its rotation resets. The [mask generator](tools/generate_preset_masks.py) builds the mesh and six alpha masks.
 
 ### Fireball
 

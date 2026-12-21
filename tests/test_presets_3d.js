@@ -215,7 +215,12 @@ test("gelo usa a mesma fratura por idade no GLSL e no Godot", () => {
 for (const nome of ["cura_verde", "portal_arcano"]) {
   test(nome + " fecha o ciclo dos emissores e das máscaras rotativas", () => {
     const e = require("../vfx/" + nome + "_3d.json");
-    const setores = {"presets/heal_arcs.png": 4, "presets/portal_seal.png": 8};
+    const setores = {
+      "presets/heal_arcs.png": 4,
+      "presets/portal_depth.png": 8,
+      "presets/portal_seal.png": 8,
+      "presets/portal_gems.png": 8,
+    };
     for (const c of e.layers) {
       assert.equal(c.one_shot, false, c.name);
       assert.equal(c.start, 0, c.name);
@@ -223,11 +228,56 @@ for (const nome of ["cura_verde", "portal_arcano"]) {
       assert.equal(e.duration % c.life, 0, c.name);
       if (c.material.shader === "godot_phase_mask") {
         const {Turns, PhaseMask} = c.material.uniforms;
-        assert.ok(Number.isInteger(Turns * (setores[PhaseMask] || 1)), c.name);
+        const alfa = c.alpha_curve ? curvaEm(c.alpha_curve, 0) : 1;
+        if (c.alpha_curve) assert.equal(curvaEm(c.alpha_curve, 1), alfa, c.name);
+        if (alfa > 0) assert.ok(Number.isInteger(Turns * (setores[PhaseMask] || 1)), c.name);
       }
     }
   });
 }
+
+test("portal reimportado mantém as gemas no selo e as correntes na malha côncava", () => {
+  const e = require("../vfx/portal_arcano_3d.json");
+  const r = importarTscn(exportarTscn(e), e.id);
+  const p = Object.fromEntries(r.layers.map(c => [c.name, c]));
+  assert.equal(r.duration, 120);
+  assert.equal(p.Abismo.material.blend, "mix");
+  for (const c of e.layers) {
+    if (c.alpha_curve) conferirCurva(c.name, c.alpha_curve, p[c.name].alpha_curve);
+    if (c.scale.curve) conferirCurva(c.name, c.scale.curve, p[c.name].scale.curve);
+  }
+  const voltas = c => c.material.uniforms.Turns;
+  for (const c of [p.Abismo, p.Vortice, p.Espiral, p.Sigilo, p.Gemas]) {
+    assert.equal(c.material.billboard, "none", c.name);
+    assert.equal(c.local_coords, true, c.name);
+    assert.equal(c.life, r.duration, c.name);
+    assert.deepEqual(c.transform, p.Abismo.transform, c.name);
+    assert.deepEqual(c.scale, p.Abismo.scale, c.name);
+    if (c !== p.Abismo) assert.ok(c.material.priority > p.Abismo.material.priority, c.name);
+  }
+  for (const c of [p.Abismo, p.Vortice, p.Espiral]) {
+    assert.equal(c.draw.mesh, "presets/portal.obj", c.name);
+  }
+  assert.equal(voltas(p.Abismo), 0.25);
+  assert.equal(voltas(p.Sigilo), voltas(p.Abismo));
+  assert.equal(voltas(p.Gemas), voltas(p.Sigilo));
+  assert.ok(voltas(p.Vortice) > 0 && voltas(p.Espiral) < 0);
+});
+
+test("as estrelas recuam e desaparecem antes de reiniciar a travessia", () => {
+  const e = require("../vfx/portal_arcano_3d.json");
+  const r = importarTscn(exportarTscn(e), e.id);
+  const c = r.layers.find(c => c.name === "Travessia");
+  assert.equal(c.amount, 2);
+  assert.equal(c.life, r.duration);
+  assert.equal(c.material.billboard, "none");
+  assert.deepEqual(c.direction, [0, 0, -1]);
+  assert.ok(c.speed.min > 0 && c.speed.min === c.speed.max);
+  assert.ok(curvaEm(c.scale.curve, 0) > curvaEm(c.scale.curve, 1));
+  assert.equal(curvaEm(c.alpha_curve, 0), 0);
+  assert.equal(curvaEm(c.alpha_curve, 1), 0);
+  assert.ok(curvaEm(c.alpha_curve, 0.5) > 0);
+});
 
 test("cura mantém arcos em sentidos opostos no plano do chão", () => {
   const e = require("../vfx/cura_verde_3d.json");
