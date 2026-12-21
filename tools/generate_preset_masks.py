@@ -22,10 +22,12 @@ def stroke(distance, width):
     return np.exp(-(distance / width) ** 2)
 
 
-def save_hdr(name, power):
+def save_hdr(name, power, alpha_weight=0.5):
     """Split additive intensity between linear RGB and alpha to retain faint HDR gradients."""
-    alpha = np.sqrt(np.clip(power, 0, 1))
-    srgb = np.where(alpha < 0.0031308, 12.92*alpha, 1.055*alpha**(1/2.4) - 0.055)
+    power = np.clip(power, 0, 1)
+    alpha = power**alpha_weight
+    light = power**(1 - alpha_weight)
+    srgb = np.where(light < 0.0031308, 12.92*light, 1.055*light**(1/2.4) - 0.055)
     rgba = np.stack((srgb, srgb, srgb, alpha), axis=-1)
     Image.fromarray(np.rint(255*rgba).astype(np.uint8)).save(OUT / f"{name}.png")
 
@@ -69,6 +71,50 @@ def shield_distance(x, y):
 
 def downsample(power):
     return power.reshape(512, 2, 512, 2).mean(axis=(1, 3))
+
+
+def firework_comet():
+    # The tip stays at the emitter position as the tail stretches down the quad.
+    x, y = grid(256)
+    head = stroke(x, 0.19)*stroke(y, 0.047)
+    halo = stroke(x, 0.44)*stroke(y, 0.14)
+    tail = np.clip(1 - y, 0, 1)**2 * stroke(np.minimum(y, 0), 0.022)
+    core = stroke(x, 0.052 + 0.08*tail) + 0.12*stroke(x, 0.35)
+    edge = np.clip((0.99 - abs(x))*6, 0, 1)
+    save_hdr("firework_comet", (head + 0.22*halo + 0.68*tail*core)*edge)
+
+
+def firework_streak():
+    # Match the long quads so mip selection across the width preserves the bright tip.
+    x, y = np.meshgrid((np.arange(32) + 0.5)/16 - 1, (np.arange(128) + 0.5)/64 - 1)
+    r = np.hypot(x, (y + 0.09)*np.where(y < -0.09, 1.8, 0.66))
+    power = 0.85*stroke(r, 0.135) + 0.15*stroke(r, 0.29)
+    save_hdr("firework_streak", power*np.clip((0.98 - abs(y))*6, 0, 1), alpha_weight=0.75)
+
+
+def firework_burst(name, count, bend, seed):
+    # Bend each radial trail down in texture space. The emitter adds gravity in 3D.
+    x, y = grid(1024)
+    edge = np.clip((0.98 - np.maximum(abs(x), abs(y)))*16, 0, 1)
+    y -= bend*x*x
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    step = 2*np.pi / count
+    sector = np.rint(a / step).astype(int)
+    edge *= np.clip((0.5 - abs(a / step - sector))*6, 0, 1)
+    offset, reach, width, phase = np.random.default_rng(seed).uniform(size=(4, count))[:, sector % count]
+    angle = a - sector*step + (offset - 0.5)*step*0.68
+    length = 0.42 + 0.46*reach
+    t = r / length
+    d = angle*r
+    w = 0.002 + 0.002*width
+    # Uneven beads of light along the filament and a hot leading spark.
+    beads = (0.5 + 0.5*np.cos(105*t + 16*phase))**6
+    body = np.clip(t, 0, 1)**2.6 * stroke(np.maximum(t - 1, 0), 0.01)
+    trail = body*(0.12 + 0.8*beads)*stroke(d, w)
+    tip = stroke(t - 1, 0.017)*stroke(d, 1.8*w)
+    halo = stroke(t - 1, 0.043)*stroke(d, 4*w)
+    power = (trail + tip + 0.065*halo)*(0.36 + 0.64*width)
+    save_hdr(name, downsample(power*edge), alpha_weight=0.75)
 
 
 def impact_rays(r, a):
@@ -318,6 +364,10 @@ def main():
     save("beam", stroke(y, 0.38))
     flare_hdr()
     spark_hdr()
+    firework_comet()
+    firework_streak()
+    firework_burst("firework_willow", 52, 0.32, 100007)
+    firework_burst("firework_peony", 36, 0.08, 200007)
     impact()
     shield()
     heal_ground()

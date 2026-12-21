@@ -20,7 +20,7 @@ Preview settings stay local to the editor. The 2D coordinate system, quick strip
 
 ## Included effects (`vfx/`)
 
-- `fogos_artificio_3d.json` — firework launch and burst (default in the web demo)
+- `fogos_artificio_3d.json` — two rockets with sparkling trails, a golden willow and a cyan burst with pink stars (default in the web demo)
 - `impacto_brilho_3d.json` — golden flash with radial streaks, a widening shockwave and a cooling impact mark
 - `cura_verde_3d.json` — a pulsing healing cross above a flower with counter-rotating arcs, rising leaves and gold sparks
 - `escudo_energia_3d.json` — looping cyan shield with a translucent backing, pulsing rim, independent crest and a procedural hex grid with per-cell highlights and traveling waves
@@ -46,6 +46,14 @@ For a seamless particle loop in the editor, use a stationary emitter with no tur
 - `Reveal` sets the fraction of the lifetime spent revealing the mask from left to right (0 to 1). Zero shows the entire mask immediately. The sword's leading edge takes about six frames to appear.
 
 The fireball's core uses local coordinates to follow `motion.velocity`. Flames and embers stay in world space after emission. Exported scenes store the editor duration in frames and seed in the root metadata (`vfx_duration`, `vfx_seed`) so the editor can restore timing, motion and emitter attachment on reimport.
+
+### Fireworks
+
+The rockets launch at frames 0 and 14. They reach the centers of the bursts at frames 22 and 34. Each flash gives way to expanding filaments, short streaks and falling sparks. The last sparks fade before the 90-frame shot repeats.
+
+The streaks follow the course's `VFX_Sparks` setup. Their Y axis follows velocity, with billboarding disabled. Separate X and Y scale curves control width and length. The [mask generator](tools/generate_preset_masks.py) creates the comet, streak and both burst patterns. The editor and the exported Godot scene use the same PNGs and lifetime curves. Individual sparks can land in different places.
+
+The `paridade_fogos` desktop test compares the illuminated area, centroid and mean RGB against Godot 4.7.2 Forward+ at 640 × 360. It covers frames 12, 28, 42 and 58 across 24 seeds.
 
 ### Golden impact
 

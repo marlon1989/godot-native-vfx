@@ -296,12 +296,19 @@ test("vfx/fogos_artificio_3d.json exporta e faz round-trip completo", () => {
   const reimp = GodotImport.importarTscn(tscn, orig.id);
 
   assert.deepEqual(reimp.layers.map(c => c.material.texture), orig.layers.map(c => c.material.texture));
-  assert.equal(reimp.layers.length, 4);
   assert.deepEqual(reimp.layers.map((c) => [c.name, c.start]), [
     ["Foguete", 0],
+    ["RastroOuro", 0],
+    ["FogueteNeon", 14],
+    ["RastroNeon", 14],
     ["Clarao", 22],
     ["BuqueOuro", 22],
+    ["RiscosOuro", 22],
+    ["CintilasOuro", 24],
+    ["ClaraoNeon", 34],
     ["EstalosNeon", 34],
+    ["RiscosNeon", 34],
+    ["CintilasNeon", 36],
   ]);
   assert.deepEqual(reimp.glow, orig.glow);
 });
@@ -431,8 +438,12 @@ test("GodotExportZip gera .zip deterministico com .tscn e assets reais", () => {
   assert.equal(pkg.nome, "fogos_artificio_3d.zip");
   assert.deepEqual(lerNomesZip(pkg.bytes), [
     "fogos_artificio_3d.tscn",
-    "presets/orb.png",
-    "presets/flare.png",
+    "presets/firework_comet.png",
+    "presets/spark_hdr.png",
+    "presets/flare_hdr.png",
+    "presets/firework_willow.png",
+    "presets/firework_streak.png",
+    "presets/firework_peony.png",
   ]);
 
   assert.throws(() => GodotExportZip.empacotarGodot(fogos, () => null), /asset ausente/);

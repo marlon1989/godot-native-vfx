@@ -8,7 +8,7 @@ const { gerarGdshader } = require("../web/godot_export_shader.js");
 const { exportarTscn } = require("../web/godot_export.js");
 const { curvaEm } = require("../web/curva.js");
 
-for (const nome of ["impacto_brilho", "cura_verde", "bola_de_fogo", "corte_de_espada", "explosao_de_gelo", "portal_arcano"]) {
+for (const nome of ["fogos_artificio", "impacto_brilho", "cura_verde", "bola_de_fogo", "corte_de_espada", "explosao_de_gelo", "portal_arcano"]) {
   test(nome + " empacota as máscaras e preserva a animação ao reimportar", () => {
     const e = require("../vfx/" + nome + "_3d.json");
     const ler = rel => fs.readFileSync(path.join(__dirname, "../sprites", rel));
@@ -43,19 +43,14 @@ function conferirCurva(nome, original, reimportada) {
   }
 }
 
-test("impacto preserva o contraste, as curvas e a dissipação antes do próximo disparo", () => {
-  const e = require("../vfx/impacto_brilho_3d.json");
-  const r = importarTscn(exportarTscn(e), e.id);
+function conferirDisparo(e, r) {
   const porNome = Object.fromEntries(r.layers.map(c => [c.name, c]));
-  assert.equal(r.duration, 60);
-  assert.equal(porNome.MarcaEscura.material.blend, "mix");
-  assert.equal(porNome.MarcaQuente.material.blend, "add");
-  assert.ok(porNome.MarcaEscura.material.priority < porNome.MarcaQuente.material.priority);
-  assert.ok(porNome.Clarao.life < porNome.OndaChoque.life);
-  assert.ok(porNome.OndaChoque.life < porNome.Brasas.life);
   for (const c of e.layers) {
     const l = porNome[c.name];
     assert.equal(l.one_shot, true, c.name);
+    assert.equal(l.amount, c.amount);
+    assert.equal(l.align_y, Boolean(c.align_y));
+    assert.equal(l.explosiveness, c.explosiveness);
     const ultimaEmissao = Math.ceil(l.life * (1 - l.explosiveness));
     assert.ok(l.start + ultimaEmissao + l.life < r.duration, c.name);
     assert.deepEqual(l.draw, c.draw);
@@ -65,9 +60,55 @@ test("impacto preserva o contraste, as curvas e a dissipação antes do próximo
     if (c.damping) assert.deepEqual(l.damping, c.damping);
     assert.deepEqual(l.color, c.color);
     assert.deepEqual(l.color_ramp, c.color_ramp);
-    conferirCurva(c.name, c.scale.curve, l.scale.curve);
+    if (c.scale.curve_xyz) {
+      c.scale.curve_xyz.forEach((curva, i) => conferirCurva(c.name, curva, l.scale.curve_xyz[i]));
+    } else {
+      conferirCurva(c.name, c.scale.curve, l.scale.curve);
+    }
     if (c.alpha_curve) conferirCurva(c.name, c.alpha_curve, l.alpha_curve);
   }
+  return porNome;
+}
+
+test("fogos reimportados alcançam os dois estouros e se apagam antes do próximo disparo", () => {
+  const e = require("../vfx/fogos_artificio_3d.json");
+  const r = importarTscn(exportarTscn(e), e.id);
+  const p = conferirDisparo(e, r);
+  assert.equal(r.duration, 90);
+  for (const [foguete, clarao, buque, riscos] of [
+    [p.Foguete, p.Clarao, p.BuqueOuro, p.RiscosOuro],
+    [p.FogueteNeon, p.ClaraoNeon, p.EstalosNeon, p.RiscosNeon],
+  ]) {
+    const n = clarao.start - foguete.start;
+    assert.ok(n > 0 && n < foguete.life);
+    assert.equal(foguete.spread, 0);
+    assert.deepEqual(foguete.direction, [0, 1, 0]);
+    assert.equal(foguete.speed.min, foguete.speed.max);
+    const pos = foguete.transform.slice(9);
+    let velocidade = foguete.speed.min;
+    for (let quadro = 0; quadro < n; quadro++) {
+      velocidade += foguete.gravity[1] / 60;
+      pos[1] += velocidade / 60;
+    }
+    assert.ok(Math.hypot(...pos.map((x, i) => x - clarao.transform[9 + i])) < 0.01);
+    assert.deepEqual(buque.transform, clarao.transform);
+    assert.deepEqual(riscos.transform, clarao.transform);
+    assert.equal(riscos.align_y, true);
+    assert.equal(riscos.material.billboard, "none");
+    assert.equal(riscos.scale.curve_xyz.length, 3);
+  }
+});
+
+test("impacto preserva o contraste, as curvas e a dissipação antes do próximo disparo", () => {
+  const e = require("../vfx/impacto_brilho_3d.json");
+  const r = importarTscn(exportarTscn(e), e.id);
+  const porNome = conferirDisparo(e, r);
+  assert.equal(r.duration, 60);
+  assert.equal(porNome.MarcaEscura.material.blend, "mix");
+  assert.equal(porNome.MarcaQuente.material.blend, "add");
+  assert.ok(porNome.MarcaEscura.material.priority < porNome.MarcaQuente.material.priority);
+  assert.ok(porNome.Clarao.life < porNome.OndaChoque.life);
+  assert.ok(porNome.OndaChoque.life < porNome.Brasas.life);
 });
 
 for (const nome of ["cura_verde", "portal_arcano"]) {

@@ -10,10 +10,10 @@
   },
   "glow": {
     "enabled": true,
-    "threshold": 0.5,
+    "threshold": 0.55,
     "scale": 1.5,
-    "intensity": 0.21,
-    "levels": [0, 0.3, 0.2, 0.1, 0, 0.11, 0.21],
+    "intensity": 0.11,
+    "levels": [0, 0.65, 0.34, 0.15, 0, 0.1, 0.13],
     "blend": 0
   },
   "layers": [
@@ -21,42 +21,107 @@
       "type": "particles3d",
       "name": "Foguete",
       "start": 0,
-      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.2, 0],
-      "amount": 24,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, -1.94, -1.45, 0],
+      "amount": 1,
       "life": 24,
-      "life_random": 0.1,
       "one_shot": true,
-      "explosiveness": 0.15,
-      "randomness": 0.1,
-      "local_coords": false,
-      "align_y": false,
-      "emission": {
-        "shape": "point"
-      },
+      "explosiveness": 1,
       "direction": [0, 1, 0],
-      "spread": 6,
-      "gravity": [0, -1.5, 0],
-      "speed": {
-        "min": 7.2,
-        "max": 8.4
-      },
-      "scale": {
-        "min": 0.18,
-        "max": 0.28,
-        "curve": [[0, 1], [0.7, 0.7], [1, 0]]
-      },
-      "color": [3.75, 2.85, 1.1, 1],
-      "color_ramp": [[0, "#ffffffff"], [0.5, "#ffaa33ff"], [1, "#ff330000"]],
-      "draw": {
-        "mesh": "quad",
-        "size": [1, 1]
-      },
+      "spread": 0,
+      "gravity": [0, -5, 0],
+      "speed": { "min": 11.81, "max": 11.81 },
+      "scale": { "min": 1, "max": 1, "curve": [[0, 0.34], [0.2, 1], [0.8, 0.85], [1, 0.55]] },
+      "color": [2.02, 1.72, 1.23, 1],
+      "alpha_curve": [[0, 0.7], [0.2, 1], [0.867, 1], [1, 0]],
+      "draw": { "mesh": "quad", "size": [0.64, 2.7] },
+      "material": {
+        "blend": "add",
+        "billboard": "particles",
+        "cull": "disabled",
+        "priority": 2,
+        "texture": "presets/firework_comet.png",
+        "vertex_srgb": true
+      }
+    },
+    {
+      "type": "particles3d",
+      "name": "RastroOuro",
+      "start": 0,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, -1.94, -1.45, 0],
+      "amount": 60,
+      "life": 28,
+      "life_random": 0.18,
+      "one_shot": true,
+      "explosiveness": 0.5,
+      "randomness": 0.25,
+      "direction": [0, 1, 0],
+      "spread": 7,
+      "gravity": [0, -7, 0],
+      "speed": { "min": 7.32, "max": 11.57 },
+      "scale": { "min": 0.12, "max": 0.28, "curve": [[0, 0.3], [0.2, 1], [0.6, 0.75], [1, 0]] },
+      "color": [1.93, 1.39, 0.67, 1],
+      "alpha_curve": [[0, 0], [0.2, 1], [0.6, 0.6], [1, 0]],
+      "draw": { "mesh": "quad", "size": [0.83, 1.34] },
       "material": {
         "blend": "add",
         "billboard": "particles",
         "cull": "disabled",
         "priority": 0,
-        "texture": "presets/orb.png",
+        "texture": "presets/spark_hdr.png",
+        "vertex_srgb": true
+      }
+    },
+    {
+      "type": "particles3d",
+      "name": "FogueteNeon",
+      "start": 14,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 2.72, -1.45, -0.5],
+      "amount": 1,
+      "life": 22,
+      "one_shot": true,
+      "explosiveness": 1,
+      "direction": [0, 1, 0],
+      "spread": 0,
+      "gravity": [0, -5, 0],
+      "speed": { "min": 14.47, "max": 14.47 },
+      "scale": { "min": 1, "max": 1, "curve": [[0, 0.34], [0.2, 1], [0.8, 0.85], [1, 0.55]] },
+      "color": [1.35, 1.93, 2.14, 1],
+      "alpha_curve": [[0, 0.7], [0.2, 1], [0.867, 1], [1, 0]],
+      "draw": { "mesh": "quad", "size": [0.64, 2.7] },
+      "material": {
+        "blend": "add",
+        "billboard": "particles",
+        "cull": "disabled",
+        "priority": 2,
+        "texture": "presets/firework_comet.png",
+        "vertex_srgb": true
+      }
+    },
+    {
+      "type": "particles3d",
+      "name": "RastroNeon",
+      "start": 14,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 2.72, -1.45, -0.5],
+      "amount": 60,
+      "life": 26,
+      "life_random": 0.18,
+      "one_shot": true,
+      "explosiveness": 0.5,
+      "randomness": 0.25,
+      "direction": [0, 1, 0],
+      "spread": 7,
+      "gravity": [0, -7, 0],
+      "speed": { "min": 8.97, "max": 14.18 },
+      "scale": { "min": 0.12, "max": 0.28, "curve": [[0, 0.3], [0.2, 1], [0.6, 0.75], [1, 0]] },
+      "color": [0.65, 1.51, 1.96, 1],
+      "alpha_curve": [[0, 0], [0.2, 1], [0.6, 0.6], [1, 0]],
+      "draw": { "mesh": "quad", "size": [0.83, 1.34] },
+      "material": {
+        "blend": "add",
+        "billboard": "particles",
+        "cull": "disabled",
+        "priority": 0,
+        "texture": "presets/spark_hdr.png",
         "vertex_srgb": true
       }
     },
@@ -64,42 +129,23 @@
       "type": "particles3d",
       "name": "Clarao",
       "start": 22,
-      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0],
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, -1.94, 2.53, 0],
       "amount": 1,
-      "life": 16,
-      "life_random": 0,
+      "life": 12,
       "one_shot": true,
       "explosiveness": 1,
-      "randomness": 0,
-      "local_coords": false,
-      "align_y": false,
-      "emission": {
-        "shape": "point"
-      },
-      "direction": [0, 1, 0],
       "spread": 0,
       "gravity": [0, 0, 0],
-      "speed": {
-        "min": 0,
-        "max": 0
-      },
-      "scale": {
-        "min": 2.1,
-        "max": 2.1,
-        "curve": [[0, 0.3], [0.25, 1], [1, 0]]
-      },
-      "color": [3.1, 2.48, 1.43, 1],
-      "alpha_curve": [[0, 1], [0.4, 0.8], [1, 0]],
-      "draw": {
-        "mesh": "quad",
-        "size": [1, 1]
-      },
+      "scale": { "min": 2.1, "max": 2.1, "curve": [[0, 0.34], [0.2, 1], [0.6, 0.68], [1, 0.3]] },
+      "color": [2.06, 1.88, 1.47, 1],
+      "alpha_curve": [[0, 1], [0.2, 1], [0.6, 0.18], [1, 0]],
+      "draw": { "mesh": "quad", "size": [1.65, 0.75] },
       "material": {
         "blend": "add",
         "billboard": "particles",
         "cull": "disabled",
-        "priority": 1,
-        "texture": "presets/flare.png",
+        "priority": 3,
+        "texture": "presets/flare_hdr.png",
         "vertex_srgb": true
       }
     },
@@ -107,47 +153,120 @@
       "type": "particles3d",
       "name": "BuqueOuro",
       "start": 22,
-      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0],
-      "amount": 96,
-      "life": 52,
-      "life_random": 0.15,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, -1.94, 2.53, 0],
+      "amount": 1,
+      "life": 53,
       "one_shot": true,
-      "explosiveness": 0.96,
-      "randomness": 0.1,
-      "local_coords": false,
-      "align_y": false,
-      "emission": {
-        "shape": "sphere",
-        "radius": 0.15
+      "explosiveness": 1,
+      "direction": [0, 1, 0],
+      "spread": 0,
+      "gravity": [0, -1.65, 0],
+      "speed": { "min": 0.32, "max": 0.32 },
+      "scale": {
+        "min": 8.32,
+        "max": 8.32,
+        "curve": [[0, 0.05], [0.1, 0.34], [0.2, 0.55], [0.4, 0.8], [0.6, 0.93], [0.8, 0.99], [1, 1]]
       },
+      "color": [1.97, 1.7, 1.19, 1],
+      "color_ramp": [[0, "#fff8ddff"], [0.3, "#ffe3b1ff"], [0.62, "#ffbc6bbe"], [0.83, "#ff8a3646"], [1, "#ff4a1f00"]],
+      "draw": { "mesh": "quad", "size": [1, 1] },
+      "material": {
+        "blend": "add",
+        "billboard": "particles",
+        "cull": "disabled",
+        "priority": 1,
+        "texture": "presets/firework_willow.png",
+        "vertex_srgb": true
+      }
+    },
+    {
+      "type": "particles3d",
+      "name": "RiscosOuro",
+      "start": 22,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, -1.94, 2.53, 0],
+      "amount": 128,
+      "life": 47,
+      "life_random": 0.22,
+      "one_shot": true,
+      "explosiveness": 0.98,
+      "randomness": 0.25,
+      "align_y": true,
       "direction": [0, 1, 0],
       "spread": 180,
-      "gravity": [0, -3.6, 0],
-      "speed": {
-        "min": 2.6,
-        "max": 5.2
-      },
-      "damping": {
-        "min": 1.2,
-        "max": 1.8
-      },
+      "gravity": [0, -2.85, 0],
+      "speed": { "min": 4.2, "max": 8.25 },
+      "damping": { "min": 5, "max": 7.5 },
       "scale": {
-        "min": 0.28,
-        "max": 0.50,
-        "curve": [[0, 0.7], [0.3, 1], [1, 0]]
+        "min": 0.2,
+        "max": 0.34,
+        "curve_xyz": [
+          [[0, 0.36], [0.2, 1], [0.6, 0.76], [1, 0.14]],
+          [[0, 0.15], [0.2, 1], [0.4, 0.9], [0.8, 0.18], [1, 0.04]],
+          [[0, 1], [1, 1]]
+        ]
       },
-      "color": [3.75, 2.18, 0.7, 1],
-      "color_ramp": [[0, "#fff8d0ff"], [0.45, "#ff9922ef"], [0.7, "#ff550029"], [1, "#ff220000"]],
-      "draw": {
-        "mesh": "quad",
-        "size": [1, 1]
-      },
+      "color": [1.95, 1.56, 0.9, 1],
+      "alpha_curve": [[0, 0], [0.2, 1], [0.6, 0.65], [1, 0]],
+      "draw": { "mesh": "quad", "size": [0.81, 5.25] },
+      "material": {
+        "blend": "add",
+        "billboard": "none",
+        "cull": "disabled",
+        "priority": 0,
+        "texture": "presets/firework_streak.png",
+        "vertex_srgb": true
+      }
+    },
+    {
+      "type": "particles3d",
+      "name": "CintilasOuro",
+      "start": 24,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, -1.94, 2.53, 0],
+      "amount": 100,
+      "life": 60,
+      "life_random": 0.26,
+      "one_shot": true,
+      "explosiveness": 0.94,
+      "randomness": 0.25,
+      "direction": [0, 1, 0],
+      "spread": 180,
+      "gravity": [0, -2.74, 0],
+      "speed": { "min": 2.55, "max": 5.94 },
+      "damping": { "min": 3.6, "max": 5.3 },
+      "scale": { "min": 0.11, "max": 0.27, "curve": [[0, 0.12], [0.2, 0.69], [0.5, 1], [0.8, 0.82], [1, 0.22]] },
+      "color": [1.92, 1.69, 1.34, 1],
+      "alpha_curve": [[0, 0], [0.2, 0.45], [0.4, 0.93], [0.533, 0.33], [0.667, 1], [0.8, 0.53], [0.933, 0.06], [1, 0]],
+      "draw": { "mesh": "quad", "size": [1, 1] },
       "material": {
         "blend": "add",
         "billboard": "particles",
         "cull": "disabled",
         "priority": 0,
-        "texture": "presets/orb.png",
+        "texture": "presets/flare_hdr.png",
+        "vertex_srgb": true
+      }
+    },
+    {
+      "type": "particles3d",
+      "name": "ClaraoNeon",
+      "start": 34,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 2.72, 3.08, -0.5],
+      "amount": 1,
+      "life": 12,
+      "one_shot": true,
+      "explosiveness": 1,
+      "spread": 0,
+      "gravity": [0, 0, 0],
+      "scale": { "min": 1.65, "max": 1.65, "curve": [[0, 0.34], [0.2, 1], [0.6, 0.68], [1, 0.3]] },
+      "color": [1.4, 1.85, 2.08, 1],
+      "alpha_curve": [[0, 1], [0.2, 1], [0.6, 0.18], [1, 0]],
+      "draw": { "mesh": "quad", "size": [1.65, 0.75] },
+      "material": {
+        "blend": "add",
+        "billboard": "particles",
+        "cull": "disabled",
+        "priority": 3,
+        "texture": "presets/flare_hdr.png",
         "vertex_srgb": true
       }
     },
@@ -155,47 +274,96 @@
       "type": "particles3d",
       "name": "EstalosNeon",
       "start": 34,
-      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 3.0, -0.3],
-      "amount": 64,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 2.72, 3.08, -0.5],
+      "amount": 1,
       "life": 44,
-      "life_random": 0.15,
       "one_shot": true,
-      "explosiveness": 0.92,
-      "randomness": 0.1,
-      "local_coords": false,
-      "align_y": false,
-      "emission": {
-        "shape": "sphere",
-        "radius": 0.12
+      "explosiveness": 1,
+      "direction": [0, 1, 0],
+      "spread": 0,
+      "gravity": [0, -1.65, 0],
+      "speed": { "min": 0.32, "max": 0.32 },
+      "scale": {
+        "min": 6.55,
+        "max": 6.55,
+        "curve": [[0, 0.05], [0.1, 0.34], [0.2, 0.55], [0.4, 0.8], [0.6, 0.93], [0.8, 0.99], [1, 1]]
       },
+      "color": [0.88, 1.76, 2.09, 1],
+      "color_ramp": [[0, "#eeffffff"], [0.36, "#adffffff"], [0.64, "#b6caffe4"], [0.84, "#f670ff63"], [1, "#ed48ec00"]],
+      "draw": { "mesh": "quad", "size": [1, 1] },
+      "material": {
+        "blend": "add",
+        "billboard": "particles",
+        "cull": "disabled",
+        "priority": 1,
+        "texture": "presets/firework_peony.png",
+        "vertex_srgb": true
+      }
+    },
+    {
+      "type": "particles3d",
+      "name": "RiscosNeon",
+      "start": 34,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 2.72, 3.08, -0.5],
+      "amount": 96,
+      "life": 38,
+      "life_random": 0.22,
+      "one_shot": true,
+      "explosiveness": 0.98,
+      "randomness": 0.25,
+      "align_y": true,
       "direction": [0, 1, 0],
       "spread": 180,
-      "gravity": [0, -3.2, 0],
-      "speed": {
-        "min": 1.8,
-        "max": 4.0
-      },
-      "damping": {
-        "min": 1.0,
-        "max": 1.5
-      },
+      "gravity": [0, -2.85, 0],
+      "speed": { "min": 3.8, "max": 7.3 },
+      "damping": { "min": 5, "max": 7.5 },
       "scale": {
-        "min": 0.24,
-        "max": 0.44,
-        "curve": [[0, 0.8], [0.35, 1], [1, 0]]
+        "min": 0.2,
+        "max": 0.34,
+        "curve_xyz": [
+          [[0, 0.36], [0.2, 1], [0.6, 0.76], [1, 0.14]],
+          [[0, 0.15], [0.2, 1], [0.4, 0.9], [0.8, 0.18], [1, 0.04]],
+          [[0, 1], [1, 1]]
+        ]
       },
-      "color": [1.55, 3.2, 3.95, 1],
-      "color_ramp": [[0, "#ccffffff"], [0.5, "#66aaffff"], [1, "#ff22ee00"]],
-      "draw": {
-        "mesh": "quad",
-        "size": [1, 1]
-      },
+      "color": [0.75, 1.65, 2.03, 1],
+      "alpha_curve": [[0, 0], [0.2, 1], [0.6, 0.65], [1, 0]],
+      "draw": { "mesh": "quad", "size": [0.81, 5.25] },
+      "material": {
+        "blend": "add",
+        "billboard": "none",
+        "cull": "disabled",
+        "priority": 0,
+        "texture": "presets/firework_streak.png",
+        "vertex_srgb": true
+      }
+    },
+    {
+      "type": "particles3d",
+      "name": "CintilasNeon",
+      "start": 36,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 2.72, 3.08, -0.5],
+      "amount": 78,
+      "life": 49,
+      "life_random": 0.26,
+      "one_shot": true,
+      "explosiveness": 0.94,
+      "randomness": 0.25,
+      "direction": [0, 1, 0],
+      "spread": 180,
+      "gravity": [0, -2.74, 0],
+      "speed": { "min": 2.2, "max": 5.7 },
+      "damping": { "min": 3.6, "max": 5.3 },
+      "scale": { "min": 0.11, "max": 0.27, "curve": [[0, 0.12], [0.2, 0.69], [0.5, 1], [0.8, 0.82], [1, 0.22]] },
+      "color": [2.05, 1.06, 1.84, 1],
+      "alpha_curve": [[0, 0], [0.2, 0.45], [0.4, 0.93], [0.533, 0.33], [0.667, 1], [0.8, 0.53], [0.933, 0.06], [1, 0]],
+      "draw": { "mesh": "quad", "size": [1, 1] },
       "material": {
         "blend": "add",
         "billboard": "particles",
         "cull": "disabled",
         "priority": 0,
-        "texture": "presets/orb.png",
+        "texture": "presets/flare_hdr.png",
         "vertex_srgb": true
       }
     }
