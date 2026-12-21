@@ -116,6 +116,63 @@ def shield():
     shield_crest(x, y)
 
 
+def heal_ground():
+    x, y = grid(1024)
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    # A translucent bed and eight overlapping petals in the pool of light.
+    shade = np.clip((1 - r)*7, 0, 1)*(0.78 + 0.17*stroke(r - 0.76, 0.14))
+    save("heal_pool", downsample(shade))
+    sector = (a + np.pi/8) % (np.pi/4) - np.pi/8
+    u, v = r*np.cos(sector), abs(r*np.sin(sector))
+    petal = np.hypot(u - 0.32, v + 0.135) - 0.216
+    base = 0.48*stroke(r, 0.12) + 0.06*stroke(r - 0.35, 0.26)
+    base += 0.52*stroke(petal, 0.009) + 0.07*np.clip(-petal*36, 0, 1)
+    base += 0.6*stroke(r - 0.104, 0.008)
+    base += 0.68*stroke(r - 0.765, 0.009) + 0.14*stroke(r - 0.765, 0.047)
+    save_hdr("heal_bloom", downsample(base))
+
+    # Four tapered crescents. One quarter turn gives the same silhouette.
+    t = (a / (np.pi/2)) % 1
+    sweep = np.clip(np.sin(np.pi*t)*1.3, 0, 1)
+    d = r - (0.72 + 0.17*t)
+    arc = stroke(d, 0.005 + 0.024*t)*sweep
+    arc += 0.55*stroke(d - 0.047, 0.006)*sweep**3
+    arc += 0.34*stroke(d + 0.048, 0.009)*sweep**3
+    sector = (a + np.pi/4) % (np.pi/2) - np.pi/4
+    diamond = abs(r*np.sin(sector)) + 0.52*abs(r*np.cos(sector) - 0.83)
+    gem = stroke(diamond - 0.053, 0.007) + np.clip((0.031 - diamond)*140, 0, 1)
+    save("heal_arcs", downsample(arc + gem))
+
+
+def heal_sprites():
+    x, y = grid(512)
+    # Beveled arms with a hollow diamond surrounding the luminous center.
+    u, v = np.maximum(abs(x), abs(y)), np.minimum(abs(x), abs(y))
+    edge = np.maximum.reduce([u - 0.71, v - 0.225, u + v - 0.84])
+    core = np.clip(-edge*100, 0, 1)*(0.65 - 0.38*y + 0.36*stroke(edge + 0.035, 0.024))
+    core *= 1 - 0.99*stroke(u + v - 0.2, 0.036)
+    trim = stroke(edge - 0.068, 0.012)
+    save("heal_cross_back", np.clip((0.107 - edge)*70, 0, 1))
+    save_hdr("heal_cross", core + 0.74*trim + 0.09*stroke(edge, 0.11))
+
+    # A curved blade with two faces and a bright midrib.
+    x, y = grid(128)
+    t = np.clip((0.89 - y)/1.78, 0, 1)
+    vein = x - 0.21*np.sin(np.pi*t)
+    width = 0.36*np.sin(np.pi*t)**0.85
+    blade = np.clip((width - abs(vein))*55, 0, 1)
+    face = 0.24 + 0.38*(vein > 0) + 0.43*stroke(vein, 0.036)
+    save_hdr("heal_leaf", blade*(face + 0.33*stroke(width - abs(vein), 0.024)))
+
+    # Soft rising columns, brightest at the foot and transparent at both ends.
+    x, y = grid(256)
+    h = np.clip((0.92 - y)/1.82, 0, 1)
+    fade = np.clip(h*15, 0, 1)*(1 - h)**2
+    light = 0.44*stroke(x, 0.36) + 0.56*stroke(x + 0.18, 0.041)
+    light += 0.25*stroke(x - 0.26, 0.078)
+    save_hdr("heal_ray", light*fade)
+
+
 def fire():
     x, y = grid(512)
     r, a = np.hypot(x, y), np.arctan2(y, x)
@@ -200,6 +257,8 @@ def main():
     flare_hdr()
     spark_hdr()
     shield()
+    heal_ground()
+    heal_sprites()
     fire()
     sword()
     frost()

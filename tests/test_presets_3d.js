@@ -7,7 +7,7 @@ const { importarTscn, classificarShader } = require("../web/godot_import.js");
 const { gerarGdshader } = require("../web/godot_export_shader.js");
 const { exportarTscn } = require("../web/godot_export.js");
 
-for (const nome of ["bola_de_fogo", "corte_de_espada", "explosao_de_gelo", "portal_arcano"]) {
+for (const nome of ["cura_verde", "bola_de_fogo", "corte_de_espada", "explosao_de_gelo", "portal_arcano"]) {
   test(nome + " empacota as máscaras e preserva a animação ao reimportar", () => {
     const e = require("../vfx/" + nome + "_3d.json");
     const ler = rel => fs.readFileSync(path.join(__dirname, "../sprites", rel));
@@ -27,23 +27,39 @@ for (const nome of ["bola_de_fogo", "corte_de_espada", "explosao_de_gelo", "port
       assert.equal(l.material.texture, m.texture);
       assert.equal(l.material.shader, m.shader);
       assert.deepEqual(l.material.uniforms, m.uniforms);
+      assert.equal(l.material.billboard, m.billboard);
+      assert.deepEqual(l.transform, c.transform);
       assert.equal(l.local_coords, Boolean(c.local_coords));
       assert.deepEqual([l.start, l.life, l.one_shot, l.prewarm], [c.start, c.life, c.one_shot, c.prewarm]);
     });
   });
 }
 
-test("portal fecha o ciclo com emissores pré-aquecidos e simetria do sigilo", () => {
-  const e = require("../vfx/portal_arcano_3d.json");
-  for (const c of e.layers) {
-    assert.equal(c.one_shot, false);
-    assert.equal(c.start, 0);
-    assert.equal(c.prewarm, c.life);
-    assert.equal(e.duration % c.life, 0);
-    if (c.material.uniforms) {
-      const setores = c.name === "Sigilo" ? 8 : 1;
-      assert.ok(Number.isInteger(c.material.uniforms.Turns * setores));
+for (const nome of ["cura_verde", "portal_arcano"]) {
+  test(nome + " fecha o ciclo dos emissores e das máscaras rotativas", () => {
+    const e = require("../vfx/" + nome + "_3d.json");
+    const setores = {"presets/heal_arcs.png": 4, "presets/portal_seal.png": 8};
+    for (const c of e.layers) {
+      assert.equal(c.one_shot, false, c.name);
+      assert.equal(c.start, 0, c.name);
+      assert.equal(c.prewarm, c.life, c.name);
+      assert.equal(e.duration % c.life, 0, c.name);
+      if (c.material.shader === "godot_phase_mask") {
+        const {Turns, PhaseMask} = c.material.uniforms;
+        assert.ok(Number.isInteger(Turns * (setores[PhaseMask] || 1)), c.name);
+      }
     }
+  });
+}
+
+test("cura mantém arcos em sentidos opostos no plano do chão", () => {
+  const e = require("../vfx/cura_verde_3d.json");
+  const arcos = e.layers.filter(c => c.material.shader === "godot_phase_mask");
+  assert.equal(arcos.length, 2);
+  assert.ok(arcos[0].material.uniforms.Turns * arcos[1].material.uniforms.Turns < 0);
+  for (const c of arcos) {
+    assert.equal(c.material.billboard, "none");
+    assert.deepEqual(c.transform.slice(3, 6), [0, 0, 1]);
   }
 });
 
