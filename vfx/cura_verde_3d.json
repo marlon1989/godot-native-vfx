@@ -37,7 +37,7 @@
       "gravity": [0, 0.3, 0],
       "speed": { "min": 0.2, "max": 0.35 },
       "scale": { "min": 2.4, "max": 2.9, "curve": [[0, 0.3], [0.4, 0.85], [1, 1.15]] },
-      "color": [0.6, 3.0, 1.5, 1],
+      "color": [0.6, 1.7, 1.2, 1],
       "alpha_curve": [[0, 0], [0.25, 0.6], [1, 0]],
       "draw": { "mesh": "quad", "size": [1, 1] },
       "material": {
@@ -70,7 +70,7 @@
       "speed": { "min": 1.2, "max": 2.2 },
       "damping": { "min": 0.4, "max": 0.8 },
       "scale": { "min": 0.32, "max": 0.56, "curve": [[0, 0.2], [0.3, 1], [1, 0]] },
-      "color": [0.8, 3.6, 1.8, 1],
+      "color": [0.8, 2.1, 1.5, 1],
       "color_ramp": [[0, "#d8ffe8ff"], [0.5, "#33ff99ff"], [1, "#00aa6600"]],
       "draw": { "mesh": "quad", "size": [1, 1] },
       "material": {
@@ -102,7 +102,7 @@
       "gravity": [0, 0.9, 0],
       "speed": { "min": 0.8, "max": 1.8 },
       "scale": { "min": 0.24, "max": 0.42, "curve": [[0, 0.5], [0.4, 1], [1, 0]] },
-      "color": [3.4, 3.4, 1.2, 1],
+      "color": [2.2, 2.0, 1.2, 1],
       "color_ramp": [[0, "#ffffe0ff"], [0.55, "#88ffbbff"], [1, "#22ccaa00"]],
       "draw": { "mesh": "quad", "size": [1, 1] },
       "material": {

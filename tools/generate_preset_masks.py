@@ -30,6 +30,15 @@ def save_hdr(name, power):
     Image.fromarray(np.rint(255*rgba).astype(np.uint8)).save(OUT / f"{name}.png")
 
 
+def flare_hdr():
+    x, y = grid(256)
+    radius = np.hypot(x, y)
+    rays = stroke(y, 0.037)*stroke(x, 0.48) + stroke(x, 0.037)*stroke(y, 0.48)
+    fade = np.clip((0.98 - radius) / 0.26, 0, 1)
+    power = (stroke(radius, 0.27) + 0.7*rays) * fade**2 * (3 - 2*fade)
+    save_hdr("flare_hdr", power)
+
+
 def spark_hdr():
     x, y = grid(128)
     r = np.hypot(x, y)
@@ -117,6 +126,7 @@ def main():
     save("flare", glow + 0.65*stroke(y, 0.043)*stroke(x, 0.52)
          + 0.65*stroke(x, 0.043)*stroke(y, 0.52))
     save("beam", stroke(y, 0.38))
+    flare_hdr()
     spark_hdr()
     shield()
 
