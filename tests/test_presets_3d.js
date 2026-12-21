@@ -62,8 +62,10 @@ function conferirDisparo(e, r) {
     assert.deepEqual(l.color_ramp, c.color_ramp);
     if (c.scale.curve_xyz) {
       c.scale.curve_xyz.forEach((curva, i) => conferirCurva(c.name, curva, l.scale.curve_xyz[i]));
-    } else {
+    } else if (c.scale.curve) {
       conferirCurva(c.name, c.scale.curve, l.scale.curve);
+    } else {
+      assert.deepEqual(l.scale, c.scale, c.name);
     }
     if (c.alpha_curve) conferirCurva(c.name, c.alpha_curve, l.alpha_curve);
   }
@@ -109,6 +111,34 @@ test("impacto preserva o contraste, as curvas e a dissipação antes do próximo
   assert.ok(porNome.MarcaEscura.material.priority < porNome.MarcaQuente.material.priority);
   assert.ok(porNome.Clarao.life < porNome.OndaChoque.life);
   assert.ok(porNome.OndaChoque.life < porNome.Brasas.life);
+});
+
+test("corte mantém o reflexo no plano da lâmina e as fagulhas na direção do movimento", () => {
+  const e = require("../vfx/corte_de_espada_3d.json");
+  const r = importarTscn(exportarTscn(e), e.id);
+  const p = conferirDisparo(e, r);
+  assert.equal(r.duration, 38);
+  for (const c of [p.Lamina, p.Rastro, p.Sombra, p.Fios, p.Reflexo]) {
+    assert.equal(c.material.shader, "godot_phase_mask", c.name);
+    assert.equal(c.material.billboard, "none", c.name);
+    assert.equal(c.local_coords, true, c.name);
+    assert.deepEqual(c.transform, p.Lamina.transform, c.name);
+    assert.deepEqual(c.draw, p.Lamina.draw, c.name);
+  }
+  const giro = c => c.material.uniforms.Turns / c.life;
+  assert.equal(p.Lamina.material.uniforms.Reveal * p.Lamina.life, 6);
+  assert.equal(giro(p.Lamina), giro(p.Rastro));
+  assert.equal(giro(p.Sombra), giro(p.Rastro));
+  assert.equal(p.Sombra.material.blend, "mix");
+  assert.ok(p.Sombra.material.priority < p.Rastro.material.priority);
+  assert.ok(p.Reflexo.start > 0 && p.Reflexo.start + p.Reflexo.life <= p.Lamina.life);
+  assert.ok(giro(p.Reflexo) > giro(p.Lamina));
+  assert.ok(p.Lamina.life < p.Rastro.life && p.Rastro.life < p.Fios.life);
+  for (const c of [p.Fagulhas, p.Lascas]) {
+    assert.equal(c.align_y, true, c.name);
+    assert.equal(c.material.billboard, "none", c.name);
+    assert.ok(c.gravity[1] < 0 && c.speed.min > 0, c.name);
+  }
 });
 
 for (const nome of ["cura_verde", "portal_arcano"]) {

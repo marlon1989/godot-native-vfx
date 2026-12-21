@@ -25,7 +25,7 @@ Preview settings stay local to the editor. The 2D coordinate system, quick strip
 - `cura_verde_3d.json` — a pulsing healing cross above a flower with counter-rotating arcs, rising leaves and gold sparks
 - `escudo_energia_3d.json` — looping cyan shield with a translucent backing, pulsing rim, independent crest and a procedural hex grid with per-cell highlights and traveling waves
 - `bola_de_fogo_3d.json` — fireball traveling along +X at 10 units/s with a rotating core, trailing flames and embers
-- `corte_de_espada_3d.json` — one-shot sword arc with a left-to-right sweep, a delayed glint and a fading blue trail
+- `corte_de_espada_3d.json` — rising sword slash with a traveling glint, blue afterimages and a shower of golden sparks
 - `explosao_de_gelo_3d.json` — one-shot ice burst with a faceted crystal cluster, expanding ring and falling shards
 - `portal_arcano_3d.json` — two-second loop with a golden seal, counter-rotating violet spirals and drifting sparks
 - `fogos_artificio.json`
@@ -46,6 +46,12 @@ For a seamless particle loop in the editor, use a stationary emitter with no tur
 - `Reveal` sets the fraction of the lifetime spent revealing the mask from left to right (0 to 1). Zero shows the entire mask immediately. The sword's leading edge takes about six frames to appear.
 
 The fireball's core uses local coordinates to follow `motion.velocity`. Flames and embers stay in world space after emission. Exported scenes store the editor duration in frames and seed in the root metadata (`vfx_duration`, `vfx_seed`) so the editor can restore timing, motion and emitter attachment on reimport.
+
+### Sword slash
+
+The 38-frame shot sweeps from lower left to upper right. The edge appears over six frames. A glint starts at frame 2 and travels along the edge as the blade turns. The blue filaments curl inward after the blade fades. Golden sparks and blue fragments follow their velocity as gravity pulls them down.
+
+The five arc masks share an inclined plane. Keep their transforms and quad sizes together, with local coordinates enabled and billboarding disabled. `Lamina`, `Rastro` and `Sombra` rotate at 3° per frame. When editing their lifetimes, set `Turns` to `life / 120` to keep the edge and its dark backing aligned. The [mask generator](tools/generate_preset_masks.py) also draws the blue fragment used by `Lascas`.
 
 ### Fireworks
 

@@ -297,17 +297,71 @@ def fire():
     save("flame", flame*(0.24 + 0.76*stroke(d, 0.16)))
 
 
+def sword_taper(a, start, end):
+    t = np.clip((a - start)/(end - start), 0, 1)
+    return 4*t*(1 - t)
+
+
 def sword():
+    """Clockwise degrees from the top of the quad, stretched into an ellipse by draw.size."""
     x, y = grid(1024)
-    # Curved cutting edge and a broader, streaked afterimage on its inner side.
-    d = y + 0.47*x - 0.65*x*x + 0.24
-    taper = np.clip(1 - (x/0.89)**2, 0, 1)
-    w = 0.004 + 0.042*taper
-    edge = stroke(d, w) + 0.26*stroke(d, 2.3*w)
-    echo = stroke(d + 0.12*taper, 0.12*taper + 0.005)
-    echo += 0.55*stroke(d + 0.3*taper, 0.012) + 0.4*stroke(d - 0.07*taper, 0.009)
-    save("slash", downsample(edge*np.sqrt(taper)))
-    save("slash_echo", downsample(echo*taper))
+    r = np.hypot(x, y)
+    a = np.degrees(np.arctan2(x, -y))
+    t = sword_taper(a, -98, 53)
+    d = r - 0.865
+    w = t*(0.045 + 0.00021*a)
+    edge = stroke(d + w*0.5, 0.0009 + w*0.37)
+    edge += 0.25*stroke(d + w*0.5, 0.0018 + w*0.71)
+    save("slash", downsample(edge*t**0.45))
+    shade = np.clip(0.5 + np.minimum(0.01*t - d, d + 0.26*t)*210, 0, 1)
+    save("slash_back", downsample(shade*t**0.33))
+    rim = 0.74*stroke(d, 0.017*t + 0.001) + 0.095*stroke(d, 0.062*t + 0.001)
+    fill = stroke(d, np.where(d > 0, 0.018, 0.107)*t + 0.001)
+    light = (rim + 0.46*fill)*t**0.5
+    band = sword_taper(a, -90, 51)
+    light += 0.63*stroke(d + 0.106*band, 0.008*band + 0.001)*band
+    light += 0.43*stroke(d + 0.236*t, 0.005*t + 0.002)*t
+    save("slash_echo", downsample(light*np.clip((0.982 - r)*30, 0, 1)))
+    sword_lines(d, a)
+    sword_glint(x, y, r)
+    sword_chip()
+
+
+def sword_lines(d, a):
+    """Short arcs drift radially as they taper toward each tip."""
+    traces = np.zeros_like(d)
+    for start, end, offset, tilt, width, power in [
+        (-99, 28, 0.056, 0.025, 0.005, 0.85), (-71, -27, 0.091, 0.012, 0.003, 0.51),
+        (-58, 52, -0.137, 0.118, 0.014, 0.94), (-97, -16, -0.123, -0.098, 0.007, 0.75),
+        (-54, 41, -0.275, 0.183, 0.009, 0.69), (-37, 28, -0.31, 0.148, 0.004, 0.55),
+        (-31, 49, 0.039, -0.032, 0.003, 0.9), (-84, -30, -0.188, -0.132, 0.004, 0.56),
+        (-75, -26, -0.227, -0.114, 0.012, 0.63), (-44, 18, -0.165, -0.043, 0.004, 0.61),
+        (-62, 42, -0.07, 0.069, 0.006, 0.48)]:
+        f = sword_taper(a, start, end)
+        delta = (2*a - end - start)/(end - start)
+        traces += power*stroke(d - offset - tilt*delta, 0.0015 + width*f)*f**0.68
+    save("slash_lines", downsample(traces))
+
+
+def sword_glint(x, y, r):
+    # Share the blade pivot so Turns moves the glint along the cutting edge.
+    phi = np.radians(-33)
+    u = x*np.cos(phi) + y*np.sin(phi)
+    v = y*np.cos(phi) - x*np.sin(phi) + 0.86
+    p, q = 1.55*u - 0.37*v, v + 0.57*u
+    rays = stroke(q, 0.006 + 0.012*stroke(p, 0.043))*stroke(p, 0.168)
+    rays += stroke(p, 0.007 + 0.016*stroke(q, 0.03))*stroke(q, 0.124)
+    radius = np.hypot(1.6*u, v)
+    spot = stroke(radius, 0.03) + 0.125*stroke(radius, 0.077)
+    save("slash_glint", downsample((spot + rays)*np.clip((0.994 - r)*25, 0, 1)))
+
+
+def sword_chip():
+    x, y = np.meshgrid((np.arange(32) + 0.5)/16 - 1, (np.arange(128) + 0.5)/64 - 1)
+    tip = abs(y + 0.22)*np.where(y < -0.22, 1.95, 1.0)
+    chip = np.clip((1 - abs(x)*1.45 - tip)*9, 0, 1)
+    halo = 0.12*stroke(x, 0.43)*stroke(y, 0.43)
+    save_hdr("slash_chip", (chip + halo)*np.clip((0.96 - np.maximum(abs(x), abs(y)))*8, 0, 1))
 
 
 def crystal(x, y):
