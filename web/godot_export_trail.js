@@ -11,18 +11,27 @@ var GodotExportTrail = (function () {
 
   var SHADER_PROCESSO_TRILHA = [
     "shader_type particles;",
+    "render_mode disable_velocity;",
+    "uniform bool FaceCamera;",
+    "mat4 ribbon_basis(mat4 source) {",
+    "\tif (FaceCamera) return source;",
+    "\treturn mat4(source[1], -source[0], source[2], source[3]);",
+    "}",
     "void start() {",
-    "\tTRANSFORM = EMISSION_TRANSFORM;",
+    "\tVELOCITY = -EMISSION_TRANSFORM[2].xyz;",
+    "\tTRANSFORM = ribbon_basis(EMISSION_TRANSFORM);",
     "}",
     "void process() {",
-    "\tTRANSFORM = EMISSION_TRANSFORM;",
+    "\tvec3 step_dir = EMISSION_TRANSFORM[3].xyz - TRANSFORM[3].xyz;",
+    "\tif (length(step_dir) > 0.00001) VELOCITY = normalize(step_dir);",
+    "\tTRANSFORM = ribbon_basis(EMISSION_TRANSFORM);",
     "}",
     "",
   ].join("\n");
 
-  function processoTrilhaSub(doc) {
+  function processoTrilhaSub(doc, billboard) {
     var shRef = doc.sub("Shader", ["code = " + T.texto(SHADER_PROCESSO_TRILHA)]);
-    return doc.sub("ShaderMaterial", ["shader = " + shRef]);
+    return doc.sub("ShaderMaterial", ["shader = " + shRef, "shader_parameter/FaceCamera = " + (billboard === true)]);
   }
 
   function malhaTrilhaSub(doc, c, duracao) {
@@ -50,15 +59,16 @@ var GodotExportTrail = (function () {
     var duracao = Math.max(0.01, duracaoTrilha(c));
     var vidaBase = c.life > 0 ? c.life / FPS : 1;
     var matRef = SH.materialTrailSub(doc, c, function (rel) { return T.caminhoRes(rel, opcoes); });
-    var pmRef = processoTrilhaSub(doc);
+    var pmRef = processoTrilhaSub(doc, c.billboard);
     var drawRef = malhaTrilhaSub(doc, c, duracao);
     var linhas = [];
     addLinhasParticula(linhas, c, matRef, { amount: 1, duracao: duracao, vidaBase: vidaBase });
     linhas.push("fixed_fps = " + FPS);
     linhas.push("local_coords = false");
-    linhas.push("transform_align = " + (c.billboard === true ? 3 : 2));
+    linhas.push("transform_align = " + (c.billboard === true ? 3 : 0));
     linhas.push("trail_enabled = true");
     linhas.push("trail_lifetime = " + T.num(duracao));
+    linhas.push("metadata/vfx_trail = 1");
     doc.particulas3d(c, seedRaiz, linhas, { processo: pmRef, malha: drawRef });
   }
 

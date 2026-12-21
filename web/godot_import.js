@@ -269,6 +269,26 @@ var GodotImport = (function () {
     return !!sc && sc.ref === "ext" && /GPUTrail3D\.gd$/.test(r.exts[sc.id].path);
   }
 
+  function trilhaExportada(no, r, inicio) {
+    var p = no.props, malha = subDe(p.draw_pass_1, r), mat = propsDe(p.material_override, r);
+    if (!p.trail_enabled || !malha || malha.tipo !== "RibbonTrailMesh") {
+      throw new Error("trilha " + no.nome + ": RibbonTrailMesh ausente ou desativada");
+    }
+    var c = {
+      type: "trail3d", name: no.nome, start: inicio, transform: transformacao(no, r),
+      priority: opt(mat.render_priority, 0), life: quadros(p.lifetime),
+      length: malha.props.sections, length_seconds: p.trail_lifetime,
+      billboard: p.transform_align === 3,
+      scroll: opt(mat["shader_parameter/Scroll"], [0, 0]),
+      use_red_as_alpha: mat["shader_parameter/UseRedAsAlpha"] === true,
+    };
+    var tex = mat["shader_parameter/MainTex"], ramp = mat["shader_parameter/ColorRamp"];
+    if (tex) c.texture = valorDe(tex, r);
+    if (ramp) c.color_ramp = gradienteDaTextura(ramp, r, true);
+    if (malha.props.curve) c.curve = amostrarEscala(propsDe(malha.props.curve, r));
+    return c;
+  }
+
   function camadaTrilha(no, r, inicio) {
     var p = no.props, comprimento = opt(p.length, 100);
     var mat = p.material_override || propsDe(p.draw_pass_1, r).material;
@@ -371,7 +391,8 @@ var GodotImport = (function () {
         camadas.push(camadaTrilha(no, r, inicio + atrasoDosRastros(raiz, r, no.nome)));
         caminhos.push(caminhoNo(no));
       } else if (no.tipo === "GPUParticles3D") {
-        camadas.push(camadaParticulas(no, r, inicio));
+        var lerCamada = no.props["metadata/vfx_trail"] === 1 ? trilhaExportada : camadaParticulas;
+        camadas.push(lerCamada(no, r, inicio));
         caminhos.push(caminhoNo(no));
       } else if (ehInstancia(no, r)) {
         var subs = camadasDaInstancia(no, r);

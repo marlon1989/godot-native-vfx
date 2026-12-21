@@ -1,0 +1,76 @@
+{
+  "id": "faiscas_continuas_3d",
+  "duration": 90,
+  "seed": 100007,
+  "color_space": "linear",
+  "camera": {"position": [1.6, 0.42, 4.15], "target": [1.6, -0.54, 0], "fov": 32},
+  "floor": -0.9,
+  "glow": {
+    "enabled": true,
+    "threshold": 0.68,
+    "scale": 1.4,
+    "intensity": 0.12,
+    "levels": [0, 0.54, 0.38, 0.14, 0, 0.1, 0.17],
+    "blend": 0
+  },
+  "layers": [
+    {
+      "type": "particles3d",
+      "name": "Fluxo",
+      "start": 0,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.69915, 0],
+      "amount": 40,
+      "life": 30,
+      "one_shot": false,
+      "explosiveness": 0,
+      "draw": {"mesh": "quad", "size": [1, 1]},
+      "material": {
+        "blend": "add",
+        "billboard": "none",
+        "cull": "disabled",
+        "priority": 0,
+        "texture": "presets/cast_glint.png"
+      },
+      "spread": 23,
+      "gravity": [0, -9.8, 0],
+      "speed": {"min": 5, "max": 10},
+      "scale": {
+        "min": 0.09,
+        "max": 0.19,
+        "curve_xyz": [
+          [[0, 0.517], [0.067, 0.51], [0.133, 0.492], [0.2, 0.463], [0.267, 0.426], [0.333, 0.383], [0.4, 0.335], [0.467, 0.284], [0.533, 0.233], [0.6, 0.182], [0.667, 0.134], [0.733, 0.091], [0.8, 0.054], [0.867, 0.025], [0.933, 0.007], [1, 0]],
+          [[0, 3.5], [0.067, 3.5], [0.133, 3.5], [0.2, 3.5], [0.267, 3.486], [0.333, 3.352], [0.4, 3.096], [0.467, 2.748], [0.533, 2.334], [0.6, 1.884], [0.667, 1.426], [0.733, 0.988], [0.8, 0.598], [0.867, 0.285], [0.933, 0.076], [1, 0]],
+          [[0, 1], [1, 1]]
+        ]
+      },
+      "color": [4.5, 3, 2, 1],
+      "align_y": true,
+      "collision": {"bounce": 0.3, "friction": 0},
+      "prewarm": 30,
+      "color_ramp": [[0, "#ffffffff"], [0.45, "#ffd18fff"], [1, "#f54519a0"]]
+    },
+    {
+      "type": "particles3d",
+      "name": "Contato",
+      "start": 0,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.69915, 0],
+      "amount": 1,
+      "life": 30,
+      "one_shot": false,
+      "prewarm": 30,
+      "explosiveness": 1,
+      "gravity": [0, 0, 0],
+      "color": [2.8, 1.04, 0.24, 0.75],
+      "scale": {"min": 0.96, "max": 0.96},
+      "draw": {"mesh": "quad", "size": [1, 1]},
+      "material": {
+        "texture": "presets/flare_hdr.png",
+        "billboard": "particles",
+        "blend": "add",
+        "cull": "back",
+        "priority": 1
+      },
+      "alpha_curve": [[0, 0.7], [0.133, 1], [0.333, 0.48], [0.6, 0.9], [0.8, 0.54], [1, 0.7]]
+    }
+  ]
+}

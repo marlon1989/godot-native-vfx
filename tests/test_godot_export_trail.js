@@ -83,7 +83,10 @@ function conferirNoTrilha(no, idx) {
   const shPm = idx.subs[pm.props.shader.id];
   assert.equal(shPm.tipo, "Shader");
   assert.match(shPm.props.code, /shader_type particles;/);
-  assert.match(shPm.props.code, /TRANSFORM = EMISSION_TRANSFORM;/);
+  assert.match(shPm.props.code, /TRANSFORM = ribbon_basis\(EMISSION_TRANSFORM\);/);
+  assert.match(shPm.props.code, /render_mode disable_velocity;/);
+  assert.match(shPm.props.code, /VELOCITY = normalize\(step_dir\)/);
+  assert.equal(pm.props["shader_parameter/FaceCamera"], true);
 }
 
 function conferirMalhaTrilha(no, idx) {
@@ -114,8 +117,7 @@ function conferirMaterialTrilha(no, idx) {
   const sh = idx.subs[mat.props.shader.id];
   assert.equal(sh.tipo, "Shader");
   assert.match(sh.props.code, /shader_type spatial;/);
-  assert.match(sh.props.code, /render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;/);
-  assert.doesNotMatch(sh.props.code, /particle_trails/);
+  assert.match(sh.props.code, /render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, particle_trails;/);
   assert.match(sh.props.code, /ALBEDO = ramp\.rgb \* tex_rgb;/);
   assert.match(sh.props.code, /ALPHA = ramp\.a \* tex_a;/);
   assert.doesNotMatch(sh.props.code, /\bCOLOR\b/);
@@ -150,10 +152,23 @@ test("trail3d exporta GPUParticles3D, RibbonTrailMesh, Curve, ShaderMaterial, mo
   const fixa = idx.nos.find((n) => n.nome === "RastroFixo");
   assert.equal(fixa.pai, ".");
   assert.equal(fixa.props.emitting, undefined);
-  assert.equal(fixa.props.transform_align, 2);
+  assert.equal(fixa.props.transform_align, 0);
+  assert.equal(idx.subs[fixa.props.process_material.id].props["shader_parameter/FaceCamera"], false);
   const matFixa = idx.subs[fixa.props.material_override.id];
   const rampFixa = idx.subs[matFixa.props["shader_parameter/ColorRamp"].id];
   assert.equal(rampFixa.props.use_hdr, undefined);
+});
+
+test("reimporta trilha fixa e rejeita uma trilha marcada com a malha desativada", () => {
+  const e = efeitoTrilha();
+  const cena = GodotExport.exportarTscn(e);
+  const fixa = GodotImport.importarTscn(cena, e.id).layers.find(c => c.name === "RastroFixo");
+  assert.equal(fixa.type, "trail3d");
+  assert.equal(fixa.billboard, false);
+  assert.equal(fixa.length_seconds, TRILHA_FIXA.length_seconds);
+  assert.deepEqual(fixa.color_ramp, TRILHA_FIXA.color_ramp);
+  const invalida = cena.replace("trail_enabled = true", "trail_enabled = false");
+  assert.throws(() => GodotImport.importarTscn(invalida, e.id), /RibbonTrailMesh/);
 });
 
 test("trail3d minima sem textura, curva, rampa ou scroll deriva duracao de length", () => {
@@ -251,9 +266,8 @@ test("Projectile01 e Projectile02 completos importam e empacotam .zip com trilha
     assert.match(res.tscn, /ends = \{/);
     assert.match(res.tscn, /delays = \{/);
     assert.match(res.tscn, /type="RibbonTrailMesh"/);
-    assert.match(res.tscn, /render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;/);
-    assert.doesNotMatch(res.tscn, /particle_trails/);
-    assert.match(res.tscn, /TRANSFORM = EMISSION_TRANSFORM;/);
+    assert.match(res.tscn, /render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, particle_trails;/);
+    assert.match(res.tscn, /TRANSFORM = ribbon_basis\(EMISSION_TRANSFORM\);/);
     const pkg = GodotExportZip.empacotarGodot(e, lerBin);
     assert.equal(pkg.nome, nome + ".zip");
     assert.ok(lerNomesZip(pkg.bytes).includes(nome + ".tscn"));

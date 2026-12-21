@@ -1,0 +1,266 @@
+{
+  "id": "impacto_eletrico_3d",
+  "duration": 90,
+  "seed": 100007,
+  "color_space": "linear",
+  "camera": {"position": [1.3, 0.5, 5.25], "target": [0, 0, 0], "fov": 42},
+  "glow": {
+    "enabled": true,
+    "threshold": 0.68,
+    "scale": 1.4,
+    "intensity": 0.12,
+    "levels": [0, 0.54, 0.38, 0.14, 0, 0.1, 0.17],
+    "blend": 0
+  },
+  "layers": [
+    {
+      "type": "particles3d",
+      "name": "Clarao",
+      "start": 0,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+      "amount": 1,
+      "life": 9,
+      "one_shot": true,
+      "explosiveness": 1,
+      "draw": {"mesh": "quad", "size": [1, 1]},
+      "material": {
+        "blend": "add",
+        "billboard": "none",
+        "cull": "back",
+        "priority": 2,
+        "texture": "presets/cast_flash.png"
+      },
+      "gravity": [0, 0, 0],
+      "angle": {"min": -360, "max": 360},
+      "scale": {"min": 2.6, "max": 2.6},
+      "color": [1.9, 2.5, 3.2, 1],
+      "alpha_curve": [[0, 0], [0.067, 0.278], [0.133, 0.784], [0.2, 1.03], [0.267, 0.834], [0.333, 0.65], [0.4, 0.494], [0.467, 0.365], [0.533, 0.26], [0.6, 0.177], [0.667, 0.113], [0.733, 0.066], [0.8, 0.033], [0.867, 0.013], [0.933, 0.003], [1, 0]]
+    },
+    {
+      "type": "particles3d",
+      "name": "Onda",
+      "start": 0,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+      "amount": 1,
+      "life": 30,
+      "one_shot": true,
+      "explosiveness": 1,
+      "draw": {"mesh": "quad", "size": [1, 1]},
+      "material": {
+        "blend": "add",
+        "billboard": "none",
+        "cull": "back",
+        "priority": 1,
+        "texture": "presets/cast_wave.png"
+      },
+      "gravity": [0, 0, 0],
+      "angle": {"min": -360, "max": 360},
+      "scale": {
+        "min": 4.35,
+        "max": 4.35,
+        "curve": [[0, 0], [0.032, 0.1], [0.063, 0.191], [0.125, 0.353], [0.188, 0.495], [0.25, 0.612], [0.313, 0.711], [0.375, 0.791], [0.438, 0.856], [0.5, 0.905], [0.563, 0.943], [0.625, 0.969], [0.688, 0.986], [0.75, 0.996], [0.813, 1], [1, 1]]
+      },
+      "color": [0.45, 1.3, 2, 0.72],
+      "color_ramp": [[0, "#ffffffff"], [1, "#000000ff"]],
+      "alpha_curve": [[0, 1], [0.267, 0.84], [0.6, 0.41], [1, 0]]
+    },
+    {
+      "type": "particles3d",
+      "name": "Sombra",
+      "start": 0,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+      "amount": 1,
+      "life": 84,
+      "one_shot": true,
+      "explosiveness": 1,
+      "draw": {"mesh": "quad", "size": [1, 1]},
+      "material": {
+        "blend": "mix",
+        "billboard": "none",
+        "cull": "back",
+        "priority": -2,
+        "texture": "presets/cast_glint.png"
+      },
+      "gravity": [0, 0, 0],
+      "angle": {"min": -360, "max": 360},
+      "scale": {"min": 2.8, "max": 2.8},
+      "color": [0, 0, 0, 0.851],
+      "alpha_curve": [[0, 0], [0.067, 0.669], [0.133, 0.978], [0.2, 0.992], [0.267, 0.953], [0.333, 0.886], [0.4, 0.798], [0.467, 0.693], [0.533, 0.579], [0.6, 0.461], [0.667, 0.345], [0.733, 0.236], [0.8, 0.142], [0.867, 0.067], [0.933, 0.018], [1, 0]]
+    },
+    {
+      "type": "particles3d",
+      "name": "Marca",
+      "start": 0,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+      "amount": 1,
+      "life": 72,
+      "one_shot": true,
+      "explosiveness": 1,
+      "draw": {"mesh": "quad", "size": [1, 1]},
+      "material": {
+        "blend": "add",
+        "billboard": "none",
+        "cull": "back",
+        "priority": 1,
+        "texture": "presets/bolt_scar.png"
+      },
+      "gravity": [0, 0, 0],
+      "angle": {"min": -360, "max": 360},
+      "scale": {"min": 2, "max": 2},
+      "color": [1.5, 2.5, 3, 1],
+      "color_ramp": [[0, "#ffffffff"], [1, "#000000ff"]]
+    },
+    {
+      "type": "particles3d",
+      "name": "Cinzas",
+      "start": 0,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+      "amount": 1,
+      "life": 72,
+      "one_shot": true,
+      "explosiveness": 1,
+      "draw": {"mesh": "quad", "size": [1, 1]},
+      "material": {
+        "blend": "mix",
+        "billboard": "none",
+        "cull": "back",
+        "priority": -1,
+        "texture": "presets/impact_ash.png"
+      },
+      "gravity": [0, 0, 0],
+      "angle": {"min": -360, "max": 360},
+      "scale": {"min": 2, "max": 2},
+      "color": [0, 0, 0, 1],
+      "alpha_curve": [[0, 1], [0.067, 1], [0.133, 1], [0.2, 0.999], [0.267, 0.972], [0.333, 0.913], [0.4, 0.828], [0.467, 0.725], [0.533, 0.609], [0.6, 0.487], [0.667, 0.365], [0.733, 0.251], [0.8, 0.151], [0.867, 0.072], [0.933, 0.019], [1, 0]]
+    },
+    {
+      "type": "particles3d",
+      "name": "Chispas",
+      "start": 0,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.19409],
+      "amount": 30,
+      "life": 60,
+      "life_random": 0.7,
+      "one_shot": true,
+      "explosiveness": 1,
+      "draw": {"mesh": "quad", "size": [1, 1]},
+      "material": {
+        "blend": "add",
+        "billboard": "particles",
+        "cull": "back",
+        "priority": 2,
+        "texture": "presets/spark_hdr.png"
+      },
+      "emission": {"shape": "sphere", "radius": 0.5},
+      "direction": [-1, 0, 0],
+      "spread": 175,
+      "gravity": [0, 0, 0],
+      "speed": {"min": 4, "max": 7},
+      "scale": {"min": 0.12, "max": 0.24},
+      "color": [4, 4, 4, 1],
+      "turbulence": {
+        "strength": 1,
+        "scale": 0.1,
+        "speed": [0, 0, 0],
+        "speed_random": 0.5,
+        "influence": {"min": 0.05, "max": 0.1}
+      },
+      "color_ramp": [[0, "#ffffffff"], [1, "#000000ff"]]
+    },
+    {
+      "type": "particles3d",
+      "name": "Ions",
+      "start": 0,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.19409],
+      "amount": 30,
+      "life": 60,
+      "life_random": 0.7,
+      "one_shot": true,
+      "explosiveness": 1,
+      "draw": {"mesh": "quad", "size": [1, 1]},
+      "material": {
+        "blend": "add",
+        "billboard": "particles",
+        "cull": "back",
+        "priority": 2,
+        "texture": "presets/spark_hdr.png"
+      },
+      "emission": {"shape": "sphere", "radius": 0.5},
+      "direction": [-1, 0, 0],
+      "spread": 175,
+      "gravity": [0, 0, 0],
+      "speed": {"min": 4, "max": 7},
+      "scale": {"min": 0.12, "max": 0.24},
+      "color": [1.5, 3, 4.5, 1],
+      "turbulence": {
+        "strength": 1,
+        "scale": 0.1,
+        "speed": [0, 0, 0],
+        "speed_random": 0.5,
+        "influence": {"min": 0.05, "max": 0.1}
+      },
+      "color_ramp": [[0, "#ffffffff"], [1, "#000000ff"]]
+    },
+    {
+      "type": "particles3d",
+      "name": "Fuligem",
+      "start": 0,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.19409],
+      "amount": 60,
+      "life": 60,
+      "life_random": 0.7,
+      "one_shot": true,
+      "explosiveness": 1,
+      "draw": {"mesh": "quad", "size": [1, 1]},
+      "material": {
+        "blend": "mix",
+        "billboard": "particles",
+        "cull": "back",
+        "priority": 0,
+        "texture": "presets/cast_glint.png"
+      },
+      "emission": {"shape": "sphere", "radius": 0.5},
+      "direction": [-1, 0, 0],
+      "spread": 175,
+      "gravity": [0, 0, 0],
+      "speed": {"min": 4, "max": 7},
+      "scale": {
+        "min": 0.1,
+        "max": 0.2,
+        "curve": [[0, 0], [0.007, 0.013], [0.013, 0.044], [0.026, 0.161], [0.037, 0.297], [0.069, 0.75], [0.083, 0.906], [0.093, 0.976], [0.102, 1], [0.215, 0.957], [0.327, 0.844], [0.422, 0.71], [0.706, 0.252], [0.832, 0.092], [0.916, 0.025], [1, 0]]
+      },
+      "color": [0, 0, 0, 1],
+      "turbulence": {
+        "strength": 1,
+        "scale": 0.1,
+        "speed": [0, 0, 0],
+        "speed_random": 0.5,
+        "influence": {"min": 0.05, "max": 0.1}
+      },
+      "alpha_curve": [[0, 1], [0.067, 0.987], [0.133, 0.951], [0.2, 0.896], [0.267, 0.825], [0.333, 0.741], [0.4, 0.648], [0.467, 0.55], [0.533, 0.45], [0.6, 0.352], [0.667, 0.259], [0.733, 0.175], [0.8, 0.104], [0.867, 0.049], [0.933, 0.013], [1, 0]]
+    },
+    {
+      "type": "particles3d",
+      "name": "Brilho",
+      "start": 0,
+      "transform": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+      "amount": 1,
+      "life": 72,
+      "one_shot": true,
+      "explosiveness": 1,
+      "draw": {"mesh": "quad", "size": [1, 1]},
+      "material": {
+        "blend": "add",
+        "billboard": "none",
+        "cull": "back",
+        "priority": 1,
+        "texture": "presets/cast_glint.png"
+      },
+      "gravity": [0, 0, 0],
+      "angle": {"min": -360, "max": 360},
+      "scale": {"min": 1.5, "max": 1.5},
+      "color": [0.48, 1, 1.6, 0.72],
+      "alpha_curve": [[0, 1], [0.067, 0.859], [0.133, 0.73], [0.2, 0.613], [0.267, 0.507], [0.333, 0.413], [0.4, 0.33], [0.467, 0.256], [0.533, 0.193], [0.6, 0.14], [0.667, 0.095], [0.733, 0.06], [0.8, 0.033], [0.867, 0.015], [0.933, 0.004], [1, 0]]
+    }
+  ]
+}

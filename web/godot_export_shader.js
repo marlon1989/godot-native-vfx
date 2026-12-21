@@ -282,7 +282,7 @@ void fragment()
 
   var SHADER_TRAIL = [
     "shader_type spatial;",
-    "render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;",
+    "render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, particle_trails;",
     "",
     "uniform sampler2D MainTex : hint_default_white;",
     "uniform vec2 Scroll = vec2(0.0, 0.0);",

@@ -28,15 +28,35 @@ Preview settings stay local to the editor. The 2D coordinate system, quick strip
 - `corte_de_espada_3d.json` — rising sword slash with a traveling glint, blue afterimages and a shower of golden sparks
 - `explosao_de_gelo_3d.json` — a burst of 3D crystals that fracture from the center outward, leaving falling shards and snow
 - `portal_arcano_3d.json` — a gold runic seal with eight cyan gems around a recessed vortex that draws stars inward
+- `area_arcana_3d.json` and `area_de_fogo_3d.json` — a collapsing column followed by a blue energy dome or a fire burst with rising smoke
+- `projetil_solar_3d.json` and `projetil_eletrico_3d.json` — complete shots with a muzzle flash, moving core, twin ribbons and a stationary impact
+- `disparo_solar_3d.json` and `disparo_eletrico_3d.json` — the two muzzle flashes in close-up
+- `impacto_solar_3d.json` and `impacto_eletrico_3d.json` — the two impacts in close-up
+- `faiscas_continuas_3d.json` and `faiscas_rajada_3d.json` — a stream and a repeating burst of sparks that bounce off the floor
 - `fogos_artificio.json`
 - `projetil.json`
 - `impacto.json`
 - `aura.json`
 - `teste.json` (local test fixture)
 
-The healing, shield and portal emitters start with particles already in flight. Set `prewarm` on a `particles3d` layer to simulate 0–120 frames before its first visible frame (default 0). Godot export converts frames to seconds at 60 fps using `GPUParticles3D.preprocess`.
+The healing, shield, portal and spark emitters start with particles already in flight. Set `prewarm` on a `particles3d` layer to simulate 0–120 frames before its first visible frame (default 0). Godot export converts frames to seconds at 60 fps using `GPUParticles3D.preprocess`.
 
 For a seamless particle loop in the editor, use a stationary emitter with no turbulence, `start: 0`, no `end`, and `one_shot: false`. Set `prewarm` to one full `life` and choose a duration divisible by that lifetime. The editor repeats the emission sequence so the last frame flows into frame zero even when seeking. The shield uses two 45-frame spark cycles in 90 frames. Godot keeps emitting continuously and individual spark positions can differ.
+
+### Effects based on the Godot demo
+
+The area spells, projectiles, muzzle flashes, impacts and sparks use the particle timing and motion curves from the scenes in `sprites/demo`. Their meshes and textures come from [generate_cast_masks.py](tools/generate_cast_masks.py) and the existing preset library. The ten presets work in the public demo without the reference project or its trail plugin.
+
+| Reference | What to look for at 60 fps |
+| --- | --- |
+| `AoE01` and `AoE02` | The column narrows as sparks converge. The flash starts at frame 30. The dome, five tilted rings and ground wave start at 33. The ground marks fade within the 150-frame shot. |
+| `vfx_Projectile01` and `vfx_Projectile02` | The solar shot leaves strands of plasma. The electric shot leaves a branching arc. Both travel 8.4 units along −Z at 14 units/s. |
+| `_Muzzle` and `_Impact` | Each flash and impact is also a standalone preset. Its camera faces the effect. The combined shots angle the mark toward the side camera. |
+| `VFX_Sparks01` and `VFX_Sparks02` | Both emit 40 velocity-aligned sparks per 30 frames. `explosiveness` changes from 0 to 1. The collision plane is at Y = −0.9. |
+
+The projectile timeline uses a fixed hit at frame 36. To move the hit, change the flight layers’ `end`, the impact layers’ `start`, and the impact positions together. Keep `follow` off for both the muzzle and the impact. The exported scenes play the same timeline. A game can trigger the standalone effects at its own firing and collision points.
+
+The scrolling masks and both ribbons read the red channel. Speeds are in UV repeats per second. The editor uses the frame clock and Godot uses `TIME`, so the texture phase can differ on replay. The export uses `RibbonTrailMesh` with the particle trail shader enabled. The editor recognizes these ribbons by their `vfx_trail` metadata when reimporting a scene.
 
 ### Animated masks
 
@@ -177,5 +197,5 @@ pwsh -NoProfile -File tools/verify.ps1
 - This project is licensed under the [MIT License](LICENSE).
 - `third_party/cJSON/` — MIT License (see [`third_party/cJSON/LICENSE`](third_party/cJSON/LICENSE)).
 - `sprites/demo/GPUTrail-main/` — MIT License, Copyright (c) 2023 celyk (see [`sprites/demo/GPUTrail-main/LICENSE`](sprites/demo/GPUTrail-main/LICENSE)).
-- The 3D presets use original MIT-licensed masks and a crystal mesh in [`sprites/presets/`](sprites/presets/). Regenerate them with `python tools/generate_preset_masks.py`.
+- The 3D presets use original MIT-licensed masks and meshes in [`sprites/presets/`](sprites/presets/). Regenerate them with `python tools/generate_preset_masks.py` and `python tools/generate_cast_masks.py`.
 - The repository contains no verified redistribution license for `sprites/demo/Textures/`. The public demo excludes the entire `sprites/demo/` fixture tree. The local web build retains these files for prefab import and parity tests. Verify the original terms before sharing assets from imported fixtures.
