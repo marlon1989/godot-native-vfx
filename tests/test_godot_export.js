@@ -154,6 +154,27 @@ test("prewarm em quadros equivale a preprocess em segundos", () => {
   assert.equal(GodotImport.importarTscn(cena, efeito.id).layers[0].prewarm, 45);
 });
 
+test("escudo mantém contraste, símbolo e onda da grade ao reimportar", () => {
+  const efeito = require("../vfx/escudo_energia_3d.json");
+  const cena = GodotExport.exportarTscn(efeito);
+  const camadas = GodotImport.importarTscn(cena, efeito.id).layers;
+  const porNome = Object.fromEntries(camadas.map(c => [c.name, c]));
+  assert.equal(porNome.Fundo.material.blend, "mix");
+  assert.ok(porNome.Fundo.material.priority < porNome.Brasao.material.priority);
+  assert.ok(porNome.Simbolo.scale.curve.some(p => p[1] > 1));
+  assert.notEqual(porNome.Simbolo.material.texture, porNome.Brasao.material.texture);
+  const faiscas = porNome.FaiscasCampo;
+  assert.equal(faiscas.prewarm, faiscas.life);
+  assert.equal(efeito.duration % faiscas.life, 0);
+  const grade = [porNome.GradeCentro, porNome.GradeMeio, porNome.GradeExterior];
+  assert.equal(new Set(grade.map(c => c.material.texture)).size, 3);
+  const picos = grade.map(c => {
+    perto(c.alpha_curve[0][1], c.alpha_curve.at(-1)[1]);
+    return c.alpha_curve.reduce((a, b) => a[1] > b[1] ? a : b)[0];
+  });
+  assert.ok(picos[0] < picos[1] && picos[1] < picos[2]);
+});
+
 test("round-trip preserva propriedades 3D, camera, glow e chao", () => {
   const orig = efeitoCompleto();
   const tscn = GodotExport.exportarTscn(orig);

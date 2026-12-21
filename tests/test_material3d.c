@@ -84,6 +84,21 @@ static void quad(char *out, size_t n, const char *extra, const char *material)
              "%s\"draw\":{\"mesh\":\"quad\",\"size\":[2,2]},\"material\":{%s}}", extra, material);
 }
 
+static int test_alpha_linear(void)
+{
+    const char *json = "{\"id\":\"mix\",\"duration\":60,\"seed\":1,\"color_space\":\"linear\","
+                       "\"layers\":[{\"type\":\"particles3d\",\"amount\":1,\"life\":60,"
+                       "\"color\":[1,0,0,0.5],\"material\":{\"blend\":\"mix\",\"billboard\":\"particles\"}}]}";
+    if (!ck(vfx_load_json(json) == 0, "carregar mistura linear")) return 0;
+    vfx_seek(0);
+    Vector2 o = projetar(camera_padrao(), (Vector3){0, 0, 0});
+    Color sobre = quadro_sobre((int)o.x, (int)o.y, BLACK);
+    Color isolado = quadro_sobre((int)o.x, (int)o.y, BLANK);
+    int ok = ck(sobre.a == 255, "mistura preserva fundo opaco");
+    ok &= ck(abs(isolado.a - 128) <= 1, "alpha de 50% sobre transparência");
+    return ok & ck(abs(sobre.r - 128) <= 1 && isolado.r == sobre.r, "RGB ponderado uma vez pelo alpha");
+}
+
 static int test_scroll_produto(void)
 {
     char c[600];
@@ -397,6 +412,7 @@ int main(void)
     ok &= test_malha_tingida();
     ok &= test_cull_frente();
     ok &= test_usuario_hdr();
+    ok &= test_alpha_linear();
     vfx_load_json("{\"id\":\"vazio\",\"duration\":1,\"seed\":1,\"layers\":[]}");
     apagar_texturas();
     CloseWindow();

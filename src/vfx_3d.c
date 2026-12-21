@@ -170,7 +170,12 @@ static void draw_layer(const VfxParticles3d *c, const VfxSim3d *s, const DrawCtx
     Material mat;
     if (sp.tex.id == 0 || !vfx_mat3d_begin(c, &material_ctx, &mat)) return;
     mat.maps[MATERIAL_MAP_DIFFUSE].texture = sp.tex;
-    BeginBlendMode(c->blend == VFX_BLEND_ADD ? BLEND_ADDITIVE : BLEND_ALPHA);
+    if (c->blend == VFX_BLEND_ADD) BeginBlendMode(BLEND_ADDITIVE);
+    else if (ctx->linear) {
+        rlSetBlendFactorsSeparate(RL_SRC_ALPHA, RL_ONE_MINUS_SRC_ALPHA, RL_ONE, RL_ONE_MINUS_SRC_ALPHA,
+                                  RL_FUNC_ADD, RL_FUNC_ADD);
+        BeginBlendMode(BLEND_CUSTOM_SEPARATE);
+    } else BeginBlendMode(BLEND_ALPHA);
     if (c->mesh[0]) {
         draw_meshes(c, s, ctx, &mat);
     } else {
